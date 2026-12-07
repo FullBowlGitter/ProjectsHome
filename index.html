@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <!-- =========================================================================
+       1. PAGE METADATA (EDIT YOUR SITE TITLE & DESCRIPTION HERE)
+       ========================================================================= -->
+  <title>AI Lab & Micro-Tools // Solarized Index</title>
+  <meta name="description" content="A curated collection of lightweight, AI-developed micro-tools across local subfolders and standalone GitHub repositories." />
+
+  <!-- =========================================================================
+       2. FONT LOADING (PREVIEW FALLBACK + BASE64 / SELF-HOSTED WOFF2 OPTIONS)
+       =========================================================================
+       TEMPORARY PREVIEW FALLBACK:
+       Loads Space Grotesk, Atkinson Hyperlegible Next, and Space Mono from
+       Google Fonts so this file renders with the exact typography immediately.
+
+       TO GO 100% SINGLE-FILE OFFLINE (ZERO EXTERNAL REQUESTS):
+       1. Delete or comment out the three <link> tags directly below.
+       2. Uncomment Option A (Base64) or Option B (Local .woff2) at the top
+          of the <style> block below and paste your Base64 strings.
+       ========================================================================= -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:ital,wght@0,400..700;1,400..700&family=Space+Grotesk:wght@500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+
+  <!-- Prevent Flash of Wrong Solarized Theme before body renders -->
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('ai-tools-solarized-theme');
+        if (saved === 'dark' || saved === 'light') {
+          document.documentElement.setAttribute('data-theme', saved);
+        } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        } else {
+          document.documentElement.setAttribute('data-theme', 'light');
+        }
+      } catch (e) {}
+    })();
+  </script>
+
+  <style>
+    /* =========================================================================
+       OPTIONAL FONT EMBEDDING: INLINE BASE64 OR SELF-HOSTED WOFF2
+       =========================================================================
+       Tip: Always convert Latin-subset .woff2 files (not .ttf) to Base64 so each
+       font weighs only ~18–24 KB!
+
+       --- OPTION A: SINGLE-FILE BASE64 EMBEDDING (Uncomment & paste Base64) ---
+       @font-face {
+         font-family: 'Space Grotesk';
+         src: url("data:font/woff2;base64,PASTE_BASE64_HERE") format("woff2");
+         font-weight: 500 700;
+         font-style: normal;
+         font-display: swap;
+       }
+       @font-face {
+         font-family: 'Atkinson Hyperlegible Next';
+         src: url("data:font/woff2;base64,PASTE_BASE64_HERE") format("woff2");
+         font-weight: 400 700;
+         font-style: normal;
+         font-display: swap;
+       }
+       @font-face {
+         font-family: 'Space Mono';
+         src: url("data:font/woff2;base64,PASTE_BASE64_HERE") format("woff2");
+         font-weight: 400 700;
+         font-style: normal;
+         font-display: swap;
+       }
+
+       --- OPTION B: SELF-HOSTED WOFF2 IN ./fonts/ (Cached separately by browser) ---
+       @font-face {
+         font-family: 'Space Grotesk';
+         src: url("./fonts/SpaceGrotesk-Latin.woff2") format("woff2");
+         font-weight: 500 700;
+         font-style: normal;
+         font-display: swap;
+       }
+       @font-face {
+         font-family: 'Atkinson Hyperlegible Next';
+         src: url("./fonts/AtkinsonHyperlegibleNext-Latin.woff2") format("woff2");
+         font-weight: 400 700;
+         font-style: normal;
+         font-display: swap;
+       }
+       @font-face {
+         font-family: 'Space Mono';
+         src: url("./fonts/SpaceMono-Regular-Latin.woff2") format("woff2");
+         font-weight: 400;
+         font-style: normal;
+         font-display: swap;
+       }
+       ========================================================================= */
+
+    /* =========================================================================
+       3. AUTHENTIC SOLARIZED PALETTE (ETHAN SCHOONOVER'S EXACT HEX VALUES)
+       ========================================================================= */
+    :root {
+      /* Typography Stacks */
+      --font-heading: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+      --font-body: 'Atkinson Hyperlegible Next', system-ui, -apple-system, sans-serif;
+      --font-mono: 'Space Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+      /* Solarized Base Tones */
+      --sol-base03: #002b36; /* Dark background */
+      --sol-base02: #073642; /* Dark background highlights */
+      --sol-base01: #586e75; /* Dark comments / Light emphasized content */
+      --sol-base00: #657b83; /* Light body text */
+      --sol-base0:  #839496; /* Dark body text */
+      --sol-base1:  #93a1a1; /* Dark emphasized content / Light comments */
+      --sol-base2:  #eee8d5; /* Light background highlights */
+      --sol-base3:  #fdf6e3; /* Light background */
+
+      /* Solarized 8 Accent Colors */
+      --sol-yellow:  #b58900;
+      --sol-orange:  #cb4b16;
+      --sol-red:     #dc322f;
+      --sol-magenta: #d33682;
+      --sol-violet:  #6c71c4;
+      --sol-blue:    #268bd2;
+      --sol-cyan:    #2aa198;
+      --sol-green:   #859900;
+
+      /* -----------------------------------------------------------------------
+         SOLARIZED LIGHT SEMANTIC MAPPING (Default)
+         Canvas: #fdf6e3 | Surface/Highlights: #eee8d5 | Body: #657b83
+         ----------------------------------------------------------------------- */
+      --bg-canvas: var(--sol-base3);
+      --bg-surface: var(--sol-base2);
+      --bg-surface-elevated: #f6f0de;
+      --bg-chip: rgba(7, 54, 66, 0.06);
+      --bg-dot: rgba(88, 110, 117, 0.18);
+
+      --text-heading: var(--sol-base02);
+      --text-emphasis: var(--sol-base01);
+      --text-body: var(--sol-base00);
+      --text-muted: var(--sol-base1);
+
+      --border-subtle: rgba(88, 110, 117, 0.22);
+      --border-strong: rgba(88, 110, 117, 0.42);
+
+      --site-accent: var(--sol-cyan);
+      --shadow-card: 0 1px 2px rgba(7, 54, 66, 0.05);
+      --shadow-hover: 0 12px 24px -10px rgba(7, 54, 66, 0.14), 0 2px 6px -1px rgba(7, 54, 66, 0.06);
+
+      --radius-sm: 6px;
+      --radius-md: 12px;
+      --radius-pill: 9999px;
+    }
+
+    /* -------------------------------------------------------------------------
+       SOLARIZED DARK SEMANTIC MAPPING
+       Canvas: #002b36 | Surface/Highlights: #073642 | Body: #839496
+       ------------------------------------------------------------------------- */
+    [data-theme="dark"] {
+      --bg-canvas: var(--sol-base03);
+      --bg-surface: var(--sol-base02);
+      --bg-surface-elevated: #0a3f4d;
+      --bg-chip: rgba(238, 232, 213, 0.07);
+      --bg-dot: rgba(147, 161, 161, 0.14);
+
+      --text-heading: var(--sol-base2);
+      --text-emphasis: var(--sol-base1);
+      --text-body: var(--sol-base0);
+      --text-muted: var(--sol-base01);
+
+      --border-subtle: rgba(147, 161, 161, 0.18);
+      --border-strong: rgba(147, 161, 161, 0.38);
+
+      --site-accent: var(--sol-cyan);
+      --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.28);
+      --shadow-hover: 0 14px 28px -10px rgba(0, 0, 0, 0.55);
+    }
+
+    /* =========================================================================
+       4. PER-CARD SOLARIZED ACCENT MAPPING (via data-accent="...")
+       Set data-accent="cyan|blue|orange|green|magenta|violet|yellow|red"
+       ========================================================================= */
+    .tool-card {
+      --card-accent: var(--sol-cyan);
+      --card-accent-tint: rgba(42, 161, 152, 0.13);
+      --card-accent-glow: rgba(42, 161, 152, 0.28);
+    }
+    .tool-card[data-accent="cyan"] {
+      --card-accent: var(--sol-cyan);
+      --card-accent-tint: rgba(42, 161, 152, 0.14);
+      --card-accent-glow: rgba(42, 161, 152, 0.32);
+    }
+    .tool-card[data-accent="blue"] {
+      --card-accent: var(--sol-blue);
+      --card-accent-tint: rgba(38, 139, 210, 0.14);
+      --card-accent-glow: rgba(38, 139, 210, 0.32);
+    }
+    .tool-card[data-accent="orange"] {
+      --card-accent: var(--sol-orange);
+      --card-accent-tint: rgba(203, 75, 22, 0.14);
+      --card-accent-glow: rgba(203, 75, 22, 0.32);
+    }
+    .tool-card[data-accent="green"] {
+      --card-accent: var(--sol-green);
+      --card-accent-tint: rgba(133, 153, 0, 0.15);
+      --card-accent-glow: rgba(133, 153, 0, 0.34);
+    }
+    .tool-card[data-accent="magenta"] {
+      --card-accent: var(--sol-magenta);
+      --card-accent-tint: rgba(211, 54, 130, 0.14);
+      --card-accent-glow: rgba(211, 54, 130, 0.32);
+    }
+    .tool-card[data-accent="violet"] {
+      --card-accent: var(--sol-violet);
+      --card-accent-tint: rgba(108, 113, 196, 0.15);
+      --card-accent-glow: rgba(108, 113, 196, 0.34);
+    }
+    .tool-card[data-accent="yellow"] {
+      --card-accent: var(--sol-yellow);
+      --card-accent-tint: rgba(181, 137, 0, 0.15);
+      --card-accent-glow: rgba(181, 137, 0, 0.34);
+    }
+    .tool-card[data-accent="red"] {
+      --card-accent: var(--sol-red);
+      --card-accent-tint: rgba(220, 50, 47, 0.14);
+      --card-accent-glow: rgba(220, 50, 47, 0.32);
+    }
+
+    /* =========================================================================
+       5. BASE RESET & SOLARIZED DOT-MATRIX CANVAS
+       ========================================================================= */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      font-family: var(--font-body);
+      background-color: var(--bg-canvas);
+      background-image: radial-gradient(var(--bg-dot) 1px, transparent 1px);
+      background-size: 22px 22px;
+      color: var(--text-body);
+      line-height: 1.55;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 2.5rem 1.5rem 3.5rem;
+      flex: 1;
+    }
+
+    /* =========================================================================
+       6. HEADER, THEME TOGGLE & FILTER TOOLBAR
+       ========================================================================= */
+    .site-header {
+      margin-bottom: 2.25rem;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+      flex-wrap: wrap;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text-emphasis);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      padding: 0.32rem 0.75rem;
+      border-radius: var(--radius-pill);
+      box-shadow: var(--shadow-card);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--sol-cyan);
+      box-shadow: 0 0 0 3px rgba(42, 161, 152, 0.2);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+    }
+
+    .btn-utility {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--text-emphasis);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      padding: 0.42rem 0.78rem;
+      border-radius: var(--radius-sm);
+      text-decoration: none;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .btn-utility:hover {
+      color: var(--text-heading);
+      border-color: var(--border-strong);
+      background: var(--bg-surface-elevated);
+    }
+
+    .btn-utility:focus-visible {
+      outline: 2px solid var(--sol-blue);
+      outline-offset: 2px;
+    }
+
+    .btn-utility svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+
+    /* Sun/Moon Theme Icon Visibility */
+    .icon-sun { display: none; color: var(--sol-yellow); }
+    .icon-moon { display: block; color: var(--sol-blue); }
+    [data-theme="dark"] .icon-sun { display: block; }
+    [data-theme="dark"] .icon-moon { display: none; }
+
+    .site-title {
+      font-family: var(--font-heading);
+      font-size: clamp(1.9rem, 3.6vw, 2.55rem);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+      color: var(--text-heading);
+      margin-bottom: 0.6rem;
+    }
+
+    .site-subtitle {
+      font-size: 1.05rem;
+      color: var(--text-body);
+      max-width: 66ch;
+    }
+
+    /* Filter Pills & Search Input */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-top: 1.75rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border-subtle);
+      flex-wrap: wrap;
+    }
+
+    .filter-group {
+      display: flex;
+      align-items: center;
+      gap: 0.42rem;
+      flex-wrap: wrap;
+    }
+
+    .filter-pill {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-body);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      padding: 0.36rem 0.78rem;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .filter-pill:hover {
+      color: var(--text-heading);
+      border-color: var(--border-strong);
+    }
+
+    .filter-pill:focus-visible {
+      outline: 2px solid var(--sol-blue);
+      outline-offset: 2px;
+    }
+
+    .filter-pill.active {
+      color: var(--sol-base3);
+      background: var(--sol-cyan);
+      border-color: var(--sol-cyan);
+      font-weight: 700;
+    }
+
+    [data-theme="dark"] .filter-pill.active {
+      color: var(--sol-base03);
+    }
+
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+      min-width: 240px;
+      flex: 0 1 285px;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 0.72rem;
+      width: 15px;
+      height: 15px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      font-family: var(--font-body);
+      font-size: 0.88rem;
+      color: var(--text-heading);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 0.44rem 2.3rem 0.44rem 2.15rem;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .search-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .search-input:focus {
+      outline: none;
+      border-color: var(--sol-cyan);
+      box-shadow: 0 0 0 3px rgba(42, 161, 152, 0.2);
+    }
+
+    .shortcut-hint {
+      position: absolute;
+      right: 0.55rem;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--text-emphasis);
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-subtle);
+      border-radius: 4px;
+      padding: 0.05rem 0.38rem;
+      pointer-events: none;
+    }
+
+    /* =========================================================================
+       7. SQUARE TOOL GRID & CROSS-REPO / SAME-REPO SQUARE CARDS
+       ========================================================================= */
+    .tool-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 1.2rem;
+    }
+
+    .tool-card {
+      aspect-ratio: 1 / 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 1.35rem;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      text-decoration: none;
+      color: inherit;
+      box-shadow: var(--shadow-card);
+      position: relative;
+      transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1),
+                  border-color 0.18s ease,
+                  box-shadow 0.18s ease,
+                  background-color 0.18s ease;
+    }
+
+    .tool-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--card-accent);
+      background-color: var(--bg-surface-elevated);
+      box-shadow: var(--shadow-hover), 0 0 0 1px var(--card-accent-glow);
+    }
+
+    .tool-card:focus-visible {
+      outline: 2px solid var(--card-accent);
+      outline-offset: 3px;
+      border-color: var(--card-accent);
+    }
+
+    .tool-card[hidden] {
+      display: none !important;
+    }
+
+    /* Top Row: Solarized SVG Badge + Category Tag + Directional Arrow */
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .tool-icon {
+      width: 46px;
+      height: 46px;
+      border-radius: 10px;
+      background-color: var(--card-accent-tint);
+      border: 1px solid var(--card-accent-glow);
+      color: var(--card-accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: transform 0.18s ease, background-color 0.18s ease;
+    }
+
+    .tool-icon svg {
+      width: 22px;
+      height: 22px;
+      stroke: currentColor;
+    }
+
+    .tool-card:hover .tool-icon {
+      transform: scale(1.05);
+    }
+
+    .card-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .tool-tag {
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-emphasis);
+      background-color: var(--bg-chip);
+      border: 1px solid var(--border-subtle);
+      padding: 0.18rem 0.52rem;
+      border-radius: var(--radius-pill);
+    }
+
+    .launch-arrow {
+      font-family: var(--font-mono);
+      font-size: 0.95rem;
+      line-height: 1;
+      color: var(--text-muted);
+      transition: transform 0.18s ease, color 0.18s ease;
+    }
+
+    .tool-card:hover .launch-arrow {
+      color: var(--card-accent);
+      transform: translate(2px, -2px);
+    }
+
+    /* Middle Content: Title + Description */
+    .card-body {
+      margin-top: auto;
+      padding-top: 0.95rem;
+    }
+
+    .tool-title {
+      font-family: var(--font-heading);
+      font-size: 1.18rem;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      line-height: 1.25;
+      color: var(--text-heading);
+      margin-bottom: 0.4rem;
+      transition: color 0.15s ease;
+    }
+
+    .tool-card:hover .tool-title {
+      color: var(--card-accent);
+    }
+
+    .tool-desc {
+      font-size: 0.9rem;
+      color: var(--text-body);
+      line-height: 1.48;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Footer Row: Visual Distinction for Local Subfolder vs Separate Repo */
+    .card-footer {
+      margin-top: 0.85rem;
+      padding-top: 0.68rem;
+      border-top: 1px dashed var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--text-emphasis);
+    }
+
+    .repo-path {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .repo-badge {
+      flex-shrink: 0;
+      font-size: 0.63rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 0.1rem 0.42rem;
+      border-radius: 4px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-canvas);
+      color: var(--text-emphasis);
+    }
+
+    /* Distinct subtle tint when linking to a separate GitHub repo */
+    .tool-card[data-repo="external"] .repo-badge {
+      color: var(--card-accent);
+      border-color: var(--card-accent-glow);
+      background: var(--card-accent-tint);
+    }
+
+    /* Empty Search State */
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 3.25rem 1.5rem;
+      background: var(--bg-surface);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      color: var(--text-body);
+    }
+
+    .empty-state p {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      margin-bottom: 0.85rem;
+    }
+
+    /* =========================================================================
+       8. FOOTER & RESPONSIVE / REDUCED-MOTION SAFEGUARDS
+       ========================================================================= */
+    .site-footer {
+      border-top: 1px solid var(--border-subtle);
+      background-color: var(--bg-surface);
+      padding: 1.25rem 1.5rem;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text-emphasis);
+    }
+
+    .footer-inner {
+      max-width: 1140px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .footer-inner a {
+      color: var(--sol-blue);
+      text-decoration: none;
+    }
+
+    .footer-inner a:hover {
+      text-decoration: underline;
+    }
+
+    @media (max-width: 560px) {
+      .container {
+        padding: 1.75rem 1rem 2.5rem;
+      }
+      .search-box {
+        flex: 1 1 100%;
+      }
+      /* Sensible fallback on narrow screens so 3-line descriptions never clip */
+      .tool-card {
+        aspect-ratio: auto;
+        min-height: 235px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body id="top">
+  <div class="container">
+
+    <!-- =======================================================================
+         HEADER SECTION (EDIT YOUR TITLE, SUBTITLE & GITHUB PROFILE URL)
+         ======================================================================= -->
+    <header class="site-header">
+      <div class="header-top">
+        <div class="status-badge">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span>SOLARIZED // AI TOOLHUB</span>
+        </div>
+
+        <div class="header-actions">
+          <!-- Update href to your main GitHub profile or hub repository -->
+          <a class="btn-utility" href="https://github.com/your-username" target="_blank" rel="noopener noreferrer" aria-label="View GitHub profile">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/>
+              <path d="M9 18c-4.51 2-5-2-7-2"/>
+            </svg>
+            <span>GitHub</span>
+          </a>
+
+          <!-- Solarized Light / Solarized Dark Toggle Button -->
+          <button class="btn-utility" id="theme-toggle" type="button" aria-label="Switch between Solarized Light and Solarized Dark">
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+            </svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+            </svg>
+            <span id="theme-label">Solarized</span>
+          </button>
+        </div>
+      </div>
+
+      <h1 class="site-title">AI Lab &amp; Micro-Tools</h1>
+      <p class="site-subtitle">
+        Single-purpose utilities, prompt playgrounds, and browser-native experiments built with AI—spanning local subfolders in this repository and standalone GitHub Pages repos.
+      </p>
+
+      <!-- =====================================================================
+           CATEGORY PILLS & SEARCH BAR
+           - data-filter="all" shows everything
+           - data-filter="LLM & Prompts" matches data-category="LLM & Prompts"
+           - data-filter="__repo_external" filters to standalone/separate repos!
+           ===================================================================== -->
+      <div class="toolbar">
+        <div class="filter-group" role="tablist" aria-label="Filter tools">
+          <button class="filter-pill active" type="button" data-filter="all">All</button>
+          <button class="filter-pill" type="button" data-filter="LLM & Prompts">LLM &amp; Prompts</button>
+          <button class="filter-pill" type="button" data-filter="Vision & Audio">Vision &amp; Audio</button>
+          <button class="filter-pill" type="button" data-filter="Data & Eval">Data &amp; Eval</button>
+          <button class="filter-pill" type="button" data-filter="__repo_external">Separate Repos</button>
+        </div>
+
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"/>
+            <path d="m21 21-4.3-4.3"/>
+          </svg>
+          <input
+            type="search"
+            id="tool-search"
+            class="search-input"
+            placeholder="Search tools or repos..."
+            aria-label="Filter tools by title, description, category, or repo path"
+            autocomplete="off"
+          />
+          <kbd class="shortcut-hint" aria-hidden="true">/</kbd>
+        </div>
+      </div>
+    </header>
+
+    <!-- =======================================================================
+         SQUARE TOOL GRID (NO JS EDITING REQUIRED — JUST ADD/EDIT HTML CARDS!)
+         =======================================================================
+         SUPPORTED LINKING STYLES FOR `href`:
+         1. Same-Repo Subfolder:
+            href="./prompt-diff/index.html"        (data-repo="same")
+         2. Sibling Repo on Your Same GitHub Pages Domain:
+            href="/token-visualizer/index.html"    (data-repo="external")
+            or href="../token-visualizer/index.html"
+         3. Full URL to Any Separate Repo / Another Account's GitHub Pages:
+            href="https://your-username.github.io/eval-sandbox/index.html"
+
+         SUPPORTED `data-accent` COLORS (8 Authentic Solarized Accents):
+         "cyan" | "blue" | "orange" | "green" | "magenta" | "violet" | "yellow" | "red"
+         ======================================================================= -->
+    <main class="tool-grid" id="tool-grid">
+
+      <!-- TOOL 1: Same-Repo Subfolder (Solarized Cyan) -->
+      <a class="tool-card" href="./prompt-diff/index.html" data-category="LLM & Prompts" data-accent="cyan" data-repo="same">
+        <div class="card-top">
+          <div class="tool-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="7" height="16" rx="1.5"/>
+              <rect x="14" y="4" width="7" height="16" rx="1.5"/>
+              <path d="M6 8h1M6 12h2M17 8h2M17 12h1M17 16h2"/>
+            </svg>
+          </div>
+          <div class="card-meta">
+            <span class="tool-tag">LLM &amp; Prompts</span>
+            <span class="launch-arrow" aria-hidden="true">&rarr;</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <h2 class="tool-title">Prompt Diff</h2>
+          <p class="tool-desc">Side-by-side semantic and token-level diff viewer for iterating on system instructions and few-shot templates.</p>
+        </div>
+        <div class="card-footer">
+          <span class="repo-path">./prompt-diff/index.html</span>
+          <span class="repo-badge">local</span>
+        </div>
+      </a>
+
+      <!-- TOOL 2: Sibling GitHub Pages Repo via Root-Relative Link (Solarized Blue) -->
+      <a class="tool-card" href="/token-visualizer/index.html" data-category="LLM & Prompts" data-accent="blue" data-repo="external">
+        <div class="card-top">
+          <div class="tool-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="16" rx="2"/>
+              <path d="M7 9h4M14 9h3M7 13h2M12 13h5M7 17h6"/>
+            </svg>
+          </div>
+          <div class="card-meta">
+            <span class="tool-tag">LLM &amp; Prompts</span>
+            <span class="launch-arrow" aria-hidden="true">&#8599;</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <h2 class="tool-title">Token Visualizer</h2>
+          <p class="tool-desc">Inspect sub-word BPE token boundaries, context window density, and multi-model batch pricing right in the browser.</p>
+        </div>
+        <div class="card-footer">
+          <span class="repo-path">repo: /token-visualizer/</span>
+          <span class="repo-badge">repo</span>
+        </div>
+      </a>
+
+      <!-- TOOL 3: Same-Repo Subfolder (Solarized Orange) -->
+      <a class="tool-card" href="./schema-forge/index.html" data-category="Data & Eval" data-accent="orange" data-repo="same">
+        <div class="card-top">
+          <div class="tool-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M7 4c-2 0-3 1-3 3v2c0 1.5-1 3-2 3 1 0 2 1.5 2 3v2c0 2 1 3 3 3"/>
+              <path d="M17 4c2 0 3 1 3 3v2c0 1.5 1 3 2 3-1 0-2 1.5-2 3v2c0 2-1 3-3 3"/>
+              <circle cx="9.5" cy="12" r="1"/>
+              <circle cx="14.5" cy="12" r="1"/>
+            </svg>
+          </div>
+          <div class="card-meta">
+            <span class="tool-tag">Data &amp; Eval</span>
+            <span class="launch-arrow" aria-hidden="true">&rarr;</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <h2 class="tool-title">Schema Forge</h2>
+          <p class="tool-desc">Convert messy sample JSON or TypeScript types into strict Structured Output schemas with instant payload validation.</p>
+        </div>
+        <div class="card-footer">
+          <span class="repo-path">./schema-forge/index.html</span>
+          <span class="repo-badge">local</span>
+        </div>
+      </a>
+
+      <!-- TOOL 4: Full Separate GitHub Pages Repo URL (Solarized Green) -->
+      <a class="tool-card" href="https://your-username.github.io/whisper-scribe/index.html" data-category="Vision & Audio" data-accent="green" data-repo="external">
+        <div class="card-top">
+          <div class="tool-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/>
+            </svg>
+          </div>
+          <div class="card-meta">
+            <span class="tool-tag">Vision &amp; Audio</span>
+            <span class="launch-arrow" aria-hidden="true">&#8599;</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <h2 class="tool-title">Whisper Scribe</h2>
+          <p class="tool-desc">Client-side WebGPU audio transcription and VTT/Markdown timestamp cleaner hosted in its own standalone repo.</p>
+        </div>
+        <div class="card-footer">
+          <span class="repo-path">repo: whisper-scribe/index.html</span>
+          <span class="repo-badge">repo</span>
+        </div>
+      </a>
+
+      <!-- TOOL 5: Same-Repo Subfolder (Solarized Magenta) -->
+      <a class="tool-card" href="./svg-cleanroom/index.html" data-category="Vision & Audio" data-accent="magenta" data-repo="same">
+        <div class="card-top">
+          <div class="tool-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 20C4 11 11 4 20 4"/>
+              <circle cx="4" cy="20" r="2"/>
+              <circle cx="20" cy="4" r="2"/>
+              <path d="M6 12h12M12 6v12" stroke-dasharray="2 3"/>
+            </svg>
+          </div>
+          <div class="card-meta">
+            <span class="tool-tag">Vision &amp; Audio</span>
+            <span class="launch-arrow" aria-hidden="true">&rarr;</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <h2 class="tool-title">SVG Cleanroom</h2>
+          <p class="tool-desc">Optimize, re-center, and normalize AI-generated vector paths into crisp, Solarized-ready `currentColor` icons.</p>
+        </div>
+        <div class="card-footer">
+          <span class="repo-path">./svg-cleanroom/index.html</span>
+          <span class="repo-badge">local</span>
+        </div>
+      </a>
+
+      <!-- TOOL 6: Another Org / External GitHub Pages Repo URL (Solarized Violet) -->
+      <a class="tool-card" href="https://another-org.github.io/rag-eval-bench/index.html" target="_blank" rel="noopener noreferrer" data-category="Data & Eval" data-accent="violet" data-repo="external">
+        <div class="card-top">
+          <div class="tool-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m12 3 9 4.5-9 4.5-9-4.5L12 3Z"/>
+              <path d="m3 12 9 4.5 9-4.5"/>
+              <path d="m3 16.5 9 4.5 9-4.5"/>
+            </svg>
+          </div>
+          <div class="card-meta">
+            <span class="tool-tag">Data &amp; Eval</span>
+            <span class="launch-arrow" aria-hidden="true">&#8599;</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <h2 class="tool-title">RAG Eval Bench</h2>
+          <p class="tool-desc">Chunk overlap visualizer and retrieval precision grader comparing JSONL evaluation runs across embedding models.</p>
+        </div>
+        <div class="card-footer">
+          <span class="repo-path">ext: rag-eval-bench/index.html</span>
+          <span class="repo-badge">ext repo</span>
+        </div>
+      </a>
+
+      <!-- =====================================================================
+           COPY-PASTE NEW TOOL TEMPLATES (SAME-REPO vs SEPARATE GITHUB REPO)
+           =====================================================================
+           Choose Template A (same repo subfolder) or Template B (another repo),
+           copy the <a>...</a> block, paste it directly above this comment, and
+           customize `href`, `data-accent`, `data-category`, `<svg>`, and text!
+
+           --- TEMPLATE A: TOOL IN A SUBFOLDER OF THIS SAME REPO ---
+           <a class="tool-card" href="./my-tool/index.html" data-category="LLM & Prompts" data-accent="yellow" data-repo="same">
+             <div class="card-top">
+               <div class="tool-icon" aria-hidden="true">
+                 <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                   <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                 </svg>
+               </div>
+               <div class="card-meta">
+                 <span class="tool-tag">LLM &amp; Prompts</span>
+                 <span class="launch-arrow" aria-hidden="true">&rarr;</span>
+               </div>
+             </div>
+             <div class="card-body">
+               <h2 class="tool-title">My Local Subfolder Tool</h2>
+               <p class="tool-desc">Short 2-3 line description of your AI tool living in ./my-tool/index.html.</p>
+             </div>
+             <div class="card-footer">
+               <span class="repo-path">./my-tool/index.html</span>
+               <span class="repo-badge">local</span>
+             </div>
+           </a>
+
+           --- TEMPLATE B: TOOL IN A SEPARATE GITHUB REPOSITORY ---
+           (Use href="/other-repo/index.html" for another repo on your same
+            username.github.io account, OR a full https://...github.io/... URL!)
+           <a class="tool-card" href="https://your-username.github.io/other-repo/index.html" data-category="Data & Eval" data-accent="red" data-repo="external">
+             <div class="card-top">
+               <div class="tool-icon" aria-hidden="true">
+                 <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                   <circle cx="12" cy="12" r="9"/>
+                   <path d="M12 8v8M8 12h8"/>
+                 </svg>
+               </div>
+               <div class="card-meta">
+                 <span class="tool-tag">Data &amp; Eval</span>
+                 <span class="launch-arrow" aria-hidden="true">&#8599;</span>
+               </div>
+             </div>
+             <div class="card-body">
+               <h2 class="tool-title">My Standalone Repo Tool</h2>
+               <p class="tool-desc">Short 2-3 line description of your AI tool hosted in its own separate GitHub repository.</p>
+             </div>
+             <div class="card-footer">
+               <span class="repo-path">repo: other-repo/index.html</span>
+               <span class="repo-badge">repo</span>
+             </div>
+           </a>
+           ===================================================================== -->
+
+      <!-- Empty State (Shown automatically when search matches 0 cards) -->
+      <div class="empty-state" id="empty-state" hidden>
+        <p>No matching tools or repositories found.</p>
+        <button class="btn-utility" id="reset-filters" type="button">Reset filters</button>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- =========================================================================
+       FOOTER (LIVE VISIBLE COUNTER IN SPACE MONO)
+       ========================================================================= -->
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>Showing <strong id="tool-count">6</strong> of <strong id="tool-total">6</strong> tools // Solarized Palette</span>
+      <span><a href="#top">Back to top &uarr;</a></span>
+    </div>
+  </footer>
+
+  <!-- =========================================================================
+       9. LIGHTWEIGHT VANILLA JS (< 75 LINES, ZERO DEPENDENCIES)
+       - Auto-detects cross-repo links if data-repo is omitted
+       - Filters by category pill, Separate Repos pill, and instant search
+       - Keyboard shortcuts: '/' focuses search, 'Esc' clears & blurs search
+       - Persists Solarized Light / Solarized Dark preference
+       ========================================================================= -->
+  <script>
+    (function () {
+      const cards = Array.from(document.querySelectorAll('.tool-card'));
+      const pills = Array.from(document.querySelectorAll('.filter-pill'));
+      const searchInput = document.getElementById('tool-search');
+      const countEl = document.getElementById('tool-count');
+      const totalEl = document.getElementById('tool-total');
+      const emptyState = document.getElementById('empty-state');
+      const resetBtn = document.getElementById('reset-filters');
+      const themeBtn = document.getElementById('theme-toggle');
+      const themeLabel = document.getElementById('theme-label');
+
+      // Auto-tag cards missing data-repo based on href pattern
+      cards.forEach((card) => {
+        if (!card.dataset.repo) {
+          const rawHref = card.getAttribute('href') || '';
+          const isExternal = /^https?:\/\//i.test(rawHref) || rawHref.startsWith('/') || rawHref.startsWith('../');
+          card.dataset.repo = isExternal ? 'external' : 'same';
+        }
+      });
+
+      totalEl.textContent = cards.length;
+      let activeFilter = 'all';
+
+      function syncThemeLabel() {
+        const mode = document.documentElement.getAttribute('data-theme') === 'dark' ? 'Dark' : 'Light';
+        themeLabel.textContent = 'Solarized ' + mode;
+      }
+
+      function filterTools() {
+        const query = searchInput.value.trim().toLowerCase();
+        let visible = 0;
+
+        cards.forEach((card) => {
+          const cat = (card.dataset.category || '').toLowerCase();
+          const isExtRepo = card.dataset.repo === 'external';
+          const matchesPill =
+            activeFilter === 'all' ||
+            (activeFilter === '__repo_external' ? isExtRepo : cat === activeFilter.toLowerCase());
+          const searchable = (card.textContent + ' ' + (card.getAttribute('href') || '')).toLowerCase();
+          const matchesQuery = !query || searchable.includes(query);
+
+          const show = matchesPill && matchesQuery;
+          card.hidden = !show;
+          if (show) visible++;
+        });
+
+        countEl.textContent = visible;
+        emptyState.hidden = visible > 0;
+      }
+
+      pills.forEach((pill) => {
+        pill.addEventListener('click', () => {
+          pills.forEach((p) => p.classList.remove('active'));
+          pill.classList.add('active');
+          activeFilter = pill.dataset.filter;
+          filterTools();
+        });
+      });
+
+      searchInput.addEventListener('input', filterTools);
+      resetBtn.addEventListener('click', () => { searchInput.value = ''; pills[0].click(); });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === '/' && document.activeElement !== searchInput) {
+          e.preventDefault();
+          searchInput.focus();
+        } else if (e.key === 'Escape' && document.activeElement === searchInput) {
+          searchInput.value = '';
+          filterTools();
+          searchInput.blur();
+        }
+      });
+
+      themeBtn.addEventListener('click', () => {
+        const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        syncThemeLabel();
+        try { localStorage.setItem('ai-tools-solarized-theme', next); } catch (e) {}
+      });
+
+      syncThemeLabel();
+      filterTools();
+    })();
+  </script>
+</body>
+</html>

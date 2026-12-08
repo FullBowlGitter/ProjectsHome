@@ -86,8 +86,10 @@
           <div id="doc-view-switch" class="segmented">
             <button class="seg-btn" data-docview="edit">Edit</button>
             <button class="seg-btn active" data-docview="split">Split</button>
+            <button class="seg-btn" data-docview="live">Live Preview</button>
             <button class="seg-btn" data-docview="preview">Preview</button>
           </div>
+          <button id="btn-lint-note" class="btn btn-sm hidden" type="button" title="Apply enabled Markdown lint rules">Lint</button>
 
           <span id="save-status" class="save-status">Saved</span>
           <button id="btn-delete-note" class="icon-btn danger-hover" title="Delete note">🗑️</button>
@@ -114,6 +116,7 @@
             placeholder="Write Markdown here... Use [[Note Title]] to link notes and #tags to organize."
             spellcheck="true"
           ></textarea>
+          <div id="doc-live-preview" class="doc-live-editor markdown-body hidden" contenteditable="true" role="textbox" aria-label="Live Preview editor" aria-multiline="true" spellcheck="true"></div>
           <div id="wikilink-autocomplete" class="autocomplete-menu hidden"></div>
         </div>
         <div id="doc-preview" class="doc-preview-pane markdown-body"></div>
@@ -240,11 +243,22 @@
               <input
                 id="input-gfont-url"
                 type="url"
+                maxlength="500"
                 placeholder="https://fonts.googleapis.com/css2?family=Lora:wght@400;700&display=swap"
               />
               <button id="btn-add-gfont" class="btn" type="button">Add</button>
             </div>
             <ul id="gfont-list" class="gfont-list"></ul>
+          </div>
+
+          <div class="control-group">
+            <h3>Markdown Linter</h3>
+            <p class="muted small">Choose cleanup rules. Use Lint to apply them, or enable automatic cleanup when saving.</p>
+            <label class="checkbox-label"><input id="lint-auto" type="checkbox" /> Lint automatically when saving</label>
+            <label class="checkbox-label"><input id="lint-trailing-whitespace" type="checkbox" /> Remove trailing whitespace</label>
+            <label class="checkbox-label"><input id="lint-collapse-blank-lines" type="checkbox" /> Collapse repeated blank lines</label>
+            <label class="checkbox-label"><input id="lint-final-newline" type="checkbox" /> Ensure a final newline</label>
+            <label class="checkbox-label"><input id="lint-heading-space" type="checkbox" /> Add a space after ATX heading markers</label>
           </div>
 
           <div class="control-group">

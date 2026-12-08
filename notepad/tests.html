@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Markdown utility tests</title>
+  <style>
+    body { font: 16px/1.5 system-ui, sans-serif; margin: 2rem auto; max-width: 900px; padding: 0 1rem; }
+    .pass { color: #16733b; }
+    .fail { color: #b42318; }
+    li { margin: .25rem 0; }
+    #summary { font-weight: 700; }
+  </style>
+</head>
+<body>
+  <h1>Markdown utility tests</h1>
+  <p id="summary" aria-live="polite">Running tests…</p>
+  <ol id="results"></ol>
+  <script src="md-utils.js"></script>
+  <script src="linter.js"></script>
+  <script>
+    (() => {
+      const results = document.getElementById('results');
+      const cases = [];
+      const test = (name, fn) => cases.push({ name, fn });
+      const lint = (text, rules, finalNewline = false) => window.MdLinter.lint(text, { rules, finalNewline });
+
+      test('bare ## stays unchanged', () => lint('##').text === '##');
+      test('missing space after ## is fixed', () => lint('##Heading').text === '## Heading');
+      test('#todo is not parsed as a heading', () => window.MdUtils.parseHeading('#todo') === null);
+      test('extra heading spaces collapse', () => lint('#   Title').text === '# Title');
+      test('fenced lines, including tabs, are unchanged', () => {
+        const source = '```js\n\tconst x = 1;  \n```';
+        return lint(source).text === source;
+      });
+      test('unordered list marker uses dash', () => lint('* item').text === '- item');
+      test('nested unordered indentation uses two spaces', () => lint('- parent\n    - child').text === '- parent\n  - child');
+      test('ordered list numbers are normalized', () => lint('3. first\n8. second').text === '1. first\n2. second');
+      test('heading trailing punctuation is removed', () => lint('# Title!').text === '# Title');
+      test('blank lines are added around headings', () => lint('text\n# Title\nafter').text === 'text\n\n# Title\n\nafter');
+      test('linting is idempotent', () => {
+        const first = lint('* parent\n    * child\n\n\n##Heading!', undefined, true).text;
+        return lint(first, undefined, true).text === first;
+      });
+      test('invalid MD004 value returns validation error', () => {
+        const result = window.MdLinter.normaliseRules({ MD004: 'dots' });
+        return result.errors.length === 1 && result.errors[0].rule === 'MD004' && result.rules.MD004 === 'dash';
+      });
+      test('disabled MD018 leaves heading spacing unchanged', () => {
+        return lint('##Title', { MD018: false }).text === '##Title';
+      });
+      test('heading block stops at next same-level heading', () => {
+        const block = window.MdUtils.getHeadingBlock('# First\nbody\n## Child\ninside\n# Second', 1);
+        return block?.text === '# First\nbody\n## Child\ninside';
+      });
+      test('heading parser ignores headings inside fences', () => {
+        return window.MdUtils.findHeadings('# Visible\n```md\n# Hidden\n```\n## Also visible').length === 2;
+      });
+      test('fence language aliases are case-normalized', () => {
+        return window.MdUtils.resolveFenceLang('JSON title') === 'json';
+      });
+
+      let passed = 0;
+      cases.forEach(({ name, fn }) => {
+        let success = false;
+        try { success = Boolean(fn()); } catch (error) { console.error(error); }
+        const item = document.createElement('li');
+        item.className = success ? 'pass' : 'fail';
+        item.textContent = `${success ? 'PASS' : 'FAIL'} — ${name}`;
+        results.appendChild(item);
+        if (success) passed += 1;
+      });
+      document.getElementById('summary').textContent = `${passed}/${cases.length} tests passed`;
+      document.getElementById('summary').className = passed === cases.length ? 'pass' : 'fail';
+    })();
+  </script>
+</body>
+</html>

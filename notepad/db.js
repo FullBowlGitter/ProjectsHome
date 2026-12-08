@@ -210,11 +210,20 @@ window.TursoDB = (() => {
     );
   }
 
+  async function deleteNotes(noteIds) {
+    const ids = [...new Set(noteIds.filter(id => typeof id === 'string' && id.length > 0))];
+    for (let offset = 0; offset < ids.length; offset += 80) {
+      const batch = ids.slice(offset, offset + 80);
+      const placeholders = batch.map(() => '?').join(', ');
+      await executeBatch([
+        { sql: `DELETE FROM blocks WHERE note_id IN (${placeholders});`, args: batch },
+        { sql: `DELETE FROM notes WHERE id IN (${placeholders});`, args: batch }
+      ]);
+    }
+  }
+
   async function deleteNote(noteId) {
-    await executeBatch([
-      { sql: 'DELETE FROM blocks WHERE note_id = ?;', args: [noteId] },
-      { sql: 'DELETE FROM notes WHERE id = ?;', args: [noteId] }
-    ]);
+    await deleteNotes([noteId]);
   }
 
   async function getBlocks(noteId) {
@@ -267,6 +276,7 @@ window.TursoDB = (() => {
     setMeta,
     getAllNotes,
     upsertNote,
+    deleteNotes,
     deleteNote,
     getBlocks,
     syncNoteBlocks

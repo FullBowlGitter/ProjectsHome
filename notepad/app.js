@@ -16,7 +16,7 @@
       headings[h] = makeDefaultHeadingStyle();
     });
     return {
-      version: 1,
+      version: 2,
       baseTheme,
       googleFonts: [],
       fonts: {
@@ -26,10 +26,8 @@
       },
       linter: {
         autoLintOnSave: false,
-        trimTrailingWhitespace: true,
-        collapseBlankLines: true,
         finalNewline: true,
-        headingSpace: true
+        rules: { ...window.MdLinter.DEFAULTS }
       },
       editor: { lineNumbers: false },
       headings
@@ -58,12 +56,17 @@
     // Timers & UI helpers
     docSaveTimer: null,
     outlinerSaveTimer: null,
+    pendingDocSaves: new Map(),
+    pendingOutlinerSaves: new Map(),
+    editor: null,
     dirtyDocSinceOutliner: false,
     autocomplete: { open: false, startIdx: -1, items: [], selectedIdx: 0 },
     quickSearch: { items: [], selectedIdx: 0 }
   };
 
-  const $ = id => document.getElementById(id);
+  const $ = id => id === 'doc-textarea' && state.editor
+    ? state.editor.adapter
+    : document.getElementById(id);
 
   /* ========================================================================
      Utilities
@@ -91,6 +94,27 @@
     el.classList.remove('hidden');
     clearTimeout(el._timer);
     el._timer = setTimeout(() => el.classList.add('hidden'), duration);
+  }
+
+  function askConfirm(title, message) {
+    $('confirm-title').textContent = title;
+    $('confirm-message').textContent = message;
+    $('modal-confirm').classList.remove('hidden');
+    return new Promise(resolve => {
+      state.confirmResolver = resolve;
+    });
+  }
+
+  function finishConfirm(accepted) {
+    $('modal-confirm').classList.add('hidden');
+    if (state.confirmResolver) {
+      state.confirmResolver(accepted);
+      state.confirmResolver = null;
+    }
+  }
+
+  function openNewNoteDialog() {
+    $('modal-new-note').classList.remove('hidden');
   }
 
   function setSaveStatus(status, text) {
@@ -222,7 +246,8 @@
     template.content.querySelectorAll('pre').forEach(pre => {
       const code = pre.querySelector('code');
       const languageClass = [...(code?.classList || [])].find(className => className.startsWith('language-'));
-      const language = languageClass ? languageClass.slice('language-'.length) : 'text';
+      const language = normalizeCodeLanguage(languageClass ? languageClass.slice('language-'.length) : '');
+      if (code && language) code.className = `language-${language}`;
       const wrapper = document.createElement('div');
       wrapper.className = 'code-block-container';
       const toolbar = document.createElement('div');
@@ -242,117 +267,25 @@
 
     containerEl.innerHTML = '';
     containerEl.appendChild(template.content);
+    if (window.hljs) {
+      containerEl.querySelectorAll('pre code[class*="language-"]').forEach(code => {
+        const language = [...code.classList].find(name => name.startsWith('language-'))?.slice(9);
+        if (language && window.hljs.getLanguage(language)) window.hljs.highlightElement(code);
+      });
+    }
   }
 
-  function serializeLiveInline(node) {
-    if (node.nodeType === Node.TEXT_NODE) return node.nodeValue || '';
-    if (node.nodeType !== Node.ELEMENT_NODE) return '';
-    if (node.matches('.code-block-toolbar, button')) return '';
-    if (node.tagName === 'BR') return '\n';
-    if (node.tagName === 'CODE') return `\`${node.textContent.replace(/`/g, '\\`')}\``;
-    if (node.tagName === 'IMG') return `![${node.alt || ''}](${node.getAttribute('src') || ''})`;
-    if (node.tagName === 'INPUT' && node.type === 'checkbox') return node.checked ? '[x] ' : '[ ] ';
-    if (node.tagName === 'A') {
-      if (node.dataset.wikilink) {
-        const target = node.dataset.wikilink;
-        const label = node.textContent.trim();
-        return label && label !== target ? `[[${target}|${label}]]` : `[[${target}]]`;
-      }
-      if (node.dataset.tag) return `#${node.dataset.tag}`;
-      return `[${node.textContent}](${node.getAttribute('href') || ''})`;
-    }
-
-    const text = [...node.childNodes].map(serializeLiveInline).join('');
-    if (['STRONG', 'B'].includes(node.tagName)) return `**${text}**`;
-    if (['EM', 'I'].includes(node.tagName)) return `*${text}*`;
-    if (node.tagName === 'DEL') return `~~${text}~~`;
-    return text;
-  }
-
-  function serializeLiveBlock(node, depth = 0) {
-    if (node.nodeType === Node.TEXT_NODE) return node.nodeValue.trim() ? node.nodeValue : '';
-    if (node.nodeType !== Node.ELEMENT_NODE || node.matches('.code-block-toolbar, button')) return '';
-    if (node.matches('.code-block-container')) {
-      const pre = node.querySelector('pre');
-      if (!pre) return '';
-      const code = pre.querySelector('code');
-      const languageClass = [...(code?.classList || [])].find(className => className.startsWith('language-'));
-      const language = languageClass ? languageClass.slice('language-'.length) : '';
-      const text = (code || pre).textContent.replace(/\n+$/, '');
-      return `\`\`\`${language}\n${text}\n\`\`\``;
-    }
-    if (node.tagName === 'PRE') {
-      const code = node.querySelector('code');
-      const languageClass = [...(code?.classList || [])].find(className => className.startsWith('language-'));
-      const language = languageClass ? languageClass.slice('language-'.length) : '';
-      return `\`\`\`${language}\n${(code || node).textContent.replace(/\n+$/, '')}\n\`\`\``;
-    }
-    if (/^H[1-6]$/.test(node.tagName)) {
-      return `${'#'.repeat(Number(node.tagName[1]))} ${[...node.childNodes].map(serializeLiveInline).join('').trim()}`;
-    }
-    if (node.tagName === 'P') {
-      return [...node.childNodes].map(serializeLiveInline).join('');
-    }
-    if (node.tagName === 'TABLE') {
-      const rows = [...node.querySelectorAll('tr')].map(row =>
-        [...row.children].map(cell => serializeLiveInline(cell).trim().replace(/\|/g, '\\|').replace(/\n/g, ' '))
-      );
-      if (!rows.length) return '';
-      const separator = rows[0].map(() => '---');
-      return [
-        `| ${rows[0].join(' | ')} |`,
-        `| ${separator.join(' | ')} |`,
-        ...rows.slice(1).map(row => `| ${row.join(' | ')} |`)
-      ].join('\n');
-    }
-    if (node.tagName === 'BLOCKQUOTE') {
-      return [...node.children].map(child => serializeLiveBlock(child, depth)).join('\n').split('\n').map(line => `> ${line}`).join('\n');
-    }
-    if (node.tagName === 'UL' || node.tagName === 'OL') {
-      return [...node.children].filter(child => child.tagName === 'LI').map((item, index) => {
-        const marker = node.tagName === 'OL' ? `${index + 1}. ` : '- ';
-        const indent = '  '.repeat(depth);
-        const inlineNodes = [...item.childNodes].filter(child => !(child.nodeType === Node.ELEMENT_NODE && ['UL', 'OL'].includes(child.tagName)));
-        const text = inlineNodes.map(serializeLiveInline).join('').trim();
-        const nested = [...item.children]
-          .filter(child => child.tagName === 'UL' || child.tagName === 'OL')
-          .map(child => serializeLiveBlock(child, depth + 1));
-        return `${indent}${marker}${text}${nested.length ? `\n${nested.join('\n')}` : ''}`;
-      }).join('\n');
-    }
-    if (node.tagName === 'LI') return [...node.childNodes].map(serializeLiveInline).join('').trim();
-    if (node.tagName === 'HR') return '---';
-
-    if (['STRONG', 'B', 'EM', 'I', 'DEL', 'A', 'CODE', 'SPAN', 'BR', 'IMG', 'INPUT'].includes(node.tagName)) {
-      return serializeLiveInline(node);
-    }
-
-    const hasBlockChildren = [...node.children].some(child =>
-      child.matches('p, div, h1, h2, h3, h4, h5, h6, ul, ol, blockquote, pre, table, hr, .code-block-container')
-    );
-    if (!hasBlockChildren) {
-      return [...node.childNodes].map(serializeLiveInline).join('');
-    }
-
-    const children = [...node.childNodes].map(child => serializeLiveBlock(child, depth)).filter(value => value !== '');
-    return children.join('\n');
-  }
-
-  function serializeLiveEditor(editor) {
-    return [...editor.childNodes]
-      .map(node => serializeLiveBlock(node))
-      .filter(value => value !== '')
-      .join('\n\n')
-      .replace(/\n{3,}/g, '\n\n');
-  }
-
-  function lintMarkdown(markdown, config) {
-    let result = markdown;
-    if (config.trimTrailingWhitespace) result = result.replace(/[ \t]+$/gm, '');
-    if (config.headingSpace) result = result.replace(/^(#{1,6})(?=\S)/gm, '$1 ');
-    if (config.collapseBlankLines) result = result.replace(/\n{3,}/g, '\n\n');
-    if (config.finalNewline && result.length > 0) result = `${result.replace(/\n+$/, '')}\n`;
-    return result;
+  function normalizeCodeLanguage(language) {
+    const alias = String(language || '').trim().toLowerCase();
+    const aliases = {
+      js: 'javascript', jsx: 'javascript', mjs: 'javascript', cjs: 'javascript',
+      ts: 'typescript', tsx: 'typescript',
+      py: 'python', rb: 'ruby', sh: 'bash', shell: 'bash', zsh: 'bash',
+      yml: 'yaml', md: 'markdown', mdx: 'markdown',
+      html: 'xml', svg: 'xml', xhtml: 'xml',
+      txt: 'plaintext', text: 'plaintext', plain: 'plaintext'
+    };
+    return aliases[alias] || alias || 'plaintext';
   }
 
   /* ========================================================================
@@ -398,16 +331,20 @@
       };
     }
 
+    const rawLinter = raw?.linter || {};
+    const legacyRules = { ...window.MdLinter.DEFAULTS };
+    if (rawLinter.trimTrailingWhitespace !== undefined) legacyRules.MD009 = !!rawLinter.trimTrailingWhitespace;
+    if (rawLinter.collapseBlankLines !== undefined) legacyRules.MD012 = !!rawLinter.collapseBlankLines;
+    if (rawLinter.headingSpace !== undefined) legacyRules.MD018 = !!rawLinter.headingSpace;
+    const normalizedRules = window.MdLinter.normaliseRules(rawLinter.rules || legacyRules);
     const linter = {
-      autoLintOnSave: !!raw?.linter?.autoLintOnSave,
-      trimTrailingWhitespace: raw?.linter?.trimTrailingWhitespace !== false,
-      collapseBlankLines: raw?.linter?.collapseBlankLines !== false,
-      finalNewline: raw?.linter?.finalNewline !== false,
-      headingSpace: raw?.linter?.headingSpace !== false
+      autoLintOnSave: !!rawLinter.autoLintOnSave,
+      finalNewline: rawLinter.finalNewline !== false,
+      rules: normalizedRules.rules
     };
 
     const editor = { lineNumbers: !!raw?.editor?.lineNumbers };
-    return { version: 1, baseTheme, googleFonts, fonts, headings, linter, editor };
+    return { version: 2, baseTheme, googleFonts, fonts, headings, linter, editor };
   }
 
   function extractFontFamiliesFromGoogleUrls(urls) {
@@ -430,6 +367,7 @@
   function applyStyleConfig(cfg) {
     const root = document.documentElement;
     root.setAttribute('data-theme', cfg.baseTheme);
+    $('highlight-theme').href = cfg.baseTheme === 'solarized-light' ? 'highlight-theme-light.css' : 'highlight-theme.css';
 
     // Sync Google Fonts <link> elements
     document.querySelectorAll('link[data-custom-font="true"]').forEach(el => el.remove());
@@ -634,7 +572,34 @@
 
           const label = document.createElement('div');
           label.className = 'folder-label';
-          label.textContent = `📁 ${folder}`;
+          const folderIcon = document.createElement('span');
+          folderIcon.className = 'folder-icon';
+          folderIcon.setAttribute('aria-hidden', 'true');
+          folderIcon.textContent = '📁';
+          label.append(folderIcon, document.createTextNode(` ${folder}`));
+          const folderMenuButton = document.createElement('button');
+          folderMenuButton.className = 'folder-menu-button';
+          folderMenuButton.type = 'button';
+          folderMenuButton.textContent = '⋯';
+          folderMenuButton.setAttribute('aria-label', `More actions for ${folder}`);
+          folderMenuButton.addEventListener('click', event => {
+            event.stopPropagation();
+            const menu = $('row-menu');
+            menu.innerHTML = '';
+            const deleteButton = document.createElement('button');
+            deleteButton.type = 'button';
+            deleteButton.setAttribute('role', 'menuitem');
+            deleteButton.textContent = 'Delete folder and notes';
+            deleteButton.addEventListener('click', async () => {
+              menu.classList.add('hidden');
+              await deleteFolder(folder);
+            });
+            menu.appendChild(deleteButton);
+            menu.style.left = `${Math.min(event.clientX, window.innerWidth - 200)}px`;
+            menu.style.top = `${Math.min(event.clientY, window.innerHeight - 80)}px`;
+            menu.classList.remove('hidden');
+          });
+          label.appendChild(folderMenuButton);
 
           const childrenDiv = document.createElement('div');
           childrenDiv.className = 'folder-children';
@@ -680,13 +645,17 @@
     const btn = document.createElement('button');
     btn.className = `note-item${state.activeView === 'note' && state.activeNoteId === note.id ? ' active' : ''}`;
     const titleSpan = document.createElement('span');
-    titleSpan.textContent = note.is_journal ? `📅 ${note.title}` : note.title;
+    const noteIcon = document.createElement('span');
+    noteIcon.className = 'note-type-icon';
+    noteIcon.setAttribute('aria-hidden', 'true');
+    noteIcon.textContent = note.is_journal ? '📅' : note.mode === 'outliner' ? '☷' : '▤';
+    titleSpan.append(noteIcon, document.createTextNode(` ${note.title}`));
     titleSpan.style.overflow = 'hidden';
     titleSpan.style.textOverflow = 'ellipsis';
 
     const badge = document.createElement('span');
     badge.className = 'note-mode-badge';
-    badge.textContent = note.mode === 'outliner' ? '•' : '¶';
+    badge.textContent = '';
     badge.title = note.mode === 'outliner' ? 'Outliner Mode' : 'Document Mode';
 
     btn.appendChild(titleSpan);
@@ -696,6 +665,34 @@
       if (window.innerWidth <= 768) $('left-sidebar').classList.add('collapsed');
     });
     return btn;
+  }
+
+  async function deleteFolder(folder) {
+    const notes = [...state.notes.values()].filter(note => (note.folder || '').trim() === folder);
+    if (!notes.length) return;
+    if (!(await askConfirm('Delete folder?', `Delete "${folder}" and all ${notes.length} note${notes.length === 1 ? '' : 's'} inside it? This cannot be undone.`))) return;
+    try {
+      if (notes.some(note => note.id === state.activeNoteId)) {
+        clearTimeout(state.docSaveTimer);
+        clearTimeout(state.outlinerSaveTimer);
+      }
+      await Promise.all(notes.flatMap(note => [
+        ...(state.pendingDocSaves.get(note.id) || []),
+        ...(state.pendingOutlinerSaves.get(note.id) || [])
+      ]));
+      await window.TursoDB.deleteNotes(notes.map(note => note.id));
+      notes.forEach(note => state.notes.delete(note.id));
+      if (notes.some(note => note.id === state.activeNoteId)) {
+        state.activeNoteId = null;
+        setVisibleView('empty');
+        renderConnections();
+      }
+      renderSidebar();
+      showToast(`Deleted folder "${folder}" and its notes`);
+    } catch (err) {
+      showToast(`Folder deletion failed: ${err.message}`);
+      setSaveStatus('error', 'Delete failed');
+    }
   }
 
   /* ========================================================================
@@ -780,10 +777,10 @@
     const isNote = viewName === 'note';
     $('note-title-input').classList.toggle('hidden', !isNote);
     $('note-folder-input').classList.toggle('hidden', !isNote);
-    $('mode-switch').classList.toggle('hidden', !isNote);
     $('btn-copy-note').classList.toggle('hidden', !isNote);
     $('btn-delete-note').classList.toggle('hidden', !isNote);
-    $('doc-view-switch').classList.toggle('hidden', !(isNote && getCurrentNote()?.mode === 'doc'));
+    $('doc-view-select').classList.toggle('hidden', !(isNote && getCurrentNote()?.mode === 'doc'));
+    $('topbar-secondary').classList.toggle('hidden', !isNote);
 
     $('btn-journals-view').classList.toggle('active', viewName === 'journals');
     $('btn-graph-view').classList.toggle('active', viewName === 'graph');
@@ -860,6 +857,10 @@
     }
 
     state.activeNoteId = note.id;
+    if (window.innerWidth <= 768) {
+      $('left-sidebar').classList.add('collapsed');
+      $('right-sidebar').classList.add('collapsed');
+    }
     state.zoomBlockId = null;
     state.editingBlockId = null;
     state.dirtyDocSinceOutliner = false;
@@ -886,11 +887,11 @@
   }
 
   function updateModeSwitchUI(mode) {
-    $('btn-mode-doc').classList.toggle('active', mode === 'doc');
-    $('btn-mode-outliner').classList.toggle('active', mode === 'outliner');
-    $('doc-view-switch').classList.toggle('hidden', mode !== 'doc');
+    $('doc-view-select').classList.toggle('hidden', mode !== 'doc');
     $('btn-live-source').classList.toggle('hidden', mode !== 'doc' || state.docLayout !== 'live');
     $('btn-lint-note').classList.toggle('hidden', mode !== 'doc');
+    $('btn-copy-note').classList.remove('hidden');
+    $('btn-delete-note').classList.remove('hidden');
   }
 
   async function switchActiveNoteMode(newMode) {
@@ -930,19 +931,25 @@
   async function deleteActiveNote() {
     const note = getCurrentNote();
     if (!note) return;
-    if (!confirm(`Delete "${note.title}"? This cannot be undone.`)) return;
-
-    state.notes.delete(note.id);
-    state.activeNoteId = null;
-    setVisibleView('empty');
-    renderSidebar();
-    renderConnections();
+    if (!(await askConfirm('Delete note?', `Delete "${note.title}"? This cannot be undone.`))) return;
 
     try {
+      clearTimeout(state.docSaveTimer);
+      clearTimeout(state.outlinerSaveTimer);
+      await Promise.all([
+        ...(state.pendingDocSaves.get(note.id) || []),
+        ...(state.pendingOutlinerSaves.get(note.id) || [])
+      ]);
       await window.TursoDB.deleteNote(note.id);
+      state.notes.delete(note.id);
+      state.activeNoteId = null;
+      setVisibleView('empty');
+      renderSidebar();
+      renderConnections();
       showToast(`Deleted "${note.title}"`);
     } catch (err) {
       showToast(`Delete failed: ${err.message}`);
+      setSaveStatus('error', 'Delete failed');
     }
   }
 
@@ -959,31 +966,21 @@
   function renderLiveEditor() {
     const note = getCurrentNote();
     if (!note) return;
-    renderMarkdownToElement(note.content || '', $('doc-live-preview'));
-    $('doc-live-preview').classList.toggle('source-mode', state.liveSourceMode);
+    state.editor?.setLivePreview(true, state.liveSourceMode);
   }
 
   function updateLineNumbers(enabled = state.styleConfig.editor.lineNumbers) {
-    const textarea = $('doc-textarea');
-    const gutter = $('doc-line-numbers');
-    const visible = enabled && ['edit', 'split'].includes(state.docLayout);
-    gutter.classList.toggle('hidden', !visible);
-    $('view-doc').querySelector('.doc-editor-pane').classList.toggle('has-line-numbers', visible);
-    if (!visible) return;
-    const lineCount = textarea.value.split('\n').length;
-    gutter.textContent = Array.from({ length: lineCount }, (_, index) => index + 1).join('\n');
-    gutter.scrollTop = textarea.scrollTop;
+    state.editor?.setLineNumbers(enabled);
   }
 
   function setDocLayout(layout) {
     state.docLayout = layout;
     $('view-doc').setAttribute('data-layout', layout);
-    $('doc-live-preview').classList.toggle('hidden', layout !== 'live');
+    $('doc-view-select').value = layout;
     $('btn-live-source').classList.toggle('hidden', layout !== 'live');
     $('btn-live-source').classList.toggle('active', state.liveSourceMode);
-    $('doc-view-switch').querySelectorAll('[data-docview]').forEach(button => {
-      button.classList.toggle('active', button.dataset.docview === layout);
-    });
+    state.editor?.setLivePreview(layout === 'live', state.liveSourceMode);
+    state.editor?.refresh();
     if (layout === 'live') renderLiveEditor();
     else renderDocPreview();
     updateLineNumbers();
@@ -992,50 +989,81 @@
   function applyLintToCurrentNote(showMessage = true) {
     const note = getCurrentNote();
     if (!note) return;
-    const cleaned = lintMarkdown(note.content || '', state.styleConfig.linter);
-    if (cleaned === note.content) {
-      if (showMessage) showToast('No lint changes needed');
-      return;
+    const result = window.MdLinter.lint(note.content || '', state.styleConfig.linter);
+    const changed = result.text !== note.content;
+    if (changed) {
+      note.content = result.text;
+      $('doc-textarea').value = result.text;
+      renderDocPreview();
+      updateLineNumbers();
+      state.dirtyDocSinceOutliner = true;
+      scheduleDocSave();
     }
+    const fixedCount = result.fixed.reduce((total, fix) => total + fix.count, 0);
+    $('lint-report-summary').textContent = `${fixedCount} fix${fixedCount === 1 ? '' : 'es'} applied. ${result.remaining.length} issue${result.remaining.length === 1 ? '' : 's'} remain.`;
+    const issues = $('lint-report-issues');
+    issues.innerHTML = '';
+    result.remaining.forEach(issue => {
+      const item = document.createElement('li');
+      item.textContent = `Line ${issue.line}: ${issue.rule} — ${issue.message}`;
+      issues.appendChild(item);
+    });
+    if (!result.remaining.length) {
+      const item = document.createElement('li');
+      item.textContent = 'No remaining issues.';
+      issues.appendChild(item);
+    }
+    $('modal-lint-report').classList.remove('hidden');
+    if (showMessage) showToast(changed ? 'Markdown lint rules applied' : 'No lint changes needed');
+  }
 
-    note.content = cleaned;
-    $('doc-textarea').value = cleaned;
-    renderDocPreview();
-    if (state.docLayout === 'live') renderLiveEditor();
-    updateLineNumbers();
-    state.dirtyDocSinceOutliner = true;
-    scheduleDocSave();
-    if (showMessage) showToast('Markdown lint rules applied');
+  async function copyHeadingBlock(lineIndex) {
+    const note = getCurrentNote();
+    if (!note || !window.MdUtils) return;
+    const block = window.MdUtils.getHeadingBlock(note.content || '', { lineIndex });
+    if (!block) return;
+    const headingText = block.lines[0].replace(/^#{1,6}\s*/, '') || 'Untitled heading';
+    if (!(await askConfirm('Copy heading section?', `Copy "${headingText}" and its section to the clipboard?`))) return;
+    try {
+      await navigator.clipboard.writeText(block.text);
+      showToast('Heading section copied');
+    } catch (err) {
+      showToast(`Could not copy section: ${err.message || 'Clipboard access denied'}`);
+    }
   }
 
   function scheduleDocSave() {
     const note = getCurrentNote();
     if (!note) return;
+    const noteId = note.id;
     setSaveStatus('saving', 'Saving...');
     clearTimeout(state.docSaveTimer);
     state.docSaveTimer = setTimeout(async () => {
-      const docTextarea = $('doc-textarea');
-      const liveEditor = $('doc-live-preview');
-      if (state.styleConfig.linter.autoLintOnSave &&
-          document.activeElement !== docTextarea &&
-          document.activeElement !== liveEditor) {
-        const cleaned = lintMarkdown(note.content || '', state.styleConfig.linter);
+      if (state.notes.get(noteId) !== note) return;
+      if (state.styleConfig.linter.autoLintOnSave && !state.editor?.cm.hasFocus()) {
+        const cleaned = window.MdLinter.lint(note.content || '', state.styleConfig.linter).text;
         if (cleaned !== note.content) {
           note.content = cleaned;
-          docTextarea.value = cleaned;
+          $('doc-textarea').value = cleaned;
           renderDocPreview();
-          if (state.docLayout === 'live') renderLiveEditor();
         }
       }
       note.updated_at = Date.now();
+      const save = window.TursoDB.upsertNote(note);
+      if (!state.pendingDocSaves.has(noteId)) state.pendingDocSaves.set(noteId, new Set());
+      state.pendingDocSaves.get(noteId).add(save);
       try {
-        await window.TursoDB.upsertNote(note);
-        setSaveStatus('', 'Saved');
+        await save;
+        if (state.activeNoteId === noteId) setSaveStatus('', 'Saved');
         renderSidebar();
         renderConnections();
       } catch (err) {
-        setSaveStatus('error', 'Error');
+        if (state.activeNoteId === noteId) setSaveStatus('error', 'Error');
         showToast(`Save failed: ${err.message}`);
+      } finally {
+        const saves = state.pendingDocSaves.get(noteId);
+        saves?.delete(save);
+        if (saves?.size === 0) state.pendingDocSaves.delete(noteId);
       }
     }, 600);
   }
@@ -1215,83 +1243,6 @@
     return true;
   }
 
-  function handleLiveEditorPairing(event, editor) {
-    const pairs = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'", '`': '`' };
-    const selection = window.getSelection();
-    if (!selection || !selection.rangeCount) return false;
-    const range = selection.getRangeAt(0);
-    if (!editor.contains(range.startContainer) || !editor.contains(range.endContainer)) return false;
-    const nextCharacter = range.startContainer.nodeType === Node.TEXT_NODE
-      ? range.startContainer.nodeValue[range.startOffset]
-      : range.startContainer.childNodes[range.startOffset]?.textContent?.[0];
-    if (range.collapsed && Object.values(pairs).includes(event.key) && nextCharacter === event.key) {
-      event.preventDefault();
-      range.setStart(range.startContainer, range.startOffset + 1);
-      range.collapse(true);
-      selection.removeAllRanges();
-      selection.addRange(range);
-      return true;
-    }
-
-    const closing = pairs[event.key];
-    if (event.key === "'" && range.collapsed) {
-      const previousCharacter = range.startContainer.nodeType === Node.TEXT_NODE
-        ? range.startContainer.nodeValue[range.startOffset - 1]
-        : '';
-      if (previousCharacter && !/\s/.test(previousCharacter)) return false;
-    }
-
-    if (closing) {
-      event.preventDefault();
-      const hadSelection = !range.collapsed;
-      const selected = range.toString();
-      range.deleteContents();
-      const addClosing = hadSelection || nextCharacter !== closing;
-      const content = document.createTextNode(`${event.key}${selected}${addClosing ? closing : ''}`);
-      range.insertNode(content);
-      range.setStart(content, selected.length + 1);
-      range.collapse(true);
-      selection.removeAllRanges();
-      selection.addRange(range);
-      editor.dispatchEvent(new Event('input', { bubbles: true }));
-      return true;
-    }
-    return false;
-  }
-
-  function handleLiveEditorListIndent(event, editor) {
-    if (event.key !== 'Tab') return false;
-    const selection = window.getSelection();
-    const anchor = selection?.anchorNode;
-    const item = anchor?.nodeType === Node.ELEMENT_NODE
-      ? anchor.closest('li')
-      : anchor?.parentElement?.closest('li');
-    if (!item || !editor.contains(item)) return false;
-
-    event.preventDefault();
-    const list = item.parentElement;
-    if (event.shiftKey) {
-      const parentItem = list.parentElement?.closest('li');
-      if (!parentItem) return true;
-      const parentList = parentItem.parentElement;
-      parentList.insertBefore(item, parentItem.nextSibling);
-      if (!list.children.length) list.remove();
-      editor.dispatchEvent(new Event('input', { bubbles: true }));
-      return true;
-    }
-
-    const previousItem = item.previousElementSibling;
-    if (!previousItem || previousItem.tagName !== 'LI') return true;
-    let nestedList = [...previousItem.children].find(child => child.tagName === list.tagName);
-    if (!nestedList) {
-      nestedList = document.createElement(list.tagName.toLowerCase());
-      previousItem.appendChild(nestedList);
-    }
-    nestedList.appendChild(item);
-    editor.dispatchEvent(new Event('input', { bubbles: true }));
-    return true;
-  }
-
   /* ========================================================================
      Outliner Mode (Logseq-Like Hierarchical Block Tree)
      ======================================================================== */
@@ -1426,20 +1377,29 @@
   function scheduleOutlinerSave() {
     const note = getCurrentNote();
     if (!note) return;
+    const noteId = note.id;
     const md = serializeBlocksToMarkdown(state.blocks);
     note.content = md;
     setSaveStatus('saving', 'Saving...');
     clearTimeout(state.outlinerSaveTimer);
     state.outlinerSaveTimer = setTimeout(async () => {
+      if (state.notes.get(noteId) !== note) return;
       note.updated_at = Date.now();
+      const save = window.TursoDB.syncNoteBlocks(noteId, state.blocks, md, note.updated_at);
+      if (!state.pendingOutlinerSaves.has(noteId)) state.pendingOutlinerSaves.set(noteId, new Set());
+      state.pendingOutlinerSaves.get(noteId).add(save);
       try {
-        await window.TursoDB.syncNoteBlocks(note.id, state.blocks, md, note.updated_at);
-        setSaveStatus('', 'Saved');
+        await save;
+        if (state.activeNoteId === noteId) setSaveStatus('', 'Saved');
         renderSidebar();
         renderConnections();
       } catch (err) {
-        setSaveStatus('error', 'Error');
+        if (state.activeNoteId === noteId) setSaveStatus('error', 'Error');
         showToast(`Sync failed: ${err.message}`);
+      } finally {
+        const saves = state.pendingOutlinerSaves.get(noteId);
+        saves?.delete(save);
+        if (saves?.size === 0) state.pendingOutlinerSaves.delete(noteId);
       }
     }, 600);
   }
@@ -2066,13 +2026,83 @@
     $('input-font-mono').value = cfg.fonts.mono || '';
 
     $('lint-auto').checked = cfg.linter.autoLintOnSave;
-    $('lint-trailing-whitespace').checked = cfg.linter.trimTrailingWhitespace;
-    $('lint-collapse-blank-lines').checked = cfg.linter.collapseBlankLines;
     $('lint-final-newline').checked = cfg.linter.finalNewline;
-    $('lint-heading-space').checked = cfg.linter.headingSpace;
+    renderLintRuleControls(cfg.linter.rules);
     $('editor-line-numbers').checked = cfg.editor.lineNumbers;
 
     populateHeadingLevelControls();
+  }
+
+  function renderLintRuleControls(rules) {
+    const descriptions = {
+      MD001: 'Heading levels increment by one',
+      MD002: 'First heading is level 1',
+      MD003: 'Heading style',
+      MD004: 'Unordered list marker',
+      MD005: 'Consistent list indentation',
+      MD006: 'No indentation for top-level lists',
+      MD007: 'Nested list indentation width',
+      MD009: 'No trailing whitespace',
+      MD010: 'No hard tabs',
+      MD011: 'Correct reversed links',
+      MD012: 'No multiple consecutive blank lines',
+      MD013: 'Line length limit',
+      MD018: 'Space after opening heading markers',
+      MD019: 'No multiple spaces after heading markers',
+      MD020: 'Space inside closed heading markers',
+      MD021: 'No multiple spaces inside closed heading markers',
+      MD022: 'Blank lines around headings',
+      MD023: 'Headings start at the beginning of a line',
+      MD024: 'No duplicate headings',
+      MD025: 'Single top-level heading',
+      MD026: 'No trailing punctuation in headings',
+      MD027: 'No multiple spaces after blockquote markers',
+      MD028: 'No blank line inside blockquotes',
+      MD029: 'Ordered list numbering style'
+    };
+    const enumOptions = {
+      MD003: ['atx', 'atx_closed', 'setext', 'consistent'],
+      MD004: ['dash', 'asterisk', 'plus', 'consistent'],
+      MD029: ['one', 'ordered', 'one_or_ordered']
+    };
+    const container = $('lint-rules-list');
+    container.innerHTML = '';
+    Object.entries(window.MdLinter.DEFAULTS).forEach(([rule, defaultValue]) => {
+      const label = document.createElement('label');
+      label.className = 'lint-rule';
+      const title = document.createElement('span');
+      title.textContent = `${rule} — ${descriptions[rule] || 'Markdown rule'}`;
+      const current = rules[rule] ?? defaultValue;
+      let control;
+      if (typeof defaultValue === 'boolean') {
+        control = document.createElement('input');
+        control.type = 'checkbox';
+        control.checked = current;
+      } else if (enumOptions[rule]) {
+        control = document.createElement('select');
+        enumOptions[rule].forEach(value => {
+          const option = document.createElement('option');
+          option.value = value;
+          option.textContent = value;
+          control.appendChild(option);
+        });
+        control.value = current;
+      } else if (typeof defaultValue === 'number') {
+        control = document.createElement('input');
+        control.type = 'number';
+        control.min = '1';
+        control.max = '8';
+        control.step = '1';
+        control.value = current;
+      } else {
+        control = document.createElement('input');
+        control.type = 'text';
+        control.value = current;
+      }
+      control.dataset.lintRule = rule;
+      label.append(title, control);
+      container.appendChild(label);
+    });
   }
 
   function populateHeadingLevelControls() {
@@ -2178,6 +2208,60 @@
      Routing & Global Event Bindings
      ======================================================================== */
 
+  function handleDocumentEditorKeydown(event, textarea = $('doc-textarea')) {
+    if (state.autocomplete.open) {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        state.autocomplete.selectedIdx = (state.autocomplete.selectedIdx + 1) % state.autocomplete.items.length;
+        renderAutocompleteMenu();
+        return true;
+      }
+      if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        state.autocomplete.selectedIdx =
+          (state.autocomplete.selectedIdx - 1 + state.autocomplete.items.length) % state.autocomplete.items.length;
+        renderAutocompleteMenu();
+        return true;
+      }
+      if (event.key === 'Enter' || event.key === 'Tab') {
+        event.preventDefault();
+        insertAutocompleteSelection(state.autocomplete.items[state.autocomplete.selectedIdx]);
+        return true;
+      }
+      if (event.key === 'Escape') {
+        state.autocomplete.open = false;
+        $('wikilink-autocomplete').classList.add('hidden');
+        return true;
+      }
+    }
+
+    if ((event.metaKey || event.ctrlKey) && ['b', 'i'].includes(event.key.toLowerCase())) {
+      event.preventDefault();
+      const marker = event.key.toLowerCase() === 'b' ? '**' : '*';
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      const selected = textarea.value.slice(start, end);
+      const replacement = selected ? `${marker}${selected}${marker}` : `${marker}${marker}`;
+      replaceTextareaRange(textarea, start, end, replacement, start + marker.length, start + marker.length + selected.length);
+      return true;
+    }
+
+    if (handleTextareaPairing(event, textarea)) return true;
+    if (event.key === 'Enter' && handleTextareaListEnter(event, textarea)) return true;
+    if (event.key === 'Tab') {
+      if (handleTextareaListIndent(event, textarea)) return true;
+      event.preventDefault();
+      if (event.shiftKey) return true;
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      textarea.value = `${textarea.value.slice(0, start)}  ${textarea.value.slice(end)}`;
+      textarea.setSelectionRange(start + 2, start + 2);
+      textarea.dispatchEvent(new Event('input'));
+      return true;
+    }
+    return false;
+  }
+
   function handleHashRoute() {
     const hash = location.hash || '';
     if (hash === '#journals') {
@@ -2197,6 +2281,15 @@
   }
 
   function bindEvents() {
+    state.editor = window.NotepadEditor.create(document.getElementById('doc-textarea'), {
+      lineNumbers: state.styleConfig.editor.lineNumbers,
+      onHeadingClick: lineIndex => copyHeadingBlock(lineIndex),
+      onKeydown: event => handleDocumentEditorKeydown(event)
+    });
+    if (window.innerWidth <= 768) {
+      $('left-sidebar').classList.add('collapsed');
+      $('right-sidebar').classList.add('collapsed');
+    }
     window.addEventListener('hashchange', handleHashRoute);
 
     // Global delegated clicks for wikilinks & #tags inside rendered Markdown
@@ -2257,14 +2350,56 @@
     });
 
     // Sidebar Controls
-    $('btn-new-note').addEventListener('click', () => createNote());
-    $('btn-empty-new').addEventListener('click', () => createNote());
+    $('btn-new-note').addEventListener('click', openNewNoteDialog);
+    $('btn-empty-new').addEventListener('click', openNewNoteDialog);
     $('btn-today').addEventListener('click', openTodayJournal);
     $('btn-empty-today').addEventListener('click', openTodayJournal);
     $('btn-journals-today').addEventListener('click', openTodayJournal);
     $('btn-journals-view').addEventListener('click', () => openJournalsView(true));
     $('btn-graph-view').addEventListener('click', () => openGraphView(true));
     $('btn-quick-search').addEventListener('click', openQuickSearch);
+    document.querySelectorAll('[data-new-note-mode]').forEach(button => {
+      button.addEventListener('click', () => {
+        $('modal-new-note').classList.add('hidden');
+        createNote({ mode: button.dataset.newNoteMode });
+      });
+    });
+    $('btn-confirm-cancel').addEventListener('click', () => finishConfirm(false));
+    $('btn-confirm-accept').addEventListener('click', () => finishConfirm(true));
+    $('modal-confirm').addEventListener('click', event => {
+      if (event.target === $('modal-confirm')) finishConfirm(false);
+    });
+    $('btn-topbar-more').addEventListener('click', () => {
+      const menu = $('topbar-secondary');
+      const open = menu.classList.toggle('open');
+      $('btn-topbar-more').setAttribute('aria-expanded', String(open));
+    });
+    $('topbar-secondary').addEventListener('click', event => {
+      if (event.target.closest('button')) {
+        $('topbar-secondary').classList.remove('open');
+        $('btn-topbar-more').setAttribute('aria-expanded', 'false');
+      }
+    });
+    document.addEventListener('click', event => {
+      if (!event.target.closest('#row-menu') && !event.target.closest('.folder-menu-button')) {
+        $('row-menu').classList.add('hidden');
+      }
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        finishConfirm(false);
+        $('row-menu').classList.add('hidden');
+        $('topbar-secondary').classList.remove('open');
+        $('btn-topbar-more').setAttribute('aria-expanded', 'false');
+      }
+    });
+    const setAppHeight = () => {
+      document.documentElement.style.setProperty('--app-height', `${window.visualViewport?.height || window.innerHeight}px`);
+      state.editor?.refresh();
+    };
+    setAppHeight();
+    window.visualViewport?.addEventListener('resize', setAppHeight);
+    window.addEventListener('resize', setAppHeight);
 
     $('sidebar-filter').addEventListener('input', e => {
       state.sidebarFilterText = e.target.value;
@@ -2315,8 +2450,6 @@
       renderSidebar();
     });
 
-    $('btn-mode-doc').addEventListener('click', () => switchActiveNoteMode('doc'));
-    $('btn-mode-outliner').addEventListener('click', () => switchActiveNoteMode('outliner'));
     $('btn-delete-note').addEventListener('click', deleteActiveNote);
     $('btn-copy-note').addEventListener('click', async () => {
       const note = getCurrentNote();
@@ -2329,102 +2462,30 @@
       }
     });
 
-    // Document Sub-View Toggle (Edit / Split / Preview)
-    $('doc-view-switch').querySelectorAll('[data-docview]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        setDocLayout(btn.dataset.docview);
-      });
-    });
+    $('doc-view-select').addEventListener('change', event => setDocLayout(event.target.value));
     $('btn-lint-note').addEventListener('click', () => applyLintToCurrentNote());
 
     // Document Editor Textarea
     const docTa = $('doc-textarea');
-    const liveEditor = $('doc-live-preview');
     docTa.addEventListener('input', () => {
       const note = getCurrentNote();
       if (!note) return;
       note.content = docTa.value;
       state.dirtyDocSinceOutliner = true;
-      renderDocPreview();
+      if (state.docLayout === 'split') renderDocPreview();
       updateLineNumbers();
       updateWikilinkAutocomplete();
       scheduleDocSave();
     });
 
-    docTa.addEventListener('keydown', e => {
-      if (state.autocomplete.open) {
-        if (e.key === 'ArrowDown') {
-          e.preventDefault();
-          state.autocomplete.selectedIdx = (state.autocomplete.selectedIdx + 1) % state.autocomplete.items.length;
-          renderAutocompleteMenu();
-          return;
-        }
-        if (e.key === 'ArrowUp') {
-          e.preventDefault();
-          state.autocomplete.selectedIdx =
-            (state.autocomplete.selectedIdx - 1 + state.autocomplete.items.length) % state.autocomplete.items.length;
-          renderAutocompleteMenu();
-          return;
-        }
-        if (e.key === 'Enter' || e.key === 'Tab') {
-          e.preventDefault();
-          insertAutocompleteSelection(state.autocomplete.items[state.autocomplete.selectedIdx]);
-          return;
-        }
-        if (e.key === 'Escape') {
-          state.autocomplete.open = false;
-          $('wikilink-autocomplete').classList.add('hidden');
-          return;
-        }
-      }
-
-      if ((e.metaKey || e.ctrlKey) && ['b', 'i'].includes(e.key.toLowerCase())) {
-        e.preventDefault();
-        const marker = e.key.toLowerCase() === 'b' ? '**' : '*';
-        const start = docTa.selectionStart;
-        const end = docTa.selectionEnd;
-        const selected = docTa.value.slice(start, end);
-        const replacement = selected ? `${marker}${selected}${marker}` : `${marker}${marker}`;
-        replaceTextareaRange(docTa, start, end, replacement, start + marker.length, start + marker.length + selected.length);
-        return;
-      }
-
-      if (handleTextareaPairing(e, docTa)) return;
-      if (e.key === 'Enter' && handleTextareaListEnter(e, docTa)) return;
-
-      if (e.key === 'Tab') {
-        if (handleTextareaListIndent(e, docTa)) return;
-        e.preventDefault();
-        if (e.shiftKey) return;
-        const start = docTa.selectionStart;
-        const end = docTa.selectionEnd;
-        docTa.value = docTa.value.slice(0, start) + '  ' + docTa.value.slice(end);
-        docTa.setSelectionRange(start + 2, start + 2);
-        docTa.dispatchEvent(new Event('input'));
-      }
+    docTa.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === 'Tab') return;
+      handleDocumentEditorKeydown(event, docTa);
     });
     docTa.addEventListener('blur', () => scheduleDocSave());
-    docTa.addEventListener('scroll', () => {
-      $('doc-line-numbers').scrollTop = docTa.scrollTop;
-    });
-
-    liveEditor.addEventListener('input', () => {
-      const note = getCurrentNote();
-      if (!note) return;
-      note.content = serializeLiveEditor(liveEditor);
-      docTa.value = note.content;
-      state.dirtyDocSinceOutliner = true;
-      scheduleDocSave();
-    });
-    liveEditor.addEventListener('blur', () => scheduleDocSave());
-
-    liveEditor.addEventListener('keydown', e => {
-      if (handleLiveEditorListIndent(e, liveEditor)) return;
-      handleLiveEditorPairing(e, liveEditor);
-    });
     $('btn-live-source').addEventListener('click', () => {
       state.liveSourceMode = !state.liveSourceMode;
-      liveEditor.classList.toggle('source-mode', state.liveSourceMode);
+      state.editor.setLivePreview(state.docLayout === 'live', state.liveSourceMode);
       $('btn-live-source').setAttribute('aria-pressed', String(state.liveSourceMode));
     });
 
@@ -2560,16 +2621,19 @@
       populateAppearanceUI();
     });
 
-    [
-      ['lint-auto', 'autoLintOnSave'],
-      ['lint-trailing-whitespace', 'trimTrailingWhitespace'],
-      ['lint-collapse-blank-lines', 'collapseBlankLines'],
-      ['lint-final-newline', 'finalNewline'],
-      ['lint-heading-space', 'headingSpace']
-    ].forEach(([id, key]) => {
-      $(id).addEventListener('change', e => {
-        state.draftStyleConfig.linter[key] = e.target.checked;
-      });
+    $('lint-auto').addEventListener('change', e => {
+      state.draftStyleConfig.linter.autoLintOnSave = e.target.checked;
+    });
+    $('lint-final-newline').addEventListener('change', e => {
+      state.draftStyleConfig.linter.finalNewline = e.target.checked;
+    });
+    $('lint-rules-list').addEventListener('change', e => {
+      const rule = e.target.dataset.lintRule;
+      if (!rule || !Object.hasOwn(window.MdLinter.DEFAULTS, rule)) return;
+      const defaultValue = window.MdLinter.DEFAULTS[rule];
+      let value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+      if (typeof defaultValue === 'number') value = Number(value);
+      state.draftStyleConfig.linter.rules[rule] = value;
     });
 
     $('editor-line-numbers').addEventListener('change', e => {

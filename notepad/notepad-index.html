@@ -2,19 +2,37 @@
 <html lang="en" data-theme="solarized-dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta
     http-equiv="Content-Security-Policy"
     content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.turso.io https://*.turso.tech http://localhost:* http://127.0.0.1:*;"
   />
   <title>Turso Notes</title>
+  <link rel="stylesheet" href="codemirror-base.css" />
   <link rel="stylesheet" href="style.css" />
+  <link id="highlight-theme" rel="stylesheet" href="highlight-theme.css" />
   <!-- External CDN Libraries -->
   <script defer src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/jszip/dist/jszip.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/markdown/markdown.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/mode/overlay.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/meta.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/javascript/javascript.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/python/python.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/xml/xml.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/css/css.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/sql/sql.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/yaml/yaml.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/shell/shell.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/clike/clike.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.9.0/highlight.min.js"></script>
   <script defer src="db.js"></script>
+  <script defer src="editor.js"></script>
+  <script defer src="md-utils.js"></script>
+  <script defer src="linter.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -31,6 +49,22 @@
           title="Click to rename vault"
         />
         <button id="btn-close-left" class="icon-btn mobile-only" title="Close sidebar">✕</button>
+      </div>
+
+      <div id="modal-lint-report" class="modal-backdrop hidden">
+        <div class="modal modal-sm">
+          <div class="modal-header">
+            <h2>Markdown lint report</h2>
+            <button class="icon-btn" data-close-modal="modal-lint-report" aria-label="Close">✕</button>
+          </div>
+          <div class="modal-body">
+            <p id="lint-report-summary"></p>
+            <ol id="lint-report-issues" class="lint-report-issues"></ol>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-primary" type="button" data-close-modal="modal-lint-report">Done</button>
+          </div>
+        </div>
       </div>
 
       <div class="sidebar-actions">
@@ -73,30 +107,33 @@
         <div class="topbar-left">
           <button id="btn-toggle-left" class="icon-btn" title="Toggle left sidebar">☰</button>
           <input id="note-title-input" class="note-title-input" type="text" placeholder="Note title..." />
-          <input id="note-folder-input" class="note-folder-input" type="text" placeholder="Folder (optional)" list="folder-datalist" />
-          <datalist id="folder-datalist"></datalist>
         </div>
 
         <div class="topbar-right">
-          <div id="mode-switch" class="segmented">
-            <button id="btn-mode-doc" class="seg-btn active" data-mode="doc">Document</button>
-            <button id="btn-mode-outliner" class="seg-btn" data-mode="outliner">Outliner</button>
-          </div>
+          <select id="doc-view-select" class="topbar-select" aria-label="Document view">
+            <option value="edit">Edit</option>
+            <option value="split" selected>Split</option>
+            <option value="live">Live Preview</option>
+            <option value="preview">Preview</option>
+          </select>
+          <span id="save-status" class="save-status">Saved</span>
+          <button id="btn-topbar-more" class="icon-btn mobile-only" type="button" aria-label="More note actions" aria-expanded="false">⋯</button>
+        </div>
 
-          <div id="doc-view-switch" class="segmented">
-            <button class="seg-btn" data-docview="edit">Edit</button>
-            <button class="seg-btn active" data-docview="split">Split</button>
-            <button class="seg-btn" data-docview="live">Live Preview</button>
-            <button class="seg-btn" data-docview="preview">Preview</button>
-          </div>
+        <div id="topbar-secondary" class="topbar-secondary">
+          <input id="note-folder-input" class="note-folder-input" type="text" placeholder="Folder (optional)" list="folder-datalist" />
+          <datalist id="folder-datalist"></datalist>
           <button id="btn-live-source" class="btn btn-sm hidden" type="button" aria-pressed="false" title="Show Markdown formatting markers">Source</button>
           <button id="btn-lint-note" class="btn btn-sm hidden" type="button" title="Apply enabled Markdown lint rules">Lint</button>
-
-          <span id="save-status" class="save-status">Saved</span>
           <button id="btn-copy-note" class="btn btn-sm hidden" type="button" title="Copy the full note content as Markdown">Copy note</button>
-          <button id="btn-delete-note" class="icon-btn danger-hover" title="Delete note">🗑️</button>
-          <button id="btn-toggle-right" class="icon-btn" title="Toggle backlinks sidebar">◫</button>
+          <button id="btn-delete-note" class="icon-btn danger-hover" type="button" aria-label="Delete note" title="Delete note">
+            <span aria-hidden="true">🗑️</span><span class="mobile-action-label">Delete note</span>
+          </button>
+          <button id="btn-toggle-right" class="icon-btn" type="button" aria-label="Toggle backlinks sidebar" title="Toggle backlinks sidebar">
+            <span aria-hidden="true">◫</span><span class="mobile-action-label">Toggle backlinks</span>
+          </button>
         </div>
+
       </header>
 
       <!-- Empty State -->
@@ -112,14 +149,12 @@
       <!-- Document Mode View -->
       <section id="view-doc" class="view-panel doc-container hidden" data-layout="split">
         <div class="doc-editor-pane">
-          <div id="doc-line-numbers" class="doc-line-numbers hidden" aria-hidden="true"></div>
           <textarea
             id="doc-textarea"
             class="doc-textarea"
             placeholder="Write Markdown here... Use [[Note Title]] to link notes and #tags to organize."
             spellcheck="true"
           ></textarea>
-          <div id="doc-live-preview" class="doc-live-editor markdown-body hidden" contenteditable="true" role="textbox" aria-label="Live Preview editor" aria-multiline="true" spellcheck="true"></div>
           <div id="wikilink-autocomplete" class="autocomplete-menu hidden"></div>
         </div>
         <div id="doc-preview" class="doc-preview-pane markdown-body"></div>
@@ -157,6 +192,43 @@
         <svg id="graph-svg" class="graph-svg"></svg>
       </section>
     </main>
+
+    <!-- New Note Type Modal -->
+    <div id="modal-new-note" class="modal-backdrop hidden">
+      <div class="modal modal-sm">
+        <div class="modal-header">
+          <h2>Choose note type</h2>
+          <button class="icon-btn" data-close-modal="modal-new-note" aria-label="Close">✕</button>
+        </div>
+        <div class="modal-body new-note-options">
+          <button class="new-note-option" type="button" data-new-note-mode="doc">
+            <span class="new-note-icon" aria-hidden="true">▤</span>
+            <span><strong>Document</strong><small>Write and format a Markdown note.</small></span>
+          </button>
+          <button class="new-note-option" type="button" data-new-note-mode="outliner">
+            <span class="new-note-icon" aria-hidden="true">☷</span>
+            <span><strong>Outliner</strong><small>Organise ideas into nested blocks.</small></span>
+          </button>
+        </div>
+        <div class="modal-footer">
+          <button class="btn" type="button" data-close-modal="modal-new-note">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Confirmation Modal -->
+    <div id="modal-confirm" class="modal-backdrop hidden">
+      <div class="modal modal-sm">
+        <div class="modal-header"><h2 id="confirm-title">Confirm action</h2></div>
+        <div class="modal-body"><p id="confirm-message"></p></div>
+        <div class="modal-footer">
+          <button id="btn-confirm-cancel" class="btn" type="button">Cancel</button>
+          <button id="btn-confirm-accept" class="btn btn-danger" type="button">Confirm</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="row-menu" class="row-menu hidden" role="menu"></div>
 
     <!-- Right Sidebar (Backlinks & Links) -->
     <aside id="right-sidebar" class="sidebar sidebar-right">
@@ -256,12 +328,13 @@
 
           <div class="control-group">
             <h3>Markdown Linter</h3>
-            <p class="muted small">Choose cleanup rules. Use Lint to apply them, or enable automatic cleanup when saving.</p>
+            <p class="muted small">Configure Markdown lint rules. Use Lint to apply fixes and review remaining issues.</p>
             <label class="checkbox-label"><input id="lint-auto" type="checkbox" /> Lint automatically when saving</label>
-            <label class="checkbox-label"><input id="lint-trailing-whitespace" type="checkbox" /> Remove trailing whitespace</label>
-            <label class="checkbox-label"><input id="lint-collapse-blank-lines" type="checkbox" /> Collapse repeated blank lines</label>
             <label class="checkbox-label"><input id="lint-final-newline" type="checkbox" /> Ensure a final newline</label>
-            <label class="checkbox-label"><input id="lint-heading-space" type="checkbox" /> Add a space after ATX heading markers</label>
+            <details class="lint-rule-settings">
+              <summary>Rule settings</summary>
+              <div id="lint-rules-list" class="lint-rules-list"></div>
+            </details>
           </div>
 
           <div class="control-group">

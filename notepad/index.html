@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="solarized-dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.turso.io https://*.turso.tech http://localhost:* http://127.0.0.1:*;"
+  />
+  <title>Turso Notes</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- External CDN Libraries -->
+  <script defer src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/jszip/dist/jszip.min.js"></script>
+  <script defer src="db.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Left Sidebar -->
+    <aside id="left-sidebar" class="sidebar sidebar-left">
+      <div class="sidebar-header">
+        <input
+          id="vault-name-input"
+          class="vault-name-input"
+          type="text"
+          value="My Vault"
+          aria-label="Vault Name"
+          title="Click to rename vault"
+        />
+        <button id="btn-close-left" class="icon-btn mobile-only" title="Close sidebar">✕</button>
+      </div>
+
+      <div class="sidebar-actions">
+        <button id="btn-new-note" class="btn btn-primary">+ New Note</button>
+        <button id="btn-today" class="btn" title="Open or create today's daily journal">Today</button>
+      </div>
+
+      <div class="sidebar-nav">
+        <button id="btn-journals-view" class="nav-item">📅 Journals</button>
+        <button id="btn-graph-view" class="nav-item">🕸️ Graph View</button>
+        <button id="btn-quick-search" class="nav-item">🔍 Search <kbd>Ctrl+K</kbd></button>
+      </div>
+
+      <div class="sidebar-search">
+        <input id="sidebar-filter" type="search" placeholder="Filter notes..." autocomplete="off" />
+      </div>
+
+      <div class="sidebar-scroll">
+        <div class="sidebar-section">
+          <div class="section-label">Notes</div>
+          <div id="note-tree" class="note-tree"></div>
+        </div>
+
+        <div class="sidebar-section">
+          <div class="section-label">Tags</div>
+          <div id="tag-list" class="tag-list"></div>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <button id="btn-toggle-theme" class="icon-btn" title="Switch Solarized Light / Dark">☀️</button>
+        <button id="btn-appearance" class="icon-btn" title="Fonts & Custom Styling">🎨</button>
+        <button id="btn-settings" class="icon-btn" title="Vault Settings & Connection">⚙️</button>
+      </div>
+    </aside>
+
+    <!-- Center Workspace -->
+    <main class="workspace">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="btn-toggle-left" class="icon-btn" title="Toggle left sidebar">☰</button>
+          <input id="note-title-input" class="note-title-input" type="text" placeholder="Note title..." />
+          <input id="note-folder-input" class="note-folder-input" type="text" placeholder="Folder (optional)" list="folder-datalist" />
+          <datalist id="folder-datalist"></datalist>
+        </div>
+
+        <div class="topbar-right">
+          <div id="mode-switch" class="segmented">
+            <button id="btn-mode-doc" class="seg-btn active" data-mode="doc">Document</button>
+            <button id="btn-mode-outliner" class="seg-btn" data-mode="outliner">Outliner</button>
+          </div>
+
+          <div id="doc-view-switch" class="segmented">
+            <button class="seg-btn" data-docview="edit">Edit</button>
+            <button class="seg-btn active" data-docview="split">Split</button>
+            <button class="seg-btn" data-docview="preview">Preview</button>
+          </div>
+
+          <span id="save-status" class="save-status">Saved</span>
+          <button id="btn-delete-note" class="icon-btn danger-hover" title="Delete note">🗑️</button>
+          <button id="btn-toggle-right" class="icon-btn" title="Toggle backlinks sidebar">◫</button>
+        </div>
+      </header>
+
+      <!-- Empty State -->
+      <section id="view-empty" class="view-panel empty-state">
+        <h2>No note selected</h2>
+        <p>Create a note, open today's journal, or press <kbd>Ctrl+K</kbd> to search.</p>
+        <div class="empty-actions">
+          <button id="btn-empty-new" class="btn btn-primary">Create First Note</button>
+          <button id="btn-empty-today" class="btn">Open Today's Journal</button>
+        </div>
+      </section>
+
+      <!-- Document Mode View -->
+      <section id="view-doc" class="view-panel doc-container hidden" data-layout="split">
+        <div class="doc-editor-pane">
+          <textarea
+            id="doc-textarea"
+            class="doc-textarea"
+            placeholder="Write Markdown here... Use [[Note Title]] to link notes and #tags to organize."
+            spellcheck="true"
+          ></textarea>
+          <div id="wikilink-autocomplete" class="autocomplete-menu hidden"></div>
+        </div>
+        <div id="doc-preview" class="doc-preview-pane markdown-body"></div>
+      </section>
+
+      <!-- Outliner Mode View -->
+      <section id="view-outliner" class="view-panel outliner-container hidden">
+        <div id="outliner-breadcrumbs" class="outliner-breadcrumbs hidden"></div>
+        <div class="outliner-toolbar">
+          <button id="btn-out-indent" class="btn btn-sm" title="Indent (Tab)">⇥ Indent</button>
+          <button id="btn-out-outdent" class="btn btn-sm" title="Outdent (Shift+Tab)">⇤ Outdent</button>
+          <button id="btn-out-up" class="btn btn-sm" title="Move Up (Alt+Up)">↑</button>
+          <button id="btn-out-down" class="btn btn-sm" title="Move Down (Alt+Down)">↓</button>
+          <button id="btn-out-task" class="btn btn-sm" title="Toggle Task (Ctrl+Enter)">☑ Task</button>
+          <button id="btn-out-add" class="btn btn-sm" title="Add Root Block">+ Block</button>
+        </div>
+        <div id="outliner-tree" class="outliner-tree"></div>
+      </section>
+
+      <!-- Journals Stream View -->
+      <section id="view-journals" class="view-panel journals-container hidden">
+        <div class="journals-header">
+          <h2>Daily Journals</h2>
+          <button id="btn-journals-today" class="btn btn-primary">+ Open Today</button>
+        </div>
+        <div id="journals-list" class="journals-list"></div>
+      </section>
+
+      <!-- Graph View -->
+      <section id="view-graph" class="view-panel graph-container hidden">
+        <div class="graph-toolbar">
+          <span>Knowledge Graph — Click a node to open, drag to rearrange, scroll to zoom.</span>
+          <button id="btn-graph-reset" class="btn btn-sm">Reset Zoom</button>
+        </div>
+        <svg id="graph-svg" class="graph-svg"></svg>
+      </section>
+    </main>
+
+    <!-- Right Sidebar (Backlinks & Links) -->
+    <aside id="right-sidebar" class="sidebar sidebar-right">
+      <div class="sidebar-header">
+        <span class="sidebar-title">Connections</span>
+        <button id="btn-close-right" class="icon-btn mobile-only" title="Close sidebar">✕</button>
+      </div>
+      <div class="sidebar-scroll">
+        <div class="sidebar-section">
+          <div class="section-label">Backlinks (<span id="backlinks-count">0</span>)</div>
+          <div id="backlinks-list" class="links-list"></div>
+        </div>
+        <div class="sidebar-section">
+          <div class="section-label">Outgoing Links (<span id="outgoing-count">0</span>)</div>
+          <div id="outgoing-list" class="links-list"></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Connection Modal -->
+  <div id="modal-connect" class="modal-backdrop hidden">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2>Connect to Turso</h2>
+      </div>
+      <div class="modal-body">
+        <p class="muted">
+          Enter your Turso database URL and auth token, or upload a <code>.json</code> file containing
+          <code>{"url": "...", "token": "..."}</code>. Credentials are stored only in your browser's
+          <code>localStorage</code>.
+        </p>
+
+        <div id="connect-dropzone" class="dropzone">
+          <p>Drop connection JSON here or <label for="connect-file-input" class="link-label">browse file</label></p>
+          <input id="connect-file-input" type="file" accept=".json,application/json" hidden />
+        </div>
+
+        <form id="connect-form" class="form-stack">
+          <label class="field">
+            <span>Turso Database URL</span>
+            <input id="input-turso-url" type="text" placeholder="libsql://your-db-user.turso.io" required />
+          </label>
+          <label class="field">
+            <span>Turso Auth Token</span>
+            <input id="input-turso-token" type="password" placeholder="eyJhbGciOi..." required />
+          </label>
+          <div id="connect-error" class="error-box hidden"></div>
+          <button id="btn-connect-submit" type="submit" class="btn btn-primary btn-full">Connect & Initialize</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Switcher / Search Modal -->
+  <div id="modal-search" class="modal-backdrop hidden">
+    <div class="modal modal-sm">
+      <div class="search-modal-input-wrap">
+        <input id="quick-search-input" type="text" placeholder="Search notes or press Enter to create..." autocomplete="off" />
+      </div>
+      <div id="quick-search-results" class="quick-search-results"></div>
+    </div>
+  </div>
+
+  <!-- Appearance & Styling Modal -->
+  <div id="modal-appearance" class="modal-backdrop hidden">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h2>Appearance, Fonts & Heading Styles</h2>
+        <button class="icon-btn" data-close-modal="modal-appearance">✕</button>
+      </div>
+
+      <div class="modal-body appearance-grid">
+        <!-- Controls Column -->
+        <div class="appearance-controls">
+          <div class="control-group">
+            <h3>Base Theme</h3>
+            <div class="segmented">
+              <button id="btn-theme-dark" class="seg-btn" type="button" data-base-theme="solarized-dark">Solarized Dark</button>
+              <button id="btn-theme-light" class="seg-btn" type="button" data-base-theme="solarized-light">Solarized Light</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <h3>Google Fonts URLs</h3>
+            <div class="inline-row">
+              <input
+                id="input-gfont-url"
+                type="url"
+                placeholder="https://fonts.googleapis.com/css2?family=Lora:wght@400;700&display=swap"
+              />
+              <button id="btn-add-gfont" class="btn" type="button">Add</button>
+            </div>
+            <ul id="gfont-list" class="gfont-list"></ul>
+          </div>
+
+          <div class="control-group">
+            <h3>Global Fonts</h3>
+            <datalist id="font-family-suggestions"></datalist>
+            <div class="form-grid-3">
+              <label class="field">
+                <span>Body Font</span>
+                <input id="input-font-body" type="text" list="font-family-suggestions" placeholder="system-ui, sans-serif" />
+              </label>
+              <label class="field">
+                <span>Default Headers Font</span>
+                <input id="input-font-heading" type="text" list="font-family-suggestions" placeholder="inherit" />
+              </label>
+              <label class="field">
+                <span>Monospace Font</span>
+                <input id="input-font-mono" type="text" list="font-family-suggestions" placeholder="ui-monospace, monospace" />
+              </label>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <h3>Per-Level Heading Styling</h3>
+            <div id="heading-level-tabs" class="segmented">
+              <button type="button" class="seg-btn active" data-hlevel="h1">H1 (#)</button>
+              <button type="button" class="seg-btn" data-hlevel="h2">H2 (##)</button>
+              <button type="button" class="seg-btn" data-hlevel="h3">H3 (###)</button>
+              <button type="button" class="seg-btn" data-hlevel="h4">H4</button>
+              <button type="button" class="seg-btn" data-hlevel="h5">H5</button>
+              <button type="button" class="seg-btn" data-hlevel="h6">H6</button>
+            </div>
+
+            <div class="heading-editor-box">
+              <div class="form-grid-2">
+                <label class="field">
+                  <span>Heading Font Override</span>
+                  <input id="h-input-font" type="text" list="font-family-suggestions" placeholder="(Inherit default headers font)" />
+                </label>
+                <label class="field">
+                  <span>Heading Text Color</span>
+                  <div class="color-row">
+                    <input id="h-input-color" type="color" value="#93a1a1" />
+                    <input id="h-input-color-hex" type="text" placeholder="Theme default" />
+                    <button id="h-btn-clear-color" class="btn btn-sm" type="button" title="Use Solarized theme default">Default</button>
+                  </div>
+                </label>
+              </div>
+
+              <!-- Top Border -->
+              <div class="border-config">
+                <label class="checkbox-label">
+                  <input id="h-btop-enabled" type="checkbox" />
+                  <strong>Top Border</strong>
+                </label>
+                <div class="border-options">
+                  <select id="h-btop-width">
+                    <option value="1px">1px</option>
+                    <option value="2px">2px</option>
+                    <option value="3px">3px</option>
+                    <option value="4px">4px</option>
+                  </select>
+                  <select id="h-btop-style">
+                    <option value="solid">solid</option>
+                    <option value="dashed">dashed</option>
+                    <option value="dotted">dotted</option>
+                    <option value="double">double</option>
+                  </select>
+                  <label class="checkbox-label">
+                    <input id="h-btop-match" type="checkbox" checked />
+                    Match font color
+                  </label>
+                  <input id="h-btop-color" type="color" value="#586e75" />
+                </div>
+              </div>
+
+              <!-- Bottom Border -->
+              <div class="border-config">
+                <label class="checkbox-label">
+                  <input id="h-bbot-enabled" type="checkbox" />
+                  <strong>Bottom Border</strong>
+                </label>
+                <div class="border-options">
+                  <select id="h-bbot-width">
+                    <option value="1px">1px</option>
+                    <option value="2px">2px</option>
+                    <option value="3px">3px</option>
+                    <option value="4px">4px</option>
+                  </select>
+                  <select id="h-bbot-style">
+                    <option value="solid">solid</option>
+                    <option value="dashed">dashed</option>
+                    <option value="dotted">dotted</option>
+                    <option value="double">double</option>
+                  </select>
+                  <label class="checkbox-label">
+                    <input id="h-bbot-match" type="checkbox" checked />
+                    Match font color
+                  </label>
+                  <input id="h-bbot-color" type="color" value="#586e75" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Preview Column -->
+        <div class="appearance-preview">
+          <div class="section-label">Live Style Preview</div>
+          <div class="preview-card markdown-body">
+            <h1>Heading 1 (#)</h1>
+            <p>Body paragraph text with <strong>bold</strong>, <em>italics</em>, and a <a href="#preview">[[Wikilink]]</a>.</p>
+            <h2>Heading 2 (##)</h2>
+            <p>Inline code sample: <code>SELECT * FROM notes;</code></p>
+            <h3>Heading 3 (###)</h3>
+            <h4>Heading 4 (####)</h4>
+            <h5>Heading 5 (#####)</h5>
+            <h6>Heading 6 (######)</h6>
+            <pre><code>// Monospace code block
+const mode = "outliner";</code></pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer space-between">
+        <div class="btn-row">
+          <label class="btn">
+            Import Style JSON
+            <input id="input-import-style" type="file" accept=".json,application/json" hidden />
+          </label>
+          <button id="btn-export-style" class="btn" type="button">Export Style JSON</button>
+          <button id="btn-reset-style" class="btn" type="button">Reset Defaults</button>
+        </div>
+        <button id="btn-save-style" class="btn btn-primary" type="button">Save to Vault</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="modal-settings" class="modal-backdrop hidden">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2>Vault Settings</h2>
+        <button class="icon-btn" data-close-modal="modal-settings">✕</button>
+      </div>
+      <div class="modal-body form-stack">
+        <label class="field">
+          <span>Default Mode for New Notes</span>
+          <select id="select-default-mode">
+            <option value="doc">Document Mode (Obsidian)</option>
+            <option value="outliner">Outliner Mode (Logseq)</option>
+          </select>
+        </label>
+
+        <hr class="divider" />
+
+        <div class="settings-section">
+          <h3>Data & Connection</h3>
+          <p class="muted small" id="settings-db-url"></p>
+          <div class="form-stack">
+            <button id="btn-export-vault" class="btn" type="button">📦 Export All Notes (.zip)</button>
+            <button id="btn-export-creds" class="btn" type="button">🔑 Export Connection JSON</button>
+            <button id="btn-disconnect" class="btn btn-danger" type="button">Disconnect & Clear Credentials</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+</body>
+</html>

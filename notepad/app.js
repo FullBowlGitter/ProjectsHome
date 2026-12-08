@@ -31,6 +31,7 @@
         finalNewline: true,
         headingSpace: true
       },
+      editor: { lineNumbers: false },
       headings
     };
   }
@@ -47,6 +48,7 @@
     activeView: 'empty', // 'empty' | 'note' | 'journals' | 'graph'
     activeNoteId: null,
     docLayout: 'split', // 'edit' | 'split' | 'live' | 'preview'
+    liveSourceMode: false,
     activeTagFilter: null,
     sidebarFilterText: '',
     // Outliner state for active note
@@ -288,6 +290,9 @@
     if (/^H[1-6]$/.test(node.tagName)) {
       return `${'#'.repeat(Number(node.tagName[1]))} ${[...node.childNodes].map(serializeLiveInline).join('').trim()}`;
     }
+    if (node.tagName === 'P') {
+      return [...node.childNodes].map(serializeLiveInline).join('');
+    }
     if (node.tagName === 'TABLE') {
       const rows = [...node.querySelectorAll('tr')].map(row =>
         [...row.children].map(cell => serializeLiveInline(cell).trim().replace(/\|/g, '\\|').replace(/\n/g, ' '))
@@ -318,11 +323,19 @@
     if (node.tagName === 'LI') return [...node.childNodes].map(serializeLiveInline).join('').trim();
     if (node.tagName === 'HR') return '---';
 
-    const children = [...node.childNodes].map(child => serializeLiveBlock(child, depth)).filter(value => value !== '');
-    if (['P', 'DIV'].includes(node.tagName)) {
-      return children.length ? children.join('\n') : [...node.childNodes].map(serializeLiveInline).join('');
+    if (['STRONG', 'B', 'EM', 'I', 'DEL', 'A', 'CODE', 'SPAN', 'BR', 'IMG', 'INPUT'].includes(node.tagName)) {
+      return serializeLiveInline(node);
     }
-    return children.length ? children.join('\n') : [...node.childNodes].map(serializeLiveInline).join('');
+
+    const hasBlockChildren = [...node.children].some(child =>
+      child.matches('p, div, h1, h2, h3, h4, h5, h6, ul, ol, blockquote, pre, table, hr, .code-block-container')
+    );
+    if (!hasBlockChildren) {
+      return [...node.childNodes].map(serializeLiveInline).join('');
+    }
+
+    const children = [...node.childNodes].map(child => serializeLiveBlock(child, depth)).filter(value => value !== '');
+    return children.join('\n');
   }
 
   function serializeLiveEditor(editor) {
@@ -393,7 +406,8 @@
       headingSpace: raw?.linter?.headingSpace !== false
     };
 
-    return { version: 1, baseTheme, googleFonts, fonts, headings, linter };
+    const editor = { lineNumbers: !!raw?.editor?.lineNumbers };
+    return { version: 1, baseTheme, googleFonts, fonts, headings, linter, editor };
   }
 
   function extractFontFamiliesFromGoogleUrls(urls) {
@@ -459,6 +473,7 @@
     }
 
     $('btn-toggle-theme').textContent = cfg.baseTheme === 'solarized-dark' ? '☀️' : '🌙';
+    updateLineNumbers();
   }
 
   /* ========================================================================
@@ -766,6 +781,7 @@
     $('note-title-input').classList.toggle('hidden', !isNote);
     $('note-folder-input').classList.toggle('hidden', !isNote);
     $('mode-switch').classList.toggle('hidden', !isNote);
+    $('btn-copy-note').classList.toggle('hidden', !isNote);
     $('btn-delete-note').classList.toggle('hidden', !isNote);
     $('doc-view-switch').classList.toggle('hidden', !(isNote && getCurrentNote()?.mode === 'doc'));
 
@@ -862,6 +878,7 @@
     if (note.mode === 'doc') {
       $('doc-textarea').value = note.content || '';
       renderDocPreview();
+      updateLineNumbers();
       if (state.docLayout === 'live') renderLiveEditor();
     } else {
       await loadOutlinerForNote(note);
@@ -872,6 +889,7 @@
     $('btn-mode-doc').classList.toggle('active', mode === 'doc');
     $('btn-mode-outliner').classList.toggle('active', mode === 'outliner');
     $('doc-view-switch').classList.toggle('hidden', mode !== 'doc');
+    $('btn-live-source').classList.toggle('hidden', mode !== 'doc' || state.docLayout !== 'live');
     $('btn-lint-note').classList.toggle('hidden', mode !== 'doc');
   }
 
@@ -899,6 +917,7 @@
       } else {
         $('doc-textarea').value = note.content || '';
         renderDocPreview();
+        updateLineNumbers();
         if (state.docLayout === 'live') renderLiveEditor();
       }
       setSaveStatus('', 'Saved');
@@ -941,16 +960,33 @@
     const note = getCurrentNote();
     if (!note) return;
     renderMarkdownToElement(note.content || '', $('doc-live-preview'));
+    $('doc-live-preview').classList.toggle('source-mode', state.liveSourceMode);
+  }
+
+  function updateLineNumbers(enabled = state.styleConfig.editor.lineNumbers) {
+    const textarea = $('doc-textarea');
+    const gutter = $('doc-line-numbers');
+    const visible = enabled && ['edit', 'split'].includes(state.docLayout);
+    gutter.classList.toggle('hidden', !visible);
+    $('view-doc').querySelector('.doc-editor-pane').classList.toggle('has-line-numbers', visible);
+    if (!visible) return;
+    const lineCount = textarea.value.split('\n').length;
+    gutter.textContent = Array.from({ length: lineCount }, (_, index) => index + 1).join('\n');
+    gutter.scrollTop = textarea.scrollTop;
   }
 
   function setDocLayout(layout) {
     state.docLayout = layout;
     $('view-doc').setAttribute('data-layout', layout);
     $('doc-live-preview').classList.toggle('hidden', layout !== 'live');
+    $('btn-live-source').classList.toggle('hidden', layout !== 'live');
+    $('btn-live-source').classList.toggle('active', state.liveSourceMode);
     $('doc-view-switch').querySelectorAll('[data-docview]').forEach(button => {
       button.classList.toggle('active', button.dataset.docview === layout);
     });
     if (layout === 'live') renderLiveEditor();
+    else renderDocPreview();
+    updateLineNumbers();
   }
 
   function applyLintToCurrentNote(showMessage = true) {
@@ -966,6 +1002,7 @@
     $('doc-textarea').value = cleaned;
     renderDocPreview();
     if (state.docLayout === 'live') renderLiveEditor();
+    updateLineNumbers();
     state.dirtyDocSinceOutliner = true;
     scheduleDocSave();
     if (showMessage) showToast('Markdown lint rules applied');
@@ -1087,6 +1124,10 @@
     const closing = pairs[event.key];
     const start = textarea.selectionStart;
     const end = textarea.selectionEnd;
+    if (event.key === "'" && start === end && start > 0 && !/\s/.test(textarea.value[start - 1])) {
+      return false;
+    }
+
     if (start === end && (Object.values(pairs).includes(event.key)) && textarea.value[start] === event.key) {
       event.preventDefault();
       textarea.setSelectionRange(start + 1, start + 1);
@@ -1148,6 +1189,32 @@
     return true;
   }
 
+  function handleTextareaListIndent(event, textarea) {
+    const start = textarea.selectionStart;
+    const lineStart = textarea.value.lastIndexOf('\n', start - 1) + 1;
+    const lineEndIndex = textarea.value.indexOf('\n', start);
+    const lineEnd = lineEndIndex === -1 ? textarea.value.length : lineEndIndex;
+    const line = textarea.value.slice(lineStart, lineEnd);
+    const listMatch = line.match(/^([ \t]*)([-+*]|\d+[.)])[ \t]+/);
+    if (!listMatch) return false;
+
+    event.preventDefault();
+    const indent = listMatch[1];
+    if (event.shiftKey) {
+      const removeLength = indent.endsWith('\t') ? 1 : Math.min(2, indent.length);
+      if (!removeLength) return true;
+      const removedBeforeCaret = Math.min(removeLength, Math.max(0, start - lineStart));
+      textarea.value = `${textarea.value.slice(0, lineStart)}${indent.slice(removeLength)}${textarea.value.slice(lineStart + indent.length)}`;
+      const next = Math.max(lineStart, start - removedBeforeCaret);
+      textarea.setSelectionRange(next, next);
+    } else {
+      textarea.value = `${textarea.value.slice(0, lineStart)}  ${textarea.value.slice(lineStart)}`;
+      textarea.setSelectionRange(start + 2, start + 2);
+    }
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  }
+
   function handleLiveEditorPairing(event, editor) {
     const pairs = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'", '`': '`' };
     const selection = window.getSelection();
@@ -1167,6 +1234,13 @@
     }
 
     const closing = pairs[event.key];
+    if (event.key === "'" && range.collapsed) {
+      const previousCharacter = range.startContainer.nodeType === Node.TEXT_NODE
+        ? range.startContainer.nodeValue[range.startOffset - 1]
+        : '';
+      if (previousCharacter && !/\s/.test(previousCharacter)) return false;
+    }
+
     if (closing) {
       event.preventDefault();
       const hadSelection = !range.collapsed;
@@ -1183,6 +1257,39 @@
       return true;
     }
     return false;
+  }
+
+  function handleLiveEditorListIndent(event, editor) {
+    if (event.key !== 'Tab') return false;
+    const selection = window.getSelection();
+    const anchor = selection?.anchorNode;
+    const item = anchor?.nodeType === Node.ELEMENT_NODE
+      ? anchor.closest('li')
+      : anchor?.parentElement?.closest('li');
+    if (!item || !editor.contains(item)) return false;
+
+    event.preventDefault();
+    const list = item.parentElement;
+    if (event.shiftKey) {
+      const parentItem = list.parentElement?.closest('li');
+      if (!parentItem) return true;
+      const parentList = parentItem.parentElement;
+      parentList.insertBefore(item, parentItem.nextSibling);
+      if (!list.children.length) list.remove();
+      editor.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    }
+
+    const previousItem = item.previousElementSibling;
+    if (!previousItem || previousItem.tagName !== 'LI') return true;
+    let nestedList = [...previousItem.children].find(child => child.tagName === list.tagName);
+    if (!nestedList) {
+      nestedList = document.createElement(list.tagName.toLowerCase());
+      previousItem.appendChild(nestedList);
+    }
+    nestedList.appendChild(item);
+    editor.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
   }
 
   /* ========================================================================
@@ -1963,6 +2070,7 @@
     $('lint-collapse-blank-lines').checked = cfg.linter.collapseBlankLines;
     $('lint-final-newline').checked = cfg.linter.finalNewline;
     $('lint-heading-space').checked = cfg.linter.headingSpace;
+    $('editor-line-numbers').checked = cfg.editor.lineNumbers;
 
     populateHeadingLevelControls();
   }
@@ -2210,6 +2318,16 @@
     $('btn-mode-doc').addEventListener('click', () => switchActiveNoteMode('doc'));
     $('btn-mode-outliner').addEventListener('click', () => switchActiveNoteMode('outliner'));
     $('btn-delete-note').addEventListener('click', deleteActiveNote);
+    $('btn-copy-note').addEventListener('click', async () => {
+      const note = getCurrentNote();
+      if (!note) return;
+      try {
+        await navigator.clipboard.writeText(note.content || '');
+        showToast('Note copied to clipboard');
+      } catch (err) {
+        showToast(`Could not copy note: ${err.message || 'Clipboard access denied'}`);
+      }
+    });
 
     // Document Sub-View Toggle (Edit / Split / Preview)
     $('doc-view-switch').querySelectorAll('[data-docview]').forEach(btn => {
@@ -2228,7 +2346,7 @@
       note.content = docTa.value;
       state.dirtyDocSinceOutliner = true;
       renderDocPreview();
-      if (state.docLayout === 'live') renderLiveEditor();
+      updateLineNumbers();
       updateWikilinkAutocomplete();
       scheduleDocSave();
     });
@@ -2275,7 +2393,9 @@
       if (e.key === 'Enter' && handleTextareaListEnter(e, docTa)) return;
 
       if (e.key === 'Tab') {
+        if (handleTextareaListIndent(e, docTa)) return;
         e.preventDefault();
+        if (e.shiftKey) return;
         const start = docTa.selectionStart;
         const end = docTa.selectionEnd;
         docTa.value = docTa.value.slice(0, start) + '  ' + docTa.value.slice(end);
@@ -2284,19 +2404,28 @@
       }
     });
     docTa.addEventListener('blur', () => scheduleDocSave());
+    docTa.addEventListener('scroll', () => {
+      $('doc-line-numbers').scrollTop = docTa.scrollTop;
+    });
 
     liveEditor.addEventListener('input', () => {
       const note = getCurrentNote();
       if (!note) return;
       note.content = serializeLiveEditor(liveEditor);
+      docTa.value = note.content;
       state.dirtyDocSinceOutliner = true;
-      renderDocPreview();
       scheduleDocSave();
     });
     liveEditor.addEventListener('blur', () => scheduleDocSave());
 
     liveEditor.addEventListener('keydown', e => {
+      if (handleLiveEditorListIndent(e, liveEditor)) return;
       handleLiveEditorPairing(e, liveEditor);
+    });
+    $('btn-live-source').addEventListener('click', () => {
+      state.liveSourceMode = !state.liveSourceMode;
+      liveEditor.classList.toggle('source-mode', state.liveSourceMode);
+      $('btn-live-source').setAttribute('aria-pressed', String(state.liveSourceMode));
     });
 
     document.addEventListener('click', async e => {
@@ -2441,6 +2570,11 @@
       $(id).addEventListener('change', e => {
         state.draftStyleConfig.linter[key] = e.target.checked;
       });
+    });
+
+    $('editor-line-numbers').addEventListener('change', e => {
+      state.draftStyleConfig.editor.lineNumbers = e.target.checked;
+      updateLineNumbers(e.target.checked);
     });
 
     $('input-font-body').addEventListener('input', e => {

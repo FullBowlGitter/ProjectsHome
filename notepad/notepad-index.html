@@ -89,9 +89,11 @@
             <button class="seg-btn" data-docview="live">Live Preview</button>
             <button class="seg-btn" data-docview="preview">Preview</button>
           </div>
+          <button id="btn-live-source" class="btn btn-sm hidden" type="button" aria-pressed="false" title="Show Markdown formatting markers">Source</button>
           <button id="btn-lint-note" class="btn btn-sm hidden" type="button" title="Apply enabled Markdown lint rules">Lint</button>
 
           <span id="save-status" class="save-status">Saved</span>
+          <button id="btn-copy-note" class="btn btn-sm hidden" type="button" title="Copy the full note content as Markdown">Copy note</button>
           <button id="btn-delete-note" class="icon-btn danger-hover" title="Delete note">🗑️</button>
           <button id="btn-toggle-right" class="icon-btn" title="Toggle backlinks sidebar">◫</button>
         </div>
@@ -110,6 +112,7 @@
       <!-- Document Mode View -->
       <section id="view-doc" class="view-panel doc-container hidden" data-layout="split">
         <div class="doc-editor-pane">
+          <div id="doc-line-numbers" class="doc-line-numbers hidden" aria-hidden="true"></div>
           <textarea
             id="doc-textarea"
             class="doc-textarea"
@@ -259,6 +262,11 @@
             <label class="checkbox-label"><input id="lint-collapse-blank-lines" type="checkbox" /> Collapse repeated blank lines</label>
             <label class="checkbox-label"><input id="lint-final-newline" type="checkbox" /> Ensure a final newline</label>
             <label class="checkbox-label"><input id="lint-heading-space" type="checkbox" /> Add a space after ATX heading markers</label>
+          </div>
+
+          <div class="control-group">
+            <h3>Editor</h3>
+            <label class="checkbox-label"><input id="editor-line-numbers" type="checkbox" /> Show line numbers in source editor</label>
           </div>
 
           <div class="control-group">

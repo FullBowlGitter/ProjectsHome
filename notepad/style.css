@@ -458,6 +458,12 @@ html, body {
   border-color: var(--border-color);
 }
 
+.btn[aria-pressed="true"] {
+  border-color: var(--accent-blue);
+  color: var(--text-emphasis);
+  background: rgba(38, 139, 210, 0.14);
+}
+
 .btn-primary {
   background: var(--accent-blue);
   border-color: var(--accent-blue);
@@ -580,6 +586,33 @@ kbd {
   flex-direction: column;
 }
 
+.doc-editor-pane.has-line-numbers {
+  position: relative;
+}
+
+.doc-line-numbers {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 52px;
+  overflow: hidden;
+  padding: 22px 10px 22px 0;
+  border-right: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  background: var(--bg-main);
+  text-align: right;
+  white-space: pre;
+  pointer-events: none;
+  font: 0.94rem/1.65 var(--font-mono);
+}
+
+.doc-editor-pane.has-line-numbers .doc-textarea {
+  padding-left: 64px;
+  text-indent: -2ch;
+}
+
 .doc-container[data-layout="edit"] .doc-preview-pane {
   display: none;
 }
@@ -603,6 +636,10 @@ kbd {
 
 .doc-container[data-layout="live"] .doc-preview-pane {
   display: none;
+}
+
+.doc-container[data-layout="live"] .doc-editor-pane.has-line-numbers .doc-live-editor {
+  padding-left: 64px;
 }
 
 .doc-textarea {
@@ -631,6 +668,81 @@ kbd {
   content: "Write Markdown here...";
   color: var(--text-muted);
   pointer-events: none;
+}
+
+.doc-live-editor.source-mode strong::before,
+.doc-live-editor.source-mode strong::after,
+.doc-live-editor.source-mode b::before,
+.doc-live-editor.source-mode b::after {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.doc-live-editor.source-mode strong::before,
+.doc-live-editor.source-mode b::before {
+  content: "**";
+}
+
+.doc-live-editor.source-mode strong::after,
+.doc-live-editor.source-mode b::after {
+  content: "**";
+}
+
+.doc-live-editor.source-mode em::before,
+.doc-live-editor.source-mode em::after,
+.doc-live-editor.source-mode i::before,
+.doc-live-editor.source-mode i::after,
+.doc-live-editor.source-mode del::before,
+.doc-live-editor.source-mode del::after,
+.doc-live-editor.source-mode :not(pre) > code::before,
+.doc-live-editor.source-mode :not(pre) > code::after {
+  color: var(--text-muted);
+  font-weight: 400;
+  font-style: normal;
+}
+
+.doc-live-editor.source-mode em::before,
+.doc-live-editor.source-mode em::after,
+.doc-live-editor.source-mode i::before,
+.doc-live-editor.source-mode i::after {
+  content: "*";
+}
+
+.doc-live-editor.source-mode del::before,
+.doc-live-editor.source-mode del::after {
+  content: "~~";
+}
+
+.doc-live-editor.source-mode :not(pre) > code::before,
+.doc-live-editor.source-mode :not(pre) > code::after {
+  content: "`";
+}
+
+.doc-live-editor.source-mode h1::before { content: "# "; }
+.doc-live-editor.source-mode h2::before { content: "## "; }
+.doc-live-editor.source-mode h3::before { content: "### "; }
+.doc-live-editor.source-mode h4::before { content: "#### "; }
+.doc-live-editor.source-mode h5::before { content: "##### "; }
+.doc-live-editor.source-mode h6::before { content: "###### "; }
+
+.doc-live-editor.source-mode h1::before,
+.doc-live-editor.source-mode h2::before,
+.doc-live-editor.source-mode h3::before,
+.doc-live-editor.source-mode h4::before,
+.doc-live-editor.source-mode h5::before,
+.doc-live-editor.source-mode h6::before {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.doc-live-editor.source-mode ul > li::marker {
+  content: "-  ";
+  color: var(--text-muted);
+}
+
+.doc-live-editor.source-mode blockquote::before {
+  content: "> ";
+  color: var(--text-muted);
 }
 
 .doc-preview-pane {

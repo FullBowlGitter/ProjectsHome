@@ -1,1 +1,223 @@
-x
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<title>Perkylate</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Perkylate">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#edf0ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101614" media="(prefers-color-scheme: dark)">
+<style>
+:root{--bg:#edf0ee;--card:#fbfcfb;--ink:#17231f;--mute:#5d6b66;--line:#c9d2ce;--acc:#1f6b5c;--accink:#fff;--warn:#a2452a;--r:6px}
+@media(prefers-color-scheme:dark){:root{--bg:#101614;--card:#18211e;--ink:#e6eeea;--mute:#8fa19a;--line:#2b3834;--acc:#58b8a3;--accink:#06201a;--warn:#e08a6b}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+main{flex:1;overflow-y:auto;padding:12px 16px 28px}
+h1{font-size:26px;margin:0;letter-spacing:-.01em}
+h2{margin:0 0 4px;font-size:20px}
+h3{font-size:14px;color:var(--mute);margin:20px 0 8px;font-weight:600}
+button{font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:var(--r);padding:10px 14px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.pri{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700}
+.dng{color:var(--warn);border-color:var(--warn)}
+.wide{width:100%;margin-top:12px}
+.row{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+.mute,small{color:var(--mute)}
+nav{display:flex;border-top:2px solid var(--line);background:var(--card);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;border-top:4px solid transparent;border-radius:0;background:none;color:var(--mute);padding:10px 0 12px;font-size:13px}
+nav button.on{color:var(--acc);font-weight:700;border-top-color:var(--acc)}
+.it{display:flex;gap:12px;align-items:center;padding:12px;background:var(--card);border:2px solid var(--line);border-radius:var(--r);margin-bottom:8px;width:100%;text-align:left}
+.it .tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.it.done b{text-decoration:line-through;color:var(--mute)}
+.lnk{justify-content:space-between}
+.ck{width:28px;height:28px;padding:0;flex:none;border:2px solid var(--acc);border-radius:4px;background:none;position:relative}
+.ck.on{background:var(--acc)}
+.ck.on::after{content:"✓";position:absolute;inset:0;color:var(--accink);font-weight:700;line-height:24px;text-align:center}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.grid i{font-style:normal;color:var(--mute);font-size:12px}
+.d{padding:9px 0;position:relative}
+.d.now{border-color:var(--acc)}
+.d.sel{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+.d s{position:absolute;left:50%;bottom:3px;width:5px;height:5px;margin-left:-2px;background:currentColor}
+details.it{display:block}
+details summary{cursor:pointer}
+details p,details ul{margin:8px 0 0}
+details ul{padding-left:20px}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;z-index:5}
+.sheet>div{background:var(--card);width:100%;max-height:90%;overflow:auto;border-radius:14px 14px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+label{display:block;margin-top:12px;font-size:13px;color:var(--mute)}
+input,select,textarea{display:block;width:100%;margin-top:4px;padding:10px;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:var(--r)}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:var(--r);opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
+#toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<main id="main"></main>
+<nav id="nav">
+<button data-t="today">Today</button><button data-t="cal">Calendar</button><button data-t="tasks">Tasks</button><button data-t="habits">Habits</button><button data-t="more">More</button>
+</nav>
+<div id="toast" role="status"></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const K="perkylate-mvp-v1";
+let D={events:[],habits:[],tasks:[],workouts:[],people:[],places:[],recipes:[]};
+try{const s=localStorage.getItem(K);if(s)D={...D,...JSON.parse(s)}}catch(e){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(D))}catch(e){toast("Could not save. Storage is full or blocked.")}};
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),2600)}
+
+/* dates: local time, DD/MM/YYYY display, Monday week start */
+const p2=n=>String(n).padStart(2,"0");
+const ymd=d=>d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate());
+const pd=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
+const today=()=>ymd(new Date());
+const fmt=s=>{const[a,b,c]=s.split("-");return c+"/"+b+"/"+a};
+const add=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ymd(d)};
+const dname=s=>pd(s).toLocaleDateString("en-AU",{weekday:"long",day:"numeric",month:"long"});
+const j=(...a)=>a.filter(Boolean).join(", ");
+function occurs(e,s){
+ if(!e.date||s<e.date||(e.until&&s>e.until))return false;
+ const r=(e.repeat||"None").toLowerCase();
+ if(r==="none")return s===e.date;
+ const a=pd(e.date),b=pd(s);
+ if(r==="daily")return true;
+ if(r==="weekly")return Math.round((b-a)/864e5)%7===0;
+ if(r==="monthly"){const last=new Date(b.getFullYear(),b.getMonth()+1,0).getDate();return b.getDate()===Math.min(a.getDate(),last)}
+ return false}
+const eventsOn=s=>D.events.filter(e=>occurs(e,s)).sort((a,b)=>(a.time||"")<(b.time||"")?-1:1);
+
+/* entity schemas */
+const T=(k,l,t,o,d)=>({k,l,t,o,d});
+const byText=k=>(a,b)=>String(a[k]).localeCompare(String(b[k]));
+const refName=(t,id)=>{const r=D[t].find(x=>x.id===id);return r?"at "+S[t].ti(r):""};
+const S={
+ events:{l:"Event",pl:"Events",req:["title","date"],init:()=>({}),
+  f:[T("title","Title","text"),T("date","Date","date",0,today),T("time","Time (blank for all day)","time"),T("repeat","Repeats","select",["None","Daily","Weekly","Monthly"]),T("until","Repeat until (optional)","date"),T("place","Location","ref","places"),T("notes","Notes","area")],
+  ti:r=>r.title,su:r=>j(r.time||"All day",r.repeat&&r.repeat!=="None"?"repeats "+r.repeat.toLowerCase():"",refName("places",r.place))},
+ habits:{l:"Habit",pl:"Habits",req:["title"],init:()=>({log:[]}),
+  f:[T("title","Habit","text"),T("target","Target days per week","number",0,7),T("notes","Notes","area")],
+  ti:r=>r.title,su:r=>""},
+ tasks:{l:"Task",pl:"Tasks",req:["title"],init:()=>({done:false}),
+  f:[T("title","Task","text"),T("due","Due date (optional)","date"),T("priority","Priority","select",["Normal","High","Low"]),T("notes","Notes","area")],
+  ti:r=>r.title,su:r=>j(r.due?"Due "+fmt(r.due):"No date",r.priority&&r.priority!=="Normal"?r.priority+" priority":"")},
+ workouts:{l:"Workout entry",pl:"Fitness log",req:["exercise"],init:()=>({}),sort:(a,b)=>b.date.localeCompare(a.date),
+  f:[T("exercise","Exercise","text"),T("date","Date","date",0,today),T("sets","Sets","number"),T("reps","Reps","number"),T("weight","Weight (kg)","number"),T("notes","Notes","area")],
+  ti:r=>r.exercise,su:r=>j(fmt(r.date),r.sets&&r.reps?r.sets+" × "+r.reps:"",r.weight?r.weight+" kg":"")},
+ people:{l:"Person",pl:"People",req:["name"],init:()=>({}),sort:byText("name"),
+  f:[T("name","Name","text"),T("birthday","Birthday","date"),T("phone","Phone","tel"),T("email","Email","email"),T("notes","Notes","area")],
+  ti:r=>r.name,su:r=>j(r.birthday?"Birthday "+fmt(r.birthday).slice(0,5):"",r.phone,r.email)},
+ places:{l:"Location",pl:"Locations",req:["name"],init:()=>({}),sort:byText("name"),
+  f:[T("name","Name","text"),T("address","Address","text"),T("notes","Notes","area")],
+  ti:r=>r.name,su:r=>r.address},
+ recipes:{l:"Recipe",pl:"Recipes",req:["title"],init:()=>({}),sort:byText("title"),
+  f:[T("title","Recipe","text"),T("serves","Serves","number"),T("ingredients","Ingredients (one per line)","area"),T("method","Method","area")],
+  ti:r=>r.title,su:r=>r.serves?"Serves "+r.serves:""}
+};
+
+/* form sheet */
+function field(f,v){
+ const id="f_"+f.k;let val=v!=null?v:(typeof f.d==="function"?f.d():f.d);if(val==null)val="";let i;
+ if(f.t==="area")i=`<textarea id="${id}" rows="4">${esc(val)}</textarea>`;
+ else if(f.t==="select")i=`<select id="${id}">${f.o.map(o=>`<option ${o===val?"selected":""}>${o}</option>`).join("")}</select>`;
+ else if(f.t==="ref")i=`<select id="${id}"><option value="">None</option>${D[f.o].map(r=>`<option value="${r.id}" ${r.id===val?"selected":""}>${esc(S[f.o].ti(r))}</option>`).join("")}</select>`;
+ else i=`<input id="${id}" type="${f.t}" ${f.t==="number"?'inputmode="decimal" step="any"':""} value="${esc(val)}">`;
+ return `<label>${f.l}${i}</label>`}
+function sheet(h){closeSheet();const s=document.createElement("div");s.className="sheet";s.innerHTML="<div>"+h+"</div>";s.onclick=e=>{if(e.target===s)closeSheet()};document.body.append(s)}
+const closeSheet=()=>{const s=document.querySelector(".sheet");if(s)s.remove()};
+function edit(type,id,pre){
+ const sc=S[type],r=id?D[type].find(x=>x.id===id):{...(pre||{})};
+ sheet(`<h2>${id?"Edit":"New"} ${sc.l.toLowerCase()}</h2>${sc.f.map(f=>field(f,r[f.k])).join("")}<div class="row"><button class="pri" id="sv">Save</button><button id="cn">Cancel</button>${id?'<button class="dng" id="dl">Delete</button>':""}</div>`);
+ $("#cn").onclick=closeSheet;
+ $("#sv").onclick=()=>{
+  const o={};sc.f.forEach(f=>o[f.k]=$("#f_"+f.k).value.trim());
+  const miss=sc.f.filter(f=>sc.req.includes(f.k)&&!o[f.k]).map(f=>f.l.toLowerCase());
+  if(miss.length)return toast("Add: "+miss.join(" and "));
+  const now=new Date().toISOString();
+  if(id)Object.assign(r,o,{updated_at:now});
+  else D[type].push({id:crypto.randomUUID(),...sc.init(),...o,created_at:now,updated_at:now});
+  save();closeSheet();render()};
+ if(id)$("#dl").onclick=()=>{if(confirm("Delete this "+sc.l.toLowerCase()+"?")){D[type]=D[type].filter(x=>x.id!==id);save();closeSheet();render()}};
+}
+
+/* views */
+let tab="today",sub=null,sel=today(),cm=today().slice(0,7);
+const empty=(t)=>`<p class="mute">No ${t.toLowerCase()} yet. Tap Add to create one.</p>`;
+const hd=(t,type)=>`<div class="hd"><h1>${t}</h1><button class="pri" data-a="new" data-type="${type}">Add</button></div>`;
+const item=(type,r,pre="",cls="")=>`<div class="it ${cls}" data-a="edit" data-type="${type}" data-id="${r.id}">${pre}<div class="tx"><b>${esc(S[type].ti(r))}</b><small>${esc(S[type].su(r))}</small></div></div>`;
+const task=k=>item("tasks",k,`<button class="ck ${k.done?"on":""}" data-a="tog" data-id="${k.id}" aria-label="Mark done"></button>`,k.done?"done":"");
+const habit=h=>{const t=today(),log=h.log||[],on=log.includes(t),n=[0,1,2,3,4,5,6].filter(i=>log.includes(add(t,-i))).length;
+ return `<div class="it" data-a="edit" data-type="habits" data-id="${h.id}"><button class="ck ${on?"on":""}" data-a="hab" data-id="${h.id}" aria-label="Done today"></button><div class="tx"><b>${esc(h.title)}</b><small>${n} of the last 7 days${h.target?", target "+h.target+" a week":""}</small></div></div>`};
+const recipe=r=>`<details class="it"><summary><b>${esc(r.title)}</b> <small>${esc(S.recipes.su(r))}</small></summary>${r.ingredients?`<h3>Ingredients</h3><ul>${r.ingredients.split("\n").filter(Boolean).map(l=>`<li>${esc(l)}</li>`).join("")}</ul>`:""}${r.method?`<h3>Method</h3><p style="white-space:pre-wrap">${esc(r.method)}</p>`:""}<div class="row"><button data-a="edit" data-type="recipes" data-id="${r.id}">Edit</button></div></details>`;
+const prio={High:0,Normal:1,Low:2};
+const openTasks=()=>D.tasks.filter(k=>!k.done).sort((a,b)=>(a.due||"9")<(b.due||"9")?-1:(a.due||"9")>(b.due||"9")?1:prio[a.priority||"Normal"]-prio[b.priority||"Normal"]);
+const sec=(t,h)=>h?`<h3>${t}</h3>${h}`:"";
+const dataView=()=>`<div class="hd"><button data-a="sub" data-k="">‹ More</button></div><h1>Backup and data</h1><p class="mute">Everything is stored on this device only. Copy a backup before clearing Safari data or deleting the app.</p><textarea id="bk" rows="8" spellcheck="false">${esc(JSON.stringify({app:"perkylate-mvp",schema_version:1,exported_at:new Date().toISOString(),data:D}))}</textarea><div class="row"><button class="pri" data-a="copy">Copy backup</button><button data-a="restore">Restore from text</button></div><button class="dng wide" data-a="wipe">Delete all data</button>`;
+
+const views={
+ today(){
+  const t=today(),ev=eventsOn(t),bd=D.people.filter(p=>p.birthday&&p.birthday.slice(5)===t.slice(5));
+  const open=openTasks().filter(k=>k.due&&k.due<=t),late=open.filter(k=>k.due<t),now=open.filter(k=>k.due===t);
+  const body=sec("Birthdays",bd.map(p=>`<div class="it" data-a="edit" data-type="people" data-id="${p.id}"><b>${esc(p.name)}</b></div>`).join(""))+sec("Events",ev.map(e=>item("events",e)).join(""))+sec("Tasks due today",now.map(task).join(""))+(late.length?`<details class="it"><summary>${late.length} earlier task${late.length>1?"s":""} to reschedule</summary><div style="margin-top:8px">${late.map(task).join("")}</div></details>`:"")+sec("Habits",D.habits.map(habit).join(""));
+  return `<div class="hd"><div><h1>Today</h1><small>${dname(t)}</small></div></div><div class="row" style="margin:0 0 4px"><button class="pri" data-a="new" data-type="events" data-date="${t}">Add event</button><button data-a="new" data-type="tasks">Add task</button></div>`+(body.replace(/<[^>]*>/g,"").trim()?body:`<p class="mute">Nothing scheduled. Add an event, task or habit to get started.</p>`)},
+ cal(){
+  const[y,m]=cm.split("-").map(Number),first=new Date(y,m-1,1),off=(first.getDay()+6)%7,days=new Date(y,m,0).getDate();
+  let g="MTWTFSS".split("").map(d=>`<i>${d}</i>`).join("");
+  for(let i=0;i<off;i++)g+="<u></u>";
+  for(let d=1;d<=days;d++){const s=y+"-"+p2(m)+"-"+p2(d);g+=`<button class="d ${s===sel?"sel":""} ${s===today()?"now":""}" data-a="day" data-d="${s}">${d}${eventsOn(s).length?"<s></s>":""}</button>`}
+  const ev=eventsOn(sel);
+  return `<div class="hd"><button data-a="mo" data-n="-1" aria-label="Previous month">‹</button><h1 style="font-size:20px">${first.toLocaleDateString("en-AU",{month:"long",year:"numeric"})}</h1><button data-a="mo" data-n="1" aria-label="Next month">›</button></div><div class="grid">${g}</div><h3>${dname(sel)}</h3>${ev.map(e=>item("events",e)).join("")||'<p class="mute">No events on this day.</p>'}<button class="pri wide" data-a="new" data-type="events" data-date="${sel}">Add event on this day</button>`},
+ tasks(){
+  const o=openTasks(),dn=D.tasks.filter(k=>k.done);
+  return hd("Tasks","tasks")+(o.map(task).join("")||empty("tasks"))+(dn.length?`<details class="it"><summary>${dn.length} completed</summary><div style="margin-top:8px">${dn.map(task).join("")}</div></details>`:"")},
+ habits(){return hd("Habits","habits")+(D.habits.map(habit).join("")||empty("habits"))},
+ more(){
+  if(sub==="data")return dataView();
+  if(!sub)return `<div class="hd"><h1>More</h1></div>`+[["workouts","Fitness log"],["people","People"],["places","Locations"],["recipes","Recipes"],["data","Backup and data"]].map(([k,l])=>`<button class="it lnk" data-a="sub" data-k="${k}"><b>${l}</b><span>›</span></button>`).join("");
+  const sc=S[sub],list=[...D[sub]].sort(sc.sort);
+  return `<div class="hd"><button data-a="sub" data-k="">‹ More</button><button class="pri" data-a="new" data-type="${sub}">Add</button></div><h1 style="margin-bottom:12px">${sc.pl}</h1>`+(list.map(r=>sub==="recipes"?recipe(r):item(sub,r)).join("")||empty(sc.pl))}
+};
+function render(){
+  document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));
+  $("#main").innerHTML=views[tab]()}
+
+/* actions */
+const A={
+ edit:d=>edit(d.type,d.id),
+ new:d=>edit(d.type,null,d.date?{date:d.date}:null),
+ tog:d=>{const k=D.tasks.find(x=>x.id===d.id);k.done=!k.done;k.updated_at=new Date().toISOString();save();render()},
+ hab:d=>{const h=D.habits.find(x=>x.id===d.id),t=today();h.log=h.log||[];const i=h.log.indexOf(t);i<0?h.log.push(t):h.log.splice(i,1);save();render()},
+ day:d=>{sel=d.d;render()},
+ mo:d=>{const[y,m]=cm.split("-").map(Number),n=new Date(y,m-1+Number(d.n),1);cm=n.getFullYear()+"-"+p2(n.getMonth()+1);render()},
+ sub:d=>{sub=d.k||null;render();$("#main").scrollTop=0},
+ copy:()=>{const b=$("#bk");navigator.clipboard.writeText(b.value).then(()=>toast("Backup copied"),()=>{b.select();toast("Select the text and copy it")})},
+ restore:()=>{try{const o=JSON.parse($("#bk").value).data;if(!o||Object.keys(D).some(k=>o[k]&&!Array.isArray(o[k])))throw 0;if(!confirm("Replace everything on this device with this backup?"))return;D={...D,...o};save();render();toast("Backup restored")}catch(e){toast("That text is not a valid backup")}},
+ wipe:()=>{if(confirm("Delete all Perkylate data on this device? This cannot be undone.")){Object.keys(D).forEach(k=>D[k]=[]);save();render();toast("All data deleted")}}
+};
+$("#main").addEventListener("click",e=>{const t=e.target.closest("[data-a]");if(t&&A[t.dataset.a])A[t.dataset.a](t.dataset)});
+$("#nav").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;tab=b.dataset.t;sub=null;render();$("#main").scrollTop=0});
+
+/* PWA: icon and manifest generated at runtime so the app stays one file */
+(()=>{
+ const c=document.createElement("canvas");c.width=c.height=180;const x=c.getContext("2d");
+ const px=(col,a,b,w,h)=>{x.fillStyle=col;x.fillRect(a*12,b*12,w*12,h*12)};
+ px("#17231f",0,0,15,15);px("#58b8a3",6,3,1,2);px("#58b8a3",8,2,1,2);
+ px("#e6eeea",4,6,7,6);px("#e6eeea",11,7,2,1);px("#e6eeea",12,8,1,2);px("#e6eeea",11,10,2,1);
+ px("#7a4e2d",5,6,5,1);px("#58b8a3",3,12,10,1);
+ const url=c.toDataURL("image/png"),h=document.head;
+ const i=document.createElement("link");i.rel="apple-touch-icon";i.href=url;h.append(i);
+ try{const m=document.createElement("link");m.rel="manifest";m.href=URL.createObjectURL(new Blob([JSON.stringify({name:"Perkylate",short_name:"Perkylate",start_url:location.href.split("#")[0],display:"standalone",background_color:"#101614",theme_color:"#101614",icons:[{src:url,sizes:"180x180",type:"image/png"}]})],{type:"application/manifest+json"}));h.append(m)}catch(e){}
+ if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+})();
+if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))
+ window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+render();
+</script>
+</body>
+</html>

@@ -1,4 +1,35 @@
 <!doctype html>
+<!--
+PERKYLATE MVP: CHANGE LOG (newest first)
+
+v6
+- Birthdays show an age ("Turns 46") when the birth year is known. Each person has a Birth year setting (Known or Unknown); with Unknown only the day and month are used and no age is shown.
+- Date and time fields no longer run wider than the form on iPhone.
+- Settings added under More: appearance (System, Light or Dark), week start (Monday or Sunday), default event type, default habit time of day, and how far ahead Coming up looks.
+- Quick capture button: in a view for one kind of item (Calendar, Tasks, Habits, or a list under More such as People or Recipes) the first press opens the normal form for that kind. While that form is open the button changes to a lightning bolt and moves to the top right; pressing it again switches to the quick capture sheet. On Home and other views it opens quick capture directly.
+- Home no longer has Quick capture and Add event at the top. They sit at the bottom with Add task.
+- Relationships module (More): People have a gender (used for names such as brother and sister), a relation to you, and a Relationships screen for links to other people and groups. Relation types are editable records (name, optional female and male names, description, and kind: Directed with an opposite, Mutual, or Group). Defaults cover parent, child, sibling, half-sibling, spouse, partner, grandparent, grandchild, aunt or uncle, niece or nephew, cousin, in-laws, friend, and the groups colleague and household.
+- Inheritance rules are editable records of the form: if X is A of Y and Y is B of Z, then X is C of Z. Defaults give, for example, that a brother of yours is a sibling both ways, his children are your nieces and nephews, and his parents are also your parents. Opposites are added automatically.
+- Inherited links can be changed per pair: choose a different type (for example half-sibling) or Not related to hide it. Removing your setting restores the inherited link.
+- Other improvements: modal sheets have dialog roles, close with Escape and stop scrolling the page behind them; Me record added to People so relations can point to you; backups include settings and relationship data.
+
+v5
+- New look: indigo and violet scheme, rounded type, floating icon tab bar, bordered groups on Home, gradient header.
+- Events have colours and default icons by type, a selectable icon, and a per-event or per-type lead time for the Coming up group on Home (birthdays 14 days).
+- Calendar dots take the colour of the event type.
+
+v4
+- Home with Quick capture (note, task or event), unprocessed notes count, and Notes under More.
+- Events with start and end dates and times (end can be on a later day), types, and birthdays shown as yearly events.
+- Habits: daily, weekly or monthly targets; Morning, Afternoon, Evening and Anytime groups; green, amber and grey status dots.
+- Day types (work day, weekend, holiday, day off) with automatic rules, built-in New South Wales public holidays, vacation and day-off events, and a manual override per day.
+
+v3
+- Service worker (sw.js) added so the app opens offline. Change the cache name in sw.js whenever index.html changes.
+
+v1 and v2
+- First single-file version: local events with repeat, habits, tasks, fitness log, people, locations and recipes; data kept on the device; backup and restore as text.
+-->
 <html lang="en-AU">
 <head>
 <meta charset="utf-8">
@@ -12,8 +43,8 @@
 <meta name="theme-color" content="#f3f2fb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e0d1a" media="(prefers-color-scheme: dark)">
 <style>
-:root{--bg:#f3f2fb;--card:#fff;--ink:#1c1a33;--mute:#6c6a8a;--line:#e2e0f3;--acc:#5b4bdb;--soft:#ecebfd;--h1:#5b4bdb;--h2:#8f5cf0;--accink:#fff;--warn:#d9483b;--g:#1fa463;--am:#e0a21a;--grey:#b3b1cb;--sh:0 6px 24px rgba(40,30,120,.12)}
-@media(prefers-color-scheme:dark){:root{--bg:#0e0d1a;--card:#1a1930;--ink:#eeedff;--mute:#9d9bc2;--line:#2d2b4d;--acc:#8e80ff;--soft:#26244a;--h1:#5543d6;--h2:#8a4fe0;--accink:#120f33;--warn:#ff8a7a;--g:#43d08a;--am:#f0b94a;--grey:#4b4975;--sh:0 6px 24px rgba(0,0,0,.45)}}
+:root{color-scheme:light;--bg:#f3f2fb;--card:#fff;--ink:#1c1a33;--mute:#6c6a8a;--line:#e2e0f3;--acc:#5b4bdb;--soft:#ecebfd;--h1:#5b4bdb;--h2:#8f5cf0;--accink:#fff;--warn:#d9483b;--g:#1fa463;--am:#e0a21a;--grey:#b3b1cb;--sh:0 6px 24px rgba(40,30,120,.12)}
+:root.dk{color-scheme:dark;--bg:#0e0d1a;--card:#1a1930;--ink:#eeedff;--mute:#9d9bc2;--line:#2d2b4d;--acc:#8e80ff;--soft:#26244a;--h1:#5543d6;--h2:#8a4fe0;--accink:#120f33;--warn:#ff8a7a;--g:#43d08a;--am:#f0b94a;--grey:#4b4975;--sh:0 6px 24px rgba(0,0,0,.45)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.4 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
@@ -76,6 +107,12 @@ label{display:block;margin-top:12px;font-size:13px;color:var(--mute);font-weight
 input,select,textarea{display:block;width:100%;margin-top:4px;padding:11px 12px;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:14px}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(96px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:16px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
 #toast.on{opacity:1}
+input{min-width:0;max-width:100%;-webkit-appearance:none;appearance:none}
+input[type=date],input[type=time]{min-height:46px;text-align:left}
+input::-webkit-date-and-time-value{text-align:left;min-width:0}
+.sheet>div{overflow-x:hidden;overscroll-behavior:contain}
+main{overscroll-behavior:contain}
+body.sh #fab{bottom:auto;top:calc(env(safe-area-inset-top) + 8px);z-index:7}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 </style>
 </head>
@@ -90,9 +127,12 @@ input,select,textarea{display:block;width:100%;margin-top:4px;padding:11px 12px;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const K="perkylate-mvp-v1";
-let D={events:[],habits:[],tasks:[],workouts:[],people:[],places:[],recipes:[],notes:[],days:{}};
+const DEF={theme:"System",weekStart:"Monday",defKind:"Event",defGroup:"Anytime",look:"30"};
+let D={events:[],habits:[],tasks:[],workouts:[],people:[],places:[],recipes:[],notes:[],days:{},rels:[],relTypes:[],relRules:[],settings:{...DEF}};
 try{const s=localStorage.getItem(K);if(s)D={...D,...JSON.parse(s)}}catch(e){}
-const save=()=>{try{localStorage.setItem(K,JSON.stringify(D))}catch(e){toast("Could not save. Storage is full or blocked.")}};
+D.settings={...DEF,...D.settings};
+let G=null;
+const save=()=>{G=null;try{localStorage.setItem(K,JSON.stringify(D))}catch(e){toast("Could not save. Storage is full or blocked.")}};
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),2600)}
 
 /* dates: local time, DD/MM/YYYY display, Monday week start */
@@ -104,6 +144,9 @@ const fmt=s=>{const[a,b,c]=s.split("-");return c+"/"+b+"/"+a};
 const add=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ymd(d)};
 const dname=s=>pd(s).toLocaleDateString("en-AU",{weekday:"long",day:"numeric",month:"long"});
 const j=(...a)=>a.filter(Boolean).join(", ");
+const ws=()=>D.settings.weekStart==="Sunday"?0:1;
+const ageOn=(p,s)=>{if(!p.birthday||p.byk==="Unknown")return"";const a=+s.slice(0,4)-+p.birthday.slice(0,4);return a>0?String(a):""};
+const ageNow=p=>{if(!p.birthday||p.byk==="Unknown")return"";const t=today();let a=+t.slice(0,4)-+p.birthday.slice(0,4);if(t.slice(5)<p.birthday.slice(5))a--;return a>=0?String(a):""};
 function starts(e,s){
  if(!e.date||s<e.date||(e.until&&s>e.until))return false;
  const r=(e.repeat||"None").toLowerCase();
@@ -117,7 +160,7 @@ function occurs(e,s){
  const n=e.edate&&e.edate>e.date?Math.round((pd(e.edate)-pd(e.date))/864e5):0;
  for(let k=0;k<=n;k++)if(starts(e,add(s,-k)))return true;
  return false}
-const eventsOn=s=>[...D.events.filter(e=>occurs(e,s)),...D.people.filter(p=>p.birthday&&p.birthday.slice(5)===s.slice(5)).map(p=>({id:p.id,_t:"people",title:p.name+"’s birthday",kind:"Birthday",date:s}))].sort((a,b)=>(a.time||"")<(b.time||"")?-1:1);
+const eventsOn=s=>[...D.events.filter(e=>occurs(e,s)),...D.people.filter(p=>p.birthday&&p.birthday.slice(5)===s.slice(5)).map(p=>({id:p.id,_t:"people",title:p.me?"My birthday":p.name+"’s birthday",kind:"Birthday",date:s,sub:ageOn(p,s)?"Turns "+ageOn(p,s):""}))].sort((a,b)=>(a.time||"")<(b.time||"")?-1:1);
 
 /* day types: your override, then public holiday, holiday event, weekend, vacation or day-off event, else work day */
 const DT=["Work day","Weekend","Holiday","Day off"],DS={"Work day":"w","Weekend":"e","Holiday":"h","Day off":"o"},HC={};
@@ -152,10 +195,10 @@ const refName=(t,id)=>{const r=D[t].find(x=>x.id===id);return r?"at "+S[t].ti(r)
 const S={
  events:{l:"Event",pl:"Events",req:["title","date"],init:()=>({}),
   chk:o=>o.edate&&o.edate<o.date?"The end date is before the start date.":(!o.edate||o.edate===o.date)&&o.time&&o.etime&&o.etime<o.time?"The end time is before the start time.":"",
-  f:[T("title","Title","text"),T("kind","Type","select",["Event","Meeting","Appointment","Social","Travel","Vacation","Day off","Holiday"]),T("date","Start date","date",0,today),T("time","Start time (blank for all day)","time"),T("edate","End date (optional, can be a later day)","date"),T("etime","End time (optional)","time"),T("icon","Icon","select",ICONS),T("lead","Show under Upcoming","select",LEADS),T("repeat","Repeats","select",["None","Daily","Weekly","Monthly"]),T("until","Repeat until (optional)","date"),T("place","Location","ref","places"),T("notes","Notes","area")],
-  ti:r=>r.title,su:r=>{const m=r.edate&&r.edate!==r.date;return j(r.kind&&r.kind!=="Event"?r.kind:"",m?(r.time||"")+" "+fmt(r.date)+" to "+(r.etime||"")+" "+fmt(r.edate):r.time?r.time+(r.etime?"–"+r.etime:""):"All day",r.repeat&&r.repeat!=="None"?"repeats "+r.repeat.toLowerCase():"",refName("places",r.place))}},
+  f:[T("title","Title","text"),T("kind","Type","select",["Event","Meeting","Appointment","Social","Travel","Vacation","Day off","Holiday"],()=>D.settings.defKind),T("date","Start date","date",0,today),T("time","Start time (blank for all day)","time"),T("edate","End date (optional, can be a later day)","date"),T("etime","End time (optional)","time"),T("icon","Icon","select",ICONS),T("lead","Show under Upcoming","select",LEADS),T("repeat","Repeats","select",["None","Daily","Weekly","Monthly"]),T("until","Repeat until (optional)","date"),T("place","Location","ref","places"),T("notes","Notes","area")],
+  ti:r=>r.title,su:r=>{const m=r.edate&&r.edate!==r.date;return j(r.sub,r.kind&&r.kind!=="Event"?r.kind:"",m?(r.time||"")+" "+fmt(r.date)+" to "+(r.etime||"")+" "+fmt(r.edate):r.time?r.time+(r.etime?"–"+r.etime:""):"All day",r.repeat&&r.repeat!=="None"?"repeats "+r.repeat.toLowerCase():"",refName("places",r.place))}},
  habits:{l:"Habit",pl:"Habits",req:["title"],init:()=>({log:[]}),
-  f:[T("title","Habit","text"),T("freq","How often","select",["Daily","Weekly","Monthly"]),T("target","Times per week or month (ignored for daily)","number",0,3),T("group","Time of day","select",["Morning","Afternoon","Evening","Anytime"]),T("notes","Notes","area")],
+  f:[T("title","Habit","text"),T("freq","How often","select",["Daily","Weekly","Monthly"]),T("target","Times per week or month (ignored for daily)","number",0,3),T("group","Time of day","select",["Morning","Afternoon","Evening","Anytime"],()=>D.settings.defGroup),T("notes","Notes","area")],
   ti:r=>r.title,su:r=>""},
  notes:{l:"Note",pl:"Notes",req:["body"],init:()=>({}),sort:(a,b)=>b.created_at.localeCompare(a.created_at),
   f:[T("body","Note","area"),T("status","Status","select",["Unprocessed","Processed"])],
@@ -167,8 +210,14 @@ const S={
   f:[T("exercise","Exercise","text"),T("date","Date","date",0,today),T("sets","Sets","number"),T("reps","Reps","number"),T("weight","Weight (kg)","number"),T("notes","Notes","area")],
   ti:r=>r.exercise,su:r=>j(fmt(r.date),r.sets&&r.reps?r.sets+" × "+r.reps:"",r.weight?r.weight+" kg":"")},
  people:{l:"Person",pl:"People",req:["name"],init:()=>({}),sort:byText("name"),
-  f:[T("name","Name","text"),T("birthday","Birthday","date"),T("phone","Phone","tel"),T("email","Email","email"),T("notes","Notes","area")],
-  ti:r=>r.name,su:r=>j(r.birthday?"Birthday "+fmt(r.birthday).slice(0,5):"",r.phone,r.email)},
+  f:[T("name","Name","text"),T("birthday","Birthday (pick any year if you do not know it)","date"),T("byk","Birth year","select",["Known","Unknown"]),T("sex","Gender (for names like brother or sister)","select",[["","Not set"],"Female","Male"]),T("phone","Phone","tel"),T("email","Email","email"),T("notes","Notes","area")],
+  ti:r=>r.name,su:r=>{const c=graph()[r.id+"|me"];return j(r.me?"You":c?rname(c.t,r):"",r.birthday?"Birthday "+fmt(r.birthday).slice(0,5)+(ageNow(r)?", age "+ageNow(r):""):"",r.phone,r.email)}},
+ relTypes:{l:"Relation type",pl:"Relation types",req:["name"],init:()=>({}),sort:byText("name"),
+  f:[T("name","Name (neutral)","text"),T("fn","Name for a woman (optional)","text"),T("mn","Name for a man (optional)","text"),T("mode","Kind","select",["Directed","Mutual","Group"]),T("inverse","Opposite, for directed types","ref","relTypes"),T("desc","Description","area")],
+  ti:r=>r.name,su:r=>j(r.mode,r.desc)},
+ relRules:{l:"Inheritance rule",pl:"Inheritance rules",req:["a","b","c"],init:()=>({}),sort:(a,b)=>S.relRules.ti(a).localeCompare(S.relRules.ti(b)),
+  f:[T("a","If X is this of Y","ref","relTypes"),T("b","and Y is this of Z","ref","relTypes"),T("c","then X is this of Z","ref","relTypes")],
+  ti:r=>tn(r.a)+" then "+tn(r.b)+" gives "+tn(r.c),su:r=>"If X is the "+tn(r.a).toLowerCase()+" of Y and Y is the "+tn(r.b).toLowerCase()+" of Z, then X is the "+tn(r.c).toLowerCase()+" of Z"},
  places:{l:"Location",pl:"Locations",req:["name"],init:()=>({}),sort:byText("name"),
   f:[T("name","Name","text"),T("address","Address","text"),T("notes","Notes","area")],
   ti:r=>r.name,su:r=>r.address},
@@ -185,22 +234,24 @@ function field(f,v){
  else if(f.t==="ref")i=`<select id="${id}"><option value="">None</option>${D[f.o].map(r=>`<option value="${r.id}" ${r.id===val?"selected":""}>${esc(S[f.o].ti(r))}</option>`).join("")}</select>`;
  else i=`<input id="${id}" type="${f.t}" ${f.t==="number"?'inputmode="decimal" step="any"':""} value="${esc(val)}">`;
  return `<label>${f.l}${i}</label>`}
-function sheet(h){closeSheet();const s=document.createElement("div");s.className="sheet";s.innerHTML="<div>"+h+"</div>";s.onclick=e=>{if(e.target===s)closeSheet()};document.body.append(s)}
-const closeSheet=()=>{const s=document.querySelector(".sheet");if(s)s.remove()};
+function sheet(h){closeSheet();const s=document.createElement("div");s.className="sheet";s.setAttribute("role","dialog");s.setAttribute("aria-modal","true");s.innerHTML="<div>"+h+"</div>";s.onclick=e=>{if(e.target===s)closeSheet()};document.body.append(s);document.body.classList.add("sh");$("#fab").textContent="⚡"}
+const closeSheet=()=>{const s=document.querySelector(".sheet");if(s)s.remove();document.body.classList.remove("sh");$("#fab").textContent="+"};
 function edit(type,id,pre){
  const sc=S[type],r=id?D[type].find(x=>x.id===id):{...(pre||{})};
- sheet(`<h2>${id?"Edit":"New"} ${sc.l.toLowerCase()}</h2>${sc.f.map(f=>field(f,r[f.k])).join("")}<div class="row"><button class="pri" id="sv">Save</button><button id="cn">Cancel</button>${id?'<button class="dng" id="dl">Delete</button>':""}</div>`);
+ sheet(`<h2>${id?"Edit":"New"} ${sc.l.toLowerCase()}</h2>${sc.f.map(f=>field(f,r[f.k])).join("")}${type==="people"?relFields(id):""}<div class="row"><button class="pri" id="sv">Save</button><button id="cn">Cancel</button>${id&&id!=="me"?'<button class="dng" id="dl">Delete</button>':""}</div>`);
  $("#cn").onclick=closeSheet;
  $("#sv").onclick=()=>{
   const o={};sc.f.forEach(f=>o[f.k]=$("#f_"+f.k).value.trim());
   const miss=sc.f.filter(f=>sc.req.includes(f.k)&&!o[f.k]).map(f=>f.l.toLowerCase());
   if(miss.length)return toast("Add: "+miss.join(" and "));
   const er=sc.chk&&sc.chk(o);if(er)return toast(er);
-  const now=new Date().toISOString();
+  const now=new Date().toISOString(),nid=id||crypto.randomUUID();
   if(id)Object.assign(r,o,{updated_at:now});
-  else D[type].push({id:crypto.randomUUID(),...sc.init(),...o,created_at:now,updated_at:now});
+  else D[type].push({id:nid,...sc.init(),...o,created_at:now,updated_at:now});
+  if(type==="people"&&$("#f__rel")){const q=$("#f__rel"),v=q.value;if(v!==q.dataset.was){if(v)setRel(nid,"me",v);else delRel(nid,"me")}}
   save();closeSheet();render()};
- if(id)$("#dl").onclick=()=>{if(confirm("Delete this "+sc.l.toLowerCase()+"?")){D[type]=D[type].filter(x=>x.id!==id);save();closeSheet();render()}};
+ if($("#dl"))$("#dl").onclick=()=>{if(confirm("Delete this "+sc.l.toLowerCase()+"?")){D[type]=D[type].filter(x=>x.id!==id);if(type==="people")D.rels=D.rels.filter(q=>q.a!==id&&q.b!==id);save();closeSheet();render()}};
+ if($("#rl"))$("#rl").onclick=()=>relSheet(id);
 }
 
 /* views */
@@ -210,16 +261,16 @@ const hd=(t,type)=>`<div class="hd"><h1>${t}</h1><button class="pri" data-a="new
 const evIc=r=>{const k=EK[r.kind]||EK.Event;return `<span class="ic" style="--c:${k[1]}">${r.icon||k[0]}</span>`};
 const greet=()=>{const h=new Date().getHours();return h<12?"Good morning":h<18?"Good afternoon":"Good evening"};
 function upcoming(){const t=today(),out=[];
- for(let i=1;i<=30;i++){const s=add(t,i);eventsOn(s).forEach(e=>{const k=EK[e.kind||"Event"]||EK.Event;if((e._t||starts(e,s))&&(+e.lead||k[2])>=i)out.push({e,s,i})})}
+ for(let i=1;i<=(+D.settings.look||30);i++){const s=add(t,i);eventsOn(s).forEach(e=>{const k=EK[e.kind||"Event"]||EK.Event;if((e._t||starts(e,s))&&(+e.lead||k[2])>=i)out.push({e,s,i})})}
  return out}
-const upRow=({e,s,i})=>`<div class="it" data-a="edit" data-type="${e._t||"events"}" data-id="${e.id}">${evIc(e)}<div class="tx"><b>${esc(e.title)}</b><small>${i===1?"Tomorrow":pd(s).toLocaleDateString("en-AU",{weekday:"short",day:"numeric",month:"short"})+", in "+i+" days"}${e.time?", "+e.time:""}</small></div></div>`;
+const upRow=({e,s,i})=>`<div class="it" data-a="edit" data-type="${e._t||"events"}" data-id="${e.id}">${evIc(e)}<div class="tx"><b>${esc(e.title)}</b><small>${i===1?"Tomorrow":pd(s).toLocaleDateString("en-AU",{weekday:"short",day:"numeric",month:"short"})+", in "+i+" days"}${e.time?", "+e.time:""}${e.sub?", "+e.sub:""}</small></div></div>`;
 const dots=s=>{const k=[...new Set(eventsOn(s).map(e=>e.kind||"Event"))].slice(0,3);return k.length?`<em>${k.map(x=>`<s style="background:${(EK[x]||EK.Event)[1]}"></s>`).join("")}</em>`:""};
 const item=(type,r,pre="",cls="")=>`<div class="it ${cls}" data-a="edit" data-type="${r._t||type}" data-id="${r.id}">${pre||(type==="events"?evIc(r):"")}<div class="tx"><b>${esc(S[type].ti(r))}</b><small>${esc(S[type].su(r))}</small></div></div>`;
 const task=k=>item("tasks",k,`<button class="ck ${k.done?"on":""}" data-a="tog" data-id="${k.id}" aria-label="Mark done"></button>`,k.done?"done":"");
 /* habit status: grey = nothing logged this period, green = on pace, amber = behind pace */
 function habStat(h){
  const t=today(),dt=pd(t),log=h.log||[],f=h.freq||(Number(h.target)===7||!h.target?"Daily":"Weekly"),tgt=f==="Daily"?7:Number(h.target)||1,mo=f==="Monthly";
- const from=mo?t.slice(0,8)+"01":add(t,-((dt.getDay()+6)%7)),len=mo?new Date(dt.getFullYear(),dt.getMonth()+1,0).getDate():7;
+ const from=mo?t.slice(0,8)+"01":add(t,-((dt.getDay()-ws()+7)%7)),len=mo?new Date(dt.getFullYear(),dt.getMonth()+1,0).getDate():7;
  const el=Math.round((dt-pd(from))/864e5),done=log.filter(x=>x>=from&&x<=t).length,exp=Math.floor(tgt*el/len);
  const n=done===0?"not started":done>=exp?"on track":"behind";
  return{c:done===0?"var(--grey)":done>=exp?"var(--g)":"var(--am)",n,txt:f==="Daily"?done+" of 7 days this week":done+" of "+tgt+(mo?" this month":" this week")}}
@@ -238,10 +289,10 @@ const views={
   const t=today(),ev=eventsOn(t),dt=dayType(t),unp=D.notes.filter(n=>n.status!=="Processed").length;
   const open=openTasks().filter(k=>k.due&&k.due<=t),late=open.filter(k=>k.due<t),now=open.filter(k=>k.due===t);
   const body=sec("Today",ev.map(e=>item("events",e)).join(""))+sec("Coming up",upcoming().map(upRow).join(""))+sec("Tasks due today",now.map(task).join(""))+(late.length?`<details class="it"><summary>${late.length} earlier task${late.length>1?"s":""} to reschedule</summary><div style="margin-top:8px">${late.map(task).join("")}</div></details>`:"")+habGroups();
-  return `<div class="hero"><small>${dname(t)}</small><h1>${greet()}</h1><button class="chip" data-a="dtype" data-d="${t}">${dt.t}${dt.why?", "+esc(dt.why):""}</button><div class="row"><button class="wb" data-a="cap">Quick capture</button><button class="wb" data-a="new" data-type="events" data-date="${t}">Add event</button></div></div>${unp?`<button class="it lnk" data-a="notes"><b>${unp} unprocessed note${unp>1?"s":""}</b><span>›</span></button>`:""}`+(body.replace(/<[^>]*>/g,"").trim()?body:`<p class="mute">Nothing scheduled. Add an event, task or habit to get started.</p>`)},
+  return `<div class="hero"><small>${dname(t)}</small><h1>${greet()}</h1><button class="chip" data-a="dtype" data-d="${t}">${dt.t}${dt.why?", "+esc(dt.why):""}</button></div>${unp?`<button class="it lnk" data-a="notes"><b>${unp} unprocessed note${unp>1?"s":""}</b><span>›</span></button>`:""}`+(body.replace(/<[^>]*>/g,"").trim()?body:`<p class="mute">Nothing scheduled. Add an event, task or habit to get started.</p>`)+`<div class="row"><button data-a="cap">Quick capture</button><button data-a="new" data-type="events" data-date="${t}">Add event</button><button data-a="new" data-type="tasks">Add task</button></div>`},
  cal(){
-  const[y,m]=cm.split("-").map(Number),first=new Date(y,m-1,1),off=(first.getDay()+6)%7,days=new Date(y,m,0).getDate();
-  let g="MTWTFSS".split("").map(d=>`<i>${d}</i>`).join("");
+  const[y,m]=cm.split("-").map(Number),first=new Date(y,m-1,1),off=(first.getDay()-ws()+7)%7,days=new Date(y,m,0).getDate();
+  let g=(ws()?"MTWTFSS":"SMTWTFS").split("").map(d=>`<i>${d}</i>`).join("");
   for(let i=0;i<off;i++)g+="<u></u>";
   for(let d=1;d<=days;d++){const s=y+"-"+p2(m)+"-"+p2(d);g+=`<button class="d t-${DS[dayType(s).t]} ${s===sel?"sel":""} ${s===today()?"now":""}" data-a="day" data-d="${s}">${d}${dots(s)}</button>`}
   const ev=eventsOn(sel);
@@ -252,13 +303,84 @@ const views={
  habits(){return hd("Habits","habits")+(D.habits.length?'<p class="mute">Green is on track, amber is behind, grey means nothing logged yet this period.</p>'+habGroups():empty("habits"))},
  more(){
   if(sub==="data")return dataView();
-  if(!sub)return `<div class="hd"><h1>More</h1></div>`+[["notes","Notes"],["workouts","Fitness log"],["people","People"],["places","Locations"],["recipes","Recipes"],["data","Backup and data"]].map(([k,l])=>`<button class="it lnk" data-a="sub" data-k="${k}"><b>${l}</b><span>›</span></button>`).join("");
+  if(sub==="settings")return settingsView();
+  if(!sub)return `<div class="hd"><h1>More</h1></div>`+[["notes","Notes"],["workouts","Fitness log"],["people","People"],["places","Locations"],["recipes","Recipes"],["relTypes","Relation types"],["relRules","Inheritance rules"],["settings","Settings"],["data","Backup and data"]].map(([k,l])=>`<button class="it lnk" data-a="sub" data-k="${k}"><b>${l}</b><span>›</span></button>`).join("");
   const sc=S[sub],list=[...D[sub]].sort(sc.sort);
   return `<div class="hd"><button data-a="sub" data-k="">‹ More</button><button class="pri" data-a="new" data-type="${sub}">Add</button></div><h1 style="margin-bottom:12px">${sc.pl}</h1>`+(list.map(r=>sub==="recipes"?recipe(r):item(sub,r)).join("")||empty(sc.pl))}
 };
 function render(){
   document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));
   $("#main").innerHTML=views[tab]()}
+
+/* settings and appearance */
+const mq=matchMedia("(prefers-color-scheme: dark)");
+const applyTheme=()=>{const t=D.settings.theme;document.documentElement.classList.toggle("dk",t==="Dark"||(t==="System"&&mq.matches))};
+mq.addEventListener("change",applyTheme);
+const settingsView=()=>{const s=D.settings,SETS=[["theme","Appearance",["System","Light","Dark"]],["weekStart","Week starts on",["Monday","Sunday"]],["defKind","Default event type",Object.keys(EK).filter(k=>k!=="Birthday")],["defGroup","Default habit time of day",GR],["look","Coming up looks ahead",[["7","1 week"],["14","2 weeks"],["30","1 month"],["60","2 months"]]]];
+ return `<div class="hd"><button data-a="sub" data-k="">‹ More</button></div><h1>Settings</h1>`+SETS.map(([k,l,o])=>`<label>${l}<select data-set="${k}">${o.map(x=>{const[v,t]=Array.isArray(x)?x:[x,x];return `<option value="${v}" ${String(s[k])===v?"selected":""}>${t}</option>`}).join("")}</select></label>`).join("")+`<p class="mute">System follows your phone. Public holidays use the built-in New South Wales calendar; add other holidays as events of type Holiday.</p>`};
+
+/* relationships: a fact reads "a is the <type> of b"; opposites and inherited links come from the rules */
+const RT=[
+["parent","Parent","Mother","Father","child","Directed","Is a parent of the other person."],
+["child","Child","Daughter","Son","parent","Directed","Is a child of the other person."],
+["sibling","Sibling","Sister","Brother","sibling","Mutual","Shares both parents with the other person."],
+["halfsib","Half-sibling","Half-sister","Half-brother","halfsib","Mutual","Shares one parent with the other person."],
+["spouse","Spouse","Wife","Husband","spouse","Mutual","Married to the other person."],
+["partner","Partner","Girlfriend","Boyfriend","partner","Mutual","In a relationship with the other person."],
+["grandparent","Grandparent","Grandmother","Grandfather","grandchild","Directed","Parent of the other person’s parent."],
+["grandchild","Grandchild","Granddaughter","Grandson","grandparent","Directed","Child of the other person’s child."],
+["auncle","Aunt or uncle","Aunt","Uncle","nibling","Directed","Sibling of the other person’s parent."],
+["nibling","Niece or nephew","Niece","Nephew","auncle","Directed","Child of the other person’s sibling."],
+["cousin","Cousin","","","cousin","Mutual","Child of the other person’s aunt or uncle."],
+["parentinlaw","Parent-in-law","Mother-in-law","Father-in-law","childinlaw","Directed","Parent of the other person’s spouse."],
+["childinlaw","Child-in-law","Daughter-in-law","Son-in-law","parentinlaw","Directed","Spouse of the other person’s child."],
+["friend","Friend","","","friend","Mutual","A friend."],
+["colleague","Colleague","","","colleague","Group","People who work together. Name the group, for example the team."],
+["household","Household","","","household","Group","People who live together. Name the group, for example the address."]];
+const RR=[["parent","parent","grandparent"],["child","child","grandchild"],["child","sibling","nibling"],["child","halfsib","nibling"],["sibling","parent","auncle"],["halfsib","parent","auncle"],["child","auncle","cousin"],["child","parent","sibling"],["sibling","sibling","sibling"],["parent","sibling","parent"],["parent","spouse","parentinlaw"],["spouse","child","childinlaw"]];
+const rt=id=>D.relTypes.find(x=>x.id===id),tn=id=>rt(id)?rt(id).name:"?";
+const inv=id=>{const t=rt(id);return t&&t.mode==="Directed"&&t.inverse?t.inverse:id};
+const pn=id=>{const q=D.people.find(x=>x.id===id);return q?(q.me?"you":q.name):"?"};
+const rname=(id,q)=>{const t=rt(id);if(!t)return id;return (q&&q.sex==="Female"?t.fn:q&&q.sex==="Male"?t.mn:"")||t.name};
+function seed(){
+ if(!D.settings.seeded){D.relTypes=RT.map(([id,name,fn,mn,inverse,mode,desc])=>({id,name,fn,mn,inverse,mode,desc}));D.relRules=RR.map(([a,b,c],i)=>({id:"rule"+i,a,b,c}));D.settings.seeded=1}
+ if(!D.people.some(q=>q.id==="me"))D.people.unshift({id:"me",name:"Me",me:true});
+ save()}
+function graph(){
+ if(G)return G;
+ const E={},ex=new Set(),put=(a,b,t,s)=>{E[a+"|"+b]={a,b,t,s}};
+ D.rels.filter(r=>!r.grp).forEach(r=>{ex.add(r.a+"|"+r.b);ex.add(r.b+"|"+r.a);if(r.type){put(r.a,r.b,r.type,"you");put(r.b,r.a,inv(r.type),"you")}});
+ for(let n=0;n<3;n++){let ch=0;const L=Object.values(E);
+  D.relRules.forEach(u=>L.forEach(x=>{if(x.t!==u.a)return;L.forEach(y=>{if(y.t!==u.b||y.a!==x.b||x.a===y.b)return;const k=x.a+"|"+y.b;if(ex.has(k)||E[k])return;put(x.a,y.b,u.c,"inherited");put(y.b,x.a,inv(u.c),"inherited");ch++})}));
+  if(!ch)break}
+ return G=E}
+const clr=(a,b)=>{D.rels=D.rels.filter(r=>r.grp||!((r.a===a&&r.b===b)||(r.a===b&&r.b===a)))};
+function setRel(a,b,type){clr(a,b);D.rels.push({id:crypto.randomUUID(),a,b,type:type==="-"?"":type});save()}
+function delRel(a,b){clr(a,b);save()}
+function relFields(id){
+ if(id==="me")return "";
+ const c=id?graph()[id+"|me"]:null;
+ return `<label>Relation to you${c&&c.s!=="you"?" (currently inherited)":""}<select id="f__rel" data-was="${c?c.t:""}"><option value="">Not set</option>${D.relTypes.filter(t=>t.mode!=="Group").map(t=>`<option value="${t.id}" ${c&&c.t===t.id?"selected":""}>${esc(t.name)}</option>`).join("")}</select></label>${id?`<div class="row"><button id="rl">Relationships with others</button></div>`:`<p class="mute">Save first, then add relationships with other people.</p>`}`}
+function relSheet(pid){
+ const q=D.people.find(x=>x.id===pid),E=graph();
+ const rows=Object.values(E).filter(e=>e.a===pid).map(e=>`<div class="it" data-o="${e.b}"><div class="tx"><b>${esc(rname(e.t,q))} ${e.b==="me"?"to":"of"} ${esc(pn(e.b))}</b><small>${e.s==="you"?"Set by you":"Inherited"}</small></div></div>`).join("");
+ const gr=D.rels.filter(r=>r.grp&&r.a===pid).map(r=>{const m=D.rels.filter(z=>z.grp===r.grp&&z.type===r.type&&z.a!==pid).map(z=>pn(z.a));return `<div class="it" data-g="${r.id}"><div class="tx"><b>${esc(tn(r.type))}: ${esc(r.grp)}</b><small>${m.length?"With "+esc(m.join(", ")):"No one else yet"}</small></div></div>`}).join("");
+ sheet(`<h2>${q.me?"Your":esc(q.name)+"’s"} relationships</h2>${rows+gr||`<p class="mute">Nothing yet. Add a relationship below.</p>`}<p class="mute">Tap a row to change or remove it. Inherited links can be overridden for one pair.</p><div class="row"><button class="pri" id="ra">Add relationship</button><button id="rb">Back</button></div>`);
+ document.querySelectorAll("[data-o]").forEach(x=>x.onclick=()=>relEdit(pid,x.dataset.o));
+ document.querySelectorAll("[data-g]").forEach(x=>x.onclick=()=>{if(confirm("Remove this group membership?")){D.rels=D.rels.filter(r=>r.id!==x.dataset.g);save();relSheet(pid)}});
+ $("#ra").onclick=()=>relEdit(pid,"");
+ $("#rb").onclick=()=>edit("people",pid)}
+function relEdit(pid,oid){
+ const q=D.people.find(x=>x.id===pid),cur=oid?graph()[pid+"|"+oid]:null;
+ const opts=D.relTypes.map(t=>`<option value="${t.id}" ${cur&&cur.t===t.id?"selected":""}>${esc(rname(t.id,q))}${t.mode==="Group"?" (group)":""}</option>`).join("");
+ sheet(`<h2>${oid?"Change":"Add"} relationship</h2>${oid?`<p class="mute">${esc(q.me?"You":q.name)} and ${esc(pn(oid))}</p>`:`<label>Other person<select id="ro"><option value="">No one (group)</option>${D.people.filter(x=>x.id!==pid).map(x=>`<option value="${x.id}">${esc(x.me?"You":x.name)}</option>`).join("")}</select></label>`}<label>${q.me?"You are":esc(q.name)+" is"} the…<select id="rt"><option value="">Choose a type</option>${opts}<option value="-">Not related (hide inherited link)</option></select></label><label>Group name (group types only)<input id="rg" placeholder="For example, the Acme team"></label><div class="row"><button class="pri" id="rs">Save</button><button id="rc">Cancel</button>${cur&&cur.s==="you"?`<button class="dng" id="rd">Remove my setting</button>`:""}</div>${cur&&cur.s!=="you"?`<p class="mute">This link is inherited. Saving a choice replaces it for this pair only.</p>`:""}`);
+ $("#rc").onclick=()=>relSheet(pid);
+ $("#rs").onclick=()=>{const o=oid||$("#ro").value,t=$("#rt").value,g=$("#rg").value.trim(),ty=rt(t);
+  if(!t)return toast("Choose a type");
+  if(ty&&ty.mode==="Group"){if(!g)return toast("Add a group name");D.rels.push({id:crypto.randomUUID(),a:pid,b:"",type:t,grp:g});save();return relSheet(pid)}
+  if(!o)return toast("Choose the other person");
+  setRel(pid,o,t);relSheet(pid)};
+ if($("#rd"))$("#rd").onclick=()=>{delRel(pid,oid);relSheet(pid)}}
 
 /* actions */
 let qk="Note";
@@ -288,13 +410,17 @@ const A={
  mo:d=>{const[y,m]=cm.split("-").map(Number),n=new Date(y,m-1+Number(d.n),1);cm=n.getFullYear()+"-"+p2(n.getMonth()+1);render()},
  sub:d=>{sub=d.k||null;render();$("#main").scrollTop=0},
  copy:()=>{const b=$("#bk");navigator.clipboard.writeText(b.value).then(()=>toast("Backup copied"),()=>{b.select();toast("Select the text and copy it")})},
- restore:()=>{try{const o=JSON.parse($("#bk").value).data;if(!o||Object.keys(D).some(k=>o[k]&&k!=="days"&&!Array.isArray(o[k])))throw 0;if(!confirm("Replace everything on this device with this backup?"))return;D={...D,...o};save();render();toast("Backup restored")}catch(e){toast("That text is not a valid backup")}},
- wipe:()=>{if(confirm("Delete all Perkylate data on this device? This cannot be undone.")){Object.keys(D).forEach(k=>D[k]=k==="days"?{}:[]);save();render();toast("All data deleted")}}
+ restore:()=>{try{const o=JSON.parse($("#bk").value).data;if(!o||Object.keys(D).some(k=>o[k]&&k!=="days"&&k!=="settings"&&!Array.isArray(o[k])))throw 0;if(!confirm("Replace everything on this device with this backup?"))return;D={...D,...o};D.settings={...DEF,...D.settings};seed();applyTheme();render();toast("Backup restored")}catch(e){toast("That text is not a valid backup")}},
+ wipe:()=>{if(confirm("Delete all Perkylate data on this device? This cannot be undone.")){Object.keys(D).forEach(k=>D[k]=k==="days"?{}:k==="settings"?{...DEF}:[]);seed();applyTheme();save();render();toast("All data deleted")}}
 };
 $("#main").addEventListener("click",e=>{const t=e.target.closest("[data-a]");if(t&&A[t.dataset.a])A[t.dataset.a](t.dataset)});
 $("#nav").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;tab=b.dataset.t;sub=null;render();$("#main").scrollTop=0});
 
-$("#fab").addEventListener("click",capture);
+const fabGo=()=>{const ct=tab==="cal"?"events":tab==="tasks"?"tasks":tab==="habits"?"habits":tab==="more"&&sub&&S[sub]?sub:null,h=document.querySelector(".sheet h2");
+ if(ct&&!h)edit(ct,null,ct==="events"?{date:sel}:null);else if(!h||h.textContent!=="Quick capture")capture()};
+$("#fab").addEventListener("click",fabGo);
+$("#main").addEventListener("change",e=>{const k=e.target.dataset.set;if(k){D.settings[k]=e.target.value;save();applyTheme();render()}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
 
 /* PWA: icon and manifest generated at runtime so the app stays one file */
 (()=>{
@@ -310,7 +436,7 @@ $("#fab").addEventListener("click",capture);
 })();
 if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))
  window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
-render();
+seed();applyTheme();render();
 </script>
 </body>
 </html>

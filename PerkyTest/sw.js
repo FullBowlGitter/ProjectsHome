@@ -1,6 +1,6 @@
 /* Perkylate service worker: caches the app shell and serves it offline.
    Change V whenever index.html changes so devices pick up the new version. */
-const V = "perkylate-v3";
+const V = "perkylate-v4";
 const FILES = ["./", "./index.html"];
 
 self.addEventListener("install", e => {

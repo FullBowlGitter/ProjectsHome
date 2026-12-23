@@ -385,6 +385,18 @@ html{-webkit-text-size-adjust:100%}
 .err{display:block;color:var(--p-ess,#d33);font-size:13px;font-weight:700;margin-top:4px}
 [aria-invalid=true]{border-color:var(--p-ess,#d33)!important}
 .dd:has([aria-invalid=true]) summary{border-color:var(--p-ess,#d33)}
+.lab{font-size:13px;color:var(--mute);font-weight:700}
+.dd summary{color:var(--ink);font-size:16px}
+.dd summary::after{content:"";width:10px;height:6px;flex:none;background:var(--mute);clip-path:polygon(0 0,100% 0,50% 100%)}
+.pill.done{background:color-mix(in srgb,#2f9e5a 16%,var(--card));color:#1f7a3d}
+.cltog{align-self:flex-start;display:inline-block;width:auto}
+.it:has(.cltog)>.ck{align-self:flex-start;margin-top:2px}
+@media (max-width:699px){
+  .sheet>div{padding-bottom:0}
+  .sheet>div:not(:has(#sv))::after{content:"";display:block;height:calc(28px + env(safe-area-inset-bottom))}
+  .sheet .row:has(>#sv){margin:14px -18px 0;padding:10px 18px calc(10px + env(safe-area-inset-bottom))}
+  body.sh #fab{bottom:calc(104px + env(safe-area-inset-bottom));width:48px;height:48px}
+}
 </style>
 </head>
 <body>
@@ -410,10 +422,11 @@ function ask(msg,o={}){
   return new Promise(res=>{
     const d=document.createElement("div");
     d.style.cssText="position:fixed;inset:0;z-index:98;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px";
-    d.innerHTML=`<div class="grp" style="background:var(--card);max-width:420px;width:100%;margin:0"><p style="margin:0 0 12px">${esc(msg)}</p>${o.input?`<input id="aq" style="width:100%;box-sizing:border-box;margin-bottom:12px">`:""}<div class="row"><button type="button" class="pri" id="ay">${o.ok||(/^(Delete|Replace)/.test(msg)?msg.split(" ")[0]:"OK")}</button><button type="button" id="an">Cancel</button></div></div>`;
+    d.innerHTML=`<div class="grp" style="background:var(--card);max-width:420px;width:100%;margin:0"><p style="margin:0 0 12px">${esc(msg)}</p>${o.input?`<input id="aq" style="width:100%;box-sizing:border-box;margin-bottom:12px">`:""}<div class="row"><button type="button" class="pri" id="ay">${o.ok||(/^(Delete|Replace)/.test(msg)?msg.split(" ")[0]:"OK")}</button>${o.alt?`<button type="button" id="aa">${o.alt}</button>`:""}<button type="button" id="an">Cancel</button></div></div>`;
     document.body.append(d);
     const q=d.querySelector("#aq"),end=v=>{d.remove();res(v)};
     d.querySelector("#ay").onclick=()=>end(o.input?q.value:true);
+    if(o.alt)d.querySelector("#aa").onclick=()=>end("alt");
     d.querySelector("#an").onclick=()=>end(o.input?null:false);
     if(q){q.focus();q.onkeydown=e=>{if(e.key==="Enter")d.querySelector("#ay").click()}}
   });
@@ -946,7 +959,7 @@ function field(f,v){
   if(f.t==="days")return `<div>${f.l}<div id="${id}" class="row">${[1,2,3,4,5,6,0].map(n=>`<label><input type="checkbox" value="${n}" ${(val||[]).includes(n)?"checked":""}> ${"Sun Mon Tue Wed Thu Fri Sat".split(" ")[n]}</label>`).join("")}</div></div>`;
   if(f.t==="toggle"){
     const on=!!val;
-    return `<div class="togrow"><div><span>${f.l}</span><small>Shows on Home once the suggested start date is reached.</small></div><button type="button" class="sw ${on?"on":""}" id="${id}" data-tog="${id}" aria-pressed="${on}"></button></div>`;
+    return `<div class="togrow"><div><span>${f.l}</span><small>${HELP[f.k]||""}</small></div><button type="button" class="sw ${on?"on":""}" id="${id}" data-tog="${id}" aria-pressed="${on}"></button></div>`;
   }
   if(f.t==="tags"){
     const arr=parseTags(val),ex=allTags();
@@ -1008,6 +1021,28 @@ function updateFab(){
 }
 
 const WIP=4;
+const fresh=o=>{const d={areas:[],events:[],habits:[],tasks:[],projects:[],workouts:[],people:[],groups:[],places:[],recipes:[],notes:[],days:{},rels:[],relTypes:[],relRules:[],settings:{...DEF},...o};d.settings={...DEF,...d.settings};return d};
+const hasPrev=()=>{try{return !!localStorage.getItem(K+"-before-import")}catch(e){return false}};
+function mergeData(L,I){
+  let added=0,updated=0;
+  const dedupe=a=>[...new Map(a.map(x=>[JSON.stringify(x),x])).values()].sort((x,y)=>String(x.d||x).localeCompare(String(y.d||y)));
+  Object.keys(I).forEach(k=>{
+    if(k==="settings")return;
+    if(k==="days"){L.days=L.days||{};Object.keys(I.days||{}).forEach(d=>{if(!L.days[d]){L.days[d]=I.days[d];added++}});return}
+    if(!Array.isArray(I[k]))return;
+    L[k]=L[k]||[];
+    I[k].forEach(it=>{
+      const mine=it&&it.id?L[k].find(x=>x.id===it.id):L[k].find(x=>JSON.stringify(x)===JSON.stringify(it));
+      if(!mine){L[k].push(it);added++;return}
+      if(!it.id)return;
+      const keep=["log","rest"].map(f=>[f,mine[f]]);
+      if((it.updated_at||"")>(mine.updated_at||"")){Object.assign(mine,it);updated++}
+      keep.forEach(([f,v])=>{if(v||it[f])mine[f]=dedupe([...(v||[]),...(it[f]||[])])});
+    });
+  });
+  return{added,updated};
+}
+const HELP={showFromStart:"Shows on Home once the start date is reached.",next:"Puts it on your Now list so you see it first.",parked:"Hides it from Home and Tasks until you bring it back."};
 const openC=new Set();
 const backupNudge=()=>{
   const l=D.settings.lastBackup,n=l?diffDays(l,today()):99;
@@ -1343,7 +1378,7 @@ function taskCard(k){
   ppl.forEach(x=>pills.push(`<span class="pill tag">👤 ${esc(x.me?"You":x.nickname||x.name)}</span>`));
   tags.forEach(x=>pills.push(`<span class="pill tag">#${esc(x)}</span>`));
   const cl=k.checklist||[],cd=cl.filter(x=>x.done).length,oc=openC.has(k.id);
-  if(cl.length)pills.push(`<span class="pill ${cd===cl.length?"proj":"tag"}">☑ ${cd}/${cl.length}</span>`);
+  if(cl.length)pills.push(`<span class="pill ${cd===cl.length?"done":"tag"}">☑ ${cd}/${cl.length}</span>`);
   return `<div class="it ${k.done?"done":""} ${ov?"overdue":""}" data-a="edit" data-type="tasks" data-id="${k.id}">
     <button type="button" class="ck ${k.done?"on":""}" data-p="${p}" data-a="tog" data-id="${k.id}" aria-label="Mark ${esc(k.title)} done"></button>
     <div class="tx">
@@ -1502,7 +1537,7 @@ function perkMeter(t){
   return `<div class="perk-bar"><div class="perk-hd"><span>⚡ DAILY PERK</span><span>${done}/${tot} (${pct}%)${full?" ★":""}</span></div><div class="perk-seg">${segs}</div></div>`;
 }
 
-const dataView=()=>`<div class="hd"><button type="button" class="sm" data-a="sub" data-k="">‹ More</button></div><h1>Backup and data</h1><p class="mute">Everything is stored on this device only. Export a JSON file or copy a backup before clearing Safari data.</p><div class="row" style="margin:12px 0"><button type="button" class="pri" data-a="dljson">Download .json</button><button type="button" data-a="uljson">Import .json file</button><input type="file" id="impf" accept=".json,application/json" style="display:none"></div><textarea id="bk" rows="7" spellcheck="false">${esc(JSON.stringify({app:"perkylate-mvp",schema_version:2,exported_at:new Date().toISOString(),data:D}))}</textarea><div class="row"><button type="button" data-a="copy">Copy backup</button><button type="button" data-a="restore">Restore from text</button></div><button type="button" class="dng wide" data-a="wipe">Delete all data</button>`;
+const dataView=()=>`<div class="hd"><button type="button" class="sm" data-a="sub" data-k="">‹ More</button></div><h1>Backup and data</h1><p class="mute">Everything is stored on this device only. Export a JSON file or copy a backup before clearing Safari data.</p><div class="row" style="margin:12px 0"><button type="button" class="pri" data-a="dljson">Download .json</button><button type="button" data-a="uljson">Import .json file</button><input type="file" id="impf" accept=".json,application/json" style="display:none"></div><textarea id="bk" rows="7" spellcheck="false">${esc(JSON.stringify({app:"perkylate-mvp",schema_version:2,exported_at:new Date().toISOString(),data:D}))}</textarea><div class="row"><button type="button" data-a="copy">Copy backup</button><button type="button" data-a="restore">Restore from text</button></div>${hasPrev()?`<button type="button" class="wide" data-a="prev">Restore data from before the last import</button>`:""}<button type="button" class="dng wide" data-a="wipe">Delete all data</button>`;
 
 const settingsView=()=>{
   const s=D.settings,SETS=[
@@ -1877,18 +1912,30 @@ const A={
   uljson:()=>$("#impf").click(),
   copy:()=>{const b=$("#bk");navigator.clipboard.writeText(b.value).then(()=>toast("Backup copied"),()=>{b.select();toast("Select the text and copy it")})},
   restore:async()=>{
-    try{
-      const parsed=JSON.parse($("#bk").value);
-      const o=parsed.data||parsed;
-      if(!o||typeof o!=="object"||!Array.isArray(o.events||[]))throw 0;
-      if(!await ask("Replace everything on this device with this backup?"))return;
-      D={events:[],habits:[],tasks:[],projects:[],workouts:[],people:[],groups:[],places:[],recipes:[],notes:[],days:{},rels:[],relTypes:[],relRules:[],settings:{...DEF},...o};
-      document.documentElement.lang="en-AU";
-navigator.storage?.persist?.();
-if($("#toast"))$("#toast").setAttribute("role","status");
-if($("#fab"))$("#fab").setAttribute("aria-label","Quick capture");
-seed();applyTheme();render();toast("Backup restored");
-    }catch(e){toast("That text is not a valid backup")}
+    let o;
+    try{const parsed=JSON.parse($("#bk").value);o=parsed.data||parsed;if(!o||typeof o!=="object"||!Array.isArray(o.events||[]))throw 0}
+    catch(e){return toast("That text is not a valid backup")}
+    const mode=await ask("How should this backup be imported? Merge keeps your data and adds or updates items from the backup. Replace swaps everything for the backup.",{ok:"Merge",alt:"Replace"});
+    if(!mode)return;
+    if(mode==="alt"){
+      const n=x=>["tasks","habits","projects","events","notes","people"].reduce((s,k)=>s+(Array.isArray(x[k])?x[k].length:0),0);
+      if(!await ask("Replace everything on this device? You have "+n(D)+" items (tasks, habits, projects, events, notes and people) and the backup has "+n(o)+". Anything that isn't in the backup will be lost.",{ok:"Continue"}))return;
+      const w=await ask("Last check. Type REPLACE to swap all your data for the backup.",{input:true,ok:"Replace everything"});
+      if(!w||w.trim().toUpperCase()!=="REPLACE")return toast("Nothing was changed");
+      try{localStorage.setItem(K+"-before-import",JSON.stringify(D))}catch(e){}
+      D=fresh(o);
+      seed();applyTheme();save();render();toast("Backup restored. Your previous data was kept as a safety copy.");
+    }else{
+      const r=mergeData(D,o);
+      seed();applyTheme();save();render();toast("Merged: "+r.added+" added, "+r.updated+" updated");
+    }
+  },
+  prev:async()=>{
+    let o;try{o=JSON.parse(localStorage.getItem(K+"-before-import"))}catch(e){}
+    if(!o||typeof o!=="object")return toast("No earlier copy was found");
+    if(!await ask("Restore the data you had before the last replace import? What is on this device now will be swapped out, and kept as a new safety copy.",{ok:"Restore"}))return;
+    try{localStorage.setItem(K+"-before-import",JSON.stringify(D))}catch(e){return toast("Not enough storage to keep a copy of your current data")}
+    D=fresh(o);seed();applyTheme();save();render();toast("Previous data restored");
   },
   wipe:async()=>{
     if(await ask("Delete all Perkylate data on this device? This cannot be undone.")){
@@ -1955,6 +2002,10 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
 if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))
   window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 
+document.documentElement.lang="en-AU";
+navigator.storage?.persist?.();
+if($("#toast"))$("#toast").setAttribute("role","status");
+if($("#fab"))$("#fab").setAttribute("aria-label","Quick capture");
 seed();applyTheme();updateFab();render();
 if(BAD!==null)recovery("Your saved data could not be read. A copy of it has been kept.",BAD);
 </script>

@@ -405,6 +405,16 @@ html{-webkit-text-size-adjust:100%}
 .swrap{position:relative;overflow:hidden;border-radius:16px;margin-bottom:8px}
 .swrap>.it,.swrap>.clr{margin-bottom:0!important;background:var(--card);position:relative;z-index:1}
 .swdel{position:absolute;left:0;top:0;bottom:0;width:96px;border:0;border-radius:16px 0 0 16px;background:var(--p-ess,#dc322f);color:#fff;font-weight:800}
+.clrow{display:flex;align-items:center;gap:8px;margin-top:6px}
+.clrow .cltog{margin-top:0}
+.lvbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:10px;align-items:start}
+.lvbar label,.lbl2{display:block;font-size:13px;color:var(--mute);font-weight:700}
+.lbl2{margin-bottom:4px}
+.lvbar select{margin-top:4px}
+.lvbar .dd summary{margin-top:0;font-weight:600}
+.ctl>input{flex:1;min-width:0;margin-top:0}
+.grip{touch-action:none;cursor:grab;font-size:22px;min-width:28px;text-align:center;color:var(--mute);user-select:none;align-self:center}
+.row.drag{background:var(--soft);border-radius:12px}
 </style>
 </head>
 <body>
@@ -645,6 +655,7 @@ const S={
     chk:o=>o.start&&o.due&&o.start>o.due?"Suggested start date is after the due date.":"",
     f:[
       T("title","Task","text"),
+      T("description","Description","area"),
       T("energy","Energy needed","select",["Not set","Quick win","Low energy","Deep focus"],"Not set"),
       T("next","Do next (shows under Now)","toggle",0,false),
       T("area","Area","ref+","areas"),
@@ -964,7 +975,7 @@ function field(f,v){
     return `<label>${f.l}<input type="hidden" id="${id}" value="${cur}"><div class="pgrid" data-pgrid="${id}">${PRIO_LIST.map(p=>`<button type="button" class="pbtn ${cur===p?"on":""}" data-pv="${p}"><span class="pdot" style="background:${PRIO_INFO[p].col}"></span>${p}</button>`).join("")}</div><div class="pdesc" id="${id}_d" style="border-color:${PRIO_INFO[cur].col}">${esc(PRIO_INFO[cur].desc)}</div></label>`;
   }
   if(f.t==="ingr"){const du=val&&val.length?(val[val.length-1].u||""):"";return `<div class="lab">${f.l}<label>Default unit for new ingredients<select id="iu">${UNITS.map(u=>`<option value="${u}" ${u===du?"selected":""}>${u||"(count, e.g. 3 cans)"}</option>`).join("")}</select></label><div id="${id}">${(val||[]).map(m=>ingRow(m,du)).join("")}</div><button type="button" class="sm" onclick="addIng(this)">Add ingredient</button></div>`}
-  if(f.t==="checks")return `<div class="lab">${f.l}<div id="${id}">${(val||[]).map(msRow).join("")}</div><button type="button" class="sm" onclick="this.previousElementSibling.insertAdjacentHTML('beforeend',msRow({}))">Add item</button></div>`;
+  if(f.t==="checks")return `<div class="lab">${f.l}<div id="${id}" data-cl="1">${(val||[]).map(msRow).join("")}</div><button type="button" class="sm" onclick="this.previousElementSibling.insertAdjacentHTML('beforeend',msRow({}))">Add item</button></div>`;
   if(f.t==="img")return `<div class="lab">${f.l}<input type="hidden" id="${id}" value="${esc(val||"")}"><img alt="" width="48" height="48" ${val?`src="${esc(val)}"`:""}><input type="file" accept="image/*" onchange="setLogo(this)"></div>`;
   if(f.t==="days")return `<div>${f.l}<div id="${id}" class="row">${[1,2,3,4,5,6,0].map(n=>`<label><input type="checkbox" value="${n}" ${(val||[]).includes(n)?"checked":""}> ${"Sun Mon Tue Wed Thu Fri Sat".split(" ")[n]}</label>`).join("")}</div></div>`;
   if(f.t==="toggle"){
@@ -1031,6 +1042,35 @@ function updateFab(){
 }
 
 const WIP=4;
+document.addEventListener("keydown",e=>{
+  const g=e.target.closest&&e.target.closest(".grip");
+  if(g&&(e.key==="ArrowUp"||e.key==="ArrowDown")){
+    e.preventDefault();const row=g.closest(".row");
+    if(e.key==="ArrowUp"&&row.previousElementSibling)row.parentNode.insertBefore(row,row.previousElementSibling);
+    if(e.key==="ArrowDown"&&row.nextElementSibling)row.nextElementSibling.after(row);
+    g.focus();return;
+  }
+  if(e.key!=="Enter"||e.isComposing||!e.target.closest)return;
+  const row=e.target.closest("[data-cl]>.row");
+  if(!row||e.target.type==="checkbox")return;
+  e.preventDefault();
+  row.insertAdjacentHTML("afterend",msRow({}));
+  row.nextElementSibling.querySelector("input:not([type=checkbox])").focus();
+});
+document.addEventListener("pointerdown",e=>{
+  const g=e.target.closest&&e.target.closest(".grip");if(!g)return;
+  e.preventDefault();
+  const row=g.closest(".row"),box=row.parentNode;
+  row.classList.add("drag");g.setPointerCapture(e.pointerId);
+  const mv=ev=>{const after=[...box.children].filter(x=>x!==row).find(s=>{const q=s.getBoundingClientRect();return ev.clientY<q.top+q.height/2});after?box.insertBefore(row,after):box.append(row)};
+  const up=()=>{row.classList.remove("drag");g.removeEventListener("pointermove",mv);g.removeEventListener("pointerup",up);g.removeEventListener("pointercancel",up)};
+  g.addEventListener("pointermove",mv);g.addEventListener("pointerup",up);g.addEventListener("pointercancel",up);
+});
+const selOf=x=>Array.isArray(x)?x:(x?[x]:[]);
+const msel=(f,opts,sel)=>{
+  const key="f:"+sub+":"+f.k;
+  return `<div><span class="lbl2">${esc(f.l)}</span><details class="dd multi" data-g="${esc(key)}" ${openG.has(key)?"open":""}><summary>${esc(sel.length?sel.map(v=>flab(f,v)).join(", "):"All")}</summary><div class="mchips"><button type="button" class="mchip ${sel.length?"":"on"}" data-lvf="${f.k}" data-tv="">All</button>${opts.map(([v,l])=>`<button type="button" class="mchip ${sel.includes(v)?"on":""}" data-lvf="${f.k}" data-tv="${esc(v)}">${esc(l)}</button>`).join("")}</div></details></div>`;
+};
 const seenG=new Set();
 const DEFG={projects:"status",people:"groups",habits:"group",recipes:"mealType",workouts:"date",events:"date",notes:"status",places:"kind"};
 const REFT=["ref","ref+","mref"];
@@ -1145,6 +1185,15 @@ const COND={"habits.days":["freq","Weekly"],"habits.mdays":["freq","Monthly"],"h
 const ap=()=>document.querySelectorAll("[data-cond]").forEach(d=>{const e=$("#f_"+d.dataset.cond),v=e?e.value:"";d.hidden=d.dataset.in==="*"?!v:!d.dataset.in.split(",").includes(v)});
 ["change","input","click"].forEach(n=>document.addEventListener(n,()=>setTimeout(ap)));
 function dropdowns(c){
+  c.querySelectorAll("input[type=date],input[type=time]").forEach(i=>{
+    if(i.dataset.clr)return;i.dataset.clr="1";
+    const w=document.createElement("div"),b=document.createElement("button");
+    w.className="ctl";b.type="button";b.className="sm";b.textContent="Clear";b.setAttribute("aria-label","Clear this value");
+    const sync=()=>{b.hidden=!i.value};
+    b.onclick=()=>{i.value="";sync();i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}))};
+    i.addEventListener("input",sync);i.addEventListener("change",sync);
+    i.before(w);w.append(i,b);sync();
+  });
   c.querySelectorAll(".mchips,select[data-find]").forEach(el=>{
     if(el.closest(".dd"))return;
     const sel=el.tagName==="SELECT",lab=el.closest("label"),d=document.createElement("details");
@@ -1163,7 +1212,7 @@ function dropdowns(c){
     c.addEventListener("click",sum);sum();
   });
 }
-const msRow=m=>`<div class="row" style="flex-wrap:nowrap;margin-top:8px"><input type="checkbox" ${m.done?"checked":""}><input style="flex:1" placeholder="Item" value="${esc(m.t||"")}"><button type="button" class="sm" aria-label="Remove item" onclick="this.parentNode.remove()">✕</button></div>`;
+const msRow=m=>`<div class="row" style="flex-wrap:nowrap;margin-top:8px"><span class="grip" role="button" tabindex="0" aria-label="Drag to reorder">⠿</span><input type="checkbox" ${m.done?"checked":""}><input style="flex:1" placeholder="Item" value="${esc(m.t||"")}"><button type="button" class="sm" aria-label="Remove item" onclick="this.parentNode.remove()">✕</button></div>`;
 function setLogo(inp){
   const f=inp.files[0];if(!f)return;
   const im=new Image();
@@ -1274,7 +1323,7 @@ function edit(type,id,pre){
     sc.f.forEach(f=>{
       const el=$("#f_"+f.k);
       if(f.t==="ingr")o[f.k]=[...el.querySelectorAll(".ing")].map(x=>({t:x.querySelector("[data-i=t]").value.trim(),q:x.querySelector("[data-i=q]").value,u:x.querySelector("[data-i=u]").value})).filter(x=>x.t);
-      else if(f.t==="checks")o[f.k]=[...el.children].map(x=>({done:x.children[0].checked,t:x.children[1].value.trim()})).filter(x=>x.t);
+      else if(f.t==="checks")o[f.k]=[...el.children].map(x=>({done:x.children[1].checked,t:x.children[2].value.trim()})).filter(x=>x.t);
       else if(f.t==="days")o[f.k]=[...el.querySelectorAll(":checked")].map(c=>+c.value);
       else if(f.t==="toggle")o[f.k]=el.classList.contains("on");
       else if(f.t==="tags")o[f.k]=parseTags(el.value);
@@ -1456,14 +1505,13 @@ function taskCard(k){
   ppl.forEach(x=>pills.push(`<span class="pill tag">👤 ${esc(x.me?"You":x.nickname||x.name)}</span>`));
   tags.forEach(x=>pills.push(`<span class="pill tag">#${esc(x)}</span>`));
   const cl=k.checklist||[],cd=cl.filter(x=>x.done).length,oc=openC.has(k.id);
-  if(cl.length)pills.push(`<span class="pill ${cd===cl.length?"done":"tag"}">☑ ${cd}/${cl.length}</span>`);
   return `<div class="it ${k.done?"done":""} ${ov?"overdue":""}" data-a="edit" data-type="tasks" data-id="${k.id}">
     <button type="button" class="ck ${k.done?"on":""}" data-p="${p}" data-a="tog" data-id="${k.id}" aria-label="Mark ${esc(k.title)} done"></button>
     <div class="tx">
       <b>${esc(k.title)}</b>
       <div class="meta">${pills.join("")}</div>
-      ${cl.length?`<button type="button" class="sm cltog" data-a="tcl" data-id="${k.id}" aria-expanded="${oc}">${oc?"Hide":"Show"} checklist ${oc?"▴":"▾"}</button>`:""}
-      ${cl.length&&oc?`<div class="cl">${cl.map((x,i)=>`<div class="clr" data-a="tchk" data-id="${k.id}" data-i="${i}" role="checkbox" aria-checked="${!!x.done}"><span class="cb ${x.done?"on":""}"></span>${esc(x.t)}</div>`).join("")}</div>`:""}
+      ${cl.length?`<div class="clrow"><span class="pill ${cd===cl.length?"done":"tag"}">☑ ${cd}/${cl.length}</span><button type="button" class="sm cltog" data-a="tcl" data-id="${k.id}" aria-expanded="${oc}">${oc?"Hide":"Show"} checklist ${oc?"▴":"▾"}</button></div>`:""}
+      ${cl.length&&oc?`<div class="cl">${cd===cl.length?`<p class="mute">All done.</p>`:cl.map((x,i)=>x.done?"":`<div class="clr" data-a="tchk" data-id="${k.id}" data-i="${i}" role="checkbox" aria-checked="${!!x.done}"><span class="cb ${x.done?"on":""}"></span>${esc(x.t)}</div>`).join("")}</div>`:""}
     </div>
   </div>`;
 }
@@ -1894,7 +1942,7 @@ const views={
       list=list.filter(r=>(S[sub].ti(r)+" "+S[sub].su(r)+" "+(r.notes||"")+" "+(r.body||"")+" "+(r.ingredients||"")+" "+(r.ingr||[]).map(x=>x.t).join(" ")).toLowerCase().includes(q));
     }
     const st=lvState(),gOpts=gFields(sc),fOpts=fFields(sc);
-    Object.entries(st.f||{}).forEach(([k,v])=>{const f=sc.f.find(x=>x.k===k);if(v&&f)list=list.filter(r=>fval(r,f).includes(v))});
+    Object.entries(st.f||{}).forEach(([k,v])=>{const f=sc.f.find(x=>x.k===k),s=selOf(v);if(s.length&&f)list=list.filter(r=>fval(r,f).some(x=>s.includes(x)))});
     const g0=st.g===undefined?(gOpts.some(f=>f.k===DEFG[sub])?DEFG[sub]:""):st.g,gk=g0==="none"?"":g0;
     const row=r=>sub==="recipes"?recipeCard(r):item(sub,r,sub==="projects"||sub==="groups"?`<span class="ic" style="--c:${r.color||"var(--acc)"};width:36px;height:36px;font-size:16px">${sub==="projects"?"📁":"👥"}</span>`:"");
     let body="";
@@ -1910,7 +1958,7 @@ const views={
         return `<details class="grp" data-g="${esc(key)}" ${openG.has(key)?"open":""}><summary><span>${esc(v===""?"None":flab(gf,v))}</span><span>${items.length}</span></summary>${items.map(row).join("")}</details>`;
       }).join("");
     }
-    const toolbar=(gOpts.length||fOpts.length)&&D[sub].length>1?`<div class="bar-row" style="margin-bottom:10px">${gOpts.length?`<label>Group<select data-lv="g">${[["none","None"],...gOpts.map(f=>[f.k,f.l])].map(([k,l])=>`<option value="${k}" ${(gk||"none")===k?"selected":""}>${esc(l)}</option>`).join("")}</select></label>`:""}${fOpts.map(f=>`<label>${esc(f.l)}<select data-lv="f:${f.k}"><option value="">All</option>${filterOpts(f).map(([v,l])=>`<option value="${esc(v)}" ${st.f&&st.f[f.k]===v?"selected":""}>${esc(l)}</option>`).join("")}</select></label>`).join("")}</div>`:"";
+    const toolbar=(gOpts.length||fOpts.length)&&D[sub].length>1?`<div class="lvbar">${gOpts.length?`<label>Group<select data-lv="g">${[["none","None"],...gOpts.map(f=>[f.k,f.l])].map(([k,l])=>`<option value="${k}" ${(gk||"none")===k?"selected":""}>${esc(l)}</option>`).join("")}</select></label>`:""}${fOpts.map(f=>msel(f,filterOpts(f),selOf(st.f&&st.f[f.k]))).join("")}</div>`:"";
     return `<div class="hd"><button type="button" class="sm" data-a="sub" data-k="">‹ More</button><button type="button" class="pri sm" data-a="new" data-type="${sub}">+ Add</button></div>
     <h1 style="margin-bottom:10px">${sc.pl}</h1>
     ${D[sub].length>3?`<div class="sbox" style="margin-bottom:10px"><span class="sic">${PX.search(15)}</span><input id="lq" type="search" placeholder="Filter ${sc.pl.toLowerCase()}…" value="${esc(listQ)}"></div>`:""}
@@ -2137,6 +2185,14 @@ const fabGo=()=>{
   fabMenu();
 };
 $("#fab").addEventListener("click",fabGo);
+$("#main").addEventListener("click",e=>{
+  const b=e.target.closest("[data-lvf]");if(!b)return;
+  e.stopPropagation();
+  const st=lvState();st.f=st.f||{};
+  const cur=selOf(st.f[b.dataset.lvf]),v=b.dataset.tv;
+  st.f[b.dataset.lvf]=v===""?[]:cur.includes(v)?cur.filter(x=>x!==v):[...cur,v];
+  save();render();
+},true);
 $("#main").addEventListener("change",e=>{
   const t=e.target;if(!t.dataset||!t.dataset.lv||!sub)return;
   const st=lvState();

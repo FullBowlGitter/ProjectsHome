@@ -2,6 +2,12 @@
 <!--
 PERKYLATE MVP: CHANGE LOG (newest first)
 
+v8 to v14
+- Home sections, habit scheduling with missed flags, areas, parking lot and WIP limit, task checklists, fitness routines and workout sessions,
+  quick-add menu, filters and grouping on every list, swipe to delete with undo, recipe ingredient rows, Solarized palette,
+  responsive layout for iPad and desktop, merge or replace import, crash recovery, recurring tasks.
+- Keep APP_VERSION below in step with the cache name in sw.js.
+
 v7
 - UI/UX & pixel art refresh:
   - Added handcrafted inline pixel-art SVG icons across the app (bottom navigation bar, animated steaming Perkylate coffee mug hero mascot with time-of-day pixel sun/moon & twinkling stars, pixel plus and lightning bolt FAB, red overdue pennant flag, animated streak flame, history calendar, search magnifying glass, and empty-state pixel art).
@@ -424,6 +430,10 @@ select,input:not([type=checkbox]):not([type=radio]){min-height:46px}
 .row>label:has(>input[type=checkbox]){min-height:46px}
 .it .sm,.it .h-btn{flex:none}
 .bar-row{flex-wrap:wrap}
+body{bottom:calc(0px - var(--gap,0px))}
+.sheet{bottom:calc(0px - var(--gap,0px))}
+#fab,#toast,#fabmenu{margin-bottom:calc(0px - var(--gap,0px))}
+body[data-gap] nav{padding-bottom:max(22px,env(safe-area-inset-bottom))}
 </style>
 </head>
 <body>
@@ -448,7 +458,7 @@ const save=()=>{
 function ask(msg,o={}){
   return new Promise(res=>{
     const d=document.createElement("div");
-    d.style.cssText="position:fixed;inset:0;z-index:98;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px";
+    d.id="askov";d.style.cssText="position:fixed;inset:0;z-index:98;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px";
     d.innerHTML=`<div class="grp" style="background:var(--card);max-width:420px;width:100%;margin:0"><p style="margin:0 0 12px">${esc(msg)}</p>${o.input?`<input id="aq" style="width:100%;box-sizing:border-box;margin-bottom:12px">`:""}<div class="row"><button type="button" class="pri" id="ay">${o.ok||(/^(Delete|Replace)/.test(msg)?msg.split(" ")[0]:"OK")}</button>${o.alt?`<button type="button" id="aa">${o.alt}</button>`:""}<button type="button" id="an">Cancel</button></div></div>`;
     document.body.append(d);
     const q=d.querySelector("#aq"),end=v=>{d.remove();res(v)};
@@ -464,17 +474,16 @@ function recovery(msg,raw){
   b.id="rec";b.style.cssText="position:fixed;inset:0;z-index:99;background:#fff;color:#111;padding:max(24px,env(safe-area-inset-top)) 20px;overflow:auto;font:16px system-ui";
   b.innerHTML=`<h2>Something went wrong</h2><p>${esc(msg)}</p><p>Your data is still on this device. Save a copy before doing anything else.</p><button id="rx" style="${btn}">Save a backup file</button><button id="rk" style="${btn}">Keep going</button><button id="rr" style="${btn}">Reload</button>`;
   document.body.append(b);
-  b.querySelector("#rx").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([raw??localStorage.getItem(K)??JSON.stringify(D)],{type:"application/json"}));a.download="perkylate-recovery.json";a.click()};
+  b.querySelector("#rx").onclick=()=>{const u=URL.createObjectURL(new Blob([raw??localStorage.getItem(K)??JSON.stringify(D)],{type:"application/json"})),a=document.createElement("a");a.href=u;a.download="perkylate-recovery.json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)};
   b.querySelector("#rk").onclick=()=>b.remove();
   b.querySelector("#rr").onclick=()=>location.reload();
 }
 window.addEventListener("error",e=>recovery(e.message||"An unexpected error stopped the app."));
 window.addEventListener("unhandledrejection",e=>recovery(String(e.reason&&e.reason.message||e.reason||"An unexpected error stopped the app.")));
-let SNAP=null;
 function toast(m,undo){
   const t=$("#toast");t.textContent=m;t.classList.add("on");t.style.pointerEvents=undo?"auto":"";
   if(undo){const b=document.createElement("button");b.type="button";b.className="sm";b.textContent="Undo";b.style.marginLeft="10px";
-    b.onclick=()=>{if(SNAP){D=JSON.parse(SNAP);SNAP=null;save();t.classList.remove("on");render()}};t.append(b)}
+    b.onclick=()=>{if(popUndo())t.classList.remove("on")};t.append(b)}
   clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),undo?(undo===2?3000:5000):2700);
 }
 
@@ -674,6 +683,7 @@ const S={
       T("start","Suggested start date (optional)","date"),
       T("showFromStart","Show on Home from start date","toggle",0,false),
       T("due","Due date (optional)","date"),
+      T("repeat","Repeats","select",["None","Daily","Weekly","Monthly","Yearly"],"None"),
       T("tags","Tags (comma-separated)","tags"),
       T("event","Linked event (optional)","ref","events"),
       T("people","Linked people (optional)","mref","people"),
@@ -685,7 +695,7 @@ const S={
       const dt=r.due?(ov?"Due "+fmt(r.due)+" ("+diffDays(r.due,t)+"d late)":"Due "+fmt(r.due)):"";
       const st=r.start?"Start "+fmt(r.start)+(r.showFromStart?" (Home)":""):"";
       const cl=r.checklist||[];
-      return j(dt,st,refName("events",r.event,"for"),r.energy&&r.energy!=="Not set"?r.energy:"",cl.length?cl.filter(x=>x.done).length+"/"+cl.length+" steps":"",refName("areas",r.area,"in"),(r.places||[]).map(id=>refName("places",id,"at")).filter(Boolean).join(", "));
+      return j(dt,st,refName("events",r.event,"for"),r.energy&&r.energy!=="Not set"?r.energy:"",cl.length?cl.filter(x=>x.done).length+"/"+cl.length+" steps":"",refName("areas",r.area,"in"),r.repeat&&r.repeat!=="None"?"↻ "+r.repeat:"",(r.places||[]).map(id=>refName("places",id,"at")).filter(Boolean).join(", "));
     }
   },
   projects:{l:"Project",pl:"Projects",req:["title"],init:()=>({status:"Active",color:"#5b4bdb"}),sort:byText("title"),
@@ -1027,6 +1037,7 @@ function sheet(h,tag="",inPlace=false){
     cur.firstElementChild.innerHTML=h;
     return;
   }
+  if(!cur)lastFocus=document.activeElement;
   closeSheet();
   const s=document.createElement("div");
   s.className="sheet";s.dataset.tag=tag;
@@ -1038,12 +1049,15 @@ function sheet(h,tag="",inPlace=false){
   document.body.append(s);
   document.body.classList.add("sh");
   updateFab();
+  s.firstElementChild.tabIndex=-1;s.firstElementChild.focus({preventScroll:true});
 }
+let lastFocus=null;
 function closeSheet(){wakeStop();
   const s=document.querySelector(".sheet");
   if(s)s.remove();
   document.body.classList.remove("sh");
   updateFab();
+  if(lastFocus&&document.contains(lastFocus)){lastFocus.focus({preventScroll:true});lastFocus=null}
 }
 function updateFab(){
   const f=$("#fab"),sh=document.body.classList.contains("sh");
@@ -1051,7 +1065,50 @@ function updateFab(){
   f.setAttribute("aria-label",sh?"Quick capture":"Add or quick capture");
 }
 
+const APP_VERSION="v14";
 const WIP=4;
+document.addEventListener("keydown",e=>{
+  if(e.key!=="Tab"||$("#askov")||$("#rec"))return;
+  const s=document.querySelector(".sheet");if(!s)return;
+  const f=[...s.querySelectorAll('input:not([type=hidden]):not([disabled]),textarea,select,button,summary,[tabindex="0"]')].filter(x=>x.offsetParent!==null&&!x.hidden);
+  if(!f.length)return;
+  const i=f.indexOf(document.activeElement);
+  if(e.shiftKey&&i<=0){e.preventDefault();f[f.length-1].focus()}
+  else if(!e.shiftKey&&(i===f.length-1||(i===-1&&!s.contains(document.activeElement)))){e.preventDefault();f[0].focus()}
+});
+const cnt=x=>["tasks","habits","projects","events","notes","people"].reduce((s,k)=>s+(Array.isArray(x[k])?x[k].length:0),0);
+const UNDO_STACK=[];
+const pushUndo=()=>{UNDO_STACK.push(JSON.stringify(D));if(UNDO_STACK.length>5)UNDO_STACK.shift()};
+const popUndo=()=>{const s=UNDO_STACK.pop();if(!s)return false;D=JSON.parse(s);save();render();return true};
+function nextDue(d,rep){
+  const t=today(),q=pd(d);let x=d,n=0;
+  if(rep==="Daily"||rep==="Weekly"){do{x=add(x,rep==="Daily"?1:7)}while(x<=t);return x}
+  do{
+    n++;
+    const m=new Date(q.getFullYear()+(rep==="Yearly"?n:0),q.getMonth()+(rep==="Monthly"?n:0),1);
+    m.setDate(Math.min(q.getDate(),new Date(m.getFullYear(),m.getMonth()+1,0).getDate()));x=ymd(m);
+  }while(x<=t);
+  return x;
+}
+const FIT={info:"",gap:0};
+function fitScreen(){
+  const pr=document.createElement("div");
+  pr.style.cssText="position:fixed;top:0;left:0;width:1px;height:env(safe-area-inset-top,0px);visibility:hidden";
+  document.body.append(pr);const top=pr.offsetHeight;pr.remove();
+  const standalone=navigator.standalone===true||matchMedia("(display-mode: standalone)").matches;
+  const raw=Math.round(screen.height-innerHeight);
+  FIT.info="screen "+screen.width+"x"+screen.height+", app "+innerWidth+"x"+innerHeight+", top inset "+top;
+  const on=(D.settings.gapFix||"Auto")!=="Off"&&standalone&&top>0&&Math.abs(raw-top)<=6;
+  const gap=on?raw:0;
+  if(gap!==FIT.gap){
+    FIT.gap=gap;
+    if(gap){document.documentElement.style.setProperty("--gap",gap+"px");document.body.dataset.gap="1"}
+    else{document.documentElement.style.removeProperty("--gap");delete document.body.dataset.gap}
+  }
+  if(gap)FIT.info+=", extended by "+gap;
+}
+addEventListener("resize",()=>setTimeout(fitScreen,150));
+addEventListener("orientationchange",()=>setTimeout(fitScreen,300));
 document.addEventListener("keydown",e=>{
   const g=e.target.closest&&e.target.closest(".grip");
   if(g&&(e.key==="ArrowUp"||e.key==="ArrowDown")){
@@ -1099,7 +1156,7 @@ function swMake(row){
   w.className="swrap";b.type="button";b.className="swdel";b.textContent="Delete";b.setAttribute("aria-label","Delete");
   const info={k:k?"chk":"ent",type:row.dataset.type,id:row.dataset.id,i:row.dataset.i};
   b.onclick=()=>{
-    SNAP=JSON.stringify(D);
+    pushUndo();
     if(info.k==="chk"){const t=D.tasks.find(x=>x.id===info.id);if(!t)return;t.checklist.splice(+info.i,1)}
     else if(Array.isArray(D[info.type]))D[info.type]=D[info.type].filter(x=>x.id!==info.id);
     else return;
@@ -1191,9 +1248,9 @@ const homeAreas=()=>D.areas.filter(a=>(a.checklist||[]).length).map(a=>{
 const projOf=k=>D.projects.find(x=>x.id===k.project);
 const live=k=>!k.done&&!k.parked&&!k.dropped&&(projOf(k)||{status:"Active"}).status==="Active";
 const isInbox=k=>live(k)&&!k.project&&!k.area&&!k.due&&!k.start&&!k.next;
-const COND={"habits.days":["freq","Weekly"],"habits.mdays":["freq","Monthly"],"habits.gap":["freq","Weekly,Monthly"],"habits.target":["freq","Weekly,Monthly"],"tasks.showFromStart":["start","*"]};
+const COND={"habits.days":["freq","Weekly"],"habits.mdays":["freq","Monthly"],"habits.gap":["freq","Weekly,Monthly"],"habits.target":["freq","Weekly,Monthly"],"tasks.showFromStart":["start","*"],"tasks.repeat":["due","*"]};
 const ap=()=>document.querySelectorAll("[data-cond]").forEach(d=>{const e=$("#f_"+d.dataset.cond),v=e?e.value:"";d.hidden=d.dataset.in==="*"?!v:!d.dataset.in.split(",").includes(v)});
-["change","input","click"].forEach(n=>document.addEventListener(n,()=>setTimeout(ap)));
+["change","input","click"].forEach(n=>document.addEventListener(n,e=>{if(e.target.closest&&e.target.closest(".sheet"))setTimeout(ap)}));
 function dropdowns(c){
   c.querySelectorAll("input[type=date],input[type=time]").forEach(i=>{
     if(i.dataset.clr)return;i.dataset.clr="1";
@@ -1374,7 +1431,7 @@ function edit(type,id,pre){
     save();closeSheet();render();
   };
   if($("#dl"))$("#dl").onclick=async()=>{
-    if(await ask("Delete this "+sc.l.toLowerCase()+"?")){SNAP=JSON.stringify(D);setTimeout(()=>toast("Deleted",1),80);
+    if(await ask("Delete this "+sc.l.toLowerCase()+"?")){pushUndo();setTimeout(()=>toast("Deleted",1),80);
       D[type]=D[type].filter(x=>x.id!==id);
       if(type==="people"){D.rels=D.rels.filter(q=>q.a!==id&&q.b!==id);D.tasks.forEach(k=>k.people=(k.people||[]).filter(x=>x!==id));D.events.forEach(e=>e.people=(e.people||[]).filter(x=>x!==id))}
       if(type==="projects"){D.tasks.forEach(k=>{if(k.project===id)k.project=""});taskFilt=taskFilt.filter(x=>x!=="p:"+id)}
@@ -1388,13 +1445,18 @@ function edit(type,id,pre){
   if($("#plt"))$("#plt").onclick=()=>edit("tasks",null,{places:[id]});
   if($("#pt"))$("#pt").onclick=()=>edit("tasks",null,{project:id});
   if($("#hh"))$("#hh").onclick=()=>habHistSheet(id,today().slice(0,7));
+  if(r._fromNote&&$("#sv")){
+    const orig=$("#sv").onclick;
+    $("#sv").onclick=async function(){
+      const before=D[type].length;await orig.apply(this,arguments);
+      if(D[type].length>before){const n=D.notes.find(x=>x.id===r._fromNote);if(n){n.status="Processed";n.updated_at=new Date().toISOString();save()}}
+    };
+  }
   if($("#n2t"))$("#n2t").onclick=()=>{
-    r.status="Processed";r.updated_at=new Date().toISOString();save();
-    edit("tasks",null,{title:r.title||r.body.split("\n")[0].slice(0,80),notes:r.body,tags:parseTags(r.tags)});
+    edit("tasks",null,{title:r.title||r.body.split("\n")[0].slice(0,80),notes:r.body,tags:parseTags(r.tags),_fromNote:r.id});
   };
   if($("#n2e"))$("#n2e").onclick=()=>{
-    r.status="Processed";r.updated_at=new Date().toISOString();save();
-    edit("events",null,{title:r.title||r.body.split("\n")[0].slice(0,80),notes:r.body,date:today()});
+    edit("events",null,{title:r.title||r.body.split("\n")[0].slice(0,80),notes:r.body,date:today(),_fromNote:r.id});
   };
 }
 
@@ -1534,10 +1596,6 @@ function taskCard(k){
 
 function sortTasks(list,by){
   return [...list].sort((a,b)=>{
-    if(by==="Location"){
-    list.forEach(k=>{const ps=(k.places||[]).map(id=>D.places.find(x=>x.id===id)).filter(Boolean);if(!ps.length)put("No location","var(--mute)",k);else ps.forEach(x=>put(x.name,"var(--acc)",k))});
-    return [...map.values()].sort((a,b)=>a.t==="No location"?1:b.t==="No location"?-1:a.t.localeCompare(b.t));
-  }
   if(by==="Priority"){
       const d=PRIO_INFO[normPrio(a.priority)].ord-PRIO_INFO[normPrio(b.priority)].ord;
       return d||((a.due||"9")<(b.due||"9")?-1:(a.due||"9")>(b.due||"9")?1:a.title.localeCompare(b.title));
@@ -1556,6 +1614,10 @@ function sortTasks(list,by){
 function groupTasks(list,by){
   if(by==="None")return[{t:"",c:"",items:list}];
   const t=today(),map=new Map(),put=(k,c,item)=>{if(!map.has(k))map.set(k,{t:k,c,items:[]});map.get(k).items.push(item)};
+  if(by==="Location"){
+    list.forEach(k=>{const ps=(k.places||[]).map(id=>D.places.find(x=>x.id===id)).filter(Boolean);if(!ps.length)put("No location","var(--mute)",k);else ps.forEach(x=>put(x.name,"var(--acc)",k))});
+    return [...map.values()].sort((a,b)=>a.t==="No location"?1:b.t==="No location"?-1:a.t.localeCompare(b.t));
+  }
   if(by==="Priority"){
     PRIO_LIST.forEach(p=>map.set(p,{t:p,c:PRIO_INFO[p].col,items:[]}));
     list.forEach(k=>map.get(normPrio(k.priority)).items.push(k));
@@ -1683,7 +1745,7 @@ function perkMeter(t){
   return `<div class="perk-bar"><div class="perk-hd"><span>⚡ DAILY PERK</span><span>${done}/${tot} (${pct}%)${full?" ★":""}</span></div><div class="perk-seg">${segs}</div></div>`;
 }
 
-const dataView=()=>`<div class="hd"><button type="button" class="sm" data-a="sub" data-k="">‹ More</button></div><h1>Backup and data</h1><p class="mute">Everything is stored on this device only. Export a JSON file or copy a backup before clearing Safari data.</p><div class="row" style="margin:12px 0"><button type="button" class="pri" data-a="dljson">Download .json</button><button type="button" data-a="uljson">Import .json file</button><input type="file" id="impf" accept=".json,application/json" style="display:none"></div><textarea id="bk" rows="7" spellcheck="false">${esc(JSON.stringify({app:"perkylate-mvp",schema_version:2,exported_at:new Date().toISOString(),data:D}))}</textarea><div class="row"><button type="button" data-a="copy">Copy backup</button><button type="button" data-a="restore">Restore from text</button></div>${hasPrev()?`<button type="button" class="wide" data-a="prev">Restore data from before the last import</button>`:""}<button type="button" class="dng wide" data-a="wipe">Delete all data</button>`;
+const dataView=()=>`<div class="hd"><button type="button" class="sm" data-a="sub" data-k="">‹ More</button></div><h1>Backup and data</h1><p class="mute">Everything is stored on this device only. Export a JSON file or copy a backup before clearing Safari data.</p><div class="row" style="margin:12px 0"><button type="button" class="pri" data-a="dljson">Download .json</button><button type="button" data-a="uljson">Import .json file</button><input type="file" id="impf" accept=".json,application/json" style="display:none"></div><textarea id="bk" rows="7" spellcheck="false">${esc(JSON.stringify({app:"perkylate-mvp",schema_version:2,app_version:APP_VERSION,exported_at:new Date().toISOString(),data:D}))}</textarea><div class="row"><button type="button" data-a="copy">Copy backup</button><button type="button" data-a="restore">Restore from text</button></div>${hasPrev()?`<button type="button" class="wide" data-a="prev">Restore data from before the last import</button>`:""}<button type="button" class="dng wide" data-a="wipe">Delete all data</button><p class="mute" style="margin-top:14px">Perkylate ${APP_VERSION}</p>`;
 
 const settingsView=()=>{
   const s=D.settings,SETS=[
@@ -1695,7 +1757,7 @@ const settingsView=()=>{
     ["defKind","Default event type",Object.keys(EK).filter(k=>k!=="Birthday")],
     ["defGroup","Default habit time of day",GR],
     ["look","Coming up looks ahead",[["7","1 week"],["14","2 weeks"],["30","1 month"],["60","2 months"]]],
-    ["qa1","Quick add shortcut 1",DEST],["qa2","Quick add shortcut 2",DEST],["qa3","Quick add shortcut 3",DEST]
+    ["qa1","Quick add shortcut 1",DEST],["qa2","Quick add shortcut 2",DEST],["qa3","Quick add shortcut 3",DEST],["gapFix","Fix blank space at the bottom ("+FIT.info+")",["Auto","Off"]]
   ];
   return `<div class="hd"><button type="button" class="sm" data-a="sub" data-k="">‹ More</button></div><h1>Settings</h1>`+SETS.map(([k,l,o])=>`<label>${l}<select data-set="${k}">${o.map(x=>{const[v,t]=Array.isArray(x)?x:[x,x];return `<option value="${esc(v)}" ${String(s[k])===v?"selected":""}>${esc(t)}</option>`}).join("")}</select></label>`).join("")+`<p class="mute" style="margin-top:14px">System follows your phone. Public holidays use the built-in New South Wales calendar; add other holidays as events of type Holiday.</p>`;
 };
@@ -1964,10 +2026,6 @@ const views={
     const sc=S[sub];
     let list=[...D[sub]].sort(sc.sort||byText("title"));
     let filterHtml="";
-    if(false){
-      filterHtml=`<div class="chips" style="margin-bottom:10px"><button type="button" class="chip ${!pplGrp?"on":""}" data-a="pgrp" data-v="">All (${D.people.length})</button>${D.groups.map(g=>`<button type="button" class="chip ${pplGrp===g.id?"on":""}" data-a="pgrp" data-v="${g.id}">${esc(g.name)}</button>`).join("")}</div>`;
-      if(pplGrp)list=list.filter(p=>(p.groups||[]).includes(pplGrp));
-    }
     if(listQ.trim()){
       const q=listQ.trim().toLowerCase();
       list=list.filter(r=>(S[sub].ti(r)+" "+S[sub].su(r)+" "+(r.notes||"")+" "+(r.body||"")+" "+(r.ingredients||"")+" "+(r.ingr||[]).map(x=>x.t).join(" ")).toLowerCase().includes(q));
@@ -2014,6 +2072,8 @@ function render(){
     const k=[...m.children],gi=k.map(e=>e.matches(".grid")).lastIndexOf(true);
     if(gi>=0){const w=document.createElement("div"),L=document.createElement("div"),R=document.createElement("div");w.className="cal2";L.className="colL";R.className="colR";L.append(...k.slice(0,gi+1));R.append(...k.slice(gi+1));w.append(L,R);m.append(w)}
   }
+  m.querySelectorAll(".it[data-a]").forEach(x=>{x.tabIndex=0});
+  fitScreen();
   if(same)m.scrollTop=st;
   const tq=$("#tq");
   if(tq)tq.addEventListener("input",e=>{taskQ=e.target.value;const pos=e.target.selectionStart;render();const n=$("#tq");if(n){n.focus();n.setSelectionRange(pos,pos)}});
@@ -2114,6 +2174,14 @@ const A={
     const k=D.tasks.find(x=>x.id===d.id);if(!k)return;
     k.done=!k.done;k.updated_at=new Date().toISOString();
     if(k.done)burstEl(el,[PRIO_INFO[normPrio(k.priority)].hex,"#ffe57f","#ffffff"],18);
+    if(k.done&&k.repeat&&k.repeat!=="None"&&k.due&&!k.spawned){
+      const n=nextDue(k.due,k.repeat),off=k.start?Math.round((pd(k.due)-pd(k.start))/864e5):0,now=new Date().toISOString();
+      const c=JSON.parse(JSON.stringify(k));
+      Object.assign(c,{id:crypto.randomUUID(),done:false,spawned:false,due:n,start:k.start?add(n,-off):k.start,created_at:now,updated_at:now});
+      (c.checklist||[]).forEach(x=>x.done=false);
+      k.spawned=true;D.tasks.push(c);
+      save();render();toast("Repeats: next due "+fmt(n),1);return;
+    }
     save();render();
   },
   hrest:d=>{const h=D.habits.find(x=>x.id===d.id),t=today();h.rest=h.rest||[];const i=h.rest.indexOf(t);i<0?h.rest.push(t):h.rest.splice(i,1);save();render()},
@@ -2157,7 +2225,7 @@ const A={
     let o;
     try{const parsed=JSON.parse($("#bk").value);o=parsed.data||parsed;if(!o||typeof o!=="object"||!Array.isArray(o.events||[]))throw 0}
     catch(e){return toast("That text is not a valid backup")}
-    const mode=await ask("How should this backup be imported? Merge keeps your data and adds or updates items from the backup. Replace swaps everything for the backup.",{ok:"Merge",alt:"Replace"});
+    const mode=await ask("This backup has "+cnt(o)+" items (tasks, habits, projects, events, notes and people) and you have "+cnt(D)+". How should it be imported? Merge keeps your data and adds or updates items from the backup. Replace swaps everything for the backup.",{ok:"Merge",alt:"Replace"});
     if(!mode)return;
     if(mode==="alt"){
       const n=x=>["tasks","habits","projects","events","notes","people"].reduce((s,k)=>s+(Array.isArray(x[k])?x[k].length:0),0);
@@ -2165,7 +2233,7 @@ const A={
       const w=await ask("Last check. Type REPLACE to swap all your data for the backup.",{input:true,ok:"Replace everything"});
       if(!w||w.trim().toUpperCase()!=="REPLACE")return toast("Nothing was changed");
       try{localStorage.setItem(K+"-before-import",JSON.stringify(D))}catch(e){}
-      D=fresh(o);
+      D=fresh(o);UNDO_STACK.length=0;
       seed();applyTheme();save();render();toast("Backup restored. Your previous data was kept as a safety copy.");
     }else{
       const r=mergeData(D,o);
@@ -2177,11 +2245,11 @@ const A={
     if(!o||typeof o!=="object")return toast("No earlier copy was found");
     if(!await ask("Restore the data you had before the last replace import? What is on this device now will be swapped out, and kept as a new safety copy.",{ok:"Restore"}))return;
     try{localStorage.setItem(K+"-before-import",JSON.stringify(D))}catch(e){return toast("Not enough storage to keep a copy of your current data")}
-    D=fresh(o);seed();applyTheme();save();render();toast("Previous data restored");
+    D=fresh(o);UNDO_STACK.length=0;seed();applyTheme();save();render();toast("Previous data restored");
   },
   wipe:async()=>{
     if(await ask("Delete all Perkylate data on this device? This cannot be undone.")){
-      Object.keys(D).forEach(k=>D[k]=k==="days"?{}:k==="settings"?{...DEF}:[]);
+      D=fresh({});UNDO_STACK.length=0;try{localStorage.removeItem(K+"-before-import");localStorage.removeItem(K+"-corrupt")}catch(e){}
       seed();applyTheme();save();render();toast("All data deleted");
     }
   }
@@ -2199,7 +2267,7 @@ $("#main").addEventListener("click",e=>{
   const t=e.target.closest("[data-a]");
   if(t&&A[t.dataset.a]){
     e.stopPropagation();
-    const u=UNDO[t.dataset.a];if(u)SNAP=JSON.stringify(D);
+    const u=UNDO[t.dataset.a];if(u)pushUndo();
     A[t.dataset.a](t.dataset,t);
     if(u)setTimeout(()=>{if(!$("#toast").classList.contains("on"))toast(u,1)},30);
   }
@@ -2216,6 +2284,11 @@ const fabGo=()=>{
   fabMenu();
 };
 $("#fab").addEventListener("click",fabGo);
+$("#main").addEventListener("keydown",e=>{
+  if(e.key!=="Enter"&&e.key!==" ")return;
+  const it=e.target.closest&&e.target.closest(".it[data-a]");
+  if(it&&e.target===it){e.preventDefault();it.click()}
+});
 $("#main").addEventListener("click",e=>{
   const tb=e.target.closest("[data-tfv]");
   if(tb){e.stopPropagation();const v=tb.dataset.tfv;taskFilt=v===""?[]:taskFilt.includes(v)?taskFilt.filter(x=>x!==v):[...taskFilt,v];render();return}
@@ -2240,7 +2313,6 @@ $("#main").addEventListener("change",e=>{
   const k=e.target.dataset.set;
   if(k){D.settings[k]=e.target.value;save();applyTheme();render()}
 });
-document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
 
 /* PWA: pixel-art coffee icon & manifest generated at runtime */
 (()=>{

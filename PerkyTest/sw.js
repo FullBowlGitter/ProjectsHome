@@ -3,9 +3,10 @@
    network first, so the latest index.html loads when online. If the network is
    slow or down, the cached copy is used instead.
    Change V whenever the cached files change so devices clear old caches. */
-const V = "perkylate-v13";
+const V = "perkylate-v14";
 const FILES = ["./", "./index.html"];
 const PAGE_WAIT_MS = 4000;
+const APP_SHELL = new URL("./index.html", self.location.href).href;
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting()));
@@ -23,7 +24,7 @@ async function latestPage(e) {
   const c = await caches.open(V);
   const net = fetch(e.request, { cache: "no-cache" }).then(res => {
     if (!res.ok) throw new Error("bad status");
-    c.put("./index.html", res.clone());
+    c.put(APP_SHELL, res.clone());
     return res;
   });
   e.waitUntil(net.catch(() => {}));
@@ -32,7 +33,7 @@ async function latestPage(e) {
     const res = await Promise.race([net, wait]);
     if (res) return res;
   } catch (_) {}
-  return (await c.match("./index.html")) || (await net.catch(() => null)) || new Response("Offline", { status: 503 });
+  return (await c.match(APP_SHELL)) || (await c.match("./")) || (await net.catch(() => null)) || new Response("Offline", { status: 503 });
 }
 
 self.addEventListener("fetch", e => {

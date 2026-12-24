@@ -415,6 +415,15 @@ html{-webkit-text-size-adjust:100%}
 .ctl>input{flex:1;min-width:0;margin-top:0}
 .grip{touch-action:none;cursor:grab;font-size:22px;min-width:28px;text-align:center;color:var(--mute);user-select:none;align-self:center}
 .row.drag{background:var(--soft);border-radius:12px}
+/* Row alignment: one control height, no stray margins */
+.row>button:not(.h-btn),.ctl>button,.hd>button:not(.h-btn),.inl-row button{min-height:46px}
+select,input:not([type=checkbox]):not([type=radio]){min-height:46px}
+.row>input,.row>select,.row>label,.ctl>input,.ctl>select,.ctl>.dd,.bar-row input,.bar-row select,.bar-row label,.lvbar label,.lvbar select,.lvbar .dd summary{margin-top:0}
+.lvbar label,.lvbar>div{display:flex;flex-direction:column;gap:4px;margin:0}
+.lvbar .lbl2{margin:0}
+.row>label:has(>input[type=checkbox]){min-height:46px}
+.it .sm,.it .h-btn{flex:none}
+.bar-row{flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -659,6 +668,7 @@ const S={
       T("energy","Energy needed","select",["Not set","Quick win","Low energy","Deep focus"],"Not set"),
       T("next","Do next (shows under Now)","toggle",0,false),
       T("area","Area","ref+","areas"),
+      T("places","Locations","mref","places"),
       T("checklist","Checklist","checks"),
       T("project","Project","ref+","projects"),
       T("start","Suggested start date (optional)","date"),
@@ -675,7 +685,7 @@ const S={
       const dt=r.due?(ov?"Due "+fmt(r.due)+" ("+diffDays(r.due,t)+"d late)":"Due "+fmt(r.due)):"";
       const st=r.start?"Start "+fmt(r.start)+(r.showFromStart?" (Home)":""):"";
       const cl=r.checklist||[];
-      return j(dt,st,refName("events",r.event,"for"),r.energy&&r.energy!=="Not set"?r.energy:"",cl.length?cl.filter(x=>x.done).length+"/"+cl.length+" steps":"",refName("areas",r.area,"in"));
+      return j(dt,st,refName("events",r.event,"for"),r.energy&&r.energy!=="Not set"?r.energy:"",cl.length?cl.filter(x=>x.done).length+"/"+cl.length+" steps":"",refName("areas",r.area,"in"),(r.places||[]).map(id=>refName("places",id,"at")).filter(Boolean).join(", "));
     }
   },
   projects:{l:"Project",pl:"Projects",req:["title"],init:()=>({status:"Active",color:"#5b4bdb"}),sort:byText("title"),
@@ -1294,6 +1304,10 @@ function edit(type,id,pre){
     extra+=`<div class="row"><button type="button" class="sm" id="n2t">→ Convert to task</button><button type="button" class="sm" id="n2e">→ Convert to event</button></div>`;
   }
   if(type==="workouts"&&r.session)extra+=`<h3>Session</h3>`+r.session.map(e=>`<div class="it"><div class="tx"><b>${esc(e.n)}</b><small>${e.sets.map(s=>s.r+" × "+s.w+" kg").join(" · ")}${e.note?" · "+esc(e.note):""}</small></div></div>`).join("");
+  if(type==="places"&&id){
+    const l=D.tasks.filter(k=>live(k)&&(k.places||[]).includes(id));
+    extra+=`<h3>Open tasks here</h3>`+(l.map(k=>`<div class="it" data-jt="${k.id}"><div class="tx"><b>${esc(k.title)}</b></div></div>`).join("")||`<p class="mute">None yet.</p>`)+`<div class="row"><button type="button" class="sm" id="plt">Add task here</button></div>`;
+  }
   if(type==="projects"&&id){
     const l=sortTasks(D.tasks.filter(k=>!k.done&&k.project===id),"Priority");
     extra+=`<h3>Open tasks, next action first</h3>`+l.map(k=>`<div class="it" data-jt="${k.id}"><div class="tx"><b>${esc(k.title)}</b></div></div>`).join("")+`<div class="row"><button type="button" class="sm" id="pt">Add task</button></div>`;
@@ -1363,7 +1377,7 @@ function edit(type,id,pre){
     if(await ask("Delete this "+sc.l.toLowerCase()+"?")){SNAP=JSON.stringify(D);setTimeout(()=>toast("Deleted",1),80);
       D[type]=D[type].filter(x=>x.id!==id);
       if(type==="people"){D.rels=D.rels.filter(q=>q.a!==id&&q.b!==id);D.tasks.forEach(k=>k.people=(k.people||[]).filter(x=>x!==id));D.events.forEach(e=>e.people=(e.people||[]).filter(x=>x!==id))}
-      if(type==="projects"){D.tasks.forEach(k=>{if(k.project===id)k.project=""});if(taskFilt==="p:"+id)taskFilt="all"}
+      if(type==="projects"){D.tasks.forEach(k=>{if(k.project===id)k.project=""});taskFilt=taskFilt.filter(x=>x!=="p:"+id)}
       if(type==="events")D.tasks.forEach(k=>{if(k.event===id)k.event=""});
       if(type==="groups"){D.people.forEach(p=>p.groups=(p.groups||[]).filter(x=>x!==id));if(pplGrp===id)pplGrp=""}
       save();closeSheet();render();toast(sc.l+" deleted");
@@ -1371,6 +1385,7 @@ function edit(type,id,pre){
   };
   if($("#rl"))$("#rl").onclick=()=>relSheet(id);
   if($("#ap"))$("#ap").onclick=()=>{const a=D.areas.find(x=>x.id===id),full=D.projects.filter(x=>x.status==="Active").length>=WIP,n=new Date().toISOString();D.projects.push({id:crypto.randomUUID(),...S.projects.init(),title:a.title,logo:a.logo||"",area:id,status:full?"Parking lot":"Active",created_at:n,updated_at:n});save();closeSheet();render();toast(full?"Created in the parking lot: "+WIP+" projects are already active":"Project created")};
+  if($("#plt"))$("#plt").onclick=()=>edit("tasks",null,{places:[id]});
   if($("#pt"))$("#pt").onclick=()=>edit("tasks",null,{project:id});
   if($("#hh"))$("#hh").onclick=()=>habHistSheet(id,today().slice(0,7));
   if($("#n2t"))$("#n2t").onclick=()=>{
@@ -1464,7 +1479,7 @@ function relEdit(pid,oid){
 
 /* ---------------- VIEWS & RENDERING ---------------- */
 let tab="today",sub=null,sel=today(),cm=today().slice(0,7);
-let taskQ="",taskFilt="all",listQ="",pplGrp="";
+let taskQ="",taskFilt=[],listQ="",pplGrp="";
 
 const empty=(t)=>`<div class="empty-box">${PX.empty(46)}<p>No ${t.toLowerCase()} yet. Tap Add to create one.</p></div>`;
 const hd=(t,type,extra="")=>`<div class="hd"><h1>${t}</h1><div class="hd-r">${extra}<button type="button" class="pri sm" data-a="new" data-type="${type}">+ Add</button></div></div>`;
@@ -1502,6 +1517,7 @@ function taskCard(k){
   if(k.due&&!ov)pills.push(`<span class="pill mono">Due ${fmt(k.due)}</span>`);
   if(k.start)pills.push(`<span class="pill tag">Start ${fmt(k.start)}${k.showFromStart?" · Home":""}</span>`);
   if(ev)pills.push(`<span class="pill tag">📅 ${esc(ev.title)}</span>`);
+  (k.places||[]).map(id=>D.places.find(x=>x.id===id)).filter(Boolean).forEach(x=>pills.push(`<span class="pill tag">📍 ${esc(x.name)}</span>`));
   ppl.forEach(x=>pills.push(`<span class="pill tag">👤 ${esc(x.me?"You":x.nickname||x.name)}</span>`));
   tags.forEach(x=>pills.push(`<span class="pill tag">#${esc(x)}</span>`));
   const cl=k.checklist||[],cd=cl.filter(x=>x.done).length,oc=openC.has(k.id);
@@ -1518,7 +1534,11 @@ function taskCard(k){
 
 function sortTasks(list,by){
   return [...list].sort((a,b)=>{
-    if(by==="Priority"){
+    if(by==="Location"){
+    list.forEach(k=>{const ps=(k.places||[]).map(id=>D.places.find(x=>x.id===id)).filter(Boolean);if(!ps.length)put("No location","var(--mute)",k);else ps.forEach(x=>put(x.name,"var(--acc)",k))});
+    return [...map.values()].sort((a,b)=>a.t==="No location"?1:b.t==="No location"?-1:a.t.localeCompare(b.t));
+  }
+  if(by==="Priority"){
       const d=PRIO_INFO[normPrio(a.priority)].ord-PRIO_INFO[normPrio(b.priority)].ord;
       return d||((a.due||"9")<(b.due||"9")?-1:(a.due||"9")>(b.due||"9")?1:a.title.localeCompare(b.title));
     }
@@ -1862,24 +1882,35 @@ const views={
     const t=today(),allOpen=D.tasks.filter(live),ovCnt=allOpen.filter(k=>k.due&&k.due<t).length;
     const gb=D.settings.taskGroup||"Project",sb=D.settings.taskSort||"Priority";
     let list=allOpen;
-    if(taskFilt==="inbox")list=allOpen.filter(isInbox);
-    else if(taskFilt==="parked")list=D.tasks.filter(k=>!k.done&&!k.dropped&&(k.parked||!live({...k,parked:false})));
-    else if(taskFilt==="dropped")list=D.tasks.filter(k=>k.dropped);
-    else if(taskFilt==="overdue")list=list.filter(k=>k.due&&k.due<t);
-    else if(taskFilt==="today")list=list.filter(k=>k.due===t||(k.showFromStart&&k.start&&k.start<=t));
-    else if(taskFilt.startsWith("p:"))list=list.filter(k=>k.project===taskFilt.slice(2));
+    if(taskFilt.length){
+      const seen=new Set(),out=[];
+      taskFilt.forEach(tk=>{
+        let l=[];
+        if(tk==="inbox")l=allOpen.filter(isInbox);
+        else if(tk==="parked")l=D.tasks.filter(k=>!k.done&&!k.dropped&&(k.parked||!live({...k,parked:false})));
+        else if(tk==="dropped")l=D.tasks.filter(k=>k.dropped);
+        else if(tk==="overdue")l=allOpen.filter(k=>k.due&&k.due<t);
+        else if(tk==="today")l=allOpen.filter(k=>k.due===t||(k.showFromStart&&k.start&&k.start<=t));
+        else if(tk.startsWith("p:"))l=allOpen.filter(k=>k.project===tk.slice(2));
+        else if(tk.startsWith("l:"))l=allOpen.filter(k=>(k.places||[]).includes(tk.slice(2)));
+        l.forEach(k=>{if(!seen.has(k.id)){seen.add(k.id);out.push(k)}});
+      });
+      list=out;
+    }
     if(taskQ.trim()){
       const q=taskQ.trim().toLowerCase();
       list=list.filter(k=>{
         const pr=D.projects.find(x=>x.id===k.project)?.title||"";
-        const ppl=(k.people||[]).map(id=>pn(id)).join(" ");
-        return [k.title,k.notes,pr,ppl,parseTags(k.tags).join(" "),k.priority].join(" ").toLowerCase().includes(q);
+        const ppl=(k.people||[]).map(id=>pn(id)).join(" "),pls=(k.places||[]).map(id=>(D.places.find(x=>x.id===id)||{}).name||"").join(" ");
+        return [k.title,k.notes,k.description,pr,pls,ppl,parseTags(k.tags).join(" "),k.priority].join(" ").toLowerCase().includes(q);
       });
     }
     const sorted=sortTasks(list,sb),groups=groupTasks(sorted,gb);
     const dn=D.tasks.filter(k=>k.done);
     const opt=(v,l,c)=>`<option value="${esc(v)}" ${v===c?"selected":""}>${esc(l)}</option>`;
-    const calm=taskFilt==="all"&&!taskQ.trim();
+    const calm=taskFilt.length===0&&!taskQ.trim();
+    const tOpts=[["inbox","Inbox ("+allOpen.filter(isInbox).length+")"],["overdue","Overdue ("+ovCnt+")"],["today","Today and active"],["parked","Parking lot"],["dropped","Dropped"],...D.projects.filter(x=>x.status!=="Archived").map(x=>["p:"+x.id,x.title]),...D.places.filter(pl=>allOpen.some(k=>(k.places||[]).includes(pl.id))).map(pl=>["l:"+pl.id,"📍 "+pl.name])];
+    const tShow=`<div><span class="lbl2">Show</span><details class="dd multi" data-g="tf" ${openG.has("tf")?"open":""}><summary>${esc(taskFilt.length?tOpts.filter(o=>taskFilt.includes(o[0])).map(o=>o[1].replace(/ \(\d+\)$/,"")).join(", "):"All ("+allOpen.length+")")}</summary><div class="mchips"><button type="button" class="mchip ${taskFilt.length?"":"on"}" data-tfv="">All (${allOpen.length})</button>${tOpts.map(([v,l])=>`<button type="button" class="mchip ${taskFilt.includes(v)?"on":""}" data-tfv="${esc(v)}">${esc(l)}</button>`).join("")}</div></details></div>`;
     const en=D.settings.energy||"Any",stale=calm?allOpen.filter(k=>Date.now()-new Date(k.updated_at||k.created_at)>14*864e5).slice(0,5):[];
     const next=calm?sortTasks(allOpen.filter(k=>(en==="Any"||k.energy===en)&&(k.next||(k.due&&k.due<=t)||(k.showFromStart&&k.start&&k.start<=t))),"Priority").sort((a,b)=>!!b.next-!!a.next).slice(0,3):[];
     const body=!list.length?(allOpen.length?`<div class="empty-box"><p>No tasks match this filter.</p></div>`:empty("tasks"))
@@ -1895,9 +1926,9 @@ const views={
       (stale.length?sec("Untouched for 14 days",stale.map(k=>`<div class="it"><div class="tx"><b>${esc(k.title)}</b></div>${[["do","Do"],["park","Park"],["drop","Drop"]].map(([v,l])=>`<button type="button" class="sm" data-a="tstale" data-id="${k.id}" data-v="${v}">${l}</button>`).join("")}</div>`).join("")):"")+
       `<div class="bar" style="margin-top:14px">
         <div class="sbox"><span class="sic">${PX.search(15)}</span><input id="tq" type="search" placeholder="Search tasks" value="${esc(taskQ)}"></div>
-        <div class="bar-row">
-          <label>Show<select data-tf>${opt("all","All ("+allOpen.length+")",taskFilt)}${opt("inbox","Inbox ("+allOpen.filter(isInbox).length+")",taskFilt)}${opt("overdue","Overdue ("+ovCnt+")",taskFilt)}${opt("parked","Parking lot",taskFilt)}${opt("dropped","Dropped",taskFilt)}${opt("today","Today and active",taskFilt)}${D.projects.filter(x=>x.status!=="Archived").map(x=>opt("p:"+x.id,x.title,taskFilt)).join("")}</select></label>
-          <label>Group<select data-set="taskGroup">${["Priority","Project","Due date","Start date","Tag","Person","Event","None"].map(x=>opt(x,x,gb)).join("")}</select></label>
+        <div class="lvbar">
+          ${tShow}
+          <label>Group<select data-set="taskGroup">${["Priority","Project","Due date","Start date","Tag","Person","Location","Event","None"].map(x=>opt(x,x,gb)).join("")}</select></label>
           <label>Sort<select data-set="taskSort">${["Priority","Due date","Start date","Title","Project","Newest"].map(x=>opt(x,x,sb)).join("")}</select></label>
         </div>
       </div>`+body+
@@ -2112,7 +2143,7 @@ const A={
   exh:d=>exerciseSheet(d.n),
   ten:d=>{D.settings.energy=d.v;save();render()},
   tstale:d=>{const k=D.tasks.find(x=>x.id===d.id);if(d.v==="do")k.next=true;else if(d.v==="park")k.parked=true;else k.dropped=true;k.updated_at=new Date().toISOString();save();render()},
-  tfilt:d=>{taskFilt=d.v;render()},
+  tfilt:d=>{taskFilt=d.v==="all"?[]:[d.v];render()},
   pgrp:d=>{pplGrp=d.v;render()},
   dljson:()=>{
     const blob=new Blob([JSON.stringify({app:"perkylate-mvp",schema_version:2,exported_at:new Date().toISOString(),data:D},null,2)],{type:"application/json"});
@@ -2186,6 +2217,8 @@ const fabGo=()=>{
 };
 $("#fab").addEventListener("click",fabGo);
 $("#main").addEventListener("click",e=>{
+  const tb=e.target.closest("[data-tfv]");
+  if(tb){e.stopPropagation();const v=tb.dataset.tfv;taskFilt=v===""?[]:taskFilt.includes(v)?taskFilt.filter(x=>x!==v):[...taskFilt,v];render();return}
   const b=e.target.closest("[data-lvf]");if(!b)return;
   e.stopPropagation();
   const st=lvState();st.f=st.f||{};
@@ -2199,7 +2232,6 @@ $("#main").addEventListener("change",e=>{
   if(t.dataset.lv==="g")st.g=t.value;else{st.f=st.f||{};st.f[t.dataset.lv.slice(2)]=t.value}
   save();render();
 });
-$("#main").addEventListener("change",e=>{if(e.target.matches("[data-tf]")){taskFilt=e.target.value;render()}});
 $("#main").addEventListener("keydown",e=>{
   const v=e.target.id==="qa"&&e.key==="Enter"&&e.target.value.trim();if(!v)return;
   put("tasks",{title:v,priority:D.settings.defPrio,due:today(),people:[],tags:[],done:false});render();$("#qa").focus();toast("Added for today");

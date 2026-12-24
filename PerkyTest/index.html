@@ -2,7 +2,7 @@
 <!--
 PERKYLATE MVP: CHANGE LOG (newest first)
 
-v8 to v14
+v8 to v16
 - Home sections, habit scheduling with missed flags, areas, parking lot and WIP limit, task checklists, fitness routines and workout sessions,
   quick-add menu, filters and grouping on every list, swipe to delete with undo, recipe ingredient rows, Solarized palette,
   responsive layout for iPad and desktop, merge or replace import, crash recovery, recurring tasks.
@@ -430,10 +430,13 @@ select,input:not([type=checkbox]):not([type=radio]){min-height:46px}
 .row>label:has(>input[type=checkbox]){min-height:46px}
 .it .sm,.it .h-btn{flex:none}
 .bar-row{flex-wrap:wrap}
-body{bottom:calc(0px - var(--gap,0px))}
-.sheet{bottom:calc(0px - var(--gap,0px))}
-#fab,#toast,#fabmenu{margin-bottom:calc(0px - var(--gap,0px))}
-body[data-gap] nav{padding-bottom:max(22px,env(safe-area-inset-bottom))}
+/* iOS 26+ home-screen apps: the layout viewport starts one status-bar short (WebKit 301108 / 301994).
+   Sizing the root with the large viewport unit makes iOS grow the app to the full screen. */
+@media (display-mode: standalone),(display-mode: fullscreen){
+  html{height:100vh}
+  body{top:0;bottom:auto;height:100vh}
+  @supports (height:100lvh){html{height:100lvh}body{height:100lvh}}
+}
 </style>
 </head>
 <body>
@@ -1065,7 +1068,7 @@ function updateFab(){
   f.setAttribute("aria-label",sh?"Quick capture":"Add or quick capture");
 }
 
-const APP_VERSION="v14";
+const APP_VERSION="v16";
 const WIP=4;
 document.addEventListener("keydown",e=>{
   if(e.key!=="Tab"||$("#askov")||$("#rec"))return;
@@ -1090,25 +1093,7 @@ function nextDue(d,rep){
   }while(x<=t);
   return x;
 }
-const FIT={info:"",gap:0};
-function fitScreen(){
-  const pr=document.createElement("div");
-  pr.style.cssText="position:fixed;top:0;left:0;width:1px;height:env(safe-area-inset-top,0px);visibility:hidden";
-  document.body.append(pr);const top=pr.offsetHeight;pr.remove();
-  const standalone=navigator.standalone===true||matchMedia("(display-mode: standalone)").matches;
-  const raw=Math.round(screen.height-innerHeight);
-  FIT.info="screen "+screen.width+"x"+screen.height+", app "+innerWidth+"x"+innerHeight+", top inset "+top;
-  const on=(D.settings.gapFix||"Auto")!=="Off"&&standalone&&top>0&&Math.abs(raw-top)<=6;
-  const gap=on?raw:0;
-  if(gap!==FIT.gap){
-    FIT.gap=gap;
-    if(gap){document.documentElement.style.setProperty("--gap",gap+"px");document.body.dataset.gap="1"}
-    else{document.documentElement.style.removeProperty("--gap");delete document.body.dataset.gap}
-  }
-  if(gap)FIT.info+=", extended by "+gap;
-}
-addEventListener("resize",()=>setTimeout(fitScreen,150));
-addEventListener("orientationchange",()=>setTimeout(fitScreen,300));
+
 document.addEventListener("keydown",e=>{
   const g=e.target.closest&&e.target.closest(".grip");
   if(g&&(e.key==="ArrowUp"||e.key==="ArrowDown")){
@@ -1745,7 +1730,7 @@ function perkMeter(t){
   return `<div class="perk-bar"><div class="perk-hd"><span>⚡ DAILY PERK</span><span>${done}/${tot} (${pct}%)${full?" ★":""}</span></div><div class="perk-seg">${segs}</div></div>`;
 }
 
-const dataView=()=>`<div class="hd"><button type="button" class="sm" data-a="sub" data-k="">‹ More</button></div><h1>Backup and data</h1><p class="mute">Everything is stored on this device only. Export a JSON file or copy a backup before clearing Safari data.</p><div class="row" style="margin:12px 0"><button type="button" class="pri" data-a="dljson">Download .json</button><button type="button" data-a="uljson">Import .json file</button><input type="file" id="impf" accept=".json,application/json" style="display:none"></div><textarea id="bk" rows="7" spellcheck="false">${esc(JSON.stringify({app:"perkylate-mvp",schema_version:2,app_version:APP_VERSION,exported_at:new Date().toISOString(),data:D}))}</textarea><div class="row"><button type="button" data-a="copy">Copy backup</button><button type="button" data-a="restore">Restore from text</button></div>${hasPrev()?`<button type="button" class="wide" data-a="prev">Restore data from before the last import</button>`:""}<button type="button" class="dng wide" data-a="wipe">Delete all data</button><p class="mute" style="margin-top:14px">Perkylate ${APP_VERSION}</p>`;
+const dataView=()=>`<div class="hd"><button type="button" class="sm" data-a="sub" data-k="">‹ More</button></div><h1>Backup and data</h1><p class="mute">Everything is stored on this device only. Export a JSON file or copy a backup before clearing Safari data.</p><div class="row" style="margin:12px 0"><button type="button" class="pri" data-a="dljson">Download .json</button><button type="button" data-a="uljson">Import .json file</button><input type="file" id="impf" accept=".json,application/json" style="display:none"></div><textarea id="bk" rows="7" spellcheck="false">${esc(JSON.stringify({app:"perkylate-mvp",schema_version:2,app_version:APP_VERSION,exported_at:new Date().toISOString(),data:D}))}</textarea><div class="row"><button type="button" data-a="copy">Copy backup</button><button type="button" data-a="restore">Restore from text</button></div>${hasPrev()?`<button type="button" class="wide" data-a="prev">Restore data from before the last import</button>`:""}<button type="button" class="dng wide" data-a="wipe">Delete all data</button><p class="mute" style="margin-top:14px">Perkylate ${APP_VERSION} · screen ${screen.width}x${screen.height}, app ${innerWidth}x${innerHeight}</p>`;
 
 const settingsView=()=>{
   const s=D.settings,SETS=[
@@ -1757,7 +1742,7 @@ const settingsView=()=>{
     ["defKind","Default event type",Object.keys(EK).filter(k=>k!=="Birthday")],
     ["defGroup","Default habit time of day",GR],
     ["look","Coming up looks ahead",[["7","1 week"],["14","2 weeks"],["30","1 month"],["60","2 months"]]],
-    ["qa1","Quick add shortcut 1",DEST],["qa2","Quick add shortcut 2",DEST],["qa3","Quick add shortcut 3",DEST],["gapFix","Fix blank space at the bottom ("+FIT.info+")",["Auto","Off"]]
+    ["qa1","Quick add shortcut 1",DEST],["qa2","Quick add shortcut 2",DEST],["qa3","Quick add shortcut 3",DEST]
   ];
   return `<div class="hd"><button type="button" class="sm" data-a="sub" data-k="">‹ More</button></div><h1>Settings</h1>`+SETS.map(([k,l,o])=>`<label>${l}<select data-set="${k}">${o.map(x=>{const[v,t]=Array.isArray(x)?x:[x,x];return `<option value="${esc(v)}" ${String(s[k])===v?"selected":""}>${esc(t)}</option>`}).join("")}</select></label>`).join("")+`<p class="mute" style="margin-top:14px">System follows your phone. Public holidays use the built-in New South Wales calendar; add other holidays as events of type Holiday.</p>`;
 };
@@ -2073,7 +2058,6 @@ function render(){
     if(gi>=0){const w=document.createElement("div"),L=document.createElement("div"),R=document.createElement("div");w.className="cal2";L.className="colL";R.className="colR";L.append(...k.slice(0,gi+1));R.append(...k.slice(gi+1));w.append(L,R);m.append(w)}
   }
   m.querySelectorAll(".it[data-a]").forEach(x=>{x.tabIndex=0});
-  fitScreen();
   if(same)m.scrollTop=st;
   const tq=$("#tq");
   if(tq)tq.addEventListener("input",e=>{taskQ=e.target.value;const pos=e.target.selectionStart;render();const n=$("#tq");if(n){n.focus();n.setSelectionRange(pos,pos)}});

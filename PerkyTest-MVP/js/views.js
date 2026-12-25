@@ -1,4 +1,4 @@
-import { $, esc, K, DEF, D, normStore, pickStoreEntry, toastTimer, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, j, ws, weekStart, prevMo, ageOn, ageNow, starts, occurs, eventsOn, DT, DS, HC, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, PROJ_COLS, GRP_KINDS, EK, ICONS, LEADS, GR, T, byText, refName, parseTags, allTags, S, RT, RR, rt, tn, inv, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, deleteEntity, fresh, mergeData, resetAreas, sortTasks, isDaily, habDue, onHome, PLANS, allSets, prsOf, exNames, lastSets, prLine, icsEscape, G, invalidateGraph, taskFilt, setTaskFilt, setD, buildICSLines, UNDO_STACK, pushUndo, popUndo, clearUndo, setUndoRestore } from "./core.js";
+import { $, esc, K, DEF, D, normStore, pickStoreEntry, toastTimer, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, j, ws, weekStart, prevMo, ageOn, ageNow, starts, occurs, eventsOn, eventsForDates, DT, DS, HC, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, PROJ_COLS, GRP_KINDS, EK, ICONS, LEADS, GR, T, byText, refName, parseTags, allTags, S, RT, RR, rt, tn, inv, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, deleteEntity, fresh, mergeData, resetAreas, sortTasks, isDaily, habDue, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, icsEscape, G, invalidateGraph, taskFilt, setTaskFilt, setD, buildICSLines, UNDO_STACK, pushUndo, popUndo, clearUndo, setUndoRestore } from "./core.js";
 import { loadLocalFallback, perkDB, BAD, afterInit, setAfterInit, setBAD, openPerkDB, idbGet, idbPut, saveChain, save, initialiseStorage, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport } from "./state.js";
 import { ask, recovery, pxSvg, PX, FX, fxWidth, fxHeight, fxResize, sparkBurst, fxLoop, burstEl, field, tryClose, sheet, lastFocus, onSheetClose, closeSheet, updateFab, UNITS, ingRow, addIng, HELP, COND, ap, dropdowns, msRow, setLogo, wireFormHelpers, WAKE, wakeOn, wakeSet, wakeStop, mq, applyTheme, setOnSheetClose, initTheme } from "./ui.js";
 
@@ -202,6 +202,8 @@ function edit(type,id,pre){
       });
     }
     if(r._fromNote){const n=D.notes.find(x=>x.id===r._fromNote);if(n){n.status="Processed";n.updated_at=now}}
+    if(["people","rels","relTypes","relRules"].includes(type))invalidateGraph();
+    if(["workouts","routines"].includes(type))invalidateSets();
     save();closeSheet();render();
   };
   if($("#dl"))$("#dl").onclick=async()=>{
@@ -318,21 +320,21 @@ const greet=()=>{const h=new Date().getHours();return h<12?"Good morning":h<18?"
 const sec=(t,h,col="")=>h?`<section class="grp"${col?` style="--gc:${col}"`:""}><h3>${t}</h3>${h}</section>`:"";
 
 function upcoming(){
-  const t=today(),out=[];
-  for(let i=1;i<=(+D.settings.look||30);i++){
-    const s=add(t,i);
-    eventsOn(s).forEach(e=>{
+  const t=today(),out=[],look=+D.settings.look||30,dates=Array.from({length:look},(_,i)=>add(t,i+1)),indexed=eventsForDates(dates);
+  dates.forEach((s,idx)=>{
+    const i=idx+1;
+    indexed[s].forEach(e=>{
       const k=EK[e.kind||"Event"]||EK.Event;
       const lead=(e.lead!==undefined&&e.lead!=="")?Number(e.lead):k[2];
       if(lead<=0)return;
       if((e._t||starts(e,s))&&lead>=i)out.push({e,s,i});
     });
-  }
+  });
   return out;
 }
 const editButton=(type,id,body,derived=false)=>`<button type="button" class="card-open" data-a="edit" data-type="${esc(type)}" data-id="${esc(id)}"${derived?' data-derived="1"':""}>${body}</button>`;
 const upRow=({e,s,i})=>`<div class="it" data-card="edit" data-type="${e._t||"events"}" data-id="${e.id}">${editButton(e._t||"events",e.id,`${evIc(e)}<span class="tx"><b>${esc(e.title)}</b><small>${i===1?"Tomorrow":pd(s).toLocaleDateString("en-AU",{weekday:"short",day:"numeric",month:"short"})+", in "+i+" days"}${e.time?", "+e.time:""}${e.sub?", "+e.sub:""}</small></span>`)}</div>`;
-const dots=s=>{const k=[...new Set(eventsOn(s).map(e=>e.kind||"Event"))].slice(0,3);return k.length?`<em>${k.map(x=>`<s style="background:${(EK[x]||EK.Event)[1]}"></s>`).join("")}</em>`:""};
+const dots=(s,list=eventsOn(s))=>{const k=[...new Set(list.map(e=>e.kind||"Event"))].slice(0,3);return k.length?`<em>${k.map(x=>`<s style="background:${(EK[x]||EK.Event)[1]}"></s>`).join("")}</em>`:""};
 const item=(type,r,pre="",cls="")=>{
   const search=[S[type].ti(r),S[type].su(r),r.notes||"",r.body||"",r.ingredients||"",(r.ingr||[]).map(x=>x.t).join(" ")].filter(Boolean).join(" ").toLowerCase();
   const icon=pre||(type==="events"?evIc(r):r.img?`<img alt="" width="36" height="36" src="${esc(r.img)}">`:"");
@@ -511,13 +513,13 @@ function routineSheet(id,run){
   $("#ra").onclick=()=>rows.insertAdjacentHTML("beforeend",row({n:"",s:3,r:10,w:""}));
   $("#cx").onclick=tryClose;
   if($("#rp"))$("#rp").onchange=e=>{rows.innerHTML=PLANS[e.target.value].map(n=>row({n,s:3,r:10,w:""})).join("");if(!$("#rn").value)$("#rn").value=e.target.value};
-  if($("#rd"))$("#rd").onclick=async()=>{if(await ask("Delete this fitness routine? Logged workouts stay in your fitness log.")){D.routines=D.routines.filter(q=>q.id!==id);save();closeSheet();render()}};
+  if($("#rd"))$("#rd").onclick=async()=>{if(await ask("Delete this fitness routine? Logged workouts stay in your fitness log.")){D.routines=D.routines.filter(q=>q.id!==id);invalidateSets();save();closeSheet();render()}};
   $("#sv").onclick=()=>{
     const title=$("#rn").value.trim();if(!title)return toast("Add a name");
     const ex=[...rows.querySelectorAll(".rx")].map(el=>{const o={};el.querySelectorAll("[data-k]").forEach(i=>o[i.dataset.k]=i.value.trim());return o}).filter(o=>o.n);
     Object.assign(x,{title,notes:$("#rnt").value.trim(),ex});
     if(!id){x.id=crypto.randomUUID();D.routines.push(x)}
-    save();closeSheet();render();toast("Fitness routine saved");
+    invalidateSets();save();closeSheet();render();toast("Fitness routine saved");
   };
 }
 function workoutSheet(rid,sessionId=null){
@@ -527,7 +529,7 @@ function workoutSheet(rid,sessionId=null){
   if(!x)return;
   const model=(existing?(existing.session||[]):x.ex).map(e=>({n:e.n,plan:e.note||"",note:e.note||"",sets:(e.sets||(lastSets(e.n)||Array.from({length:Math.max(1,+e.s||1)},()=>({r:e.r,w:e.w})))).map(s=>({r:s.r,w:s.w}))}));
   const mins=D.settings.wakeMin??3;
-  sheet(`<h2>${existing?"Edit":"Log"} ${esc(x.title)}</h2><p class="mute">Changes here affect this logged workout only, not the routine.</p>
+  sheet(`<h2>${existing?"Edit":"Log"} ${esc(x.title)} <span id="wvolume" class="pill mono"></span></h2><p class="mute">Changes here affect this logged workout only, not the routine.</p>
     <label>Date<input type="date" id="wd" value="${existing?.date||today()}"></label>
     ${x.notes?`<p class="mute">${esc(x.notes)}</p>`:""}
     <label>Keep the screen on<select id="wkw">${[[0,"Off"],[3,"3 minutes after my last tap"],[10,"10 minutes after my last tap"],[30,"30 minutes after my last tap"]].map(([v,l])=>`<option value="${v}" ${+mins===v?"selected":""}>${l}</option>`).join("")}</select></label>${exList()}
@@ -540,12 +542,19 @@ function workoutSheet(rid,sessionId=null){
   const startRest=seconds=>{stopRest();let left=seconds;const out=$("#rest-clock");const tick=()=>{if(out)out.textContent="Rest: "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0");if(left<=0){stopRest();if(out)out.textContent="Rest complete"}left--};tick();restInterval=setInterval(tick,1000)};
   const box=$("#wk");
   const grab=()=>box.querySelectorAll("[data-i]").forEach(c=>{const e=model[+c.dataset.i];c.querySelectorAll("[data-f]").forEach(el=>{const f=el.dataset.f;if(f==="n"||f==="note")e[f]=el.value;else e.sets[+el.dataset.j][f]=el.value})});
-  const draw=()=>{box.innerHTML=model.map((e,i)=>`<div class="grp" data-i="${i}"><label>Exercise<input data-f="n" list="exl" value="${esc(e.n)}"></label>
-    ${e.plan?`<p class="mute">Routine note: ${esc(e.plan)}</p>`:""}${prLine(e.n,4)?`<p class="mute">Bests: ${prLine(e.n,4)}</p>`:""}
+  const updateVolume=()=>{const el=$("#wvolume");if(el)el.textContent="Volume: "+sessionVolume(model).toLocaleString("en-AU",{maximumFractionDigits:2})+" kg"};
+  const draw=()=>{box.innerHTML=model.map((e,i)=>{
+    const bests=prLine(e.n,4);
+    return `<div class="grp" data-i="${i}"><label>Exercise<input data-f="n" list="exl" value="${esc(e.n)}"></label>
+    ${e.plan?`<p class="mute">Routine note: ${esc(e.plan)}</p>`:""}${bests?`<p class="mute">Bests: ${bests}</p>`:""}
     ${e.sets.map((s,j)=>`<div class="bar-row"><span style="align-self:center;min-width:48px">Set ${j+1}</span><label style="flex:1"><input data-f="r" data-j="${j}" type="number" inputmode="decimal" placeholder="reps" value="${esc(s.r??"")}"></label><label style="flex:1"><input data-f="w" data-j="${j}" type="number" inputmode="decimal" step="any" placeholder="kg" value="${esc(s.w??"")}"></label><button type="button" class="sm" data-rs="${i}:${j}" aria-label="Remove set">✕</button></div>`).join("")}
     <label>Note for today<input data-f="note" value="${esc(e.note)}"></label>
-    <div class="row"><button type="button" class="sm" data-as="${i}">Add set</button><button type="button" class="sm" data-rx="${i}">Remove exercise</button></div></div>`).join("")+`<div class="row"><button type="button" id="wx">Add exercise</button></div>`};
+    <div class="row"><button type="button" class="sm" data-as="${i}">Add set</button><button type="button" class="sm" data-rx="${i}">Remove exercise</button></div></div>`;
+  }).join("")+`<div class="row"><button type="button" id="wx">Add exercise</button></div>`;
+    updateVolume();
+  };
   draw();
+  box.addEventListener("input",()=>{grab();updateVolume()});
   document.querySelector(".sheet").addEventListener("click",e=>{const timer=e.target.closest("[data-rest]");if(timer){startRest(+timer.dataset.rest);return}});
   box.onclick=e=>{
     const b=e.target.closest("button");if(!b)return;grab();
@@ -564,7 +573,7 @@ function workoutSheet(rid,sessionId=null){
     if(!ents.length)return toast("Add reps or weight for at least one set");
     const t=new Date().toISOString(),wdate=$("#wd").value||today();
     if(existing)Object.assign(existing,{exercise:x.title,date:wdate,notes:$("#wn").value.trim(),session:ents,sets:ents.reduce((a,e)=>a+e.sets.length,0),updated_at:t});else D.workouts.push({id:crypto.randomUUID(),...S.workouts.init(),exercise:x.title,date:wdate,routine:x.id,notes:$("#wn").value.trim(),session:ents,sets:ents.reduce((a,e)=>a+e.sets.length,0),created_at:t,updated_at:t});
-    save();closeSheet();render();toast(existing?"Workout updated":"Workout saved to your fitness log");
+    invalidateSets();save();closeSheet();render();toast(existing?"Workout updated":"Workout saved to your fitness log");
   };
   if(existing)$("#wdel").onclick=async()=>{if(await ask("Delete this workout entry?")){pushUndo();deleteEntity("workouts",existing.id);save();closeSheet();render();toast("Workout deleted",1)}};
 }
@@ -639,12 +648,13 @@ const views={
   },
   cal(){
     const[y,m]=cm.split("-").map(Number),first=new Date(y,m-1,1);
+    const days=new Date(y,m,0).getDate(),dates=Array.from({length:days},(_,i)=>y+"-"+p2(m)+"-"+p2(i+1)),monthEvents=eventsForDates(dates);
     const taskDueDates=new Set(D.tasks.filter(k=>!k.done&&k.due).map(k=>k.due));
     const g=monthGrid(y,m,(y,m,d)=>{
       const s=y+"-"+p2(m)+"-"+p2(d);
-      return `<button type="button" class="d t-${DS[dayType(s).t]} ${s===sel?"sel":""} ${s===today()?"now":""}" data-a="day" data-d="${s}">${d}${taskDueDates.has(s)?'<span class="tdot"></span>':""}${dots(s)}</button>`;
+      return `<button type="button" class="d t-${DS[dayType(s,monthEvents[s]||[]).t]} ${s===sel?"sel":""} ${s===today()?"now":""}" data-a="day" data-d="${s}">${d}${taskDueDates.has(s)?'<span class="tdot"></span>':""}${dots(s,monthEvents[s]||[])}</button>`;
     });
-    const ev=eventsOn(sel),dueTasks=D.tasks.filter(k=>!k.done&&k.due===sel);
+    const ev=monthEvents[sel]||eventsOn(sel),dueTasks=D.tasks.filter(k=>!k.done&&k.due===sel),selectedDay=dayType(sel,monthEvents[sel]);
     const isNow=cm===today().slice(0,7)&&sel===today();
     return `<div class="hd">
       <button type="button" class="sm" data-a="ics">Export .ics</button>
@@ -654,7 +664,7 @@ const views={
     </div>
     <div class="grid">${g}</div>
     <h3>${dname(sel)}</h3>
-    <p style="margin:0 0 8px"><button type="button" class="chip" data-a="dtype" data-d="${sel}">${dayType(sel).t}${dayType(sel).why?", "+esc(dayType(sel).why):""}</button></p>
+    <p style="margin:0 0 8px"><button type="button" class="chip" data-a="dtype" data-d="${sel}">${selectedDay.t}${selectedDay.why?", "+esc(selectedDay.why):""}</button></p>
     ${ev.map(e=>item("events",e)).join("")||'<p class="mute">No events on this day.</p>'}
     ${dueTasks.length?sec("Tasks due on this day",dueTasks.map(taskCard).join("")):""}
     <div class="row"><button type="button" class="pri" style="flex:1" data-a="new" data-type="events" data-date="${sel}">+ Event on day</button><button type="button" style="flex:1" data-a="new" data-type="tasks" data-due="${sel}">+ Task due</button></div>`;

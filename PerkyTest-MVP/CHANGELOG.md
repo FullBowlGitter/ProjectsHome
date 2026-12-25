@@ -1,5 +1,12 @@
 # Perkylate changelog
 
+## v25
+- Audit phase 5 — performance and workout parity:
+  - Memoized workout sets and personal-best calculations, invalidating them only for workout or routine mutations
+  - Limited relationship graph invalidation to relationship-related changes instead of every save
+  - Added shared date-range event indexing for Upcoming and Calendar, including MM-DD birthday indexing and reusable day-type data
+  - Added a live total-volume pill to the workout sheet; date editing, deletion, and routine/standalone separation are retained
+
 ## v24
 - Audit phase 4 — accessibility, form ergonomics and workflow alignment:
   - Restored modal focus return and dialog labelling; recovery is now a theme-aware, labelled alert dialog with focus management

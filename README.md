@@ -25,7 +25,8 @@ as one JSON document with collections for `tasks`, `habits`, `projects`,
 `rels`/`relTypes`/`relRules`, `days`, and `settings`. Entities have UUIDs plus `created_at` and
 `updated_at` timestamps.
 
-- `index.html` — the app shell (APP_VERSION v22). Open this file to use the app; it loads `styles.css` and the ES modules in `js/`
+- `index.html` — the app shell (APP_VERSION v23). Open this file to use the app; it loads `styles.css`, `manifest.webmanifest` and the ES modules in `js/`
+- `manifest.webmanifest` + `icons/` — static PWA manifest and icons
 - `js/core.js` — domain logic and shared state (dates, recurrence, streaks, holidays, relationships, schemas)
 - `js/state.js` — storage and persistence (IndexedDB with localStorage fallback)
 - `js/ui.js` — sheets, forms and shared UI helpers

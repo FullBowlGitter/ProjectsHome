@@ -71,11 +71,11 @@ function pubHol(y){
   const kings=region==="QLD"?mon(at(9,1)):region==="WA"?lastMon(8):mon(at(5,1),7);
   const labour=({NSW:mon(at(9,1)),VIC:mon(at(2,1),7),QLD:mon(at(4,1)),WA:mon(at(2,1)),SA:mon(at(9,1)),TAS:mon(at(2,1),7),ACT:mon(at(9,1)),NT:mon(at(4,1))})[region]||mon(at(9,1));
   put(kings,"King’s Birthday");put(labour,region==="TAS"?"Eight Hours Day":region==="NT"?"May Day":"Labour Day");
-  if(region==="VIC")put(mon(at(10,1)),"Melbourne Cup Day");
+  if(region==="VIC"){const cup=at(10,1);while(cup.getDay()!==2)cup.setDate(cup.getDate()+1);put(cup,"Melbourne Cup Day")};
   if(region==="WA")put(mon(at(5,1)),"Western Australia Day");
   if(region==="NT")put(mon(at(7,1)),"Picnic Day");
   if(region==="TAS")put(mon(at(10,1)),"Recreation Day (northern Tasmania)");
-  if(region==="ACT"){put(mon(at(2,1)),"Canberra Day");const r=at(4,27);while(r.getDay()!==1)r.setDate(r.getDate()-1);put(r,"Reconciliation Day");}
+  if(region==="ACT"){put(mon(at(2,1)),"Canberra Day");put(mon(at(4,27)),"Reconciliation Day");}
   if(region==="SA")put(at(11,26),"Proclamation Day");
   const a=y%19,b=Math.floor(y/100),c=y%100,g=Math.floor((b-Math.floor((b+8)/25)+1)/3),h=(19*a+b-Math.floor(b/4)-g+15)%30,l=(32+2*(b%4)+2*Math.floor(c/4)-h-c%4)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114,E=at(Math.floor(n/31)-1,n%31+1);
   put(rel(E,-2),"Good Friday");put(rel(E,-1),"Easter Saturday");put(E,"Easter Sunday");put(rel(E,1),"Easter Monday");
@@ -430,7 +430,7 @@ function px7Bar(h){
 }
 
 
-const APP_VERSION="v22";
+const APP_VERSION="v23";
 const WIP=4;
 
 const cnt=x=>["tasks","habits","projects","events","notes","people","areas","groups","places","recipes","workouts","routines"].reduce((s,k)=>s+(Array.isArray(x[k])?x[k].length:0),0);
@@ -572,7 +572,7 @@ const setD=v=>{D=v};
 function buildICSLines(){
   const stamp=new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"");
   const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Perkylate//Personal Calendar//EN","CALSCALE:GREGORIAN"];
-  const add=(uid,title,start,extra=[],startTime="",end="",endTime="")=>{
+  const addEvent=(uid,title,start,extra=[],startTime="",end="",endTime="")=>{
     if(!start)return;
     const dt=(date,time)=>date.replace(/-/g,"")+(time?"T"+time.replace(/:/g,"")+"00":"");
     const startLine=startTime?"DTSTART:"+dt(start,startTime):"DTSTART;VALUE=DATE:"+dt(start,"");
@@ -581,12 +581,19 @@ function buildICSLines(){
   };
   D.events.forEach(e=>{
     const extra=[];
-    if(e.repeat&&e.repeat!=="None")extra.push("RRULE:FREQ="+({Daily:"DAILY",Weekly:"WEEKLY",Monthly:"MONTHLY",Yearly:"YEARLY"}[e.repeat]||"DAILY")+(e.until?";UNTIL="+e.until.replace(/-/g,"")+"T235959Z":""));
+    if(e.repeat&&e.repeat!=="None"){
+      const freq=({Daily:"DAILY",Weekly:"WEEKLY",Monthly:"MONTHLY",Yearly:"YEARLY"}[e.repeat]||"DAILY");
+      // RFC 5545: UNTIL must match DTSTART value type — date for all-day, floating local time otherwise
+      const until=e.until?(e.time?e.until.replace(/-/g,"")+"T235959":e.until.replace(/-/g,"")):"";
+      extra.push("RRULE:FREQ="+freq+(until?";UNTIL="+until:""));
+    }
     if(e.notes)extra.push("DESCRIPTION:"+icsEscape(e.notes));
     if(e.place){const p=D.places.find(x=>x.id===e.place);if(p?.name)extra.push("LOCATION:"+icsEscape(p.name))}
-    add(e.id,e.title,e.date,extra,e.time||"",e.edate||(e.etime?e.date:""),e.etime||"");
+    // RFC 5545: all-day DTEND is exclusive, so add one day; timed events keep their end
+    const end=e.time?(e.edate||(e.etime?e.date:"")):add(e.edate||e.date,1);
+    addEvent(e.id,e.title,e.date,extra,e.time||"",end,e.etime||"");
   });
-  D.people.filter(p=>p.birthday).forEach(p=>add("birthday-"+p.id,(p.nickname||p.name)+" birthday",p.birthday,["RRULE:FREQ=YEARLY"]));
+  D.people.filter(p=>p.birthday).forEach(p=>addEvent("birthday-"+p.id,(p.nickname||p.name)+" birthday",p.birthday,["RRULE:FREQ=YEARLY"]));
   lines.push("END:VCALENDAR");
   return lines;
 }

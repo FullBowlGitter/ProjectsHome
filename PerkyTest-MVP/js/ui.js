@@ -16,13 +16,16 @@ function ask(msg,o={}){
 }
 function recovery(msg,raw){
   if(document.getElementById("rec"))return;
+  const corrupt=BAD!==null; // only a real parse failure offers a destructive wipe
   const b=document.createElement("div"),btn="padding:12px 16px;font-size:16px;margin:4px 8px 4px 0";
   b.id="rec";b.style.cssText="position:fixed;inset:0;z-index:99;background:#fff;color:#111;padding:max(24px,env(safe-area-inset-top)) 20px;overflow:auto;font:16px system-ui";
-  b.innerHTML=`<h2>Something went wrong</h2><p>${esc(msg)}</p><p>Your data is still on this device. Save a copy before doing anything else.</p><button id="rx" style="${btn}">Save a backup file</button><button id="rk" style="${btn}">Discard corrupt data and start fresh</button><button id="rr" style="${btn}">Reload</button>`;
+  b.setAttribute("role","alertdialog");b.setAttribute("aria-modal","true");
+  b.innerHTML=`<h2>Something went wrong</h2><p>${esc(msg)}</p><p>Your data is still on this device. Save a copy before doing anything else.</p><button type="button" id="rx" style="${btn}">Save a backup file</button>${corrupt?`<button type="button" id="rk" style="${btn}">Discard corrupt data and start fresh</button>`:""}<button type="button" id="rr" style="${btn}">Reload</button><button type="button" id="rd" style="${btn}">Dismiss</button>`;
   document.body.append(b);
   b.querySelector("#rx").onclick=()=>{const u=URL.createObjectURL(new Blob([raw??localStorage.getItem(K)??JSON.stringify(D)],{type:"application/json"})),a=document.createElement("a");a.href=u;a.download="perkylate-recovery.json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)};
-  b.querySelector("#rk").onclick=()=>{setBAD(null);setD(fresh({}));try{localStorage.removeItem(K);localStorage.removeItem(K+"-corrupt")}catch(e){console.warn("Could not clear corrupt data",e)}try{if(perkDB){const tx=perkDB.transaction("state","readwrite");tx.objectStore("state").delete("app")}}catch(e){console.warn("Could not clear IndexedDB data",e)}b.remove();initialiseStorage();};
+  if(corrupt)b.querySelector("#rk").onclick=async()=>{if(!await ask("Discard all saved data and start fresh? This cannot be undone.",{ok:"Discard"}))return;setBAD(null);setD(fresh({}));try{localStorage.removeItem(K);localStorage.removeItem(K+"-corrupt")}catch(e){console.warn("Could not clear corrupt data",e)}try{if(perkDB){const tx=perkDB.transaction("state","readwrite");tx.objectStore("state").delete("app")}}catch(e){console.warn("Could not clear IndexedDB data",e)}b.remove();initialiseStorage();};
   b.querySelector("#rr").onclick=()=>location.reload();
+  b.querySelector("#rd").onclick=()=>b.remove();
 }
 
 /* ---------------- PIXEL ART SVG LIBRARY ---------------- */

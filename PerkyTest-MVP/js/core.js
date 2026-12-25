@@ -4,6 +4,13 @@ const K="perkylate-mvp-v1";
 const DEF={theme:"System",palette:"Indigo Brew",fx:"Full",weekStart:"Monday",holidayRegion:"NSW",homeFlow:"Off",defKind:"Event",defGroup:"Anytime",defPrio:"Important",look:"30",taskGroup:"Project",taskSort:"Priority",qa1:"areas",qa2:"projects",qa3:"routines"};
 let D={areas:[],events:[],habits:[],tasks:[],projects:[],workouts:[],routines:[],people:[],groups:[],places:[],recipes:[],notes:[],days:{},rels:[],relTypes:[],relRules:[],settings:{...DEF}};
 
+const UNDO_STACK=[];
+let undoRestore=()=>{};
+const setUndoRestore=fn=>{undoRestore=fn};
+const pushUndo=(snapshot=structuredClone(D))=>{UNDO_STACK.push(snapshot);if(UNDO_STACK.length>10)UNDO_STACK.shift()};
+const clearUndo=()=>{UNDO_STACK.length=0};
+const popUndo=()=>{const s=UNDO_STACK.pop();if(!s)return false;setD(structuredClone(s));undoRestore();return true};
+
 const normStore=e=>e&&typeof e==="object"?(e.data&&typeof e.data==="object"?e:{savedAt:0,data:e}):null;
 const pickStoreEntry=(idbE,lsE)=>idbE&&lsE?(lsE.savedAt>idbE.savedAt?lsE:idbE):(idbE||lsE);
 
@@ -430,7 +437,7 @@ function px7Bar(h){
 }
 
 
-const APP_VERSION="v23";
+const APP_VERSION="v24";
 const WIP=4;
 
 const cnt=x=>["tasks","habits","projects","events","notes","people","areas","groups","places","recipes","workouts","routines"].reduce((s,k)=>s+(Array.isArray(x[k])?x[k].length:0),0);
@@ -599,4 +606,4 @@ function buildICSLines(){
 }
 
 
-export { $, esc, K, DEF, D, normStore, pickStoreEntry, toastTimer, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, j, ws, weekStart, prevMo, ageOn, ageNow, starts, occurs, eventsOn, DT, DS, HC, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, PROJ_COLS, GRP_KINDS, EK, ICONS, LEADS, GR, T, byText, refName, parseTags, allTags, S, RT, RR, rt, tn, inv, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, deleteEntity, fresh, mergeData, resetAreas, sortTasks, isDaily, habDue, onHome, PLANS, allSets, prsOf, exNames, lastSets, prLine, icsEscape, G, invalidateGraph, taskFilt, setTaskFilt, setD, buildICSLines };
+export { $, esc, K, DEF, D, normStore, pickStoreEntry, toastTimer, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, j, ws, weekStart, prevMo, ageOn, ageNow, starts, occurs, eventsOn, DT, DS, HC, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, PROJ_COLS, GRP_KINDS, EK, ICONS, LEADS, GR, T, byText, refName, parseTags, allTags, S, RT, RR, rt, tn, inv, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, deleteEntity, fresh, mergeData, resetAreas, sortTasks, isDaily, habDue, onHome, PLANS, allSets, prsOf, exNames, lastSets, prLine, icsEscape, G, invalidateGraph, taskFilt, setTaskFilt, setD, buildICSLines, UNDO_STACK, pushUndo, popUndo, clearUndo, setUndoRestore };

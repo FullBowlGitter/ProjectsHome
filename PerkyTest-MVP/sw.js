@@ -3,7 +3,7 @@
    network first, so the latest index.html loads when online. If the network is
    slow or down, the cached copy is used instead.
    Change V whenever the cached files change so devices clear old caches. */
-const V = "perkylate-v23";
+const V = "perkylate-v24";
 const FILES = ["./", "./index.html", "./styles.css", "./manifest.webmanifest", "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png", "./js/core.js", "./js/state.js", "./js/ui.js", "./js/views.js", "./js/app.js"];
 const PAGE_WAIT_MS = 4000;
 const APP_SHELL = new URL("./index.html", self.location.href).href;

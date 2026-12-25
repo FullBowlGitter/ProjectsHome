@@ -5,10 +5,12 @@ import {
   starts, occurs, nextDue, habFreq, habStreak, habDue, isDaily, onHome,
   pubHol, dayType, graph, invalidateGraph, mergeData, buildICSLines,
   normStore, pickStoreEntry, deleteEntity, cnt, normPrio,
+  UNDO_STACK, pushUndo, popUndo, clearUndo,
 } from "../js/core.js";
 
 beforeEach(() => {
   setD(fresh({}));
+  clearUndo();
   invalidateGraph();
 });
 
@@ -210,4 +212,14 @@ test("cnt and normPrio helpers", () => {
   assert.equal(normPrio("High"), "Essential");
   assert.equal(normPrio("Low"), "Optional");
   assert.equal(normPrio("Important"), "Important");
+});
+
+test("undo restores structured snapshots and keeps ten entries (AUD-025)", () => {
+  D.tasks.push({ id: "t1", title: "Before" });
+  pushUndo();
+  D.tasks[0].title = "After";
+  assert.equal(popUndo(), true);
+  assert.equal(D.tasks[0].title, "Before");
+  for (let i = 0; i < 12; i++) pushUndo();
+  assert.equal(UNDO_STACK.length, 10);
 });

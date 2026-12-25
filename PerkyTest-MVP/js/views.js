@@ -1,10 +1,8 @@
-import { $, esc, K, DEF, D, normStore, pickStoreEntry, toastTimer, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, j, ws, weekStart, prevMo, ageOn, ageNow, starts, occurs, eventsOn, DT, DS, HC, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, PROJ_COLS, GRP_KINDS, EK, ICONS, LEADS, GR, T, byText, refName, parseTags, allTags, S, RT, RR, rt, tn, inv, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, deleteEntity, fresh, mergeData, resetAreas, sortTasks, isDaily, habDue, onHome, PLANS, allSets, prsOf, exNames, lastSets, prLine, icsEscape, G, invalidateGraph, taskFilt, setTaskFilt, setD, buildICSLines } from "./core.js";
+import { $, esc, K, DEF, D, normStore, pickStoreEntry, toastTimer, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, j, ws, weekStart, prevMo, ageOn, ageNow, starts, occurs, eventsOn, DT, DS, HC, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, PROJ_COLS, GRP_KINDS, EK, ICONS, LEADS, GR, T, byText, refName, parseTags, allTags, S, RT, RR, rt, tn, inv, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, deleteEntity, fresh, mergeData, resetAreas, sortTasks, isDaily, habDue, onHome, PLANS, allSets, prsOf, exNames, lastSets, prLine, icsEscape, G, invalidateGraph, taskFilt, setTaskFilt, setD, buildICSLines, UNDO_STACK, pushUndo, popUndo, clearUndo, setUndoRestore } from "./core.js";
 import { loadLocalFallback, perkDB, BAD, afterInit, setAfterInit, setBAD, openPerkDB, idbGet, idbPut, saveChain, save, initialiseStorage, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport } from "./state.js";
 import { ask, recovery, pxSvg, PX, FX, fxWidth, fxHeight, fxResize, sparkBurst, fxLoop, burstEl, field, tryClose, sheet, lastFocus, onSheetClose, closeSheet, updateFab, UNITS, ingRow, addIng, HELP, COND, ap, dropdowns, msRow, setLogo, wireFormHelpers, WAKE, wakeOn, wakeSet, wakeStop, mq, applyTheme, setOnSheetClose, initTheme } from "./ui.js";
 
-const UNDO_STACK=[];
-const pushUndo=()=>{UNDO_STACK.push(JSON.stringify(D));if(UNDO_STACK.length>5)UNDO_STACK.shift()};
-const popUndo=()=>{const s=UNDO_STACK.pop();if(!s)return false;setD(JSON.parse(s));save();render();return true};
+setUndoRestore(()=>{save();render()});
 
 const selOf=x=>Array.isArray(x)?x:(x?[x]:[]);
 const msel=(f,opts,sel)=>{
@@ -47,13 +45,16 @@ function quickGo(d){
 }
 let fabMenuAbort=null;
 function fabMenu(){
-  const old=$("#fabmenu");if(fabMenuAbort)fabMenuAbort.abort();if(old){old.remove();return}
+  const old=$("#fabmenu");
+  if(fabMenuAbort)fabMenuAbort.abort();
+  if(old){old.remove();fabMenuAbort=null;updateFab();return}
   const s=D.settings,m=document.createElement("div"),lab=d=>(DEST.find(x=>x[0]===d)||[0,d])[1];
-  m.id="fabmenu";
-  m.innerHTML=`<button type="button" data-note="1">⚡ Quick note</button>`+[s.qa1,s.qa2,s.qa3].map(d=>`<button type="button" data-go="${d}">${esc(lab(d))}</button>`).join("");
-  m.onclick=e=>{const b=e.target.closest("button");if(!b)return;m.remove();b.dataset.note?capture():quickGo(b.dataset.go)};
-  document.body.append(m);
-  fabMenuAbort=new AbortController();document.addEventListener("click",e=>{if(!e.target.closest("#fabmenu,#fab")){m.remove();fabMenuAbort?.abort();fabMenuAbort=null}},{signal:fabMenuAbort.signal});
+  const close=()=>{m.remove();fabMenuAbort?.abort();fabMenuAbort=null;updateFab()};
+  m.id="fabmenu";m.setAttribute("role","menu");m.setAttribute("aria-label","Quick actions");
+  m.innerHTML=`<button type="button" role="menuitem" data-note="1">⚡ Quick note</button>`+[s.qa1,s.qa2,s.qa3].map(d=>`<button type="button" role="menuitem" data-go="${d}">${esc(lab(d))}</button>`).join("");
+  m.onclick=e=>{const b=e.target.closest("button");if(!b)return;close();b.dataset.note?capture():quickGo(b.dataset.go)};
+  document.body.append(m);updateFab();
+  fabMenuAbort=new AbortController();document.addEventListener("click",e=>{if(!e.target.closest("#fabmenu,#fab"))close()},{signal:fabMenuAbort.signal});
 }
 
 const openC=new Set();
@@ -64,12 +65,33 @@ const backupNudge=()=>{
 
 const homeAreas=()=>D.areas.filter(a=>(a.checklist||[]).length).map(a=>{
   const c=a.checklist,n=c.filter(x=>x.done).length,key="a:"+a.id;
-  return `<details class="grp" data-g="${key}" ${openG.has(key)?"open":""}><summary><span>${esc(S.areas.ti(a))}</span><span>${n}/${c.length}</span></summary>${c.map((x,i)=>`<div class="it" data-a="achk" data-id="${a.id}" data-i="${i}"><div class="tx"><b>${x.done?"☑":"☐"} ${esc(x.t)}</b></div></div>`).join("")}</details>`;
+  return `<details class="grp" data-g="${key}" ${openG.has(key)?"open":""}><summary><span>${esc(S.areas.ti(a))}</span><span>${n}/${c.length}</span></summary>${c.map((x,i)=>`<button type="button" class="it" data-a="achk" data-id="${a.id}" data-i="${i}"><span class="tx"><b>${x.done?"☑":"☐"} ${esc(x.t)}</b></span></button>`).join("")}</details>`;
 }).join("");
 const projOf=k=>D.projects.find(x=>x.id===k.project);
 const live=k=>!k.done&&!k.parked&&!k.dropped&&(projOf(k)||{status:"Active"}).status==="Active";
 const isInbox=k=>live(k)&&!k.project&&!k.area&&!k.due&&!k.start&&!k.next;
 
+function validationControl(el){
+  if(!el)return null;
+  if(el.type==="hidden"||el.hidden){
+    const dd=el.closest("details.dd");
+    if(dd)return dd.querySelector("summary")||dd.querySelector("button")||el;
+    if(el.type==="hidden")return document.querySelector(`[data-pgrid="${el.id}"] .pbtn`)||el;
+  }
+  if(el.matches("input,select,textarea,button,[tabindex='0']"))return el;
+  return el.querySelector("input:not([type=hidden]),select,textarea,button,[tabindex='0']")||el;
+}
+function clearValidationError(sh,key){
+  const id="err_"+key;
+  sh.querySelectorAll(".err").forEach(e=>{if(e.id===id)e.remove()});
+  sh.querySelectorAll("[aria-describedby]").forEach(el=>{
+    const current=el.getAttribute("aria-describedby").split(/\s+/).filter(Boolean);
+    if(!current.includes(id))return;
+    const ids=current.filter(x=>x!==id);
+    if(ids.length)el.setAttribute("aria-describedby",ids.join(" "));else el.removeAttribute("aria-describedby");
+    el.removeAttribute("aria-invalid");
+  });
+}
 function edit(type,id,pre){
   if(type==="workouts"&&id){
     const w=D.workouts.find(x=>x.id===id);
@@ -119,6 +141,22 @@ function edit(type,id,pre){
   sheet(`<h2>${id?"Edit":"New"} ${sc.l.toLowerCase()}</h2>${sc.f.map(f=>{const h=field(f,r[f.k],sc.req.includes(f.k)),c=COND[type+"."+f.k];return c?`<div data-cond="${c[0]}" data-in="${c[1]}">${h}</div>`:h}).join("")}${extra}<div class="row"><button type="button" class="pri" id="sv">Save</button><button type="button" id="cn">Cancel</button>${id&&id!=="me"?'<button type="button" class="dng" id="dl">Delete</button>':""}</div>`,"edit");
   const sh=$(".sheet");
   wireFormHelpers(sh);
+  const clearOnEdit=e=>{
+    const target=e.target,tag=target.closest("[data-tagpick]"),dd=target.closest("[data-dd-for],[data-dd-multi]");
+    const fieldEl=target.id?.startsWith("f_")?target:target.closest("[id^='f_']")||target.closest("[data-pgrid]")||dd||tag;
+    const fieldId=fieldEl?.id||fieldEl?.dataset.pgrid||fieldEl?.dataset.ddFor||fieldEl?.dataset.ddMulti||fieldEl?.dataset.tagpick;
+    if(!fieldId?.startsWith("f_"))return;
+    const key=fieldId.slice(2);if(!sc.req.includes(key))return;
+    let valid=true;
+    if(fieldEl.matches("input,select,textarea"))valid=fieldEl.type==="checkbox"?fieldEl.checked:!!fieldEl.value.trim();
+    else if(fieldEl.matches("[data-dd-for]"))valid=!!fieldEl.querySelector("select")?.value;
+    else if(fieldEl.matches("[data-dd-multi]"))valid=!!fieldEl.querySelector(".mchip.on[data-mid]");
+    else if(fieldEl.matches("[data-mref]"))valid=!!fieldEl.querySelector(".mchip.on[data-mid]");
+    else if(fieldEl.matches("[data-pgrid]"))valid=!!sh.querySelector("#"+fieldId)?.value;
+    else if(fieldEl.getAttribute("role")==="switch")valid=fieldEl.getAttribute("aria-checked")==="true";
+    if(valid)clearValidationError(sh,key);
+  };
+  sh.addEventListener("input",clearOnEdit);sh.addEventListener("change",clearOnEdit);
   sh.querySelectorAll("[data-jt]").forEach(x=>x.onclick=()=>edit("tasks",x.dataset.jt));
   if($("#grp_mem"))$("#grp_mem").addEventListener("click",e=>{const b=e.target.closest(".mchip[data-mid]");if(b)b.classList.toggle("on")});
   $("#cn").onclick=tryClose;
@@ -138,14 +176,15 @@ function edit(type,id,pre){
     const mf=sc.f.filter(f=>sc.req.includes(f.k)&&(!o[f.k]||(Array.isArray(o[f.k])&&!o[f.k].length)));
     if(mf.length){
       const sh=document.querySelector(".sheet");
-      sh.querySelectorAll(".err").forEach(e=>e.remove());
+      sc.f.forEach(f=>clearValidationError(sh,f.k));
       mf.forEach(f=>{
-        const el=$("#f_"+f.k),box=el.closest(".lab,label,.inl-row")||el.parentNode,m=document.createElement("small");
-        el.setAttribute("aria-invalid","true");m.className="err";m.setAttribute("role","alert");m.textContent="Add "+f.l.toLowerCase();box.append(m);
+        const el=$("#f_"+f.k),box=el.closest(".lab,label,.inl-row,.togrow")||el.parentNode,m=document.createElement("small"),control=validationControl(el),errorId="err_"+f.k;
+        m.id=errorId;m.className="err";m.setAttribute("role","alert");m.textContent="Add "+f.l.toLowerCase();
+        if(control){const described=control.getAttribute("aria-describedby");control.setAttribute("aria-describedby",described?described+" "+errorId:errorId);control.setAttribute("aria-invalid","true")}
+        box.append(m);
       });
-      sh.querySelector(".err").scrollIntoView({block:"center",behavior:"smooth"});
-      const fe=$("#f_"+mf[0].k);if(fe&&/^(INPUT|TEXTAREA)$/.test(fe.tagName)&&fe.type!=="hidden")fe.focus({preventScroll:true});
-      sh.addEventListener("input",()=>{sh.querySelectorAll(".err").forEach(e=>e.remove());sh.querySelectorAll("[aria-invalid]").forEach(e=>e.removeAttribute("aria-invalid"))},{once:true});
+      sh.querySelector(".err")?.scrollIntoView({block:"center",behavior:"smooth"});
+      const fc=validationControl($("#f_"+mf[0].k));if(fc?.focus)fc.focus({preventScroll:true});
       return;
     }
     const er=sc.chk&&sc.chk(o);if(er)return toast(er);
@@ -291,9 +330,14 @@ function upcoming(){
   }
   return out;
 }
-const upRow=({e,s,i})=>`<div class="it" data-a="edit" data-type="${e._t||"events"}" data-id="${e.id}">${evIc(e)}<div class="tx"><b>${esc(e.title)}</b><small>${i===1?"Tomorrow":pd(s).toLocaleDateString("en-AU",{weekday:"short",day:"numeric",month:"short"})+", in "+i+" days"}${e.time?", "+e.time:""}${e.sub?", "+e.sub:""}</small></div></div>`;
+const editButton=(type,id,body,derived=false)=>`<button type="button" class="card-open" data-a="edit" data-type="${esc(type)}" data-id="${esc(id)}"${derived?' data-derived="1"':""}>${body}</button>`;
+const upRow=({e,s,i})=>`<div class="it" data-card="edit" data-type="${e._t||"events"}" data-id="${e.id}">${editButton(e._t||"events",e.id,`${evIc(e)}<span class="tx"><b>${esc(e.title)}</b><small>${i===1?"Tomorrow":pd(s).toLocaleDateString("en-AU",{weekday:"short",day:"numeric",month:"short"})+", in "+i+" days"}${e.time?", "+e.time:""}${e.sub?", "+e.sub:""}</small></span>`)}</div>`;
 const dots=s=>{const k=[...new Set(eventsOn(s).map(e=>e.kind||"Event"))].slice(0,3);return k.length?`<em>${k.map(x=>`<s style="background:${(EK[x]||EK.Event)[1]}"></s>`).join("")}</em>`:""};
-const item=(type,r,pre="",cls="")=>`<div class="it ${cls}" data-search="${esc([S[type].ti(r),S[type].su(r),r.notes||"",r.body||"",r.ingredients||"",(r.ingr||[]).map(x=>x.t).join(" ")].filter(Boolean).join(" ").toLowerCase())}" data-a="edit" ${r._t?"data-derived=\"1\" ":""}data-type="${r._t||type}" data-id="${r.id}">${pre||(type==="events"?evIc(r):r.img?`<img alt="" width="36" height="36" src="${esc(r.img)}">`:"")}<div class="tx"><b>${esc(S[type].ti(r))}</b><small>${esc(S[type].su(r))}</small></div></div>`
+const item=(type,r,pre="",cls="")=>{
+  const search=[S[type].ti(r),S[type].su(r),r.notes||"",r.body||"",r.ingredients||"",(r.ingr||[]).map(x=>x.t).join(" ")].filter(Boolean).join(" ").toLowerCase();
+  const icon=pre||(type==="events"?evIc(r):r.img?`<img alt="" width="36" height="36" src="${esc(r.img)}">`:"");
+  return `<div class="it ${cls}" data-search="${esc(search)}" data-card="edit" ${r._t?"data-derived=\"1\" ":""}data-type="${r._t||type}" data-id="${r.id}">${editButton(r._t||type,r.id,`${icon}<span class="tx"><b>${esc(S[type].ti(r))}</b><small>${esc(S[type].su(r))}</small></span>`,!!r._t)}</div>`;
+}
 
 function taskCard(k,compact){
   const t=today(),p=normPrio(k.priority),ov=!k.done&&k.due&&k.due<t;
@@ -314,11 +358,10 @@ function taskCard(k,compact){
   const mini=k.due?[`<span class="pill ${ov?"ov":"mono"}">${ov?PX.flag(11)+" ":""}Due ${fmt(k.due)}</span>`]:[],shown=compact===true?mini:pills;
   const cl=k.checklist||[],cd=cl.filter(x=>x.done).length,oc=openC.has(k.id);
   const searchText=[k.title,k.notes,k.description,k.priority,proj?.title,ev?.title,ppl.map(x=>x.nickname||x.name).join(" "),(k.places||[]).map(id=>D.places.find(x=>x.id===id)?.name||"").join(" "),tags.join(" "),cl.map(x=>x.t).join(" ")].filter(Boolean).join(" ").toLowerCase();
-  return `<div class="it ${k.done?"done":""} ${ov?"overdue":""}" data-search="${esc(searchText)}" data-a="edit" data-type="tasks" data-id="${k.id}">
-    <button type="button" class="ck ${k.done?"on":""}" data-p="${p}" data-a="tog" data-id="${k.id}" aria-label="Mark ${esc(k.title)} done"></button>
-    <div class="tx">
-      <b>${esc(k.title)}</b>
-      ${shown.length?`<div class="meta">${shown.join("")}</div>`:""}
+  return `<div class="it ${k.done?"done":""} ${ov?"overdue":""}" data-search="${esc(searchText)}" data-card="edit" data-type="tasks" data-id="${k.id}">
+    <button type="button" class="ck ${k.done?"on":""}" data-p="${p}" data-a="tog" data-id="${k.id}" aria-label="Mark ${esc(k.title)} ${k.done?"not done":"done"}"></button>
+    <div class="card-body">
+      ${editButton("tasks",k.id,`<span class="tx"><b>${esc(k.title)}</b>${shown.length?`<span class="meta">${shown.join("")}</span>`:""}</span>`)}
       ${cl.length?`<div class="clrow"><span class="pill ${cd===cl.length?"done":"tag"}">☑ ${cd}/${cl.length}</span><button type="button" class="sm cltog" data-a="tcl" data-id="${k.id}" aria-expanded="${oc}">${oc?"Hide":"Show"} checklist ${oc?"▴":"▾"}</button></div>`:""}
       ${cl.length&&oc?`<div class="cl">${cd===cl.length?`<p class="mute">All done.</p>`:cl.map((x,i)=>x.done?"":`<div class="clr" data-a="tchk" data-id="${k.id}" data-i="${i}" role="checkbox" tabindex="0" aria-checked="${!!x.done}"><span class="cb ${x.done?"on":""}"></span>${esc(x.t)}</div>`).join("")}</div>`:""}
     </div>
@@ -390,12 +433,10 @@ function groupTasks(list,by){
 
 function habitCard(h){
   const on=(h.log||[]).includes(today()),s=habStat(h),st=habStreak(h),hot=st.cur>=7;
-  return `<div class="it" data-a="edit" data-type="habits" data-id="${h.id}">
-    <button type="button" class="ck ${on?"on":""}" data-a="hab" data-id="${h.id}" aria-label="Log ${esc(h.title)} today"></button>
-    <div class="tx">
-      <b>${esc(h.title)}</b>
-      ${!on&&habDue(h).late?`<small style="color:var(--p-ess)">⚑ Missed, still to do</small>`:""}
-      <small>${s.txt}, ${s.n}${h.cue?" · "+esc(h.cue):""}</small>
+  return `<div class="it" data-card="edit" data-type="habits" data-id="${h.id}">
+    <button type="button" class="ck ${on?"on":""}" data-a="hab" data-id="${h.id}" aria-label="${on?"Unlog":"Log"} ${esc(h.title)} today"></button>
+    <div class="card-body">
+      ${editButton("habits",h.id,`<span class="tx"><b>${esc(h.title)}</b>${!on&&habDue(h).late?`<small style="color:var(--p-ess)">⚑ Missed, still to do</small>`:""}<small>${s.txt}, ${s.n}${h.cue?" · "+esc(h.cue):""}</small></span>`)}
       ${isDaily(h)?px7Bar(h):""}
     </div>
     <div class="h-end">
@@ -555,7 +596,7 @@ const routinesView=()=>{
   return `<div class="hd"><button type="button" class="sm" data-a="sub" data-k="">Back</button><h1>Fitness routines</h1><button type="button" class="sm" data-a="rt">New</button></div>`+
     ((D.routines||[]).map(x=>{const l=D.workouts.filter(w=>w.routine===x.id).sort((a,b)=>b.date.localeCompare(a.date))[0];return `<section class="grp"><h3>${esc(x.title)}</h3><p class="mute">${x.ex.length} exercises${l?", last done "+fmt(l.date):""}</p><div class="row" style="margin-bottom:8px"><button type="button" class="pri" data-a="rt" data-id="${x.id}" data-run="1">Start</button><button type="button" data-a="rt" data-id="${x.id}">Edit</button></div></section>`}).join("")||`<div class="empty-box"><p>No fitness routines yet. Tap New to build one.</p></div>`)+
     `<div class="row" style="margin:10px 0"><button type="button" data-a="sub" data-k="workouts">Open fitness log</button></div>`+
-    sec("Personal bests",names.map(n=>{const m=prByName.get(n)||{},ks=Object.keys(m).map(Number).sort((a,b)=>a-b);return `<div class="it" data-a="exh" data-n="${esc(n)}"><div class="tx"><b>${esc(n)}</b><small>${esc(ks.slice(0,3).map(q=>q+" × "+m[q].w+" kg").join(" · "))}</small></div></div>`}).join(""));
+    sec("Personal bests",names.map(n=>{const m=prByName.get(n)||{},ks=Object.keys(m).map(Number).sort((a,b)=>a-b);return `<button type="button" class="it" data-a="exh" data-n="${esc(n)}"><span class="tx"><b>${esc(n)}</b><small>${esc(ks.slice(0,3).map(q=>q+" × "+m[q].w+" kg").join(" · "))}</small></span></button>`}).join(""));
 };
 
 const views={
@@ -741,9 +782,26 @@ function filterRenderedSearch(input,selector){
   if(completed){const rows=[...completed.querySelectorAll('.it[data-search]')],shown=rows.filter(x=>!x.hidden).length;completed.hidden=!!q&&!shown;const count=completed.querySelector('summary span:last-child');if(count)count.textContent=shown;}
 }
 let renderTab=null,renderSub=null;
+const focusKeys=["data-a","data-id","data-i","data-n","data-type","data-k","data-v","data-d"];
+function captureFocus(m){
+  const el=document.activeElement;if(!el||!m.contains(el))return null;
+  const keys=focusKeys.filter(k=>el.dataset[k]!=null).map(k=>[k,el.dataset[k]]),card=el.closest(".it[data-id]");
+  if(!keys.length&&!card)return null;
+  return{keys,cardId:card?.dataset.id||null,cardType:card?.dataset.type||null,cardIndex:card?[...m.querySelectorAll(".it")].indexOf(card):-1};
+}
+function restoreFocus(m,state){
+  if(!state)return;
+  let el=state.keys.length?[...m.querySelectorAll("[data-a]")].find(x=>state.keys.every(([k,v])=>x.dataset[k]===v)):null;
+  if(!el&&state.cardId){
+    const card=[...m.querySelectorAll(".it[data-id]")].find(x=>x.dataset.id===state.cardId&&(!state.cardType||x.dataset.type===state.cardType));
+    el=card?.querySelector("button,[role='checkbox'],[tabindex='0']")||card;
+  }
+  if(!el&&state.cardIndex>=0){const cards=[...m.querySelectorAll(".it")],card=cards[Math.min(state.cardIndex,cards.length-1)];el=card?.querySelector("button,[role='checkbox'],[tabindex='0']")||card}
+  if(el){if(!el.matches("button,input,select,textarea,[tabindex='0']"))el.tabIndex=0;el.focus({preventScroll:true})}
+}
 function render(){
+  const m=$("#main"),st=m.scrollTop,same=renderTab===tab&&renderSub===sub,focus=captureFocus(m);
   renderNav();
-  const m=$("#main"),st=m.scrollTop,same=renderTab===tab&&renderSub===sub;
   renderTab=tab;renderSub=sub;
   document.title="Perkylate · "+tab[0].toUpperCase()+tab.slice(1);
   m.dataset.tab=tab;m.dataset.sub=sub||"";
@@ -753,12 +811,11 @@ function render(){
     const k=[...m.children],gi=k.map(e=>e.matches(".grid")).lastIndexOf(true);
     if(gi>=0){const w=document.createElement("div"),L=document.createElement("div"),R=document.createElement("div");w.className="cal2";L.className="colL";R.className="colR";L.append(...k.slice(0,gi+1));R.append(...k.slice(gi+1));w.append(L,R);m.append(w)}
   }
-  m.querySelectorAll(".it[data-a]").forEach(x=>{x.tabIndex=0;x.setAttribute("role","button");x.setAttribute("aria-label",x.textContent.trim().replace(/\s+/g," "))});
-  if(same)m.scrollTop=st;
+  if(same){m.scrollTop=st;restoreFocus(m,focus)}
   const tq=$("#tq");
   if(tq){tq.addEventListener("input",e=>{taskQ=e.target.value;filterRenderedSearch(e.target,"#task-results")});filterRenderedSearch(tq,"#task-results")}
   const lq=$("#lq");
-  if(lq){const apply=()=>filterCards($("#main"),listQ.trim().toLowerCase(),'.it[data-a="edit"]');lq.addEventListener("input",e=>{listQ=e.target.value;apply()});apply()}
+  if(lq){const apply=()=>filterCards($("#main"),listQ.trim().toLowerCase(),'.it[data-card="edit"]');lq.addEventListener("input",e=>{listQ=e.target.value;apply()});apply()}
   const imp=$("#impf");
   if(imp)imp.onchange=e=>{
     const f=e.target.files[0];if(!f)return;
@@ -798,7 +855,7 @@ function capture(){qk="Note";
     <div class="row" role="group" aria-label="Capture type"><button type="button" class="sm pri" data-q="Note">Note</button><button type="button" class="sm" data-q="Task">Task</button><button type="button" class="sm" data-q="Event">Event</button></div>
     <textarea id="qx" rows="3" placeholder="What is on your mind?"></textarea>
     <div id="qpbox" style="display:${qk==="Task"?"block":"none"};margin-top:8px">
-      <div class="pgrid" role="group" aria-label="Task priority">${PRIO_LIST.map(p=>`<button type="button" class="pbtn ${qp===p?"on":""}" data-pv="${p}">${p}</button>`).join("")}</div>
+      <div class="pgrid" role="group" aria-label="Task priority">${PRIO_LIST.map(p=>`<button type="button" class="pbtn ${qp===p?"on":""}" data-pv="${p}" aria-pressed="${qp===p}">${p}</button>`).join("")}</div>
     </div>
     <p class="mute" id="qh" style="margin-top:8px"></p>
     <div class="row"><button type="button" class="pri" id="qs">Save</button><button type="button" id="cn">Cancel</button></div>`,"cap");
@@ -814,7 +871,7 @@ function capture(){qk="Note";
   });
   document.querySelectorAll("#qpbox .pbtn").forEach(b=>b.onclick=()=>{
     qp=b.dataset.pv;
-    document.querySelectorAll("#qpbox .pbtn").forEach(x=>x.classList.toggle("on",x.dataset.pv===qp));
+    document.querySelectorAll("#qpbox .pbtn").forEach(x=>{const on=x.dataset.pv===qp;x.classList.toggle("on",on);x.setAttribute("aria-pressed",String(on))});
     hint();
   });
   $("#cn").onclick=closeSheet;
@@ -854,33 +911,34 @@ const A={
   edit:d=>edit(d.type,d.id),
   new:d=>edit(d.type,null,d.date?{date:d.date}:d.due?{due:d.due}:null),
   tog:(d,el)=>{
-    const k=D.tasks.find(x=>x.id===d.id);if(!k)return;
+    const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;
     k.done=!k.done;k.updated_at=new Date().toISOString();k.doneOn=k.done?today():"";
     if(k.done)burstEl(el,[PRIO_INFO[normPrio(k.priority)].hex,"#ffe57f","#ffffff"],18);
     if(k.done&&k.repeat&&k.repeat!=="None"&&k.due&&!k.spawned){
       const n=nextDue(k.due,k.repeat),off=k.start?Math.round((pd(k.due)-pd(k.start))/864e5):0,now=new Date().toISOString();
-      const c=JSON.parse(JSON.stringify(k));
+      const c=structuredClone(k);
       Object.assign(c,{id:crypto.randomUUID(),done:false,spawned:false,due:n,start:k.start?add(n,-off):k.start,created_at:now,updated_at:now});
       (c.checklist||[]).forEach(x=>x.done=false);c.doneOn="";
       k.spawned=true;D.tasks.push(c);
-      save();render();toast("Repeats: next due "+fmt(n),1);return;
+      save();render();return "Repeats: next due "+fmt(n);
     }
-    save();render();
+    save();render();return true;
   },
-  hrest:d=>{const h=D.habits.find(x=>x.id===d.id),t=today();h.rest=h.rest||[];const i=h.rest.indexOf(t);i<0?h.rest.push(t):h.rest.splice(i,1);save();render()},
-  pact:async d=>{const x=D.projects.find(q=>q.id===d.id);if(D.projects.filter(q=>q.status==="Active").length>=WIP&&!(await ask("You already have "+WIP+" active projects. Activate this one anyway?",{ok:"Activate"})))return;x.status="Active";x.updated_at=new Date().toISOString();save();render()},
+  hrest:d=>{const h=D.habits.find(x=>x.id===d.id),t=today();if(!h)return false;h.rest=h.rest||[];const i=h.rest.indexOf(t);i<0?h.rest.push(t):h.rest.splice(i,1);save();render();return true},
+  pact:async d=>{const x=D.projects.find(q=>q.id===d.id);if(!x)return false;if(D.projects.filter(q=>q.status==="Active").length>=WIP&&!(await ask("You already have "+WIP+" active projects. Activate this one anyway?",{ok:"Activate"})))return false;x.status="Active";x.updated_at=new Date().toISOString();save();render();return true},
   hab:(d,el)=>{
-    const h=D.habits.find(x=>x.id===d.id),t=today();if(!h)return;
+    const h=D.habits.find(x=>x.id===d.id),t=today();if(!h)return false;
+    let message=true;
     h.log=h.log||[];const i=h.log.indexOf(t);
     if(i<0){
       h.log.push(t);
       const st=habStreak(h);
       const big=[3,7,14,21,30,50,100].includes(st.cur);
       burstEl(el,big?["#f97316","#eab308","#22c55e","#3b82f6","#ec4899"]:["#1fa463","#5ef2a4","#ffe57f"],big?28:16);
-      if(big)toast(`🔥 ${st.cur}${st.unit} streak on ${h.title}!`);
+      if(big)message=`🔥 ${st.cur}${st.unit} streak on ${h.title}!`;
     } else h.log.splice(i,1);
     h.updated_at=new Date().toISOString();
-    save();render();
+    save();render();return message;
   },
   hhist:d=>habHistSheet(d.id,today().slice(0,7)),
   day:d=>{sel=d.d;render()},
@@ -888,13 +946,13 @@ const A={
   mo:d=>{const[y,m]=cm.split("-").map(Number),n=new Date(y,m-1+Number(d.n),1);cm=n.getFullYear()+"-"+p2(n.getMonth()+1);render()},
   sub:d=>{sub=d.k||null;listQ="";render();$("#main").scrollTop=0},
   rt:d=>routineSheet(d.id,d.run),
-  achk:d=>{const x=D.areas.find(q=>q.id===d.id)?.checklist?.[+d.i];if(!x)return;x.done=!x.done;save();render()},
+  achk:d=>{const x=D.areas.find(q=>q.id===d.id)?.checklist?.[+d.i];if(!x)return false;x.done=!x.done;save();render();return true},
   tcl:d=>{openC.has(d.id)?openC.delete(d.id):openC.add(d.id);render()},
   tchk:d=>{const x=D.tasks.find(q=>q.id===d.id)?.checklist?.[+d.i];if(!x)return;x.done=!x.done;save();render()},
   exh:d=>exerciseSheet(d.n),
   ten:d=>{D.settings.energy=d.v;save();render()},
   snooze:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return;k.due=add(k.due||today(),7);k.updated_at=new Date().toISOString();save();render()},
-  tstale:d=>{const k=D.tasks.find(x=>x.id===d.id);if(d.v==="do")k.next=true;else if(d.v==="park")k.parked=true;else k.dropped=true;k.updated_at=new Date().toISOString();save();render()},
+  tstale:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;if(d.v==="do")k.next=true;else if(d.v==="park")k.parked=true;else k.dropped=true;k.updated_at=new Date().toISOString();save();render();return true},
   dljson:()=>{
     const blob=new Blob([JSON.stringify({app:"perkylate-mvp",schema_version:2,app_version:APP_VERSION,exported_at:new Date().toISOString(),data:D},null,2)],{type:"application/json"});
     const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="perkylate-backup-"+today()+".json";a.click();D.settings.lastBackup=today();save();
@@ -914,7 +972,7 @@ const A={
       const w=await ask("Last check. Type REPLACE to swap all your data for the backup.",{input:true,ok:"Replace everything"});
       if(!w||w.trim().toUpperCase()!=="REPLACE")return toast("Nothing was changed");
       await saveBeforeImport();
-      setD(fresh(o));UNDO_STACK.length=0;setBAD(null);try{localStorage.removeItem(K+"-corrupt")}catch(e){console.warn("Could not clear corrupt backup marker",e)}
+      setD(fresh(o));clearUndo();setBAD(null);try{localStorage.removeItem(K+"-corrupt")}catch(e){console.warn("Could not clear corrupt backup marker",e)}
       seed();applyTheme();save();render();toast("Backup restored. Your previous data was kept as a safety copy.");
     }else{
       await saveBeforeImport();
@@ -927,11 +985,11 @@ const A={
     if(!o||typeof o!=="object")return toast("No earlier copy was found");
     if(!await ask("Restore the data you had before the last import? What is on this device now will be swapped out, and kept as a new safety copy.",{ok:"Restore"}))return;
     await saveBeforeImport();
-    setD(fresh(o));UNDO_STACK.length=0;seed();applyTheme();save();render();toast("Previous data restored");
+    setD(fresh(o));clearUndo();seed();applyTheme();save();render();toast("Previous data restored");
   },
   wipe:async()=>{
     if(await ask("Delete all Perkylate data on this device? This cannot be undone.")){
-      setD(fresh({}));UNDO_STACK.length=0;setBAD(null);clearBeforeImport();try{localStorage.removeItem(K+"-corrupt")}catch(e){console.warn("Could not clear recovery data",e)}
+      setD(fresh({}));clearUndo();setBAD(null);clearBeforeImport();try{localStorage.removeItem(K+"-corrupt")}catch(e){console.warn("Could not clear recovery data",e)}
       seed();applyTheme();save();render();toast("All data deleted");
     }
   }

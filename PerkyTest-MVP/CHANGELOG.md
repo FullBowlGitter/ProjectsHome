@@ -1,5 +1,14 @@
 # Perkylate changelog
 
+## v24
+- Audit phase 4 — accessibility, form ergonomics and workflow alignment:
+  - Restored modal focus return and dialog labelling; recovery is now a theme-aware, labelled alert dialog with focus management
+  - Removed the duplicate priority label and corrected priority/switch ARIA states
+  - Replaced nested interactive card semantics with dedicated card-open buttons, keeping toggle, checklist and habit controls as siblings
+  - Linked validation errors to their controls with per-field clearing; dropdown markup is rendered directly and conditional fields update without timers
+  - Made async actions await confirmation before committing structuredClone undo snapshots, with a 10-entry stack and no 30 ms toast race
+  - Preserved focus and scroll across renders, aligned FAB quick-menu accessibility metadata, and made Tasks quick-add save to Inbox
+
 ## v23
 - Audit phase 3 — domain accuracy, offline/PWA reliability and import safety:
   - Fixed Australian holiday dates: VIC Melbourne Cup Day is now the first Tuesday of November and ACT Reconciliation Day the first Monday on or after 27 May
@@ -45,7 +54,7 @@
   - Added a lightweight Canvas pixel-confetti/sparkle burst effect when completing tasks, logging habits, or hitting streak milestones (respects OS reduced motion and adds a Pixel particle effects toggle in Settings).
   - Added 4 selectable colour palettes in Settings (Indigo Brew, Matcha Cafe, Sunset Arcade, Midnight Mocha), each with full Light and Dark mode support.
   - Smooth bottom-sheet entrance transitions, tactile press states, and improved mobile spacing/accessibility.
-- Quick capture FAB: remains anchored in the bottom-right corner even after pressing once on an entity page (no longer jumps to the top right), switching to the pixel lightning bolt icon so a second tap in the same thumb position opens Quick capture.
+- Quick capture FAB: remains anchored in the bottom-right corner even after pressing once on an entity page (no longer jumps to the top right). While a sheet is open it switches to the pixel lightning bolt icon for Quick capture; otherwise it opens the quick menu.
 - Task overhaul:
   - Added 4-tier priority system from highest to lowest with colour-coded check circles and badges: Essential (Red), Important (Amber), Optional (Blue), and Misc (Grey), with helper definitions shown in the Task form. Existing High/Normal/Low tasks migrate automatically.
   - Added overdue flags (red pixel pennant + days-late badge) on incomplete past-due tasks across Home, Tasks, and Calendar.
@@ -78,7 +87,7 @@
 - Birthdays show an age ("Turns 46") when the birth year is known. Each person has a Birth year setting (Known or Unknown); with Unknown only the day and month are used and no age is shown.
 - Date and time fields no longer run wider than the form on iPhone.
 - Settings added under More: appearance (System, Light or Dark), week start (Monday or Sunday), default event type, default habit time of day, and how far ahead Coming up looks.
-- Quick capture button: in a view for one kind of item (Calendar, Tasks, Habits, or a list under More such as People or Recipes) the first press opens the normal form for that kind. While that form is open the button changes to a lightning bolt and moves to the top right; pressing it again switches to the quick capture sheet. On Home and other views it opens quick capture directly.
+- Quick menu button: the floating button opens Quick note and configurable navigation shortcuts. While a sheet is open, it switches to Quick capture; on Home and other views the menu provides the capture and navigation shortcuts.
 - Home no longer has Quick capture and Add event at the top. They sit at the bottom with Add task.
 - Relationships module (More): People have a gender (used for names such as brother and sister), a relation to you, and a Relationships screen for links to other people and groups. Relation types are editable records (name, optional female and male names, description, and kind: Directed with an opposite, Mutual, or Group). Defaults cover parent, child, sibling, half-sibling, spouse, partner, grandparent, grandchild, aunt or uncle, niece or nephew, cousin, in-laws, friend, and the groups colleague and household.
 - Inheritance rules are editable records of the form: if X is A of Y and Y is B of Z, then X is C of Z. Defaults give, for example, that a brother of yours is a sibling both ways, his children are your nieces and nephews, and his parents are also your parents. Opposites are added automatically.

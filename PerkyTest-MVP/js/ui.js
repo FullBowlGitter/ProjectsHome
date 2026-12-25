@@ -16,16 +16,18 @@ function ask(msg,o={}){
 }
 function recovery(msg,raw){
   if(document.getElementById("rec"))return;
-  const corrupt=BAD!==null; // only a real parse failure offers a destructive wipe
-  const b=document.createElement("div"),btn="padding:12px 16px;font-size:16px;margin:4px 8px 4px 0";
-  b.id="rec";b.style.cssText="position:fixed;inset:0;z-index:99;background:#fff;color:#111;padding:max(24px,env(safe-area-inset-top)) 20px;overflow:auto;font:16px system-ui";
-  b.setAttribute("role","alertdialog");b.setAttribute("aria-modal","true");
-  b.innerHTML=`<h2>Something went wrong</h2><p>${esc(msg)}</p><p>Your data is still on this device. Save a copy before doing anything else.</p><button type="button" id="rx" style="${btn}">Save a backup file</button>${corrupt?`<button type="button" id="rk" style="${btn}">Discard corrupt data and start fresh</button>`:""}<button type="button" id="rr" style="${btn}">Reload</button><button type="button" id="rd" style="${btn}">Dismiss</button>`;
+  const corrupt=BAD!==null;
+  const b=document.createElement("div"),btn="padding:12px 16px;font-size:16px;margin:4px 8px 4px 0",previous=document.activeElement;
+  b.id="rec";b.tabIndex=-1;b.style.cssText="position:fixed;inset:0;z-index:99;background:var(--bg);color:var(--ink);padding:max(24px,env(safe-area-inset-top)) 20px;overflow:auto;font:16px system-ui";
+  b.setAttribute("role","alertdialog");b.setAttribute("aria-modal","true");b.setAttribute("aria-labelledby","rec-title");b.setAttribute("aria-describedby","rec-message");
+  b.innerHTML=`<h2 id="rec-title">Something went wrong</h2><p id="rec-message">${esc(msg)}</p><p>Your data is still on this device. Save a copy before doing anything else.</p><button type="button" id="rx" style="${btn}">Save a backup file</button>${corrupt?`<button type="button" id="rk" style="${btn}">Discard corrupt data and start fresh</button>`:""}<button type="button" id="rr" style="${btn}">Reload</button><button type="button" id="rd" style="${btn}">Dismiss</button>`;
   document.body.append(b);
+  const close=()=>{b.remove();if(previous&&previous.isConnected)previous.focus({preventScroll:true})};
   b.querySelector("#rx").onclick=()=>{const u=URL.createObjectURL(new Blob([raw??localStorage.getItem(K)??JSON.stringify(D)],{type:"application/json"})),a=document.createElement("a");a.href=u;a.download="perkylate-recovery.json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)};
   if(corrupt)b.querySelector("#rk").onclick=async()=>{if(!await ask("Discard all saved data and start fresh? This cannot be undone.",{ok:"Discard"}))return;setBAD(null);setD(fresh({}));try{localStorage.removeItem(K);localStorage.removeItem(K+"-corrupt")}catch(e){console.warn("Could not clear corrupt data",e)}try{if(perkDB){const tx=perkDB.transaction("state","readwrite");tx.objectStore("state").delete("app")}}catch(e){console.warn("Could not clear IndexedDB data",e)}b.remove();initialiseStorage();};
   b.querySelector("#rr").onclick=()=>location.reload();
-  b.querySelector("#rd").onclick=()=>b.remove();
+  b.querySelector("#rd").onclick=close;
+  b.querySelector("#rd").focus({preventScroll:true});
 }
 
 /* ---------------- PIXEL ART SVG LIBRARY ---------------- */
@@ -93,7 +95,7 @@ function field(f,v,isRequired=false){
   const id="f_"+f.k,label=f.l+(isRequired?' <span class="req" aria-hidden="true">*</span>':"");let val=v!=null?v:(typeof f.d==="function"?f.d():f.d);
   if(f.t==="prio"){
     const cur=normPrio(val);
-    return `<div class="lab"><span>${label}</span><input type="hidden" id="${id}" value="${cur}"><fieldset class="pgrid" data-pgrid="${id}"><legend>${label}</legend>${PRIO_LIST.map(p=>`<button type="button" class="pbtn ${cur===p?"on":""}" data-pv="${p}"><span class="pdot" style="background:${PRIO_INFO[p].col}"></span>${p}</button>`).join("")}</fieldset><div class="pdesc" id="${id}_d" style="border-color:${PRIO_INFO[cur].col}">${esc(PRIO_INFO[cur].desc)}</div></div>`;
+    return `<div class="lab"><input type="hidden" id="${id}" value="${cur}"><fieldset class="pgrid" data-pgrid="${id}"><legend>${label}</legend>${PRIO_LIST.map(p=>`<button type="button" class="pbtn ${cur===p?"on":""}" data-pv="${p}" aria-pressed="${cur===p}"><span class="pdot" style="background:${PRIO_INFO[p].col}"></span>${p}</button>`).join("")}</fieldset><div class="pdesc" id="${id}_d" style="border-color:${PRIO_INFO[cur].col}">${esc(PRIO_INFO[cur].desc)}</div></div>`;
   }
   if(f.t==="ingr"){const du=val&&val.length?(val[val.length-1].u||""):"";return `<div class="lab">${label}<label>Default unit for new ingredients<select id="iu">${UNITS.map(u=>`<option value="${u}" ${u===du?"selected":""}>${u||"(count, e.g. 3 cans)"}</option>`).join("")}</select></label><div id="${id}">${(val||[]).map(m=>ingRow(m,du)).join("")}</div><button type="button" class="sm" data-act="add-ing">Add ingredient</button></div>`}
   if(f.t==="checks")return `<div class="lab">${label}<div id="${id}" data-cl="1">${(val||[]).map(msRow).join("")}</div><button type="button" class="sm" data-act="add-check">Add item</button></div>`;
@@ -101,17 +103,19 @@ function field(f,v,isRequired=false){
   if(f.t==="days")return `<div>${label}<div id="${id}" class="row">${[1,2,3,4,5,6,0].map(n=>`<label><input type="checkbox" value="${n}" ${(val||[]).includes(n)?"checked":""}> ${"Sun Mon Tue Wed Thu Fri Sat".split(" ")[n]}</label>`).join("")}</div></div>`;
   if(f.t==="toggle"){
     const on=!!val;
-    return `<div class="togrow"><div><span id="${id}_label">${label}</span><small>${HELP[f.k]||""}</small></div><button type="button" class="sw ${on?"on":""}" id="${id}" data-tog="${id}" role="switch" aria-labelledby="${id}_label" aria-checked="${on}" aria-pressed="${on}"></button></div>`;
+    return `<div class="togrow"><div><span id="${id}_label">${label}</span><small>${HELP[f.k]||""}</small></div><button type="button" class="sw ${on?"on":""}" id="${id}" data-tog="${id}" role="switch" aria-labelledby="${id}_label" aria-checked="${on}"></button></div>`;
   }
   if(f.t==="tags"){
     const arr=parseTags(val),ex=allTags();
-    return `<label>${label}<input id="${id}" type="text" placeholder="e.g. home, errands, deep-work" value="${esc(arr.join(", "))}">${ex.length?`<div class="mchips" data-tagpick="${id}">${ex.map(t=>`<button type="button" class="mchip ${arr.includes(t)?"on":""}" data-tv="${esc(t)}">#${esc(t)}</button>`).join("")}</div>`:""}</label>`;
+    return `<div class="lab"><label for="${id}">${label}</label><input id="${id}" type="text" placeholder="e.g. home, errands, deep-work" value="${esc(arr.join(", "))}">${ex.length?`<div class="mchips" data-tagpick="${id}">${ex.map(t=>`<button type="button" class="mchip ${arr.includes(t)?"on":""}" data-tv="${esc(t)}" aria-pressed="${arr.includes(t)}">#${esc(t)}</button>`).join("")}</div>`:""}</div>`;
   }
   if(f.t==="mref"||f.t==="mref+"){
     const selSet=new Set(Array.isArray(val)?val:[]);
     const list=[...D[f.o]].sort(S[f.o].sort||byText("name"));
-    const chips=list.map(r=>`<button type="button" class="mchip ${selSet.has(r.id)?"on":""}" data-mid="${r.id}">${esc(f.o==="people"&&r.me?"You":S[f.o].ti(r))}</button>`).join("");
-    return `<label>${label}<div class="mchips" id="${id}" data-mref="${f.o}">${chips||`<small class="mute">None yet.</small>`}${f.t==="mref+"?`<button type="button" class="mchip" data-qadd="${f.o}" data-for="${id}">+ New ${S[f.o].l.toLowerCase()}</button>`:""}</div></label>`;
+    const name=r=>f.o==="people"&&r.me?"You":S[f.o].ti(r);
+    const selected=list.filter(r=>selSet.has(r.id)).map(name);
+    const chips=list.map(r=>`<button type="button" class="mchip ${selSet.has(r.id)?"on":""}" data-mid="${esc(r.id)}" aria-pressed="${selSet.has(r.id)}">${esc(name(r))}</button>`).join("");
+    return `<div class="lab"><span class="lbl">${label}</span><details class="dd multi" data-dd-multi="${id}"><summary tabindex="0">${esc(selected.join(", ")||"Choose")}</summary><input type="search" placeholder="Search" aria-label="Search ${esc(f.o)}"><div class="mchips" id="${id}" data-mref="${f.o}">${chips||`<small class="mute">None yet.</small>`}${f.t==="mref+"?`<button type="button" class="mchip" data-qadd="${f.o}" data-for="${id}">+ New ${S[f.o].l.toLowerCase()}</button>`:""}</div></details></div>`;
   }
   if(val==null)val="";
   let i;
@@ -119,11 +123,15 @@ function field(f,v,isRequired=false){
   else if(f.t==="select")i=`<select id="${id}">${f.o.map(o=>{const[ov,ol]=Array.isArray(o)?o:[o,o];return `<option value="${esc(ov)}" ${String(ov)===String(val)?"selected":""}>${esc(ol)}</option>`}).join("")}</select>`;
   else if(f.t==="ref"||f.t==="ref+"){
     const list=[...D[f.o]].sort(S[f.o].sort||((a,b)=>String(S[f.o].ti(a)).localeCompare(String(S[f.o].ti(b)))));
-    const selHtml=`<select id="${id}" data-find><option value="">None</option>${list.map(r=>`<option value="${r.id}" ${r.id===val?"selected":""}>${esc(S[f.o].ti(r))}${f.o==="events"&&r.date?" ("+fmt(r.date)+")":""}</option>`).join("")}</select>`;
-    if(f.t==="ref+")return `<div class="inl-row"><span class="lbl">${label}</span><div class="ctl">${selHtml}<button type="button" class="sm" data-qadd="${f.o}" data-for="${id}">+ New</button></div></div>`;
-    i=selHtml;
+    const choices=[["","None"],...list.map(r=>[r.id,S[f.o].ti(r)+(f.o==="events"&&r.date?" ("+fmt(r.date)+")":"")])];
+    const selected=choices.find(x=>x[0]===val);
+    const dd=`<details class="dd single" data-dd-for="${id}"><summary tabindex="0">${esc(selected?selected[1]:"Choose")}</summary><input type="search" placeholder="Search" aria-label="Search options"><div class="mchips">${choices.map(([value,text])=>`<button type="button" class="mchip ${value===val?"on":""}" data-dd-value="${esc(value)}" aria-pressed="${value===val}">${esc(text)}</button>`).join("")}</div><select id="${id}" data-find hidden>${choices.map(([value,text])=>`<option value="${esc(value)}" ${value===val?"selected":""}>${esc(text)}</option>`).join("")}</select></details>`;
+    if(f.t==="ref+")return `<div class="inl-row"><span class="lbl">${label}</span><div class="ctl">${dd}<button type="button" class="sm" data-qadd="${f.o}" data-for="${id}">+ New</button></div></div>`;
+    return `<div class="lab"><span class="lbl">${label}</span>${dd}</div>`;
   }
+  else if(f.t==="date"||f.t==="time")i=`<div class="ctl"><input id="${id}" type="${f.t}" value="${esc(val)}"><button type="button" class="sm" data-clear="${id}" aria-label="Clear this value" ${val?"":"hidden"}>Clear</button></div>`;
   else i=`<input id="${id}" type="${f.t}" ${f.t==="number"?'inputmode="decimal" step="any"':""} value="${esc(val)}">`;
+  if(f.t==="date"||f.t==="time")return `<div class="lab"><label for="${id}">${label}</label>${i}</div>`;
   return `<label>${label}${i}</label>`;
 }
 
@@ -161,12 +169,15 @@ function closeSheet(restoreFocus=true){wakeStop();
   if(s)s.remove();
   document.body.classList.remove("sh");
   updateFab();
-  if(restoreFocus&&lastFocus&&document.contains(lastFocus)){lastFocus.focus({preventScroll:true});lastFocus=null}
+  if(restoreFocus&&lastFocus){if(document.contains(lastFocus))lastFocus.focus({preventScroll:true});lastFocus=null}
 }
 function updateFab(){
-  const f=$("#fab"),sh=document.body.classList.contains("sh");
+  const f=$("#fab"),sh=document.body.classList.contains("sh"),menu=$("#fabmenu");
   f.innerHTML=sh?PX.bolt(26):PX.plus(24);
-  f.setAttribute("aria-label",sh?"Quick capture":"Add or quick capture");
+  f.setAttribute("aria-label",sh?"Quick capture":"Quick menu");
+  f.setAttribute("aria-controls","fabmenu");
+  f.setAttribute("aria-expanded",String(!sh&&!!menu));
+  if(sh)f.removeAttribute("aria-haspopup");else f.setAttribute("aria-haspopup","menu");
 }
 
 
@@ -180,31 +191,36 @@ const COND={"habits.days":["freq","Weekly"],"habits.mdays":["freq","Monthly"],"h
 const ap=()=>document.querySelectorAll("[data-cond]").forEach(d=>{const e=$("#f_"+d.dataset.cond),v=e?e.value:"";d.hidden=d.dataset.in==="*"?!v:!d.dataset.in.split(",").includes(v)});
 
 function dropdowns(c){
-  c.querySelectorAll("input[type=date],input[type=time]").forEach(i=>{
-    if(i.dataset.clr)return;i.dataset.clr="1";
-    const w=document.createElement("div"),b=document.createElement("button");
-    w.className="ctl";b.type="button";b.className="sm";b.textContent="Clear";b.setAttribute("aria-label","Clear this value");
+  c.querySelectorAll("details.dd[data-dd-for]").forEach(d=>{
+    const sel=d.querySelector("select"),sumEl=d.querySelector("summary"),q=d.querySelector("input[type=search]");
+    const sum=()=>{sumEl.textContent=sel.selectedOptions[0]?.text||"Choose"};
+    d.addEventListener("click",e=>{
+      const b=e.target.closest("[data-dd-value]");if(!b)return;
+      sel.value=b.dataset.ddValue;
+      d.querySelectorAll("[data-dd-value]").forEach(x=>{const on=x===b;x.classList.toggle("on",on);x.setAttribute("aria-pressed",String(on))});
+      sum();d.open=false;sel.dispatchEvent(new Event("change",{bubbles:true}));
+    });
+    sel.addEventListener("change",sum);
+    if(q)q.addEventListener("input",()=>{const v=q.value.toLowerCase();d.querySelectorAll("[data-dd-value]").forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(v))});
+    sum();
+  });
+  c.querySelectorAll("details.dd[data-dd-multi]").forEach(d=>{
+    const box=d.querySelector(".mchips"),sumEl=d.querySelector("summary"),q=d.querySelector("input[type=search]");
+    const sum=()=>{const selected=[...box.querySelectorAll(".mchip.on[data-mid]")];sumEl.textContent=selected.length?selected.map(b=>b.textContent).join(", "):"Choose"};
+    box.addEventListener("click",e=>{
+      const b=e.target.closest(".mchip[data-mid]");
+      if(b){b.classList.toggle("on");b.setAttribute("aria-pressed",String(b.classList.contains("on")))}
+      sum();
+    });
+    box.addEventListener("change",sum);
+    if(q)q.addEventListener("input",()=>{const v=q.value.toLowerCase();box.querySelectorAll(".mchip:not([data-qadd])").forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(v))});
+    sum();
+  });
+  c.querySelectorAll("[data-clear]").forEach(b=>{
+    const i=[...c.querySelectorAll("input")].find(x=>x.id===b.dataset.clear);if(!i)return;
     const sync=()=>{b.hidden=!i.value};
     b.onclick=()=>{i.value="";sync();i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}))};
-    i.addEventListener("input",sync);i.addEventListener("change",sync);
-    i.before(w);w.append(i,b);sync();
-  });
-  c.querySelectorAll(".mchips,select[data-find]").forEach(el=>{
-    if(el.closest(".dd"))return;
-    const sel=el.tagName==="SELECT",lab=el.closest("label"),d=document.createElement("details");
-    d.className="dd "+(sel?"single":"multi");d.innerHTML='<summary></summary><input type="search" placeholder="Search">';
-    el.before(d);d.append(el);
-    if(lab&&!el.matches("[data-tagpick]")&&!el.closest("[data-tagpick]")){const v=document.createElement("div");v.className="lab";v.append(...lab.childNodes);lab.replaceWith(v)}
-    const list=sel?d.appendChild(document.createElement("div")):el,q=d.querySelector("input");
-    const sum=()=>d.firstChild.textContent=(sel?el.selectedOptions[0]?.text:[...el.querySelectorAll(".mchip.on")].map(b=>b.textContent).join(", "))||"Choose";
-    if(sel){el.addEventListener("change",sum);
-      el.hidden=true;list.className="mchips";
-      d.addEventListener("toggle",()=>{if(d.open)list.replaceChildren(...[...el.options].map(o=>{
-        const b=document.createElement("button");b.type="button";b.className="mchip"+(o.selected?" on":"");b.textContent=o.text;
-        b.onclick=()=>{el.value=o.value;d.open=false;el.dispatchEvent(new Event("change",{bubbles:true}))};return b}))});
-    }
-    q.oninput=()=>list.querySelectorAll(".mchip:not([data-qadd])").forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(q.value.toLowerCase()));
-    c.addEventListener("click",sum);sum();
+    i.addEventListener("input",sync);i.addEventListener("change",sync);sync();
   });
 }
 
@@ -224,20 +240,14 @@ function wireFormHelpers(container){
     const id=g.dataset.pgrid,inp=$("#"+id),desc=$("#"+id+"_d");
     g.querySelectorAll(".pbtn").forEach(b=>b.onclick=()=>{
       const pv=b.dataset.pv;inp.value=pv;
-      g.querySelectorAll(".pbtn").forEach(x=>x.classList.toggle("on",x.dataset.pv===pv));
+      g.querySelectorAll(".pbtn").forEach(x=>{const on=x.dataset.pv===pv;x.classList.toggle("on",on);x.setAttribute("aria-pressed",String(on))});
       desc.textContent=PRIO_INFO[pv].desc;desc.style.borderColor=PRIO_INFO[pv].col;
     });
   });
   container.querySelectorAll("[data-tog]").forEach(b=>b.onclick=()=>{
     const on=!b.classList.contains("on");
-    b.classList.toggle("on",on);b.setAttribute("role","switch");b.setAttribute("aria-checked",String(on));b.setAttribute("aria-pressed",String(on));
+    b.classList.toggle("on",on);b.setAttribute("role","switch");b.setAttribute("aria-checked",String(on));
     if(on&&b.id==="f_showFromStart"&&$("#f_start")&&!$("#f_start").value)$("#f_start").value=today();
-  });
-  container.querySelectorAll("[data-mref]").forEach(box=>{
-    box.addEventListener("click",e=>{
-      const b=e.target.closest(".mchip[data-mid]");
-      if(b)b.classList.toggle("on");
-    });
   });
   container.querySelectorAll("[data-tagpick]").forEach(box=>{
     const inp=$("#"+box.dataset.tagpick);
@@ -246,7 +256,7 @@ function wireFormHelpers(container){
       const i=cur.indexOf(t);
       if(i<0)cur.push(t);else cur.splice(i,1);
       inp.value=cur.join(", ");
-      b.classList.toggle("on",i<0);
+      b.classList.toggle("on",i<0);b.setAttribute("aria-pressed",String(i<0));
     });
   });
   container.querySelectorAll("[data-qadd]").forEach(b=>b.onclick=async()=>{
@@ -260,14 +270,20 @@ function wireFormHelpers(container){
     const el=$("#"+forId);
     if(el.tagName==="SELECT"){
       const opt=document.createElement("option");opt.value=nid;opt.textContent=nm.trim();opt.selected=true;
+      const dd=el.closest("details.dd[data-dd-for]");
+      if(dd){
+        dd.querySelectorAll("[data-dd-value]").forEach(x=>{x.classList.remove("on");x.setAttribute("aria-pressed","false")});
+        const btn=document.createElement("button");btn.type="button";btn.className="mchip on";btn.dataset.ddValue=nid;btn.textContent=nm.trim();btn.setAttribute("aria-pressed","true");
+        dd.querySelector(".mchips").append(btn);
+      }
       el.append(opt);el.dispatchEvent(new Event("change",{bubbles:true}));
     } else {
-      const btn=document.createElement("button");btn.type="button";btn.className="mchip on";btn.dataset.mid=nid;btn.textContent=nm.trim();
-      el.insertBefore(btn,b);
+      const btn=document.createElement("button");btn.type="button";btn.className="mchip on";btn.dataset.mid=nid;btn.textContent=nm.trim();btn.setAttribute("aria-pressed","true");
+      el.insertBefore(btn,b);el.dispatchEvent(new Event("change",{bubbles:true}));
     }
     toast(S[targetType].l+" created");
   });
-  if(container.querySelector("[data-cond]"))["change","input","click"].forEach(n=>container.addEventListener(n,()=>setTimeout(ap)));
+  if(container.querySelector("[data-cond]"))["change","input","click"].forEach(n=>container.addEventListener(n,ap));
 }
 
 

@@ -175,6 +175,7 @@ const S={
       T("priority","Priority","prio",0,()=>D.settings.defPrio||"Important"),
       T("energy","Energy needed","select",["Not set","Quick win","Low energy","Deep focus"],"Not set"),
       T("next","Do next (shows under Now)","toggle",0,false),
+      T("parked","Parked (hide from Home and Calendar)","toggle",0,false),
       T("area","Area","ref+","areas"),
       T("places","Locations","mref","places"),
       T("checklist","Checklist","checks"),
@@ -445,7 +446,7 @@ function px7Bar(h){
 }
 
 
-const APP_VERSION="v28";
+const APP_VERSION="v29";
 const WIP=4;
 
 const cnt=x=>["tasks","habits","projects","events","notes","people","areas","groups","places","recipes","workouts","routines"].reduce((s,k)=>s+(Array.isArray(x[k])?x[k].length:0),0);

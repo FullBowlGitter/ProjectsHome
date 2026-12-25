@@ -1,5 +1,13 @@
 # Perkylate changelog
 
+## v29
+- Audit phase 3 — accessibility, focus management, and keyboard ergonomics:
+  - Restored focus to the exact post-render control, including navigation, filter chips, and sort/group selects
+  - Unified modal focus trapping and Escape handling, including nested dialogs, Recovery, and in-place sheet title/focus updates
+  - Labelled custom dropdowns, day choices, ingredient/checklist/workout inputs, and converted linked rows to keyboard-accessible buttons
+  - Enlarged core mobile touch targets to 44px and removed nested Call/Email interactive markup
+  - Added global Cmd/Ctrl+Z undo, Quick Menu arrow/Escape/focus handling, editable Weekly Review titles, and Restore controls plus a Parked toggle for tasks
+
 ## v28
 - Audit phase 2 — domain accuracy, referential integrity, and PWA reliability:
   - Completed deletion cascades for people, groups, places, saved list filters, and task filters, with timestamps on modified parent records

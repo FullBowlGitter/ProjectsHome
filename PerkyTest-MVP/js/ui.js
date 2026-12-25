@@ -1,13 +1,41 @@
 import { $, esc, K, DEF, D, normStore, pickStoreEntry, toastTimer, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, j, ws, weekStart, prevMo, ageOn, ageNow, starts, occurs, eventsOn, DT, DS, HC, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, PROJ_COLS, GRP_KINDS, EK, ICONS, LEADS, GR, T, byText, refName, parseTags, allTags, S, RT, RR, rt, tn, inv, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, deleteEntity, fresh, mergeData, resetAreas, sortTasks, isDaily, habDue, onHome, PLANS, allSets, prsOf, exNames, lastSets, prLine, icsEscape, G, invalidateGraph, taskFilt, setTaskFilt, setD, buildICSLines } from "./core.js";
 import { loadLocalFallback, perkDB, BAD, afterInit, setAfterInit, setBAD, openPerkDB, idbGet, idbPut, saveChain, save, initialiseStorage, seed, setRel, delRel, hasPrev } from "./state.js";
 
+const DIALOG_FOCUSABLE='input:not([type="hidden"]):not([disabled]),textarea:not([disabled]),select:not([disabled]),button:not([disabled]),summary,a[href],[tabindex="0"]';
+const dialogFocusable=d=>[...d.querySelectorAll(DIALOG_FOCUSABLE)].filter(x=>!x.hidden&&x.offsetParent!==null);
+const dialogZ=d=>Number(d.style?.zIndex)||(d.classList?.contains("sheet")?5:0);
+const stackDialog=(d,base)=>{
+  const z=Math.max(base,...[...document.querySelectorAll("#askov,#rec,.sheet")].filter(x=>x!==d).map(x=>dialogZ(x)+1));
+  d.style.zIndex=String(z);
+};
+const topDialog=()=>[...document.querySelectorAll("#askov,#rec,.sheet")].reduce((top,d)=>!top||dialogZ(d)>=dialogZ(top)?d:top,null);
+function attachDialogTrap(dialogEl,onEscape){
+  const keyHandler=e=>{
+    if(topDialog()!==dialogEl)return;
+    if(e.key==="Escape"){
+      e.preventDefault();e.stopPropagation();if(onEscape)onEscape();return;
+    }
+    if(e.key!=="Tab")return;
+    const f=dialogFocusable(dialogEl);
+    if(!f.length){e.preventDefault();e.stopPropagation();dialogEl.focus({preventScroll:true});return}
+    const i=f.indexOf(document.activeElement);
+    if(i===-1){e.preventDefault();e.stopPropagation();(e.shiftKey?f[f.length-1]:f[0]).focus();return}
+    if(e.shiftKey&&i===0){e.preventDefault();e.stopPropagation();f[f.length-1].focus()}
+    else if(!e.shiftKey&&i===f.length-1){e.preventDefault();e.stopPropagation();f[0].focus()}
+  };
+  document.addEventListener("keydown",keyHandler,true);
+  return()=>document.removeEventListener("keydown",keyHandler,true);
+}
 function ask(msg,o={}){
   return new Promise(res=>{
     const d=document.createElement("div");
-    d.id="askov";d.setAttribute("role","alertdialog");d.setAttribute("aria-modal","true");d.setAttribute("aria-label","Confirmation");d.tabIndex=-1;d.style.cssText="position:fixed;inset:0;z-index:98;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px";
+    d.id="askov";d.setAttribute("role","alertdialog");d.setAttribute("aria-modal","true");d.setAttribute("aria-label","Confirmation");d.tabIndex=-1;d.style.cssText="position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px";
     d.innerHTML=`<div class="grp" style="background:var(--card);max-width:420px;width:100%;margin:0"><p style="margin:0 0 12px">${esc(msg)}</p>${o.input?`<input id="aq" style="width:100%;box-sizing:border-box;margin-bottom:12px">`:""}<div class="row"><button type="button" class="pri" id="ay">${o.ok||(/^(Delete|Replace)/.test(msg)?msg.split(" ")[0]:"OK")}</button>${o.alt?`<button type="button" id="aa">${o.alt}</button>`:""}<button type="button" id="an">Cancel</button></div></div>`;
-    document.body.append(d);
-    const q=d.querySelector("#aq"),previous=document.activeElement,end=v=>{document.removeEventListener("keydown",keyHandler,true);d.remove();if(previous&&previous.isConnected)previous.focus({preventScroll:true});res(v)},keyHandler=e=>{if(e.key==="Escape"){e.preventDefault();end(o.input?null:false)}else if(e.key==="Tab"){const f=[...d.querySelectorAll("button,input")];if(e.shiftKey&&document.activeElement===f[0]){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&document.activeElement===f[f.length-1]){e.preventDefault();f[0].focus()}}};document.addEventListener("keydown",keyHandler,true);
+    document.body.append(d);stackDialog(d,100);
+    const q=d.querySelector("#aq"),previous=document.activeElement;
+    let detach=()=>{};
+    const end=v=>{detach();d.remove();if(previous&&previous.isConnected)previous.focus({preventScroll:true});res(v)};
+    detach=attachDialogTrap(d,()=>end(o.input?null:false));
     d.querySelector("#ay").onclick=()=>end(o.input?q.value:true);
     if(o.alt)d.querySelector("#aa").onclick=()=>end("alt");
     d.querySelector("#an").onclick=()=>end(o.input?null:false);
@@ -21,10 +49,12 @@ function recovery(msg,raw){
   b.id="rec";b.tabIndex=-1;b.style.cssText="position:fixed;inset:0;z-index:99;background:var(--bg);color:var(--ink);padding:max(24px,env(safe-area-inset-top)) 20px;overflow:auto;font:16px system-ui";
   b.setAttribute("role","alertdialog");b.setAttribute("aria-modal","true");b.setAttribute("aria-labelledby","rec-title");b.setAttribute("aria-describedby","rec-message");
   b.innerHTML=`<h2 id="rec-title">Something went wrong</h2><p id="rec-message">${esc(msg)}</p><p>Your data is still on this device. Save a copy before doing anything else.</p><button type="button" id="rx" style="${btn}">Save a backup file</button>${corrupt?`<button type="button" id="rk" style="${btn}">Discard corrupt data and start fresh</button>`:""}<button type="button" id="rr" style="${btn}">Reload</button><button type="button" id="rd" style="${btn}">Dismiss</button>`;
-  document.body.append(b);
-  const close=()=>{b.remove();if(previous&&previous.isConnected)previous.focus({preventScroll:true})};
+  document.body.append(b);stackDialog(b,99);
+  let detach=()=>{};
+  const close=()=>{detach();b.remove();if(previous&&previous.isConnected)previous.focus({preventScroll:true})};
+  detach=attachDialogTrap(b,close);
   b.querySelector("#rx").onclick=()=>{const u=URL.createObjectURL(new Blob([raw??localStorage.getItem(K)??JSON.stringify(D)],{type:"application/json"})),a=document.createElement("a");a.href=u;a.download="perkylate-recovery.json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)};
-  if(corrupt)b.querySelector("#rk").onclick=async()=>{if(!await ask("Discard all saved data and start fresh? This cannot be undone.",{ok:"Discard"}))return;setBAD(null);setD(fresh({}));try{localStorage.removeItem(K);localStorage.removeItem(K+"-corrupt")}catch(e){console.warn("Could not clear corrupt data",e)}try{if(perkDB){const tx=perkDB.transaction("state","readwrite");tx.objectStore("state").delete("app")}}catch(e){console.warn("Could not clear IndexedDB data",e)}b.remove();initialiseStorage();};
+  if(corrupt)b.querySelector("#rk").onclick=async()=>{if(!await ask("Discard all saved data and start fresh? This cannot be undone.",{ok:"Discard"}))return;setBAD(null);setD(fresh({}));try{localStorage.removeItem(K);localStorage.removeItem(K+"-corrupt")}catch(e){console.warn("Could not clear corrupt data",e)}try{if(perkDB){const tx=perkDB.transaction("state","readwrite");tx.objectStore("state").delete("app")}}catch(e){console.warn("Could not clear IndexedDB data",e)}close();initialiseStorage();};
   b.querySelector("#rr").onclick=()=>location.reload();
   b.querySelector("#rd").onclick=close;
   b.querySelector("#rd").focus({preventScroll:true});
@@ -100,7 +130,7 @@ function field(f,v,isRequired=false){
   if(f.t==="ingr"){const du=val&&val.length?(val[val.length-1].u||""):"";return `<div class="lab">${label}<label>Default unit for new ingredients<select id="iu">${UNITS.map(u=>`<option value="${u}" ${u===du?"selected":""}>${u||"(count, e.g. 3 cans)"}</option>`).join("")}</select></label><div id="${id}">${(val||[]).map(m=>ingRow(m,du)).join("")}</div><button type="button" class="sm" data-act="add-ing">Add ingredient</button></div>`}
   if(f.t==="checks")return `<div class="lab">${label}<div id="${id}" data-cl="1">${(val||[]).map(msRow).join("")}</div><button type="button" class="sm" data-act="add-check">Add item</button></div>`;
   if(f.t==="img")return `<div class="lab">${label}<input type="hidden" id="${id}" value="${esc(val||"")}"><img alt="" width="48" height="48" ${val?`src="${esc(val)}"`:""}><input type="file" accept="image/*" data-act="logo-file"></div>`;
-  if(f.t==="days")return `<div>${label}<div id="${id}" class="row">${[1,2,3,4,5,6,0].map(n=>`<label><input type="checkbox" value="${n}" ${(val||[]).includes(n)?"checked":""}> ${"Sun Mon Tue Wed Thu Fri Sat".split(" ")[n]}</label>`).join("")}</div></div>`;
+  if(f.t==="days")return `<fieldset class="lab"><legend>${label}</legend><div id="${id}" class="row">${[1,2,3,4,5,6,0].map(n=>`<label><input type="checkbox" value="${n}" ${(val||[]).includes(n)?"checked":""}> ${"Sun Mon Tue Wed Thu Fri Sat".split(" ")[n]}</label>`).join("")}</div></fieldset>`;
   if(f.t==="toggle"){
     const on=!!val;
     return `<div class="togrow"><div><span id="${id}_label">${label}</span><small>${HELP[f.k]||""}</small></div><button type="button" class="sw ${on?"on":""}" id="${id}" data-tog="${id}" role="switch" aria-labelledby="${id}_label" aria-checked="${on}"></button></div>`;
@@ -115,7 +145,7 @@ function field(f,v,isRequired=false){
     const name=r=>f.o==="people"&&r.me?"You":S[f.o].ti(r);
     const selected=list.filter(r=>selSet.has(r.id)).map(name);
     const chips=list.map(r=>`<button type="button" class="mchip ${selSet.has(r.id)?"on":""}" data-mid="${esc(r.id)}" aria-pressed="${selSet.has(r.id)}">${esc(name(r))}</button>`).join("");
-    return `<div class="lab"><span class="lbl">${label}</span><details class="dd multi" data-dd-multi="${id}"><summary tabindex="0">${esc(selected.join(", ")||"Choose")}</summary><input type="search" placeholder="Search" aria-label="Search ${esc(f.o)}"><div class="mchips" id="${id}" data-mref="${f.o}">${chips||`<small class="mute">None yet.</small>`}${f.t==="mref+"?`<button type="button" class="mchip" data-qadd="${f.o}" data-for="${id}">+ New ${S[f.o].l.toLowerCase()}</button>`:""}</div></details></div>`;
+    return `<div class="lab"><span class="lbl" id="${id}_lbl">${label}</span><details class="dd multi" data-dd-multi="${id}"><summary aria-labelledby="${id}_lbl">${esc(selected.join(", ")||"Choose")}</summary><input type="search" placeholder="Search" aria-label="Search ${esc(f.o)}"><div class="mchips" id="${id}" data-mref="${f.o}">${chips||`<small class="mute">None yet.</small>`}${f.t==="mref+"?`<button type="button" class="mchip" data-qadd="${f.o}" data-for="${id}">+ New ${S[f.o].l.toLowerCase()}</button>`:""}</div></details></div>`;
   }
   if(val==null)val="";
   let i;
@@ -125,9 +155,9 @@ function field(f,v,isRequired=false){
     const list=[...D[f.o]].sort(S[f.o].sort||((a,b)=>String(S[f.o].ti(a)).localeCompare(String(S[f.o].ti(b)))));
     const choices=[["","None"],...list.map(r=>[r.id,S[f.o].ti(r)+(f.o==="events"&&r.date?" ("+fmt(r.date)+")":"")])];
     const selected=choices.find(x=>x[0]===val);
-    const dd=`<details class="dd single" data-dd-for="${id}"><summary tabindex="0">${esc(selected?selected[1]:"Choose")}</summary><input type="search" placeholder="Search" aria-label="Search options"><div class="mchips">${choices.map(([value,text])=>`<button type="button" class="mchip ${value===val?"on":""}" data-dd-value="${esc(value)}" aria-pressed="${value===val}">${esc(text)}</button>`).join("")}</div><select id="${id}" data-find hidden>${choices.map(([value,text])=>`<option value="${esc(value)}" ${value===val?"selected":""}>${esc(text)}</option>`).join("")}</select></details>`;
-    if(f.t==="ref+")return `<div class="inl-row"><span class="lbl">${label}</span><div class="ctl">${dd}<button type="button" class="sm" data-qadd="${f.o}" data-for="${id}">+ New</button></div></div>`;
-    return `<div class="lab"><span class="lbl">${label}</span>${dd}</div>`;
+    const dd=`<details class="dd single" data-dd-for="${id}"><summary aria-labelledby="${id}_lbl">${esc(selected?selected[1]:"Choose")}</summary><input type="search" placeholder="Search" aria-label="Search options"><div class="mchips">${choices.map(([value,text])=>`<button type="button" class="mchip ${value===val?"on":""}" data-dd-value="${esc(value)}" aria-pressed="${value===val}">${esc(text)}</button>`).join("")}</div><select id="${id}" data-find hidden>${choices.map(([value,text])=>`<option value="${esc(value)}" ${value===val?"selected":""}>${esc(text)}</option>`).join("")}</select></details>`;
+    if(f.t==="ref+")return `<div class="inl-row"><span class="lbl" id="${id}_lbl">${label}</span><div class="ctl">${dd}<button type="button" class="sm" data-qadd="${f.o}" data-for="${id}">+ New</button></div></div>`;
+    return `<div class="lab"><span class="lbl" id="${id}_lbl">${label}</span>${dd}</div>`;
   }
   else if(f.t==="date"||f.t==="time")i=`<div class="ctl"><input id="${id}" type="${f.t}" value="${esc(val)}"><button type="button" class="sm" data-clear="${id}" aria-label="Clear this value" ${val?"":"hidden"}>Clear</button></div>`;
   else i=`<input id="${id}" type="${f.t}" ${f.t==="number"?'inputmode="decimal" step="any"':""} value="${esc(val)}">`;
@@ -144,10 +174,22 @@ async function tryClose(){
   if(s&&s.dataset.dirty&&!(await ask("Discard your changes?",{ok:"Discard"})))return false;
   closeSheet();return true;
 }
+function syncSheetTitle(s){
+  const title=s.querySelector("h2");
+  if(title){if(!title.id)title.id="sheet-title";s.setAttribute("aria-labelledby",title.id)}
+  else s.removeAttribute("aria-labelledby");
+}
 function sheet(h,tag="",inPlace=false){
   const cur=document.querySelector(".sheet");
   if(inPlace&&cur&&cur.dataset.tag===tag){
+    const active=document.activeElement,hadFocus=cur.contains(active)&&active!==cur,focusId=active?.id||"";
     cur.firstElementChild.innerHTML=h;
+    syncSheetTitle(cur);
+    if(hadFocus&&!cur.contains(active)){
+      const replacement=focusId?[...cur.querySelectorAll("[id]")].find(x=>x.id===focusId):null;
+      const target=replacement||dialogFocusable(cur)[0]||cur.firstElementChild;
+      if(target)target.focus({preventScroll:true});
+    }
     return;
   }
   if(!cur)lastFocus=document.activeElement;
@@ -156,18 +198,19 @@ function sheet(h,tag="",inPlace=false){
   s.className="sheet";s.dataset.tag=tag;
   s.setAttribute("role","dialog");s.setAttribute("aria-modal","true");
   s.innerHTML="<div>"+h+"</div>";
-  const title=s.querySelector("h2");
-  if(title){if(!title.id)title.id="sheet-title";s.setAttribute("aria-labelledby",title.id)}
+  syncSheetTitle(s);
   s.onclick=e=>{if(e.target===s)tryClose()};
   s.addEventListener("input",e=>{if(e.target.type!=="search")s.dataset.dirty="1"});
   s.addEventListener("change",()=>{s.dataset.dirty="1"});
-  document.body.append(s);
+  document.body.append(s);stackDialog(s,5);
   document.body.classList.add("sh");
   updateFab();
+  sheetTrapCleanup=attachDialogTrap(s,tryClose);
   s.firstElementChild.tabIndex=-1;s.firstElementChild.focus({preventScroll:true});
 }
-let lastFocus=null,onSheetClose=null;
+let lastFocus=null,onSheetClose=null,sheetTrapCleanup=null;
 function closeSheet(restoreFocus=true){wakeStop();
+  if(sheetTrapCleanup){sheetTrapCleanup();sheetTrapCleanup=null}
   if(onSheetClose){onSheetClose();onSheetClose=null}
   const s=document.querySelector(".sheet");
   if(s)s.remove();
@@ -186,7 +229,7 @@ function updateFab(){
 
 
 const UNITS=["","mL","L","g","kg","tsp","tbsp","cups"];
-const ingRow=(m,du)=>`<div class="row ing" style="flex-wrap:nowrap;gap:6px;margin-top:8px"><input data-i="t" placeholder="Ingredient" style="flex:2;min-width:0" value="${esc(m.t||"")}"><input data-i="q" type="number" inputmode="decimal" step="any" placeholder="Qty" style="flex:1;min-width:60px" value="${esc(m.q??"")}"><select data-i="u" style="flex:1;min-width:84px">${UNITS.map(u=>`<option value="${u}" ${(m.u??du)===u?"selected":""}>${u||"(count)"}</option>`).join("")}</select><button type="button" class="sm" aria-label="Remove ingredient" data-act="remove-row">✕</button></div>`;
+const ingRow=(m,du)=>`<div class="row ing" style="flex-wrap:nowrap;gap:6px;margin-top:8px"><input data-i="t" aria-label="Ingredient name" placeholder="Ingredient" style="flex:2;min-width:0" value="${esc(m.t||"")}"><input data-i="q" aria-label="Quantity" type="number" inputmode="decimal" step="any" placeholder="Qty" style="flex:1;min-width:60px" value="${esc(m.q??"")}"><select data-i="u" aria-label="Unit" style="flex:1;min-width:84px">${UNITS.map(u=>`<option value="${u}" ${(m.u??du)===u?"selected":""}>${u||"(count)"}</option>`).join("")}</select><button type="button" class="sm" aria-label="Remove ingredient" data-act="remove-row">✕</button></div>`;
 function addIng(b){b.previousElementSibling.insertAdjacentHTML("beforeend",ingRow({},b.parentNode.querySelector("#iu").value));markSheetDirty()}
 
 const HELP={showFromStart:"Shows on Home once the start date is reached.",next:"Puts it on your Now list so you see it first.",parked:"Hides it from Home, Calendar, and calendar export until you bring it back."};
@@ -228,7 +271,7 @@ function dropdowns(c){
   });
 }
 
-const msRow=m=>`<div class="row" style="flex-wrap:nowrap;margin-top:8px"><span class="grip" role="button" tabindex="0" aria-label="Drag to reorder">⠿</span><input type="checkbox" ${m.done?"checked":""}><input style="flex:1" placeholder="Item" value="${esc(m.t||"")}"><button type="button" class="sm" aria-label="Remove item" data-act="remove-row">✕</button></div>`;
+const msRow=m=>`<div class="row" style="flex-wrap:nowrap;margin-top:8px"><span class="grip" role="button" tabindex="0" aria-label="Drag to reorder">⠿</span><input type="checkbox" aria-label="Checklist item completed" ${m.done?"checked":""}><input style="flex:1" aria-label="Checklist item text" placeholder="Item" value="${esc(m.t||"")}"><button type="button" class="sm" aria-label="Remove item" data-act="remove-row">✕</button></div>`;
 function setLogo(inp){
   const f=inp.files[0];if(!f)return;
   const im=new Image();
@@ -338,4 +381,4 @@ const setOnSheetClose=fn=>{onSheetClose=fn};
 const initTheme=()=>{if(!mq)mq=matchMedia("(prefers-color-scheme: dark)");mq.addEventListener("change",applyTheme);applyTheme()};
 
 
-export { ask, recovery, pxSvg, PX, FX, fxWidth, fxHeight, fxResize, sparkBurst, fxLoop, burstEl, field, markSheetDirty, tryClose, sheet, lastFocus, onSheetClose, closeSheet, updateFab, UNITS, ingRow, addIng, HELP, COND, ap, dropdowns, msRow, setLogo, wireFormHelpers, WAKE, wakeOn, wakeSet, wakeStop, mq, applyTheme, setOnSheetClose, initTheme };
+export { ask, recovery, attachDialogTrap, stackDialog, pxSvg, PX, FX, fxWidth, fxHeight, fxResize, sparkBurst, fxLoop, burstEl, field, markSheetDirty, tryClose, sheet, lastFocus, onSheetClose, closeSheet, updateFab, UNITS, ingRow, addIng, HELP, COND, ap, dropdowns, msRow, setLogo, wireFormHelpers, WAKE, wakeOn, wakeSet, wakeStop, mq, applyTheme, setOnSheetClose, initTheme };

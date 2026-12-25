@@ -1,10 +1,21 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { D, setD, fresh, today, clearUndo, setTaskFilt } from "../js/core.js";
+import { readFileSync } from "node:fs";
+import { D, setD, fresh, today, clearUndo, setTaskFilt, S } from "../js/core.js";
 import {
   recipeCard, recipeSearchText, buildWorkoutForm, views, filterCards, syncGroupOpen,
-  toggleListFilter, toggleListFilterTarget, openG, setTaskQ,
+  toggleListFilter, toggleListFilterTarget, openG, setTaskQ, captureFocus, restoreFocus,
+  taskCard, reviewView, A, UNDO, msel,
 } from "../js/views.js";
+
+function withGlobal(name, value, run) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, name);
+  Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+  try { return run(); } finally {
+    if (original) Object.defineProperty(globalThis, name, original);
+    else delete globalThis[name];
+  }
+}
 
 beforeEach(() => {
   setD(fresh({}));
@@ -173,4 +184,98 @@ test("Calendar keeps parked events recoverable (AUD-017)", () => {
   assert.ok(html.includes("Parked events"));
   assert.ok(html.includes("Parked but recoverable"));
   assert.ok(html.includes("data-type=\"events\" data-id=\"p1\""));
+});
+
+test("focus restoration matches dataset keys for actions, filters, selects, and navigation (AUD-001)", () => {
+  const cases = [
+    { a: "mo", n: "1" },
+    { tfv: "parked" },
+    { lvf: "status", tv: "Active" },
+    { set: "taskSort" },
+    { t: "cal" },
+  ];
+  for (const dataset of cases) {
+    const doc = { activeElement: null };
+    const old = { dataset, closest: () => null };
+    const decoyDataset = { ...dataset }, firstKey = Object.keys(dataset)[0];
+    decoyDataset[firstKey] = "different";
+    const decoy = { dataset: decoyDataset };
+    const replacement = { dataset: { ...dataset }, matches: () => true, focus() { doc.activeElement = this; } };
+    const oldRoot = { contains: el => el === old, querySelectorAll: () => [] };
+    const newRoot = { querySelectorAll: selector => selector.startsWith(".it") ? [] : [decoy, replacement] };
+    withGlobal("document", doc, () => {
+      doc.activeElement = old;
+      const state = captureFocus(oldRoot);
+      assert.deepEqual(state.keys, Object.entries(dataset));
+      restoreFocus(newRoot, state);
+      assert.equal(doc.activeElement, replacement);
+    });
+  }
+});
+
+test("More and Tasks custom filter dropdowns have labelled summaries (AUD-003)", () => {
+  const more = msel({ k: "status", l: "Status" }, [], []);
+  assert.ok(more.includes('<span class="lbl2" id="filter_status_lbl">Status</span>'));
+  assert.ok(more.includes('<summary aria-labelledby="filter_status_lbl">'));
+  const tasks = views.tasks();
+  assert.ok(tasks.includes('<span class="lbl2" id="task-filter_lbl">Show</span>'));
+  assert.ok(tasks.includes('<summary aria-labelledby="task-filter_lbl">'));
+});
+
+test("parked and dropped task cards expose Restore and tasks expose a Parked toggle (AUD-023)", () => {
+  const base = { done: false, priority: "Important", people: [], tags: [], checklist: [] };
+  const parked = taskCard({ ...base, id: "p1", title: "Parked", parked: true });
+  const dropped = taskCard({ ...base, id: "d1", title: "Dropped", dropped: true });
+  const active = taskCard({ ...base, id: "a1", title: "Active" });
+  assert.match(parked, /data-a="tunpark" data-id="p1">Restore<\/button>/);
+  assert.match(dropped, /data-a="tunpark" data-id="d1">Restore<\/button>/);
+  assert.doesNotMatch(active, /data-a="tunpark"/);
+  assert.ok(S.tasks.f.some(f => f.k === "parked" && f.t === "toggle"));
+});
+
+test("Weekly Review task titles open the task editor (AUD-023)", () => {
+  D.tasks.push({ id: "t1", title: "Review this task", done: false, priority: "Important", people: [], tags: [], created_at: new Date().toISOString() });
+  const html = reviewView();
+  assert.ok(html.includes('data-a="edit" data-type="tasks" data-id="t1"'));
+  assert.match(html, /<button type="button" class="card-open" data-a="edit" data-type="tasks" data-id="t1"><span class="tx"><b>Review this task<\/b><\/span><\/button>/);
+});
+
+test("Restore clears both parked and dropped state, saves, renders, and rejects invalid transitions (AUD-023)", () => {
+  D.tasks.push({ id: "t1", title: "Recover me", done: false, priority: "Important", people: [], tags: [], due: today(), parked: true, dropped: true, updated_at: "2000-01-01T00:00:00.000Z" });
+  const main = { scrollTop: 0, dataset: {}, children: [], innerHTML: "", contains: () => false, querySelectorAll: () => [] };
+  const nav = { innerHTML: "", querySelectorAll: () => [] };
+  const doc = { activeElement: null, title: "", querySelector: selector => selector === "#main" ? main : selector === "#nav" ? nav : null };
+  let writes = 0;
+  const storage = { setItem() { writes++; } };
+  withGlobal("document", doc, () => withGlobal("localStorage", storage, () => {
+    assert.equal(A.tunpark({ id: "t1" }), true);
+    assert.equal(D.tasks[0].parked, false);
+    assert.equal(D.tasks[0].dropped, false);
+    assert.notEqual(D.tasks[0].updated_at, "2000-01-01T00:00:00.000Z");
+    assert.equal(writes, 1);
+    assert.ok(main.innerHTML.includes("Recover me"));
+    assert.equal(A.tunpark({ id: "t1" }), false);
+    assert.equal(A.tunpark({ id: "missing" }), false);
+    assert.equal(writes, 1);
+    assert.equal(UNDO.tunpark, "Task restored");
+  }));
+});
+
+test("interactive rows use buttons, workout sets are labelled, and core touch rules are 44px (AUD-003/AUD-004)", () => {
+  const source = readFileSync(new URL("../js/views.js", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+  for (const attribute of ["data-jt", "data-o", "data-jg", "data-gt"]) {
+    assert.doesNotMatch(source, new RegExp(`<div class="it" ${attribute}=`));
+    assert.ok(source.includes(`<button type="button" class="it" ${attribute}=`));
+  }
+  assert.doesNotMatch(source, /<a[^>]*>\s*<button/);
+  assert.ok(source.includes('aria-label="Set ${j+1} reps"'));
+  assert.ok(source.includes('aria-label="Set ${j+1} weight in kg"'));
+  for (const selector of ["ck", "h-btn", "search-btn"]) {
+    const rule = css.match(new RegExp(`\\.${selector}\\{([^}]*)\\}`));
+    assert.ok(rule, selector);
+    assert.match(rule[1], /width:44px/);
+    assert.match(rule[1], /height:44px/);
+  }
+  assert.match(css, /\.ck::before\{[^}]*inset:8px/);
 });

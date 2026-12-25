@@ -1,9 +1,14 @@
 import { D, resetAreas, deleteEntity, taskFilt, setTaskFilt, $, toast } from "./core.js";
 import { loadLocalFallback, initialiseStorage, setAfterInit, BAD, save } from "./state.js";
 import { recovery, tryClose, markSheetDirty, msRow, addIng, setLogo, fxResize, initTheme, applyTheme, updateFab, WAKE, wakeOn, ask } from "./ui.js";
-import { render, globalSearch, capture, A, UNDO, pushUndo, SW, swMake, swReset, syncGroupOpen, lvState, toggleListFilterTarget, goTab, fabGo, addRecord, sub } from "./views.js";
+import { render, globalSearch, capture, A, UNDO, pushUndo, popUndo, SW, swMake, swReset, syncGroupOpen, lvState, toggleListFilterTarget, goTab, fabGo, addRecord, sub } from "./views.js";
 
-function isEditableTarget(el) { return /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName); }
+function isEditableTarget(el) { return !!el&&(/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)||el.isContentEditable); }
+export function modalSurfaceOpen(sheetEl){return !!(sheetEl||$("#askov")||$("#rec"))}
+export function handleGlobalUndo(e,sheetEl){
+  if(!(e.metaKey||e.ctrlKey)||e.shiftKey||e.altKey||e.key?.toLowerCase()!=="z"||modalSurfaceOpen(sheetEl)||isEditableTarget(e.target)||isEditableTarget(document.activeElement))return false;
+  e.preventDefault();popUndo();return true;
+}
 
 export function init() {
   /* ---------------- Global error recovery ---------------- */
@@ -14,16 +19,7 @@ export function init() {
   /* ---------------- Unified keyboard dispatcher (AUD-019) ---------------- */
   document.addEventListener("keydown", async e => {
     const sheetEl = document.querySelector(".sheet");
-    // 1. Dialog Tab focus trap
-    if (e.key === "Tab" && !$("#askov") && !$("#rec") && sheetEl) {
-      const f = [...sheetEl.querySelectorAll('input:not([type=hidden]):not([disabled]),textarea,select,button,summary,[tabindex="0"]')].filter(x => x.offsetParent !== null && !x.hidden);
-      if (!f.length) return;
-      const i = f.indexOf(document.activeElement);
-      if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
-      else if (!e.shiftKey && (i === f.length - 1 || (i === -1 && !sheetEl.contains(document.activeElement)))) { e.preventDefault(); f[0].focus(); }
-      return;
-    }
-    // 2. Reorder checklist rows with grip arrows
+    // 1. Reorder checklist rows with grip arrows
     const g = e.target.closest && e.target.closest(".grip");
     if (g && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
       e.preventDefault(); const row = g.closest(".row");let moved=false;
@@ -61,11 +57,10 @@ export function init() {
       const saveBtn = sheetEl.querySelector("#sv,#qs");
       if (saveBtn) { e.preventDefault(); saveBtn.click(); return; }
     }
+    if (handleGlobalUndo(e,sheetEl)) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    // 6. Escape closes the sheet
-    if (e.key === "Escape" && sheetEl) { tryClose(); return; }
-    // 7. Global shortcuts
-    if (isEditableTarget(document.activeElement) || sheetEl) return;
+    // 6. Global shortcuts
+    if (isEditableTarget(document.activeElement) || modalSurfaceOpen(sheetEl)) return;
     if (e.key === "/") { e.preventDefault(); globalSearch(); }
     else if (e.key === "c") { e.preventDefault(); capture(); }
   });

@@ -1,76 +1,8 @@
 <!doctype html>
 <!--
-PERKYLATE MVP: CHANGE LOG (newest first)
-
-v8 to v19
-- Home sections, habit scheduling with missed flags, areas, parking lot and WIP limit, task checklists, fitness routines and workout sessions,
-  quick-add menu, filters and grouping on every list, swipe to delete with undo, recipe ingredient rows, Solarized palette,
-  responsive layout for iPad and desktop, merge or replace import, crash recovery, recurring tasks.
-- Keep APP_VERSION below in step with the cache name in sw.js.
-
-v7
-- UI/UX & pixel art refresh:
-  - Added handcrafted inline pixel-art SVG icons across the app (bottom navigation bar, animated steaming Perkylate coffee mug hero mascot with time-of-day pixel sun/moon & twinkling stars, pixel plus and lightning bolt FAB, red overdue pennant flag, animated streak flame, history calendar, search magnifying glass, and empty-state pixel art).
-  - Added a segmented pixel "Daily Perk Meter" in the Home hero card tracking combined daily tasks and habits progress.
-  - Added a lightweight Canvas pixel-confetti/sparkle burst effect when completing tasks, logging habits, or hitting streak milestones (respects OS reduced motion and adds a Pixel particle effects toggle in Settings).
-  - Added 4 selectable colour palettes in Settings (Indigo Brew, Matcha Cafe, Sunset Arcade, Midnight Mocha), each with full Light and Dark mode support.
-  - Smooth bottom-sheet entrance transitions, tactile press states, and improved mobile spacing/accessibility.
-- Quick capture FAB: remains anchored in the bottom-right corner even after pressing once on an entity page (no longer jumps to the top right), switching to the pixel lightning bolt icon so a second tap in the same thumb position opens Quick capture.
-- Task overhaul:
-  - Added 4-tier priority system from highest to lowest with colour-coded check circles and badges: Essential (Red), Important (Amber), Optional (Blue), and Misc (Grey), with helper definitions shown in the Task form. Existing High/Normal/Low tasks migrate automatically.
-  - Added overdue flags (red pixel pennant + days-late badge) on incomplete past-due tasks across Home, Tasks, and Calendar.
-  - Added Projects (with status, colour, target date, and notes) accessible under More and directly from Tasks, plus inline "+ New" project creation inside the Task form.
-  - Tasks can now link to an Event and/or multiple People, and support freeform/reusable Tags with clickable tag suggestions.
-  - Added Suggested start date with a "Show on Home from start date" toggle so tasks surface on Home once their start date arrives.
-  - Added Task grouping (Priority, Project, Due date, Start date, Tag, Person, Event, None), sorting (Priority, Due date, Start date, Title, Project, Newest), live search, and quick filter chips (All, Overdue, Today & active, and Projects).
-- People & multiple groups:
-  - People now have a Nickname field (plus Company and Address), displayed across lists, birthdays, search, and linked selectors, plus quick Call/Email buttons on saved profiles.
-  - Added first-class Groups (Sports team, Family group, Friendship group, Colleagues, Household, Club / Community, Other) so any person can belong to multiple groups at once via tappable group chips on their profile or via More > Groups, with group filter pills at the top of the People screen. Legacy relationship groups migrate automatically.
-  - Added default Sports team, Family group, Friendship group, and Club / Community relation types.
-- Habits:
-  - Added Current streak calculation (for Daily, Weekly, and Monthly habits) with a pixel flame badge on every habit card, plus Best streak and total completions.
-  - Added a mini 7-day pixel activity strip on habit cards and an interactive Habit History sheet with a full multi-month calendar where any past or current date can be tapped to toggle historical completions in-place.
-- Events:
-  - "Show under Upcoming" now includes a "Don’t show" option (lead = 0) to suppress events from Home’s Coming up section.
-  - Added Yearly repeat, linked People (attendees), and an optional Link/meeting URL field.
-- Entity fields & extra improvements:
-  - Recipes: Meal type (Breakfast, Lunch, Main meal, Snack, Dessert, Side, Drink), Prep time, Cook time, Cuisine, Dietary/tags, and Source/URL.
-  - Fitness log: Activity type (Strength, Cardio, Mobility/Stretch, Sport, Walk/Run, Class, Other), Duration, Distance, and Effort level.
-  - Locations: Category, Suburb/City, Phone, and Website/Maps link.
-  - Notes: Optional Title, Category, Tags, Pinned status, and one-tap "Convert to Task" / "Convert to Event" actions.
-  - Habits: Optional Trigger/cue field.
-  - Global Search overlay accessible from the Home hero (searches across all entities including nicknames and tags).
-  - Calendar: Added "Jump to today" button, subtle due-task indicator dots, shows tasks due on the selected day alongside events, and lets you add either an Event or a Task due on that day.
-  - Backup & data: Added one-tap Download .json backup and Import .json file alongside text copy/restore; backup schema includes projects and groups.
-  - Service worker cache bumped to perkylate-v7 in sw.js.
-
-v6
-- Birthdays show an age ("Turns 46") when the birth year is known. Each person has a Birth year setting (Known or Unknown); with Unknown only the day and month are used and no age is shown.
-- Date and time fields no longer run wider than the form on iPhone.
-- Settings added under More: appearance (System, Light or Dark), week start (Monday or Sunday), default event type, default habit time of day, and how far ahead Coming up looks.
-- Quick capture button: in a view for one kind of item (Calendar, Tasks, Habits, or a list under More such as People or Recipes) the first press opens the normal form for that kind. While that form is open the button changes to a lightning bolt and moves to the top right; pressing it again switches to the quick capture sheet. On Home and other views it opens quick capture directly.
-- Home no longer has Quick capture and Add event at the top. They sit at the bottom with Add task.
-- Relationships module (More): People have a gender (used for names such as brother and sister), a relation to you, and a Relationships screen for links to other people and groups. Relation types are editable records (name, optional female and male names, description, and kind: Directed with an opposite, Mutual, or Group). Defaults cover parent, child, sibling, half-sibling, spouse, partner, grandparent, grandchild, aunt or uncle, niece or nephew, cousin, in-laws, friend, and the groups colleague and household.
-- Inheritance rules are editable records of the form: if X is A of Y and Y is B of Z, then X is C of Z. Defaults give, for example, that a brother of yours is a sibling both ways, his children are your nieces and nephews, and his parents are also your parents. Opposites are added automatically.
-- Inherited links can be changed per pair: choose a different type (for example half-sibling) or Not related to hide it. Removing your setting restores the inherited link.
-- Other improvements: modal sheets have dialog roles, close with Escape and stop scrolling the page behind them; Me record added to People so relations can point to you; backups include settings and relationship data.
-
-v5
-- New look: indigo and violet scheme, rounded type, floating icon tab bar, bordered groups on Home, gradient header.
-- Events have colours and default icons by type, a selectable icon, and a per-event or per-type lead time for the Coming up group on Home (birthdays 14 days).
-- Calendar dots take the colour of the event type.
-
-v4
-- Home with Quick capture (note, task or event), unprocessed notes count, and Notes under More.
-- Events with start and end dates and times (end can be on a later day), types, and birthdays shown as yearly events.
-- Habits: daily, weekly or monthly targets; Morning, Afternoon, Evening and Anytime groups; green, amber and grey status dots.
-- Day types (work day, weekend, holiday, day off) with automatic rules, built-in New South Wales public holidays, vacation and day-off events, and a manual override per day.
-
-v3
-- Service worker (sw.js) added so the app opens offline. Change the cache name in sw.js whenever index.html changes.
-
-v1 and v2
-- First single-file version: local events with repeat, habits, tasks, fitness log, people, locations and recipes; data kept on the device; backup and restore as text.
+PERKYLATE MVP — single-file app. See CHANGELOG.md for version history.
+Keep APP_VERSION below in step with the cache name in sw.js, and bump the
+cache name whenever this file changes.
 -->
 <html lang="en-AU">
 <head>
@@ -117,10 +49,12 @@ v1 and v2
 :root.dk[data-pal="Sunset Arcade"]{--bg:#180d14;--card:#261621;--ink:#ffedf2;--mute:#b993a4;--line:#3e2436;--acc:#ff7096;--soft:#381c2e;--h1:#c43058;--h2:#db6d35}
 :root[data-pal="Midnight Mocha"]{--bg:#f7f3ee;--card:#fff;--ink:#261c15;--mute:#7a685c;--line:#e7ddd3;--acc:#9c5a2c;--soft:#f3e7dc;--h1:#78421f;--h2:#c07943}
 :root.dk[data-pal="Midnight Mocha"]{--bg:#14100d;--card:#211a15;--ink:#f8efe7;--mute:#b39e8d;--line:#382c23;--acc:#e09a5f;--soft:#32241a;--h1:#7a4320;--h2:#b36b36}
+:root[data-pal="Solarized"]{--bg:#fdf6e3;--card:#eee8d5;--ink:#073642;--mute:#586e75;--line:#d9d2bd;--acc:#268bd2;--soft:#e6dfc6;--h1:#268bd2;--h2:#6c71c4;--accink:#fdf6e3;--warn:#dc322f;--g:#859900;--am:#b58900;--grey:#93a1a1;--p-ess:#dc322f;--p-ess-bg:rgba(220,50,47,.12);--p-imp:#cb4b16;--p-imp-bg:rgba(203,75,22,.14)}
+:root.dk[data-pal="Solarized"]{--bg:#002b36;--card:#073642;--ink:#eee8d5;--mute:#93a1a1;--line:#12505f;--acc:#268bd2;--soft:#0b4151;--h1:#2aa198;--h2:#6c71c4;--accink:#fdf6e3;--warn:#dc322f;--g:#859900;--am:#b58900;--grey:#657b83;--p-ess:#dc322f;--p-ess-bg:rgba(220,50,47,.18);--p-imp:#cb4b16;--p-imp-bg:rgba(203,75,22,.2)}
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.4 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);transition:background .25s,color .25s}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);transition:background .25s,color .25s;position:fixed;inset:0;height:auto;box-sizing:border-box}
 main{flex:1;overflow-y:auto;padding:12px 16px 128px;overscroll-behavior:contain}
 h1{font-size:27px;font-weight:800;margin:0;letter-spacing:-.02em}
 h2{margin:0 0 6px;font-size:21px;font-weight:800}
@@ -131,7 +65,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .pri{background:linear-gradient(135deg,var(--h1),var(--h2));border:0;color:#fff;font-weight:700;box-shadow:0 3px 0 rgba(0,0,0,.18)}
 .pri:active{box-shadow:0 1px 0 rgba(0,0,0,.18)}
 .dng{color:var(--warn);border-color:var(--warn)}
-.sm{padding:6px 11px;font-size:13px;border-radius:11px}
+.sm{padding:6px 11px;font-size:13px;border-radius:11px;min-height:44px}
 .wide{width:100%;margin-top:12px}
 .row{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;align-items:center}
 .hd{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
@@ -141,7 +75,7 @@ small{font-size:13px}
 .px{display:inline-block;vertical-align:middle;image-rendering:pixelated;shape-rendering:crispEdges;flex:none}
 
 /* Bottom Navigation */
-nav{display:flex;gap:3px;margin:0 12px calc(10px + env(safe-area-inset-bottom));padding:6px;background:var(--card);border:1.5px solid var(--line);border-radius:26px;box-shadow:var(--sh);z-index:3}
+nav{display:flex;gap:3px;margin:0;background:var(--card);border:1.5px solid var(--line);border-width:1.5px 0 0;padding:6px 8px max(6px,calc(env(safe-area-inset-bottom) - 12px));z-index:3}
 nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;border-radius:20px;padding:7px 0;font-size:11px;font-weight:700;color:var(--mute);position:relative}
 nav button.on{color:var(--acc);background:var(--soft)}
 nav button.on::after{content:"";position:absolute;bottom:2px;width:14px;height:3px;background:var(--acc);border-radius:1px}
@@ -170,11 +104,9 @@ nav svg{width:22px;height:22px}
 .perk-seg i.full{background:#5ef2a4;box-shadow:0 0 8px rgba(94,242,164,.75)}
 
 /* Groups & Cards */
-.grp{background:var(--card);border:1.5px solid var(--line);border-radius:24px;padding:13px 15px 6px;margin-top:14px;box-shadow:var(--px-sh)}
+.grp{background:var(--card);border:2px solid color-mix(in srgb,var(--gc,var(--acc)) 45%,var(--line));border-radius:24px;padding:13px 15px 6px;margin-top:14px;box-shadow:var(--px-sh)}
 .grp h3{margin:0 0 4px;font-size:12px;letter-spacing:.05em;text-transform:uppercase;display:flex;align-items:center;gap:7px}
 .grp h3::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--gc,var(--acc));flex:none}
-.grp .it{background:none;border:0;border-radius:0;padding:11px 0;margin:0;box-shadow:none}
-.grp .it+.it{border-top:1px solid var(--line)}
 .it{display:flex;gap:11px;align-items:center;padding:12px 14px;background:var(--card);border:1.5px solid var(--line);border-radius:18px;margin-bottom:8px;width:100%;text-align:left;cursor:pointer;transition:transform .12s,border-color .15s}
 .it:active{transform:scale(.99)}
 .it .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
@@ -231,7 +163,7 @@ nav svg{width:22px;height:22px}
 .sbox .sic{position:absolute;left:10px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--mute)}
 .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
-.chip{padding:5px 12px;font-size:13px;border-radius:99px;white-space:nowrap;flex:none}
+.chip{padding:5px 12px;font-size:13px;border-radius:99px;white-space:nowrap;flex:none;min-height:40px}
 .chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .chip.ovc{border-color:var(--p-ess);color:var(--p-ess)}
 .chip.ovc.on{background:var(--p-ess);color:#fff}
@@ -255,7 +187,6 @@ fieldset.pgrid{border:0;padding:0;margin:0;min-width:0}.pgrid{display:grid;grid-
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 .sw.on{background:var(--acc)}
 .sw.on::after{transform:translateX(20px)}
-.inl-row{display:flex;gap:6px;align-items:flex-end}
 .inl-row label{flex:1}
 .inl-row button{height:46px;flex:none}
 .stat3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
@@ -314,22 +245,17 @@ input::-webkit-date-and-time-value{text-align:left;min-width:0}
 @keyframes sheetUp{from{transform:translateY(36px);opacity:.6}to{transform:translateY(0);opacity:1}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 @keyframes boltPulse{0%,100%{box-shadow:var(--sh),0 0 0 0 rgba(143,92,240,.5)}50%{box-shadow:var(--sh),0 0 0 9px rgba(143,92,240,0)}}
-body{position:fixed;inset:0;height:auto;box-sizing:border-box}
-nav{margin:0;border-width:1.5px 0 0;border-radius:0;box-shadow:none;padding:6px 8px max(6px,calc(env(safe-area-inset-bottom) - 12px))}
-.grp{border:2px solid color-mix(in srgb,var(--gc,var(--acc)) 45%,var(--line))}
-.grp .it,.grp .it+.it{border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:8px}
+.grp .it{background:none;border:1px solid var(--line);border-radius:14px;padding:10px;margin:0 0 8px;box-shadow:none}
 details.grp summary{cursor:pointer;min-height:32px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
 details.grp[open] summary{margin-bottom:8px}
-.lab{display:block;margin:10px 0}
-.dd summary{border:1.5px solid var(--line);border-radius:12px;padding:10px;cursor:pointer}
+.lab{display:block;margin:10px 0;font-size:13px;color:var(--mute);font-weight:700}
+.dd summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:46px;box-sizing:border-box;background:var(--bg);margin-top:4px;border:1.5px solid var(--line);border-radius:12px;padding:10px;cursor:pointer;color:var(--ink);font-size:16px}
 .dd input[type=search]{width:100%;box-sizing:border-box;margin:6px 0}
 .dd .mchips{display:block;max-height:220px;overflow:auto}
 .dd .mchip{display:block;width:100%;text-align:left;margin:0 0 4px}
 .dd .mchip[data-mid]::before,.dd .mchip[data-tv]::before{content:"☐ "}
 .dd .mchip.on[data-mid]::before,.dd .mchip.on[data-tv]::before{content:"☑ "}
 .dd [hidden]{display:none!important}
-.sm{min-height:44px}
-.chip{min-height:40px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .cal2,.colL,.colR{display:contents}
 @media (min-width:700px){
@@ -352,6 +278,7 @@ details.grp[open] summary{margin-bottom:8px}
   nav button{flex:none;padding:12px 0}
   main{flex:1;min-width:0;padding-bottom:40px}
   #fab{left:19px;right:auto;bottom:calc(24px + env(safe-area-inset-bottom))}
+  #fabmenu{left:19px;right:auto;bottom:calc(96px + env(safe-area-inset-bottom));align-items:flex-start}
   .sheet{align-items:stretch;justify-content:flex-end}
   .sheet>div{max-width:480px;max-height:none;height:100%;border-radius:24px 0 0 24px;animation:slideIn .2s ease}
 }
@@ -365,9 +292,8 @@ label:has(>input[type=checkbox]){display:flex;align-items:center;gap:10px;color:
 .ctl{display:flex;gap:8px;align-items:flex-start;margin-top:4px}
 .ctl>.dd,.ctl>select{flex:1;min-width:0;margin-top:0}
 .ctl>button{height:46px;flex:none}
-.dd summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:46px;box-sizing:border-box;background:var(--bg);margin-top:4px}
 .dd summary::-webkit-details-marker{display:none}
-.dd summary::after{content:"▾";margin-left:auto;color:var(--mute)}
+.dd summary::after{content:"";width:10px;height:6px;flex:none;background:var(--mute);clip-path:polygon(0 0,100% 0,50% 100%);margin-left:auto}
 .dd.multi summary::before{content:"☑";color:var(--acc)}
 input[type=date],input[type=time]{background-repeat:no-repeat;background-position:right 12px center;background-size:18px;padding-right:40px}
 input[type=date]{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2' stroke-linecap='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='3'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3C/svg%3E")}
@@ -390,9 +316,6 @@ html{-webkit-text-size-adjust:100%}
 .err{display:block;color:var(--p-ess,#d33);font-size:13px;font-weight:700;margin-top:4px}
 [aria-invalid=true]{border-color:var(--p-ess,#d33)!important}
 .dd:has([aria-invalid=true]) summary{border-color:var(--p-ess,#d33)}
-.lab{font-size:13px;color:var(--mute);font-weight:700}
-.dd summary{color:var(--ink);font-size:16px}
-.dd summary::after{content:"";width:10px;height:6px;flex:none;background:var(--mute);clip-path:polygon(0 0,100% 0,50% 100%)}
 .pill.done{background:color-mix(in srgb,#2f9e5a 16%,var(--card));color:#1f7a3d}
 .cltog{align-self:flex-start;display:inline-block;width:auto}
 .it:has(.cltog)>.ck{align-self:flex-start;margin-top:2px}
@@ -402,11 +325,8 @@ html{-webkit-text-size-adjust:100%}
   .sheet .row:has(>#sv){margin:14px -18px 0;padding:10px 18px calc(10px + env(safe-area-inset-bottom))}
   body.sh #fab{bottom:calc(104px + env(safe-area-inset-bottom));width:48px;height:48px}
 }
-:root[data-pal="Solarized"]{--bg:#fdf6e3;--card:#eee8d5;--ink:#073642;--mute:#586e75;--line:#d9d2bd;--acc:#268bd2;--soft:#e6dfc6;--h1:#268bd2;--h2:#6c71c4;--accink:#fdf6e3;--warn:#dc322f;--g:#859900;--am:#b58900;--grey:#93a1a1;--p-ess:#dc322f;--p-ess-bg:rgba(220,50,47,.12);--p-imp:#cb4b16;--p-imp-bg:rgba(203,75,22,.14)}
-:root.dk[data-pal="Solarized"]{--bg:#002b36;--card:#073642;--ink:#eee8d5;--mute:#93a1a1;--line:#12505f;--acc:#268bd2;--soft:#0b4151;--h1:#2aa198;--h2:#6c71c4;--accink:#fdf6e3;--warn:#dc322f;--g:#859900;--am:#b58900;--grey:#657b83;--p-ess:#dc322f;--p-ess-bg:rgba(220,50,47,.18);--p-imp:#cb4b16;--p-imp-bg:rgba(203,75,22,.2)}
 #fabmenu{position:fixed;right:20px;bottom:calc(172px + env(safe-area-inset-bottom));z-index:9;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
 #fabmenu button{min-height:46px;padding:0 18px;border-radius:23px;background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(0,0,0,.16);font-weight:700;color:var(--ink)}
-@media (min-width:1100px){#fabmenu{left:19px;right:auto;bottom:calc(96px + env(safe-area-inset-bottom));align-items:flex-start}}
 .swrap{position:relative;overflow:hidden;border-radius:16px;margin-bottom:8px}
 .swrap>.it,.swrap>.clr{margin-bottom:0!important;background:var(--card);position:relative;z-index:1}
 .swdel{position:absolute;left:0;top:0;bottom:0;width:96px;border:0;border-radius:16px 0 0 16px;background:var(--p-ess,#dc322f);color:#fff;font-weight:800}
@@ -464,7 +384,7 @@ const idbGet=key=>new Promise((resolve,reject)=>{const tx=perkDB.transaction("st
 const idbPut=(key,value)=>new Promise((resolve,reject)=>{const tx=perkDB.transaction("state","readwrite");tx.objectStore("state").put(value,key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)});
 const save=()=>{
   if(BAD!==null){toast("Saving is paused until you restore or wipe the corrupt data.");return}
-  G=null;
+  G=null; // invalidate the cached relationship graph
   if(idbReady){idbPut("app",D).catch(e=>{console.warn("IndexedDB save failed; retaining a local backup.",e);try{localStorage.setItem(K,JSON.stringify(D))}catch(err){console.warn("Local backup also failed.",err);toast("Could not save. Device storage is full or blocked.")}});return}
   try{localStorage.setItem(K,JSON.stringify(D))}catch(e){console.warn("Local storage save failed.",e);toast("Could not save. Storage is full or blocked.")}
 };
@@ -506,11 +426,12 @@ function recovery(msg,raw){
 }
 window.addEventListener("error",e=>recovery(e.message||"An unexpected error stopped the app."));
 window.addEventListener("unhandledrejection",e=>recovery(String(e.reason&&e.reason.message||e.reason||"An unexpected error stopped the app.")));
+let toastTimer;
 function toast(m,undo){
   const t=$("#toast");t.textContent=m;t.classList.add("on");t.style.pointerEvents=undo?"auto":"";
   if(undo){const b=document.createElement("button");b.type="button";b.className="sm";b.textContent="Undo";b.style.marginLeft="10px";
     b.onclick=()=>{if(popUndo())t.classList.remove("on")};t.append(b)}
-  clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),undo?(undo===2?3000:5000):2700);
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("on"),undo?(undo===2?3000:5000):2700);
 }
 
 /* ---------------- PIXEL ART SVG LIBRARY ---------------- */
@@ -609,7 +530,7 @@ const eventsOn=s=>[
     kind:"Birthday",date:s,
     sub:ageOn(p,s)?"Turns "+ageOn(p,s):""
   }))
-].sort((a,b)=>(a.time||"")<(b.time||"")?-1:1);
+].sort((a,b)=>(a.time||"").localeCompare(b.time||""));
 
 /* Day types (Australian state/territory public holidays + user overrides) */
 const DT=["Work day","Weekend","Holiday","Day off"],DS={"Work day":"w","Weekend":"e","Holiday":"h","Day off":"o"},HC={};
@@ -974,8 +895,9 @@ function setRel(a,b,type){clr(a,b);D.rels.push({id:crypto.randomUUID(),a,b,type:
 function delRel(a,b){clr(a,b);save()}
 
 /* ---------------- HABIT STATS & STREAKS ---------------- */
+const habFreq=h=>h.freq||(Number(h.target)===7||!h.target?"Daily":"Weekly");
 function habStat(h){
-  const t=today(),dt=pd(t),log=h.log||[],f=h.freq||(Number(h.target)===7||!h.target?"Daily":"Weekly"),tgt=f==="Daily"?7:Math.max(1,Number(h.target)||1),mo=f==="Monthly";
+  const t=today(),dt=pd(t),log=h.log||[],f=habFreq(h),tgt=f==="Daily"?7:Math.max(1,Number(h.target)||1),mo=f==="Monthly";
   const from=mo?t.slice(0,8)+"01":weekStart(t),len=mo?new Date(dt.getFullYear(),dt.getMonth()+1,0).getDate():7;
   const el=Math.round((dt-pd(from))/864e5),done=log.filter(x=>x>=from&&x<=t).length,exp=Math.floor(tgt*el/len);
   const n=done===0?"not started":done>=exp?"on track":"behind";
@@ -983,7 +905,7 @@ function habStat(h){
 }
 function habStreak(h){
   const log=[...new Set(h.log||[])].sort();
-  const f=h.freq||(Number(h.target)===7||!h.target?"Daily":"Weekly");
+  const f=habFreq(h);
   const tgt=f==="Daily"?1:Math.max(1,Number(h.target)||1);
   if(!log.length)return{cur:0,best:0,unit:f==="Daily"?"d":f==="Weekly"?"w":"m",total:0};
   const t=today();
@@ -1102,7 +1024,7 @@ function updateFab(){
   f.setAttribute("aria-label",sh?"Quick capture":"Add or quick capture");
 }
 
-const APP_VERSION="v19";
+const APP_VERSION="v20";
 const WIP=4;
 document.addEventListener("keydown",e=>{
   if(e.key!=="Tab"||$("#askov")||$("#rec"))return;
@@ -1490,16 +1412,21 @@ function edit(type,id,pre){
 }
 
 /* ---------------- HABIT HISTORY CALENDAR SHEET ---------------- */
+function monthGrid(y,m,cell){
+  const first=new Date(y,m-1,1),off=(first.getDay()-ws()+7)%7,days=new Date(y,m,0).getDate();
+  let g=(ws()?"MTWTFSS":"SMTWTFS").split("").map(d=>`<i>${d}</i>`).join("");
+  for(let i=0;i<off;i++)g+="<u></u>";
+  for(let d=1;d<=days;d++)g+=cell(y,m,d);
+  return g;
+}
 function habHistSheet(id,ym,inPlace=false){
   const h=D.habits.find(x=>x.id===id);if(!h)return;
   const t=today(),set=new Set(h.log||[]),st=habStreak(h);
-  const[y,m]=ym.split("-").map(Number),first=new Date(y,m-1,1),off=(first.getDay()-ws()+7)%7,days=new Date(y,m,0).getDate();
-  let g=(ws()?"MTWTFSS":"SMTWTFS").split("").map(d=>`<i>${d}</i>`).join("");
-  for(let i=0;i<off;i++)g+="<u></u>";
-  for(let d=1;d<=days;d++){
+  const[y,m]=ym.split("-").map(Number),first=new Date(y,m-1,1);
+  const g=monthGrid(y,m,(y,m,d)=>{
     const s=y+"-"+p2(m)+"-"+p2(d),fut=s>t,on=set.has(s);
-    g+=`<button type="button" class="d ${on?"hdone":""} ${s===t?"now":""} ${fut?"fut":""}" ${fut?"disabled":""} data-hd="${s}">${d}</button>`;
-  }
+    return `<button type="button" class="d ${on?"hdone":""} ${s===t?"now":""} ${fut?"fut":""}" ${fut?"disabled":""} data-hd="${s}">${d}</button>`;
+  });
   sheet(`
     <h2>${esc(h.title)}</h2>
     <p class="mute" style="margin:0">Tap any past or present day to toggle completion.</p>
@@ -1627,7 +1554,7 @@ function taskCard(k,compact){
 
 function sortTasks(list,by){
   return [...list].sort((a,b)=>{
-  if(by==="Priority"){
+    if(by==="Priority"){
       const d=PRIO_INFO[normPrio(a.priority)].ord-PRIO_INFO[normPrio(b.priority)].ord;
       return d||((a.due||"9")<(b.due||"9")?-1:(a.due||"9")>(b.due||"9")?1:a.title.localeCompare(b.title));
     }
@@ -1722,7 +1649,7 @@ function habitCard(h){
     </div>
   </div>`;
 }
-const isDaily=h=>(h.freq||(Number(h.target)===7||!h.target?"Daily":"Weekly"))==="Daily";
+const isDaily=h=>habFreq(h)==="Daily";
 function habDue(h){
   const t=today();
   if(isDaily(h))return{show:true};
@@ -1959,14 +1886,12 @@ const views={
     `<div class="row"><button type="button" data-a="cap">⚡ Quick capture</button><button type="button" data-a="new" data-type="events" data-date="${t}">+ Event</button><button type="button" data-a="new" data-type="tasks">+ Task</button></div>`;
   },
   cal(){
-    const[y,m]=cm.split("-").map(Number),first=new Date(y,m-1,1),off=(first.getDay()-ws()+7)%7,days=new Date(y,m,0).getDate();
+    const[y,m]=cm.split("-").map(Number),first=new Date(y,m-1,1);
     const taskDueDates=new Set(D.tasks.filter(k=>!k.done&&k.due).map(k=>k.due));
-    let g=(ws()?"MTWTFSS":"SMTWTFS").split("").map(d=>`<i>${d}</i>`).join("");
-    for(let i=0;i<off;i++)g+="<u></u>";
-    for(let d=1;d<=days;d++){
+    const g=monthGrid(y,m,(y,m,d)=>{
       const s=y+"-"+p2(m)+"-"+p2(d);
-      g+=`<button type="button" class="d t-${DS[dayType(s).t]} ${s===sel?"sel":""} ${s===today()?"now":""}" data-a="day" data-d="${s}">${d}${taskDueDates.has(s)?'<span class="tdot"></span>':""}${dots(s)}</button>`;
-    }
+      return `<button type="button" class="d t-${DS[dayType(s).t]} ${s===sel?"sel":""} ${s===today()?"now":""}" data-a="day" data-d="${s}">${d}${taskDueDates.has(s)?'<span class="tdot"></span>':""}${dots(s)}</button>`;
+    });
     const ev=eventsOn(sel),dueTasks=D.tasks.filter(k=>!k.done&&k.due===sel);
     const isNow=cm===today().slice(0,7)&&sel===today();
     return `<div class="hd">
@@ -2091,21 +2016,24 @@ function renderNav(){
   nav.innerHTML=tabs.map(([t,l,ic])=>`<button type="button" data-t="${t}" class="${t===tab?"on":""}">${ic}${l}</button>`).join("");
 }
 
-function filterRenderedSearch(input,selector){
-  const q=(input.value||"").trim().toLowerCase(),root=$(selector);if(!root)return;
-  const cards=[...root.querySelectorAll('.it[data-search]')];
-  cards.forEach(card=>card.hidden=!!q&&!((card.dataset.search||card.textContent).toLowerCase().includes(q)));
-  root.querySelectorAll('details.grp').forEach(group=>{
-    const rows=[...group.querySelectorAll(':scope > .it[data-search]')];
+function filterCards(root,q,sel){
+  root.querySelectorAll(sel).forEach(card=>{card.hidden=!!q&&!((card.dataset.search||card.textContent).toLowerCase().includes(q))});
+  root.querySelectorAll("details.grp").forEach(group=>{
+    const rows=[...group.querySelectorAll(":scope > "+sel)];
     if(rows.length)group.hidden=!!q&&!rows.some(row=>!row.hidden);
   });
+}
+function filterRenderedSearch(input,selector){
+  const q=(input.value||"").trim().toLowerCase(),root=$(selector);if(!root)return;
+  filterCards(root,q,'.it[data-search]');
   const completed=root.querySelector('#task-completed');
   if(completed){const rows=[...completed.querySelectorAll('.it[data-search]')],shown=rows.filter(x=>!x.hidden).length;completed.hidden=!!q&&!shown;const count=completed.querySelector('summary span:last-child');if(count)count.textContent=shown;}
 }
+let renderTab=null,renderSub=null;
 function render(){
   renderNav();
-  const m=$("#main"),st=m.scrollTop,same=render.t===tab&&render.s===sub;
-  render.t=tab;render.s=sub;
+  const m=$("#main"),st=m.scrollTop,same=renderTab===tab&&renderSub===sub;
+  renderTab=tab;renderSub=sub;
   document.title="Perkylate · "+tab[0].toUpperCase()+tab.slice(1);
   m.dataset.tab=tab;m.dataset.sub=sub||"";
   m.innerHTML=views[tab]();
@@ -2119,7 +2047,7 @@ function render(){
   const tq=$("#tq");
   if(tq){tq.addEventListener("input",e=>{taskQ=e.target.value;filterRenderedSearch(e.target,"#task-results")});filterRenderedSearch(tq,"#task-results")}
   const lq=$("#lq");
-  if(lq){const apply=()=>{const q=listQ.trim().toLowerCase(),root=$("#main");root.querySelectorAll('.it[data-a="edit"]').forEach(card=>{card.hidden=!!q&&!((card.dataset.search||card.textContent).toLowerCase().includes(q))});root.querySelectorAll('details.grp').forEach(group=>{const rows=[...group.querySelectorAll(':scope > .it[data-a="edit"]')];if(rows.length)group.hidden=!!q&&!rows.some(row=>!row.hidden)})};lq.addEventListener("input",e=>{listQ=e.target.value;apply()});apply()}
+  if(lq){const apply=()=>filterCards($("#main"),listQ.trim().toLowerCase(),'.it[data-a="edit"]');lq.addEventListener("input",e=>{listQ=e.target.value;apply()});apply()}
   const imp=$("#impf");
   if(imp)imp.onchange=e=>{
     const f=e.target.files[0];if(!f)return;
@@ -2160,7 +2088,7 @@ mq.addEventListener("change",applyTheme);
 
 /* ---------------- QUICK CAPTURE & ACTIONS ---------------- */
 let qk="Note",qp=D.settings.defPrio||"Important";
-const put=(type,o)=>{const n=new Date().toISOString();D[type].push({id:crypto.randomUUID(),created_at:n,updated_at:n,...o});save()};
+const addRecord=(type,o)=>{const n=new Date().toISOString();D[type].push({id:crypto.randomUUID(),created_at:n,updated_at:n,...o});save()};
 function capture(){qk="Note";
   sheet(`<h2>⚡ Quick capture</h2>
     <div class="row" role="group" aria-label="Capture type"><button type="button" class="sm pri" data-q="Note">Note</button><button type="button" class="sm" data-q="Task">Task</button><button type="button" class="sm" data-q="Event">Event</button></div>
@@ -2188,9 +2116,9 @@ function capture(){qk="Note";
   $("#cn").onclick=closeSheet;
   $("#qs").onclick=()=>{
     const v=$("#qx").value.trim();if(!v)return toast("Type something first");const tags=[...v.matchAll(/(?:^|\s)#([\p{L}\p{N}_-]+)/gu)].map(m=>m[1]);
-    if(qk==="Note")put("notes",{body:v,status:"Unprocessed",pinned:"No",tags});
-    else if(qk==="Task")put("tasks",{title:v.replace(/(?:^|\s)#[\p{L}\p{N}_-]+/gu,"").trim(),done:false,priority:qp,tags,people:[],showFromStart:false});
-    else put("events",{title:v.replace(/(?:^|\s)#[\p{L}\p{N}_-]+/gu,"").trim(),kind:"Event",date:today(),repeat:"None",people:[],tags});
+    if(qk==="Note")addRecord("notes",{body:v,status:"Unprocessed",pinned:"No",tags});
+    else if(qk==="Task")addRecord("tasks",{title:v.replace(/(?:^|\s)#[\p{L}\p{N}_-]+/gu,"").trim(),done:false,priority:qp,tags,people:[],showFromStart:false});
+    else addRecord("events",{title:v.replace(/(?:^|\s)#[\p{L}\p{N}_-]+/gu,"").trim(),kind:"Event",date:today(),repeat:"None",people:[],tags});
     burstEl($("#qs"),["#5b4bdb","#8f5cf0","#ffe57f"],14);
     closeSheet();render();toast("Saved as "+qk.toLowerCase());
   };
@@ -2280,7 +2208,7 @@ const A={
   snooze:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return;k.due=add(k.due||today(),7);k.updated_at=new Date().toISOString();save();render()},
   tstale:d=>{const k=D.tasks.find(x=>x.id===d.id);if(d.v==="do")k.next=true;else if(d.v==="park")k.parked=true;else k.dropped=true;k.updated_at=new Date().toISOString();save();render()},
   dljson:()=>{
-    const blob=new Blob([JSON.stringify({app:"perkylate-mvp",schema_version:2,exported_at:new Date().toISOString(),data:D},null,2)],{type:"application/json"});
+    const blob=new Blob([JSON.stringify({app:"perkylate-mvp",schema_version:2,app_version:APP_VERSION,exported_at:new Date().toISOString(),data:D},null,2)],{type:"application/json"});
     const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="perkylate-backup-"+today()+".json";a.click();D.settings.lastBackup=today();save();
     setTimeout(()=>URL.revokeObjectURL(a.href),1500);
     toast("Backup file downloaded");
@@ -2359,7 +2287,7 @@ $("#fab").addEventListener("click",fabGo);
 $("#main").addEventListener("keydown",e=>{
   if(e.target.id==="qa"&&e.key==="Enter"&&e.target.value.trim()){
     const value=e.target.value.trim();
-    put("tasks",{title:value,priority:D.settings.defPrio,due:today(),people:[],tags:[],done:false});
+    addRecord("tasks",{title:value,priority:D.settings.defPrio,due:today(),people:[],tags:[],done:false});
     render();$("#qa")?.focus();toast("Added for today");return;
   }
   if(e.key==="Enter"||e.key===" "){

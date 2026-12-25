@@ -135,6 +135,10 @@ function field(f,v,isRequired=false){
   return `<label>${label}${i}</label>`;
 }
 
+function markSheetDirty(){
+  const s=document.querySelector(".sheet");
+  if(s)s.dataset.dirty="1";
+}
 async function tryClose(){
   const s=document.querySelector(".sheet");
   if(s&&s.dataset.dirty&&!(await ask("Discard your changes?",{ok:"Discard"})))return false;
@@ -183,9 +187,9 @@ function updateFab(){
 
 const UNITS=["","mL","L","g","kg","tsp","tbsp","cups"];
 const ingRow=(m,du)=>`<div class="row ing" style="flex-wrap:nowrap;gap:6px;margin-top:8px"><input data-i="t" placeholder="Ingredient" style="flex:2;min-width:0" value="${esc(m.t||"")}"><input data-i="q" type="number" inputmode="decimal" step="any" placeholder="Qty" style="flex:1;min-width:60px" value="${esc(m.q??"")}"><select data-i="u" style="flex:1;min-width:84px">${UNITS.map(u=>`<option value="${u}" ${(m.u??du)===u?"selected":""}>${u||"(count)"}</option>`).join("")}</select><button type="button" class="sm" aria-label="Remove ingredient" data-act="remove-row">✕</button></div>`;
-function addIng(b){b.previousElementSibling.insertAdjacentHTML("beforeend",ingRow({},b.parentNode.querySelector("#iu").value))}
+function addIng(b){b.previousElementSibling.insertAdjacentHTML("beforeend",ingRow({},b.parentNode.querySelector("#iu").value));markSheetDirty()}
 
-const HELP={showFromStart:"Shows on Home once the start date is reached.",next:"Puts it on your Now list so you see it first.",parked:"Hides it from Home and Tasks until you bring it back."};
+const HELP={showFromStart:"Shows on Home once the start date is reached.",next:"Puts it on your Now list so you see it first.",parked:"Hides it from Home and Calendar and excludes it from calendar exports until you bring it back."};
 
 const COND={"habits.days":["freq","Weekly"],"habits.mdays":["freq","Monthly"],"habits.gap":["freq","Weekly,Monthly"],"habits.target":["freq","Weekly,Monthly"],"tasks.showFromStart":["start","*"],"tasks.repeat":["due","*"]};
 const ap=()=>document.querySelectorAll("[data-cond]").forEach(d=>{const e=$("#f_"+d.dataset.cond),v=e?e.value:"";d.hidden=d.dataset.in==="*"?!v:!d.dataset.in.split(",").includes(v)});
@@ -209,7 +213,7 @@ function dropdowns(c){
     const sum=()=>{const selected=[...box.querySelectorAll(".mchip.on[data-mid]")];sumEl.textContent=selected.length?selected.map(b=>b.textContent).join(", "):"Choose"};
     box.addEventListener("click",e=>{
       const b=e.target.closest(".mchip[data-mid]");
-      if(b){b.classList.toggle("on");b.setAttribute("aria-pressed",String(b.classList.contains("on")))}
+      if(b){b.classList.toggle("on");b.setAttribute("aria-pressed",String(b.classList.contains("on")));markSheetDirty()}
       sum();
     });
     box.addEventListener("change",sum);
@@ -242,12 +246,14 @@ function wireFormHelpers(container){
       const pv=b.dataset.pv;inp.value=pv;
       g.querySelectorAll(".pbtn").forEach(x=>{const on=x.dataset.pv===pv;x.classList.toggle("on",on);x.setAttribute("aria-pressed",String(on))});
       desc.textContent=PRIO_INFO[pv].desc;desc.style.borderColor=PRIO_INFO[pv].col;
+      markSheetDirty();
     });
   });
   container.querySelectorAll("[data-tog]").forEach(b=>b.onclick=()=>{
     const on=!b.classList.contains("on");
     b.classList.toggle("on",on);b.setAttribute("role","switch");b.setAttribute("aria-checked",String(on));
     if(on&&b.id==="f_showFromStart"&&$("#f_start")&&!$("#f_start").value)$("#f_start").value=today();
+    markSheetDirty();
   });
   container.querySelectorAll("[data-tagpick]").forEach(box=>{
     const inp=$("#"+box.dataset.tagpick);
@@ -257,6 +263,7 @@ function wireFormHelpers(container){
       if(i<0)cur.push(t);else cur.splice(i,1);
       inp.value=cur.join(", ");
       b.classList.toggle("on",i<0);b.setAttribute("aria-pressed",String(i<0));
+      markSheetDirty();
     });
   });
   container.querySelectorAll("[data-qadd]").forEach(b=>b.onclick=async()=>{
@@ -316,4 +323,4 @@ const setOnSheetClose=fn=>{onSheetClose=fn};
 const initTheme=()=>{if(!mq)mq=matchMedia("(prefers-color-scheme: dark)");mq.addEventListener("change",applyTheme);applyTheme()};
 
 
-export { ask, recovery, pxSvg, PX, FX, fxWidth, fxHeight, fxResize, sparkBurst, fxLoop, burstEl, field, tryClose, sheet, lastFocus, onSheetClose, closeSheet, updateFab, UNITS, ingRow, addIng, HELP, COND, ap, dropdowns, msRow, setLogo, wireFormHelpers, WAKE, wakeOn, wakeSet, wakeStop, mq, applyTheme, setOnSheetClose, initTheme };
+export { ask, recovery, pxSvg, PX, FX, fxWidth, fxHeight, fxResize, sparkBurst, fxLoop, burstEl, field, tryClose, markSheetDirty, sheet, lastFocus, onSheetClose, closeSheet, updateFab, UNITS, ingRow, addIng, HELP, COND, ap, dropdowns, msRow, setLogo, wireFormHelpers, WAKE, wakeOn, wakeSet, wakeStop, mq, applyTheme, setOnSheetClose, initTheme };

@@ -1,7 +1,7 @@
 import { D, resetAreas, deleteEntity, taskFilt, setTaskFilt, $, toast } from "./core.js";
 import { loadLocalFallback, initialiseStorage, setAfterInit, BAD, save } from "./state.js";
-import { recovery, tryClose, msRow, addIng, setLogo, fxResize, initTheme, applyTheme, updateFab, WAKE, wakeOn, ask } from "./ui.js";
-import { render, globalSearch, capture, A, UNDO, pushUndo, SW, swMake, swReset, openG, lvState, selOf, goTab, fabGo, addRecord, sub } from "./views.js";
+import { recovery, tryClose, markSheetDirty, msRow, addIng, setLogo, fxResize, initTheme, applyTheme, updateFab, WAKE, wakeOn, ask } from "./ui.js";
+import { render, globalSearch, capture, A, UNDO, pushUndo, SW, swMake, swReset, trackGroupToggle, lvState, selOf, goTab, fabGo, addRecord, sub } from "./views.js";
 
 function isEditableTarget(el) { return /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName); }
 
@@ -26,9 +26,10 @@ export function init() {
     // 2. Reorder checklist rows with grip arrows
     const g = e.target.closest && e.target.closest(".grip");
     if (g && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
-      e.preventDefault(); const row = g.closest(".row");
-      if (e.key === "ArrowUp" && row.previousElementSibling) row.parentNode.insertBefore(row, row.previousElementSibling);
-      if (e.key === "ArrowDown" && row.nextElementSibling) row.nextElementSibling.after(row);
+      e.preventDefault(); const row = g.closest(".row"); let moved = false;
+      if (e.key === "ArrowUp" && row.previousElementSibling) { row.parentNode.insertBefore(row, row.previousElementSibling); moved = true; }
+      if (e.key === "ArrowDown" && row.nextElementSibling) { row.nextElementSibling.after(row); moved = true; }
+      if (moved) markSheetDirty();
       g.focus(); return;
     }
     // 3. Enter adds a checklist row in forms
@@ -38,6 +39,7 @@ export function init() {
         e.preventDefault();
         row.insertAdjacentHTML("afterend", msRow({}));
         row.nextElementSibling.querySelector("input:not([type=checkbox])").focus();
+        markSheetDirty();
         return;
       }
     }
@@ -74,7 +76,7 @@ export function init() {
     e.preventDefault();
     const row = g.closest(".row"), box = row.parentNode;
     row.classList.add("drag"); g.setPointerCapture(e.pointerId);
-    const mv = ev => { const after = [...box.children].filter(x => x !== row).find(s => { const q = s.getBoundingClientRect(); return ev.clientY < q.top + q.height / 2; }); after ? box.insertBefore(row, after) : box.append(row) };
+    const mv = ev => { const before = row.nextElementSibling, after = [...box.children].filter(x => x !== row).find(s => { const q = s.getBoundingClientRect(); return ev.clientY < q.top + q.height / 2; }); after ? box.insertBefore(row, after) : box.append(row); if (row.nextElementSibling !== before) markSheetDirty(); };
     const up = () => { row.classList.remove("drag"); g.removeEventListener("pointermove", mv); g.removeEventListener("pointerup", up); g.removeEventListener("pointercancel", up) };
     g.addEventListener("pointermove", mv); g.addEventListener("pointerup", up); g.addEventListener("pointercancel", up);
   });
@@ -106,7 +108,12 @@ export function init() {
   document.addEventListener("click", e => { if (SW.moved) { e.stopPropagation(); e.preventDefault(); SW.moved = false; } }, true);
 
   /* ---------------- Details open state ---------------- */
-  document.addEventListener("toggle", e => { const g = e.target.dataset.g; if (g) e.target.open ? openG.add(g) : openG.delete(g); }, true);
+  document.addEventListener("click", e => {
+    if (e.defaultPrevented) return;
+    const summary = e.target.closest && e.target.closest("summary"), group = summary?.parentElement;
+    if (!group || group.tagName !== "DETAILS") return;
+    trackGroupToggle(group);
+  });
 
   /* ---------------- Visibility / wake lock (merged listeners, AUD-019) ---------------- */
   document.addEventListener("visibilitychange", () => {
@@ -120,9 +127,11 @@ export function init() {
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-act]"); if (!b) return;
     const act = b.dataset.act;
-    if (act === "add-ing") addIng(b);
-    else if (act === "add-check") b.previousElementSibling.insertAdjacentHTML("beforeend", msRow({}));
+    if (act === "add-ing") { addIng(b); return; }
+    if (act === "add-check") b.previousElementSibling.insertAdjacentHTML("beforeend", msRow({}));
     else if (act === "remove-row") b.parentNode.remove();
+    else return;
+    markSheetDirty();
   });
   document.addEventListener("change", e => { const i = e.target.closest("[data-act='logo-file']"); if (i) setLogo(i); });
 
@@ -136,7 +145,7 @@ export function init() {
     const tf = e.target.closest("[data-tfv]");
     if (tf) { e.stopPropagation(); const v = tf.dataset.tfv; setTaskFilt(v === "" ? [] : taskFilt.includes(v) ? taskFilt.filter(x => x !== v) : [...taskFilt, v]); render(); return; }
     const lv = e.target.closest("[data-lvf]");
-    if (lv) { e.stopPropagation(); const st = lvState(); st.f = st.f || {}; const cur = selOf(st.f[lv.dataset.lv]), v = lv.dataset.tv; st.f[lv.dataset.lv] = v === "" ? [] : cur.includes(v) ? cur.filter(x => x !== v) : [...cur, v]; save(); render(); return; }
+    if (lv) { e.stopPropagation(); const key = lv.dataset.lvf, st = lvState(); st.f = st.f || {}; const cur = selOf(st.f[key]), v = lv.dataset.tv; st.f[key] = v === "" ? [] : cur.includes(v) ? cur.filter(x => x !== v) : [...cur, v]; save(); render(); return; }
     const t = e.target.closest("[data-a]");
     if (t && A[t.dataset.a]) {
       e.stopPropagation();

@@ -1,0 +1,179 @@
+import { test, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import {
+  D, setD, fresh, today, add, diffDays, ymd, pd, weekStart,
+  starts, occurs, nextDue, habFreq, habStreak, habDue, isDaily, onHome,
+  pubHol, dayType, graph, invalidateGraph, mergeData, buildICSLines,
+  normStore, pickStoreEntry, deleteEntity, cnt, normPrio,
+} from "../js/core.js";
+
+beforeEach(() => {
+  setD(fresh({}));
+  invalidateGraph();
+});
+
+test("date helpers round-trip", () => {
+  const t = today();
+  assert.equal(ymd(pd(t)), t);
+  assert.equal(diffDays(t, add(t, 7)), 7);
+  assert.equal(weekStart(t), add(t, -((pd(t).getDay() - 1 + 7) % 7))); // Monday start default
+});
+
+test("recurrence: daily/weekly/yearly and until", () => {
+  const t = today();
+  const daily = { date: add(t, -10), repeat: "Daily" };
+  assert.equal(starts(daily, t), true);
+  assert.equal(occurs(daily, add(t, 5)), true);
+  const weekly = { date: add(t, -7), repeat: "Weekly" };
+  assert.equal(starts(weekly, t), true);
+  assert.equal(starts(weekly, add(t, 1)), false);
+  const bounded = { date: add(t, -10), repeat: "Daily", until: add(t, -5) };
+  assert.equal(occurs(bounded, t), false);
+  const yearly = { date: "2020-06-15", repeat: "Yearly" };
+  assert.equal(starts(yearly, "2026-06-15"), true);
+  assert.equal(starts(yearly, "2026-06-16"), false);
+});
+
+test("nextDue returns first occurrence after today", () => {
+  const t = today();
+  assert.equal(nextDue(t, "Daily"), add(t, 1));
+  assert.equal(nextDue(add(t, -3), "Weekly"), add(t, 4));
+  const next = nextDue(add(t, -40), "Monthly");
+  assert.ok(next > t);
+});
+
+test("daily best streak ignores rest days (AUD-012)", () => {
+  const t = today();
+  const h = {
+    freq: "Daily",
+    log: [add(t, -6), t],
+    rest: [add(t, -5), add(t, -4), add(t, -3), add(t, -2), add(t, -1)],
+  };
+  const s = habStreak(h);
+  assert.equal(s.cur, 2);
+  assert.equal(s.best, 2);
+  assert.equal(s.total, 2);
+});
+
+test("daily streak: consecutive days and gaps", () => {
+  const t = today();
+  assert.equal(habStreak({ freq: "Daily", log: [add(t, -2), add(t, -1), t] }).best, 3);
+  assert.equal(habStreak({ freq: "Daily", log: [add(t, -20), t] }).best, 1);
+  assert.equal(habStreak({ freq: "Daily", log: [] }).best, 0);
+});
+
+test("weekly streak counts qualifying weeks", () => {
+  const t = today();
+  const ws = weekStart(t);
+  const log = [ws, add(ws, 7), add(ws, 14)];
+  const s = habStreak({ freq: "Weekly", target: 1, log });
+  assert.equal(s.best, 3);
+});
+
+test("habDue: daily habits always show", () => {
+  assert.equal(isDaily({ freq: "Daily" }), true);
+  assert.equal(habDue({ freq: "Daily" }).show, true);
+  assert.equal(habFreq({ target: 7 }), "Daily");
+  assert.equal(habFreq({ target: 3 }), "Weekly");
+});
+
+test("onHome respects rest days", () => {
+  const t = today();
+  assert.equal(onHome({ freq: "Daily", log: [t] }), true);
+  assert.equal(onHome({ freq: "Daily", log: [], rest: [t] }), false);
+});
+
+test("public holidays: fixed dates and weekends", () => {
+  D.settings.holidayRegion = "NSW";
+  const hol = pubHol(2026);
+  assert.equal(hol["2026-01-01"], "New Year’s Day");
+  assert.equal(hol["2026-12-25"], "Christmas Day");
+  assert.equal(hol["2026-12-26"], "Boxing Day");
+  assert.equal(dayType("2026-12-25").t, "Holiday");
+  // 2026-01-03 is a Saturday
+  assert.equal(dayType("2026-01-03").t, "Weekend");
+});
+
+test("relationship graph infers transitive links", () => {
+  D.people.push({ id: "me", name: "Me", me: true }, { id: "p1", name: "A" }, { id: "p2", name: "B" }, { id: "p3", name: "C" });
+  D.relTypes.push(
+    { id: "parent", name: "Parent", mode: "Directed", inverse: "child" },
+    { id: "child", name: "Child", mode: "Directed", inverse: "parent" },
+    { id: "grandparent", name: "Grandparent", mode: "Directed", inverse: "grandchild" },
+    { id: "grandchild", name: "Grandchild", mode: "Directed", inverse: "grandparent" },
+  );
+  D.relRules.push({ id: "r1", a: "parent", b: "parent", c: "grandparent" });
+  D.rels.push({ id: "rel1", a: "p1", b: "me", type: "parent" }, { id: "rel2", a: "p2", b: "p1", type: "parent" });
+  const g = graph();
+  assert.equal(g["p2|me"].t, "grandparent");
+  assert.equal(g["me|p2"].t, "grandchild");
+});
+
+test("mergeData merges collections and scopes log/rest to habits", () => {
+  const L = fresh({});
+  L.habits.push({ id: "h1", title: "Read", log: ["2026-01-01"] });
+  L.tasks.push({ id: "t1", title: "Task", log: ["keep-local"] });
+  const I = fresh({});
+  I.habits.push({ id: "h1", title: "Read", log: ["2026-01-02"], updated_at: "2999-01-01" });
+  I.tasks.push({ id: "t1", title: "Task", log: ["incoming-should-not-union"] });
+  I.notes.push({ id: "n1", body: "Note" });
+  const r = mergeData(L, I);
+  assert.equal(r.added, 1);
+  assert.deepEqual(L.habits[0].log.sort(), ["2026-01-01", "2026-01-02"]);
+  assert.deepEqual(L.tasks[0].log, ["keep-local"]);
+  assert.equal(L.notes.length, 1);
+});
+
+test("buildICSLines exports events and birthdays", () => {
+  D.events.push({ id: "e1", title: "Meet", date: "2026-03-01", time: "10:00", repeat: "None" });
+  D.people.push({ id: "p1", name: "Sam", birthday: "1990-05-20" });
+  const lines = buildICSLines();
+  assert.ok(lines.includes("BEGIN:VCALENDAR"));
+  assert.ok(lines.includes("END:VCALENDAR"));
+  assert.ok(lines.some(l => l.startsWith("DTSTART:20260301T100000")));
+  assert.ok(lines.some(l => l.includes("UID:birthday-p1@perkylate")));
+  assert.ok(lines.some(l => l.includes("RRULE:FREQ=YEARLY")));
+});
+
+test("storage entry normalization and newest-wins", () => {
+  assert.equal(normStore(null), null);
+  const legacy = normStore({ tasks: [] });
+  assert.equal(legacy.savedAt, 0);
+  assert.deepEqual(legacy.data, { tasks: [] });
+  const env = { savedAt: 5, data: { a: 1 } };
+  assert.equal(normStore(env), env);
+  const older = { savedAt: 1, data: { v: "old" } }, newer = { savedAt: 2, data: { v: "new" } };
+  assert.equal(pickStoreEntry(older, newer), newer);
+  assert.equal(pickStoreEntry(newer, older), newer);
+  assert.equal(pickStoreEntry(older, null), older);
+  assert.equal(pickStoreEntry(null, null), null);
+});
+
+test("deleteEntity removes records and cascades references", () => {
+  D.tasks.push({ id: "t1", title: "Task", project: "p1", people: ["me"], checklist: [{ t: "Step", done: false }] });
+  D.projects.push({ id: "p1", title: "Proj" });
+  assert.equal(deleteEntity("tasks", "t1"), true);
+  assert.equal(D.tasks.length, 0);
+  assert.equal(deleteEntity("tasks", "missing"), true);
+  assert.equal(deleteEntity("tasks", "me"), false);
+});
+
+test("deleteEntity relTypes cascades to rels, rules and inverses", () => {
+  D.relTypes.push({ id: "rt1", name: "Type", inverse: "rt2" }, { id: "rt2", name: "Other", inverse: "rt1" });
+  D.rels.push({ id: "r1", a: "me", b: "p1", type: "rt1" }, { id: "r2", a: "me", b: "p2", type: "rt2" });
+  D.relRules.push({ id: "rule1", a: "rt1", b: "rt2", c: "rt1" });
+  deleteEntity("relTypes", "rt1");
+  assert.equal(D.rels.length, 1);
+  assert.equal(D.rels[0].type, "rt2");
+  assert.equal(D.relRules.length, 0);
+  assert.equal(D.relTypes.find(t => t.id === "rt2").inverse, "");
+});
+
+test("cnt and normPrio helpers", () => {
+  D.tasks.push({ id: "t1" }, { id: "t2" });
+  D.notes.push({ id: "n1" });
+  assert.equal(cnt(D), 3);
+  assert.equal(normPrio("High"), "Essential");
+  assert.equal(normPrio("Low"), "Optional");
+  assert.equal(normPrio("Important"), "Important");
+});

@@ -1,9 +1,10 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   D, setD, fresh, today, add, diffDays, ymd, pd, weekStart,
-  starts, occurs, eventsForDates, nextDue, taskProjectsOn, habFreq, habStreak, habDue, habitScheduledOn, isDaily, onHome,
-  pubHol, dayType, graph, invalidateGraph, mergeData, buildICSLines,
+  starts, occurs, eventsOn, eventsForDates, nextDue, taskProjectsOn, habFreq, habStreak, habDue, habitScheduledOn, isDaily, onHome,
+  pubHol, dayType, graph, invalidateGraph, mergeData, buildICSLines, parseQuickCapture, allTags, S, APP_VERSION,
   normStore, pickStoreEntry, deleteEntity, cnt, normPrio,
   UNDO_STACK, pushUndo, popUndo, clearUndo,
   allSets, invalidateSets, sessionVolume, scaleQuantity, recipeChecklist,
@@ -279,4 +280,54 @@ test("recipeChecklist scales quantities and preserves freeform amounts (AUD-031)
     { done: false, t: "3 kg Flour" },
     { done: false, t: "to taste Salt" },
   ]);
+});
+
+test("Quick Capture strips tags without creating empty Task or Event titles (AUD-008)", () => {
+  assert.deepEqual(parseQuickCapture("Buy milk #groceries #weekend"), { title: "Buy milk", tags: ["groceries", "weekend"] });
+  assert.deepEqual(parseQuickCapture("Buy #milk now"), { title: "Buy now", tags: ["milk"] });
+  assert.deepEqual(parseQuickCapture("Préparer #café_2"), { title: "Préparer", tags: ["café_2"] });
+  assert.deepEqual(parseQuickCapture("#groceries"), { title: "", tags: ["groceries"] });
+  assert.deepEqual(parseQuickCapture("#one #two"), { title: "", tags: ["one", "two"] });
+  assert.deepEqual(parseQuickCapture("Task#tag"), { title: "Task#tag", tags: [] });
+});
+
+test("Event tags are editable and shared with the tag picker (AUD-008)", () => {
+  assert.ok(S.events.f.some(f => f.k === "tags" && f.t === "tags"));
+  D.tasks.push({ id: "t1", tags: ["shared"] });
+  D.events.push({ id: "e1", tags: ["event", "shared"] });
+  D.projects.push({ id: "p1", tags: ["project"] });
+  D.notes.push({ id: "n1", tags: ["note"] });
+  assert.deepEqual(allTags(), ["event", "note", "project", "shared"]);
+});
+
+test("parked events are hidden from queries, day types, and iCalendar (AUD-017)", () => {
+  const date = "2026-01-05";
+  D.events.push(
+    { id: "active", title: "Active", date, kind: "Event", repeat: "None" },
+    { id: "parked", title: "Parked vacation", date, kind: "Vacation", repeat: "Daily", parked: true },
+  );
+  assert.deepEqual(eventsOn(date).map(e => e.id), ["active"]);
+  assert.deepEqual(eventsForDates([date])[date].map(e => e.id), ["active"]);
+  assert.equal(dayType(date).t, "Work day");
+  assert.equal(dayType(date, [D.events[1]]).t, "Work day");
+  const lines = buildICSLines();
+  assert.ok(lines.includes("UID:active@perkylate"));
+  assert.ok(!lines.includes("UID:parked@perkylate"));
+  D.events.push({ id: "vacation", title: "Vacation", date: "2026-01-06", kind: "Vacation", repeat: "None" });
+  assert.equal(dayType("2026-01-06").t, "Day off");
+});
+
+test("routine deletion clears historical workout references (AUD-010)", () => {
+  D.routines.push({ id: "r1", title: "Routine", ex: [] });
+  D.workouts.push({ id: "w1", routine: "r1", exercise: "Historical", session: [] });
+  assert.equal(deleteEntity("routines", "r1"), true);
+  assert.equal(D.routines.length, 0);
+  assert.equal(D.workouts[0].routine, "");
+  assert.equal(D.workouts[0].exercise, "Historical");
+});
+
+test("APP_VERSION and the service-worker cache stay in lockstep", () => {
+  const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
+  assert.equal(APP_VERSION, "v27");
+  assert.ok(sw.includes(`const V = "perkylate-${APP_VERSION}"`));
 });

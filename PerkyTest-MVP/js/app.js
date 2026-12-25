@@ -1,4 +1,4 @@
-import { D, today, resetAreas, deleteEntity, taskFilt, setTaskFilt, $, toast } from "./core.js";
+import { D, resetAreas, deleteEntity, taskFilt, setTaskFilt, $, toast } from "./core.js";
 import { loadLocalFallback, initialiseStorage, setAfterInit, BAD, save } from "./state.js";
 import { recovery, tryClose, msRow, addIng, setLogo, fxResize, initTheme, applyTheme, updateFab, WAKE, wakeOn, ask } from "./ui.js";
 import { render, globalSearch, capture, A, UNDO, pushUndo, SW, swMake, swReset, openG, lvState, selOf, goTab, fabGo, addRecord, sub } from "./views.js";
@@ -42,13 +42,13 @@ export function init() {
       }
     }
     // 4. Delete key on cards + Space/Enter on checklist items
-    const card = e.target.closest(".it[data-a=\"edit\"]");
+    const card = e.target.closest(".it[data-card=\"edit\"]");
     if (card && e.key === "Delete" && !/INPUT|TEXTAREA/.test(e.target.tagName)) {
       if (card.dataset.derived || card.dataset.id === "me") return;
       e.preventDefault();
       if (await ask("Delete this item?", { ok: "Delete" })) {
-        pushUndo();
-        if (deleteEntity(card.dataset.type, card.dataset.id)) { save(); render(); toast("Deleted", 1); }
+        const before = structuredClone(D);
+        if (deleteEntity(card.dataset.type, card.dataset.id)) { pushUndo(before); save(); render(); toast("Deleted", 1); }
       }
       return;
     }
@@ -81,9 +81,10 @@ export function init() {
 
   /* ---------------- Swipe to delete ---------------- */
   document.addEventListener("touchstart", e => {
-    const row = e.target.closest('.it[data-a="edit"],.clr');
+    const row = e.target.closest('.it[data-card="edit"],.clr');
+    const control = e.target.closest("button,input,select,textarea,summary,a");
     if (SW.el && row !== SW.el && !e.target.closest(".swdel")) swReset();
-    if (!row || row.dataset.derived || e.target.closest("button,input,select,textarea,summary,a")) { SW.cur = null; return; }
+    if (!row || row.dataset.derived || (control && !control.classList.contains("card-open"))) { SW.cur = null; return; }
     const t = e.touches[0]; SW.cur = row; SW.x = t.clientX; SW.y = t.clientY; SW.dx = 0; SW.on = "maybe";
   }, { passive: true });
   document.addEventListener("touchmove", e => {
@@ -131,24 +132,29 @@ export function init() {
     if (t.dataset.lv && sub) { const st = lvState(); if (t.dataset.lv === "g") st.g = t.value; else { st.f = st.f || {}; st.f[t.dataset.lv.slice(2)] = t.value } save(); render(); return; }
     const k = t.dataset.set; if (k) { D.settings[k] = t.value; save(); if (["theme", "palette"].includes(k)) applyTheme(); render(); }
   });
-  $("#main").addEventListener("click", e => {
+  $("#main").addEventListener("click", async e => {
     const tf = e.target.closest("[data-tfv]");
     if (tf) { e.stopPropagation(); const v = tf.dataset.tfv; setTaskFilt(v === "" ? [] : taskFilt.includes(v) ? taskFilt.filter(x => x !== v) : [...taskFilt, v]); render(); return; }
     const lv = e.target.closest("[data-lvf]");
     if (lv) { e.stopPropagation(); const st = lvState(); st.f = st.f || {}; const cur = selOf(st.f[lv.dataset.lv]), v = lv.dataset.tv; st.f[lv.dataset.lv] = v === "" ? [] : cur.includes(v) ? cur.filter(x => x !== v) : [...cur, v]; save(); render(); return; }
     const t = e.target.closest("[data-a]");
-    if (t && A[t.dataset.a]) { e.stopPropagation(); const u = UNDO[t.dataset.a]; if (u) pushUndo(); A[t.dataset.a](t.dataset, t); if (u) setTimeout(() => { if (!$("#toast").classList.contains("on")) toast(u, 1) }, 30); }
+    if (t && A[t.dataset.a]) {
+      e.stopPropagation();
+      const action = A[t.dataset.a], u = UNDO[t.dataset.a], before = u ? structuredClone(D) : null;
+      const result = await action(t.dataset, t);
+      if (u && result) { pushUndo(before); toast(typeof result === "string" ? result : u, 1); }
+    }
   });
   $("#nav").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; goTab(b.dataset.t); });
   $("#fab").addEventListener("click", fabGo);
   $("#main").addEventListener("keydown", e => {
     if (e.target.id === "qa" && e.key === "Enter" && e.target.value.trim()) {
       const value = e.target.value.trim();
-      addRecord("tasks", { title: value, priority: D.settings.defPrio, due: today(), people: [], tags: [], done: false });
-      render(); $("#qa")?.focus(); toast("Added for today"); return;
+      addRecord("tasks", { title: value, priority: D.settings.defPrio, people: [], tags: [], done: false });
+      render(); $("#qa")?.focus(); toast("Added to Inbox"); return;
     }
     if (e.key === "Enter" || e.key === " ") {
-      const it = e.target.closest && e.target.closest(".it[data-a]");
+      const it = e.target.closest && e.target.closest(".it[data-a]:not(button)");
       if (it && e.target === it) { e.preventDefault(); it.click(); }
     }
   });

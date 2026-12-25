@@ -5,15 +5,16 @@ import {
   D, setD, fresh, today, add, diffDays, ymd, pd, weekStart,
   starts, occurs, eventsOn, eventsForDates, nextDue, taskProjectsOn, habFreq, habStreak, habDue, habitScheduledOn, isDaily, onHome,
   pubHol, dayType, graph, invalidateGraph, mergeData, buildICSLines, parseQuickCapture, allTags, S, APP_VERSION,
-  normStore, pickStoreEntry, deleteEntity, cnt, normPrio,
+  normStore, pickStoreEntry, deleteEntity, cnt, normPrio, taskFilt, setTaskFilt,
   UNDO_STACK, pushUndo, popUndo, clearUndo,
-  allSets, invalidateSets, sessionVolume, scaleQuantity, recipeChecklist,
+  allSets, invalidateSets, sessionVolume, scaleQuantity, recipeChecklist, prsOf, exNames, lastSets,
 } from "../js/core.js";
 
 beforeEach(() => {
   setD(fresh({}));
   clearUndo();
   invalidateGraph();
+  setTaskFilt([]);
 });
 
 test("date helpers round-trip", () => {
@@ -163,7 +164,8 @@ test("deleteEntity removes records and cascades references", () => {
 });
 
 test("deleteEntity relTypes cascades to rels, rules and inverses", () => {
-  D.relTypes.push({ id: "rt1", name: "Type", inverse: "rt2" }, { id: "rt2", name: "Other", inverse: "rt1" });
+  const old = "2000-01-01T00:00:00.000Z";
+  D.relTypes.push({ id: "rt1", name: "Type", inverse: "rt2", updated_at: old }, { id: "rt2", name: "Other", inverse: "rt1", updated_at: old });
   D.rels.push({ id: "r1", a: "me", b: "p1", type: "rt1" }, { id: "r2", a: "me", b: "p2", type: "rt2" });
   D.relRules.push({ id: "rule1", a: "rt1", b: "rt2", c: "rt1" });
   deleteEntity("relTypes", "rt1");
@@ -171,6 +173,7 @@ test("deleteEntity relTypes cascades to rels, rules and inverses", () => {
   assert.equal(D.rels[0].type, "rt2");
   assert.equal(D.relRules.length, 0);
   assert.equal(D.relTypes.find(t => t.id === "rt2").inverse, "");
+  assert.notEqual(D.relTypes.find(t => t.id === "rt2").updated_at, old);
 });
 
 test("VIC Melbourne Cup is the first Tuesday of November (AUD-013)", () => {
@@ -326,8 +329,140 @@ test("routine deletion clears historical workout references (AUD-010)", () => {
   assert.equal(D.workouts[0].exercise, "Historical");
 });
 
+test("deleteEntity completes people and group cascades with timestamps (AUD-011)", () => {
+  const old = "2000-01-01T00:00:00.000Z";
+  D.people.push(
+    { id: "p1", groups: ["g1"], updated_at: old },
+    { id: "p2", groups: ["g1"], updated_at: old },
+  );
+  D.groups.push({ id: "g1" });
+  D.areas.push({ id: "a1", people: ["p1", "me"], updated_at: old });
+  D.projects.push({ id: "pr1", people: ["p1"], groups: ["g1"], updated_at: old });
+  D.tasks.push({ id: "t1", people: ["p1"], updated_at: old });
+  D.events.push({ id: "e1", people: ["p1"], updated_at: old });
+  D.routines.push({ id: "r1", updated_at: old });
+  D.rels.push({ id: "r1", a: "p1", b: "me" }, { id: "r2", a: "p2", b: "me" });
+  deleteEntity("people", "p1");
+  assert.deepEqual(D.people.map(p => p.id), ["p2"]);
+  assert.deepEqual(D.rels.map(r => r.id), ["r2"]);
+  assert.deepEqual(D.areas[0].people, ["me"]);
+  assert.deepEqual(D.projects[0].people, []);
+  assert.deepEqual(D.tasks[0].people, []);
+  assert.deepEqual(D.events[0].people, []);
+  for (const record of [D.areas[0], D.projects[0], D.tasks[0], D.events[0]]) {
+    assert.notEqual(record.updated_at, old);
+  }
+  assert.equal(D.routines[0].updated_at, old);
+  deleteEntity("groups", "g1");
+  assert.deepEqual(D.people[0].groups, []);
+  assert.deepEqual(D.projects[0].groups, []);
+  assert.notEqual(D.people[0].updated_at, old);
+  assert.notEqual(D.projects[0].updated_at, old);
+});
+
+test("deleteEntity prunes task and saved filters and only stamps modified parents (AUD-011)", () => {
+  const old = "2000-01-01T00:00:00.000Z";
+  D.projects.push({ id: "p1" });
+  D.places.push({ id: "l1" });
+  D.tasks.push(
+    { id: "t1", project: "p1", places: ["l1", "l2"], updated_at: old },
+    { id: "t2", places: ["l2"], updated_at: old },
+  );
+  D.events.push({ id: "e1", place: "l1", updated_at: old });
+  setTaskFilt(["p:p1", "l:l1", "inbox"]);
+  D.settings.lv = {
+    tasks: { f: { project: ["p1", "p2"], places: ["l1", "l2"], status: "Active" } },
+    events: { f: { place: "l1" } },
+    projects: { f: { status: ["Active"] } },
+  };
+  deleteEntity("projects", "p1");
+  assert.deepEqual(taskFilt, ["l:l1", "inbox"]);
+  assert.equal(D.tasks[0].project, "");
+  assert.notEqual(D.tasks[0].updated_at, old);
+  assert.equal(D.tasks[1].updated_at, old);
+  assert.deepEqual(D.settings.lv.tasks.f.project, ["p2"]);
+  deleteEntity("places", "l1");
+  assert.deepEqual(taskFilt, ["inbox"]);
+  assert.deepEqual(D.tasks[0].places, ["l2"]);
+  assert.deepEqual(D.tasks[1].places, ["l2"]);
+  assert.equal(D.tasks[1].updated_at, old);
+  assert.equal(D.events[0].place, "");
+  assert.notEqual(D.events[0].updated_at, old);
+  assert.deepEqual(D.settings.lv.tasks.f.places, ["l2"]);
+  assert.equal(D.settings.lv.events.f.place, "");
+  assert.equal(D.settings.lv.tasks.f.status, "Active");
+  assert.deepEqual(D.settings.lv.projects.f.status, ["Active"]);
+});
+
+test("ACT Canberra Day is the second Monday in March (AUD-012)", () => {
+  D.settings.holidayRegion = "ACT";
+  const holidays = pubHol(2026);
+  assert.equal(holidays["2026-03-09"], "Canberra Day");
+  assert.equal(holidays["2026-03-02"], undefined);
+});
+
+test("Feb 29 birthdays map correctly in non-leap and leap years (AUD-012)", () => {
+  D.people.push({ id: "leap", name: "Leap", birthday: "2000-02-29" });
+  const hasBirthday = date => eventsOn(date).some(e => e.id === "leap");
+  assert.equal(hasBirthday("2026-02-28"), true);
+  assert.equal(hasBirthday("2026-03-01"), false);
+  assert.equal(hasBirthday("2028-02-28"), false);
+  assert.equal(hasBirthday("2028-02-29"), true);
+  assert.equal(hasBirthday("2100-02-28"), true);
+  assert.equal(hasBirthday("2000-02-29"), true);
+  const indexed = eventsForDates(["2026-02-28", "2026-03-01", "2028-02-28", "2028-02-29"]);
+  assert.equal(indexed["2026-02-28"].some(e => e.id === "leap"), true);
+  assert.equal(indexed["2026-03-01"].some(e => e.id === "leap"), false);
+  assert.equal(indexed["2028-02-28"].some(e => e.id === "leap"), false);
+  assert.equal(indexed["2028-02-29"].some(e => e.id === "leap"), true);
+});
+
+test("timed multi-day iCalendar ends use the DTSTART value type (AUD-012)", () => {
+  D.events.push(
+    { id: "long", title: "Conference", date: "2026-03-01", edate: "2026-03-03", time: "09:00", repeat: "None" },
+    { id: "short", title: "Short", date: "2026-03-01", time: "09:00", etime: "10:30", repeat: "None" },
+  );
+  const lines = buildICSLines();
+  assert.ok(lines.includes("DTSTART:20260301T090000"));
+  assert.ok(lines.includes("DTEND:20260303T235900"));
+  assert.ok(lines.includes("DTEND:20260301T103000"));
+  assert.ok(!lines.includes("DTEND;VALUE=DATE:20260303"));
+});
+
+test("iCalendar folding preserves UTF-8 content and 75-octet physical lines (AUD-012)", () => {
+  const title = "🎉".repeat(30) + " " + "X".repeat(120), notes = "N".repeat(160);
+  D.events.push({ id: "fold", title, notes, date: "2026-01-01", repeat: "None" });
+  const physical = buildICSLines().join("\r\n").split("\r\n");
+  for (const line of physical) {
+    assert.ok(new TextEncoder().encode(line).length <= 75, `${new TextEncoder().encode(line).length}: ${line}`);
+  }
+  assert.ok(physical.some(line => line.startsWith(" ")));
+  const unfolded = physical.join("\r\n").replace(/\r\n /g, "");
+  assert.ok(unfolded.includes("SUMMARY:" + title));
+  assert.ok(unfolded.includes("DESCRIPTION:" + notes));
+});
+
+test("standalone strength workouts contribute sets and personal bests (AUD-014)", () => {
+  D.workouts.push(
+    { id: "w1", exercise: "Squat", sets: 3, reps: 5, weight: 100, date: "2026-01-01" },
+    { id: "w2", exercise: "Squat", reps: 5, weight: 80, date: "2026-01-02" },
+    { id: "w3", exercise: "Squat", sets: 2.9, reps: 3, weight: 60, date: "2026-01-03" },
+    { id: "w4", exercise: "Squat", sets: 2, reps: 5, weight: 0, date: "2026-01-04" },
+  );
+  const sets = allSets();
+  assert.equal(sets.length, 6);
+  assert.equal(sets.filter(s => s.d === "2026-01-03").length, 2);
+  assert.deepEqual(exNames(), ["Squat"]);
+  assert.equal(prsOf("Squat")[5].w, 100);
+  assert.equal(lastSets("Squat").length, 2);
+  assert.equal(lastSets("Squat")[0].r, 3);
+  D.workouts[0].weight = 120;
+  invalidateSets();
+  assert.equal(prsOf("Squat")[5].w, 120);
+});
+
 test("APP_VERSION and the service-worker cache stay in lockstep", () => {
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.equal(APP_VERSION, "v27");
+  assert.equal(APP_VERSION, "v28");
   assert.ok(sw.includes(`const V = "perkylate-${APP_VERSION}"`));
 });

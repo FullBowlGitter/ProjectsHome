@@ -16,6 +16,5 @@ search, and JSON backup/restore. It features a pixel-art UI, multiple color pale
 mode. All data stays in the browser.
 
 - `index.html` — the current Perkylate app. Open this file to use the app.
-- `perkyIndex.html` — an earlier single-file version of Perkylate, kept for reference.
 - `sw.js` — the service worker that caches the app shell so Perkylate loads offline (network-first,
   falling back to the cache). Bump the cache name in this file whenever `index.html` changes.

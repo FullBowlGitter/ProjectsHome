@@ -1,5 +1,15 @@
 # Perkylate changelog
 
+## v21
+- Audit phase 1 — critical and high-severity reliability fixes, no feature changes:
+  - Fixed inline "+ New" creation writing to the wrong label field, which corrupted Area records (now derives the field from the entity schema, with a repair migration for existing bad records)
+  - Fixed modal focus restoration on dialog close and added dialog labelling for screen readers
+  - Fixed standalone fitness log entries opening an empty routine editor; they now use the standard edit form, and routine workout sheets gained Date and Delete controls
+  - Fixed a storage race that could overwrite newer local data with stale IndexedDB state (entries now carry savedAt timestamps with newest-wins reconciliation, and writes are serialized)
+  - Added null guards to checklist toggles, blocked Delete on protected rows, and added relationship-type cascade cleanup
+  - Fixed daily habit best-streak inflation from rest days
+  - Fixed the workout rest timer leaking when a sheet is dismissed, and partial-edit drift in corrupt-data wipe, backup merge, and relationship records
+
 ## v20
 - Code hygiene release, no feature changes: consolidated duplicate CSS rules, extracted shared helpers (month calendar grid, list filtering, habit frequency), clarified naming, and synced APP_VERSION with the service worker cache name.
 

@@ -371,7 +371,7 @@ const K="perkylate-mvp-v1";
 const DEF={theme:"System",palette:"Indigo Brew",fx:"Full",weekStart:"Monday",holidayRegion:"NSW",homeFlow:"Off",defKind:"Event",defGroup:"Anytime",defPrio:"Important",look:"30",taskGroup:"Project",taskSort:"Priority",qa1:"areas",qa2:"projects",qa3:"routines"};
 let D={areas:[],events:[],habits:[],tasks:[],projects:[],workouts:[],routines:[],people:[],groups:[],places:[],recipes:[],notes:[],days:{},rels:[],relTypes:[],relRules:[],settings:{...DEF}};
 let BAD=null;
-try{const s=localStorage.getItem(K);if(s)try{D={...D,...JSON.parse(s)}}catch(e){BAD=s;console.warn("Saved application data could not be parsed.",e);try{localStorage.setItem(K+"-corrupt",s)}catch(err){console.warn("Could not preserve corrupt data marker.",err)}}}catch(e){console.warn("Local storage could not be read.",e)}
+try{const s=localStorage.getItem(K);if(s)try{const p=JSON.parse(s);D={...D,...(p&&p.data&&typeof p.data==="object"?p.data:p)}}catch(e){BAD=s;console.warn("Saved application data could not be parsed.",e);try{localStorage.setItem(K+"-corrupt",s)}catch(err){console.warn("Could not preserve corrupt data marker.",err)}}}catch(e){console.warn("Local storage could not be read.",e)}
 D.settings={...DEF,...D.settings};
 let G=null,perkDB=null,idbReady=false,idbFailed=false;
 const openPerkDB=()=>new Promise((resolve,reject)=>{
@@ -382,19 +382,26 @@ const openPerkDB=()=>new Promise((resolve,reject)=>{
 });
 const idbGet=key=>new Promise((resolve,reject)=>{const tx=perkDB.transaction("state","readonly"),q=tx.objectStore("state").get(key);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)});
 const idbPut=(key,value)=>new Promise((resolve,reject)=>{const tx=perkDB.transaction("state","readwrite");tx.objectStore("state").put(value,key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)});
+// Stored entries are envelopes {savedAt, data}; legacy raw state records count as oldest.
+const normStore=e=>e&&typeof e==="object"?(e.data&&typeof e.data==="object"?e:{savedAt:0,data:e}):null;
+const pickStoreEntry=(idbE,lsE)=>idbE&&lsE?(lsE.savedAt>idbE.savedAt?lsE:idbE):(idbE||lsE);
+let saveChain=Promise.resolve();
 const save=()=>{
   if(BAD!==null){toast("Saving is paused until you restore or wipe the corrupt data.");return}
   G=null; // invalidate the cached relationship graph
-  if(idbReady){idbPut("app",D).catch(e=>{console.warn("IndexedDB save failed; retaining a local backup.",e);try{localStorage.setItem(K,JSON.stringify(D))}catch(err){console.warn("Local backup also failed.",err);toast("Could not save. Device storage is full or blocked.")}});return}
-  try{localStorage.setItem(K,JSON.stringify(D))}catch(e){console.warn("Local storage save failed.",e);toast("Could not save. Storage is full or blocked.")}
+  const entry={savedAt:Date.now(),data:D};
+  if(idbReady){saveChain=saveChain.then(()=>idbPut("app",entry)).catch(e=>{console.warn("IndexedDB save failed; retaining a local backup.",e);try{localStorage.setItem(K,JSON.stringify(entry))}catch(err){console.warn("Local backup also failed.",err);toast("Could not save. Device storage is full or blocked.")}});return}
+  try{localStorage.setItem(K,JSON.stringify(entry))}catch(e){console.warn("Local storage save failed.",e);toast("Could not save. Storage is full or blocked.")}
 };
 async function initialiseStorage(){
   if(BAD!==null)return;
   try{
     perkDB=await openPerkDB();
-    const stored=await idbGet("app");
-    if(stored&&typeof stored==="object")D={...D,...stored};
-    else await idbPut("app",D);
+    const idbE=normStore(await idbGet("app"));
+    let lsE=null;try{lsE=normStore(JSON.parse(localStorage.getItem(K)||"null"))}catch(e){}
+    const winner=pickStoreEntry(idbE,lsE);
+    if(winner)D={...D,...winner.data};
+    await idbPut("app",{savedAt:Date.now(),data:D});
     idbReady=true;
     try{localStorage.removeItem(K)}catch(e){console.warn("Could not remove migrated local data.",e)}
   }catch(e){idbFailed=true;console.warn("IndexedDB unavailable; using local storage.",e)}
@@ -421,7 +428,7 @@ function recovery(msg,raw){
   b.innerHTML=`<h2>Something went wrong</h2><p>${esc(msg)}</p><p>Your data is still on this device. Save a copy before doing anything else.</p><button id="rx" style="${btn}">Save a backup file</button><button id="rk" style="${btn}">Discard corrupt data and start fresh</button><button id="rr" style="${btn}">Reload</button>`;
   document.body.append(b);
   b.querySelector("#rx").onclick=()=>{const u=URL.createObjectURL(new Blob([raw??localStorage.getItem(K)??JSON.stringify(D)],{type:"application/json"})),a=document.createElement("a");a.href=u;a.download="perkylate-recovery.json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)};
-  b.querySelector("#rk").onclick=()=>{BAD=null;D=fresh({});try{localStorage.removeItem(K);localStorage.removeItem(K+"-corrupt")}catch(e){console.warn("Could not clear corrupt data",e)}b.remove();initialiseStorage();};
+  b.querySelector("#rk").onclick=()=>{BAD=null;D=fresh({});try{localStorage.removeItem(K);localStorage.removeItem(K+"-corrupt")}catch(e){console.warn("Could not clear corrupt data",e)}try{if(perkDB){const tx=perkDB.transaction("state","readwrite");tx.objectStore("state").delete("app")}}catch(e){console.warn("Could not clear IndexedDB data",e)}b.remove();initialiseStorage();};
   b.querySelector("#rr").onclick=()=>location.reload();
 }
 window.addEventListener("error",e=>recovery(e.message||"An unexpected error stopped the app."));
@@ -842,6 +849,7 @@ function seed(){
   ["areas","events","habits","tasks","projects","workouts","routines","people","groups","places","recipes","notes","rels","relTypes","relRules"].forEach(k=>{if(!Array.isArray(D[k]))D[k]=[]});
   if(!D.days||typeof D.days!=="object")D.days={};
   D.settings={...DEF,...D.settings};
+  D.areas.forEach(a=>{if(!a.title&&a.name){a.title=a.name;delete a.name}});
   if(!D.settings.seeded){
     D.relTypes=RT.map(([id,name,fn,mn,inverse,mode,desc])=>({id,name,fn,mn,inverse,mode,desc}));
     D.relRules=RR.map(([a,b,c],i)=>({id:"rule"+i,a,b,c}));
@@ -891,7 +899,7 @@ function graph(){
   return G=E;
 }
 const clr=(a,b)=>{D.rels=D.rels.filter(r=>r.grp||!((r.a===a&&r.b===b)||(r.a===b&&r.b===a)))};
-function setRel(a,b,type){clr(a,b);D.rels.push({id:crypto.randomUUID(),a,b,type:type==="-"?"":type});save()}
+function setRel(a,b,type){clr(a,b);const now=new Date().toISOString();D.rels.push({id:crypto.randomUUID(),a,b,type:type==="-"?"":type,created_at:now,updated_at:now});save()}
 function delRel(a,b){clr(a,b);save()}
 
 /* ---------------- HABIT STATS & STREAKS ---------------- */
@@ -914,7 +922,7 @@ function habStreak(h){
     let cur=0,d=set.has(t)?t:set.has(add(t,-1))?add(t,-1):null;
     while(d&&set.has(d)){if(lg.has(d))cur++;d=add(d,-1)}
     const timeline=[...new Set([...log,...(h.rest||[])])].sort();let best=0,run=0,prev=null;
-    timeline.forEach(d=>{run=prev&&diffDays(prev,d)===1?run+1:1;if(log.includes(d)&&run>best)best=run;prev=d});
+    timeline.forEach(d=>{if(!prev||diffDays(prev,d)!==1)run=0;if(lg.has(d)){run++;if(run>best)best=run}prev=d});
     return{cur,best,unit:"d",total:log.length};
   }
   if(f==="Weekly"){
@@ -997,11 +1005,13 @@ function sheet(h,tag="",inPlace=false){
     return;
   }
   if(!cur)lastFocus=document.activeElement;
-  closeSheet();
+  closeSheet(false);
   const s=document.createElement("div");
   s.className="sheet";s.dataset.tag=tag;
   s.setAttribute("role","dialog");s.setAttribute("aria-modal","true");
   s.innerHTML="<div>"+h+"</div>";
+  const title=s.querySelector("h2");
+  if(title){if(!title.id)title.id="sheet-title";s.setAttribute("aria-labelledby",title.id)}
   s.onclick=e=>{if(e.target===s)tryClose()};
   s.addEventListener("input",e=>{if(e.target.type!=="search")s.dataset.dirty="1"});
   s.addEventListener("change",()=>{s.dataset.dirty="1"});
@@ -1010,13 +1020,14 @@ function sheet(h,tag="",inPlace=false){
   updateFab();
   s.firstElementChild.tabIndex=-1;s.firstElementChild.focus({preventScroll:true});
 }
-let lastFocus=null;
-function closeSheet(){wakeStop();
+let lastFocus=null,onSheetClose=null;
+function closeSheet(restoreFocus=true){wakeStop();
+  if(onSheetClose){onSheetClose();onSheetClose=null}
   const s=document.querySelector(".sheet");
   if(s)s.remove();
   document.body.classList.remove("sh");
   updateFab();
-  if(lastFocus&&document.contains(lastFocus)){lastFocus.focus({preventScroll:true});lastFocus=null}
+  if(restoreFocus&&lastFocus&&document.contains(lastFocus)){lastFocus.focus({preventScroll:true});lastFocus=null}
 }
 function updateFab(){
   const f=$("#fab"),sh=document.body.classList.contains("sh");
@@ -1024,7 +1035,7 @@ function updateFab(){
   f.setAttribute("aria-label",sh?"Quick capture":"Add or quick capture");
 }
 
-const APP_VERSION="v20";
+const APP_VERSION="v21";
 const WIP=4;
 document.addEventListener("keydown",e=>{
   if(e.key!=="Tab"||$("#askov")||$("#rec"))return;
@@ -1106,6 +1117,11 @@ function deleteEntity(type,id){
     D.tasks.forEach(x=>{x.places=(x.places||[]).filter(v=>v!==id)});
     D.events.forEach(x=>{if(x.place===id)x.place=""});
   }else if(type==="routines")D.workouts.forEach(x=>{if(x.routine===id)x.routine=""});
+  else if(type==="relTypes"){
+    D.rels=D.rels.filter(r=>r.type!==id);
+    D.relRules=D.relRules.filter(u=>u.a!==id&&u.b!==id&&u.c!==id);
+    D.relTypes.forEach(t=>{if(t.inverse===id)t.inverse=""});
+  }
   return true;
 }
 function swReset(){if(SW.el){SW.el.style.transition="transform .15s";SW.el.style.transform=""}SW.el=null}
@@ -1124,7 +1140,7 @@ function swMake(row){
   };
   row.before(w);w.append(b,row);
 }
-document.addEventListener("keydown",async e=>{const row=e.target.closest(".it[data-a=\"edit\"]");if(row&&e.key==="Delete"&&!/INPUT|TEXTAREA/.test(e.target.tagName)){e.preventDefault();if(await ask("Delete this item?",{ok:"Delete"})){pushUndo();deleteEntity(row.dataset.type,row.dataset.id);save();render();toast("Deleted",1)}return}const c=e.target.closest(".clr,[data-cl] .clr");if(c&&(e.key===" "||e.key==="Enter")){e.preventDefault();c.click()}});
+document.addEventListener("keydown",async e=>{const row=e.target.closest(".it[data-a=\"edit\"]");if(row&&e.key==="Delete"&&!/INPUT|TEXTAREA/.test(e.target.tagName)){if(row.dataset.derived||row.dataset.id==="me")return;e.preventDefault();if(await ask("Delete this item?",{ok:"Delete"})){pushUndo();if(deleteEntity(row.dataset.type,row.dataset.id)){save();render();toast("Deleted",1)}}return}const c=e.target.closest(".clr,[data-cl] .clr");if(c&&(e.key===" "||e.key==="Enter")){e.preventDefault();c.click()}});
 document.addEventListener("touchstart",e=>{
   const row=e.target.closest('.it[data-a="edit"],.clr');
   if(SW.el&&row!==SW.el&&!e.target.closest(".swdel"))swReset();
@@ -1180,7 +1196,7 @@ function mergeData(L,I){
       const mine=it&&it.id?L[k].find(x=>x.id===it.id):L[k].find(x=>JSON.stringify(x)===JSON.stringify(it));
       if(!mine){L[k].push(it);added++;return}
       if(!it.id)return;
-      const keep=["log","rest"].map(f=>[f,Array.isArray(mine[f])?mine[f]:[]]);
+      const keep=(k==="habits"||k==="routines")?["log","rest"].map(f=>[f,Array.isArray(mine[f])?mine[f]:[]]):[];
       if((it.updated_at||"")>(mine.updated_at||"")){Object.assign(mine,it);updated++}
       keep.forEach(([f,v])=>{const incoming=Array.isArray(it[f])?it[f]:[];if(v.length||incoming.length)mine[f]=dedupe([...v,...incoming])});
     });
@@ -1287,8 +1303,7 @@ function wireFormHelpers(container){
     if(!nm||!nm.trim())return;
     const now=new Date().toISOString(),nid=crypto.randomUUID();
     const rec={id:nid,...S[targetType].init(),created_at:now,updated_at:now};
-    if(targetType==="projects")rec.title=nm.trim();
-    else rec.name=nm.trim();
+    rec[S[targetType].req[0]||"name"]=nm.trim();
     D[targetType].push(rec);save();
     const el=$("#"+forId);
     if(el.tagName==="SELECT"){
@@ -1303,7 +1318,10 @@ function wireFormHelpers(container){
 }
 
 function edit(type,id,pre){
-  if(type==="workouts"&&id){workoutSheet(null,id);return}
+  if(type==="workouts"&&id){
+    const w=D.workouts.find(x=>x.id===id);
+    if(w&&w.session){workoutSheet(w.routine||null,id);return}
+  }
   const sc=S[type],r=id?D[type].find(x=>x.id===id):{...(pre||{})};
   let extra="";
   if(type==="people"){
@@ -1780,13 +1798,15 @@ function workoutSheet(rid,sessionId=null){
   const model=(existing?(existing.session||[]):x.ex).map(e=>({n:e.n,plan:e.note||"",note:e.note||"",sets:(e.sets||(lastSets(e.n)||Array.from({length:Math.max(1,+e.s||1)},()=>({r:e.r,w:e.w})))).map(s=>({r:s.r,w:s.w}))}));
   const mins=D.settings.wakeMin??3;
   sheet(`<h2>${existing?"Edit":"Log"} ${esc(x.title)}</h2><p class="mute">Changes here affect this logged workout only, not the routine.</p>
+    <label>Date<input type="date" id="wd" value="${existing?.date||today()}"></label>
     ${x.notes?`<p class="mute">${esc(x.notes)}</p>`:""}
     <label>Keep the screen on<select id="wkw">${[[0,"Off"],[3,"3 minutes after my last tap"],[10,"10 minutes after my last tap"],[30,"30 minutes after my last tap"]].map(([v,l])=>`<option value="${v}" ${+mins===v?"selected":""}>${l}</option>`).join("")}</select></label>${exList()}
     <div id="wk"></div>
     <label>Notes for this workout<textarea id="wn">${esc(existing?.notes||"")}</textarea></label><div class="row"><button type="button" class="sm" data-rest="60">Rest 60s</button><button type="button" class="sm" data-rest="90">Rest 90s</button><button type="button" class="sm" data-rest="120">Rest 120s</button><span id="rest-clock" class="mute" aria-live="polite"></span></div>
-    <div class="row"><button type="button" class="pri" id="sv">${existing?"Save changes":"Finish workout"}</button><button type="button" id="cx">Cancel</button></div>`);
+    <div class="row"><button type="button" class="pri" id="sv">${existing?"Save changes":"Finish workout"}</button><button type="button" id="cx">Cancel</button>${existing?'<button type="button" class="dng" id="wdel">Delete</button>':""}</div>`);
   let restInterval=null;
   const stopRest=()=>{if(restInterval)clearInterval(restInterval);restInterval=null};
+  onSheetClose=stopRest;
   const startRest=seconds=>{stopRest();let left=seconds;const out=$("#rest-clock");const tick=()=>{if(out)out.textContent="Rest: "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0");if(left<=0){stopRest();if(out)out.textContent="Rest complete"}left--};tick();restInterval=setInterval(tick,1000)};
   const box=$("#wk");
   const grab=()=>box.querySelectorAll("[data-i]").forEach(c=>{const e=model[+c.dataset.i];c.querySelectorAll("[data-f]").forEach(el=>{const f=el.dataset.f;if(f==="n"||f==="note")e[f]=el.value;else e.sets[+el.dataset.j][f]=el.value})});
@@ -1807,15 +1827,16 @@ function workoutSheet(rid,sessionId=null){
   };
   $("#wkw").onchange=e=>{D.settings.wakeMin=+e.target.value;save();wakeSet(e.target.value)};
   wakeSet(mins);
-  $("#cx").onclick=()=>{stopRest();tryClose()};
+  $("#cx").onclick=tryClose;
   $("#sv").onclick=()=>{
     grab();
     const ents=model.filter(e=>e.n.trim()).map(e=>({n:e.n.trim(),note:e.note.trim(),sets:e.sets.filter(s=>+s.r||+s.w).map(s=>({r:s.r,w:s.w}))})).filter(e=>e.sets.length);
     if(!ents.length)return toast("Add reps or weight for at least one set");
-    const t=new Date().toISOString();
-    if(existing)Object.assign(existing,{exercise:x.title,notes:$("#wn").value.trim(),session:ents,sets:ents.reduce((a,e)=>a+e.sets.length,0),updated_at:t});else D.workouts.push({id:crypto.randomUUID(),...S.workouts.init(),exercise:x.title,date:today(),routine:x.id,notes:$("#wn").value.trim(),session:ents,sets:ents.reduce((a,e)=>a+e.sets.length,0),created_at:t,updated_at:t});
-    stopRest();save();closeSheet();render();toast(existing?"Workout updated":"Workout saved to your fitness log");
+    const t=new Date().toISOString(),wdate=$("#wd").value||today();
+    if(existing)Object.assign(existing,{exercise:x.title,date:wdate,notes:$("#wn").value.trim(),session:ents,sets:ents.reduce((a,e)=>a+e.sets.length,0),updated_at:t});else D.workouts.push({id:crypto.randomUUID(),...S.workouts.init(),exercise:x.title,date:wdate,routine:x.id,notes:$("#wn").value.trim(),session:ents,sets:ents.reduce((a,e)=>a+e.sets.length,0),created_at:t,updated_at:t});
+    save();closeSheet();render();toast(existing?"Workout updated":"Workout saved to your fitness log");
   };
+  if(existing)$("#wdel").onclick=async()=>{if(await ask("Delete this workout entry?")){pushUndo();deleteEntity("workouts",existing.id);save();closeSheet();render();toast("Workout deleted",1)}};
 }
 function exerciseSheet(n){
   const m=prsOf(n),ks=Object.keys(m).map(Number).sort((a,b)=>a-b),by={};
@@ -2200,9 +2221,9 @@ const A={
   mo:d=>{const[y,m]=cm.split("-").map(Number),n=new Date(y,m-1+Number(d.n),1);cm=n.getFullYear()+"-"+p2(n.getMonth()+1);render()},
   sub:d=>{sub=d.k||null;listQ="";render();$("#main").scrollTop=0},
   rt:d=>routineSheet(d.id,d.run),
-  achk:d=>{const x=D.areas.find(q=>q.id===d.id).checklist[+d.i];x.done=!x.done;save();render()},
+  achk:d=>{const x=D.areas.find(q=>q.id===d.id)?.checklist?.[+d.i];if(!x)return;x.done=!x.done;save();render()},
   tcl:d=>{openC.has(d.id)?openC.delete(d.id):openC.add(d.id);render()},
-  tchk:d=>{const x=D.tasks.find(q=>q.id===d.id).checklist[+d.i];x.done=!x.done;save();render()},
+  tchk:d=>{const x=D.tasks.find(q=>q.id===d.id)?.checklist?.[+d.i];if(!x)return;x.done=!x.done;save();render()},
   exh:d=>exerciseSheet(d.n),
   ten:d=>{D.settings.energy=d.v;save();render()},
   snooze:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return;k.due=add(k.due||today(),7);k.updated_at=new Date().toISOString();save();render()},

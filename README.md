@@ -25,6 +25,7 @@ The app is a self-contained pixel-art PWA with multiple color palettes and light
 `rels`/`relTypes`/`relRules`, `days`, and `settings`. Entities have UUIDs plus `created_at` and
 `updated_at` timestamps.
 
-- `index.html` — the current Perkylate MVP app (APP_VERSION v19). Open this file to use the app.
+- `index.html` — the current Perkylate MVP app (APP_VERSION v20). Open this file to use the app.
+- `CHANGELOG.md` — version history for the app.
 - `sw.js` — the service worker that caches the app shell so Perkylate loads offline (network-first,
   falling back to the cache). Bump the cache name in this file whenever `index.html` changes.

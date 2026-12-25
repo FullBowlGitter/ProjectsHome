@@ -1,0 +1,75 @@
+# Perkylate changelog
+
+## v20
+- Code hygiene release, no feature changes: consolidated duplicate CSS rules, extracted shared helpers (month calendar grid, list filtering, habit frequency), clarified naming, and synced APP_VERSION with the service worker cache name.
+
+
+## v8 to v19
+- Home sections, habit scheduling with missed flags, areas, parking lot and WIP limit, task checklists, fitness routines and workout sessions,
+  quick-add menu, filters and grouping on every list, swipe to delete with undo, recipe ingredient rows, Solarized palette,
+  responsive layout for iPad and desktop, merge or replace import, crash recovery, recurring tasks.
+- Keep APP_VERSION below in step with the cache name in sw.js.
+
+## v7
+- UI/UX & pixel art refresh:
+  - Added handcrafted inline pixel-art SVG icons across the app (bottom navigation bar, animated steaming Perkylate coffee mug hero mascot with time-of-day pixel sun/moon & twinkling stars, pixel plus and lightning bolt FAB, red overdue pennant flag, animated streak flame, history calendar, search magnifying glass, and empty-state pixel art).
+  - Added a segmented pixel "Daily Perk Meter" in the Home hero card tracking combined daily tasks and habits progress.
+  - Added a lightweight Canvas pixel-confetti/sparkle burst effect when completing tasks, logging habits, or hitting streak milestones (respects OS reduced motion and adds a Pixel particle effects toggle in Settings).
+  - Added 4 selectable colour palettes in Settings (Indigo Brew, Matcha Cafe, Sunset Arcade, Midnight Mocha), each with full Light and Dark mode support.
+  - Smooth bottom-sheet entrance transitions, tactile press states, and improved mobile spacing/accessibility.
+- Quick capture FAB: remains anchored in the bottom-right corner even after pressing once on an entity page (no longer jumps to the top right), switching to the pixel lightning bolt icon so a second tap in the same thumb position opens Quick capture.
+- Task overhaul:
+  - Added 4-tier priority system from highest to lowest with colour-coded check circles and badges: Essential (Red), Important (Amber), Optional (Blue), and Misc (Grey), with helper definitions shown in the Task form. Existing High/Normal/Low tasks migrate automatically.
+  - Added overdue flags (red pixel pennant + days-late badge) on incomplete past-due tasks across Home, Tasks, and Calendar.
+  - Added Projects (with status, colour, target date, and notes) accessible under More and directly from Tasks, plus inline "+ New" project creation inside the Task form.
+  - Tasks can now link to an Event and/or multiple People, and support freeform/reusable Tags with clickable tag suggestions.
+  - Added Suggested start date with a "Show on Home from start date" toggle so tasks surface on Home once their start date arrives.
+  - Added Task grouping (Priority, Project, Due date, Start date, Tag, Person, Event, None), sorting (Priority, Due date, Start date, Title, Project, Newest), live search, and quick filter chips (All, Overdue, Today & active, and Projects).
+- People & multiple groups:
+  - People now have a Nickname field (plus Company and Address), displayed across lists, birthdays, search, and linked selectors, plus quick Call/Email buttons on saved profiles.
+  - Added first-class Groups (Sports team, Family group, Friendship group, Colleagues, Household, Club / Community, Other) so any person can belong to multiple groups at once via tappable group chips on their profile or via More > Groups, with group filter pills at the top of the People screen. Legacy relationship groups migrate automatically.
+  - Added default Sports team, Family group, Friendship group, and Club / Community relation types.
+- Habits:
+  - Added Current streak calculation (for Daily, Weekly, and Monthly habits) with a pixel flame badge on every habit card, plus Best streak and total completions.
+  - Added a mini 7-day pixel activity strip on habit cards and an interactive Habit History sheet with a full multi-month calendar where any past or current date can be tapped to toggle historical completions in-place.
+- Events:
+  - "Show under Upcoming" now includes a "Don’t show" option (lead = 0) to suppress events from Home’s Coming up section.
+  - Added Yearly repeat, linked People (attendees), and an optional Link/meeting URL field.
+- Entity fields & extra improvements:
+  - Recipes: Meal type (Breakfast, Lunch, Main meal, Snack, Dessert, Side, Drink), Prep time, Cook time, Cuisine, Dietary/tags, and Source/URL.
+  - Fitness log: Activity type (Strength, Cardio, Mobility/Stretch, Sport, Walk/Run, Class, Other), Duration, Distance, and Effort level.
+  - Locations: Category, Suburb/City, Phone, and Website/Maps link.
+  - Notes: Optional Title, Category, Tags, Pinned status, and one-tap "Convert to Task" / "Convert to Event" actions.
+  - Habits: Optional Trigger/cue field.
+  - Global Search overlay accessible from the Home hero (searches across all entities including nicknames and tags).
+  - Calendar: Added "Jump to today" button, subtle due-task indicator dots, shows tasks due on the selected day alongside events, and lets you add either an Event or a Task due on that day.
+  - Backup & data: Added one-tap Download .json backup and Import .json file alongside text copy/restore; backup schema includes projects and groups.
+  - Service worker cache bumped to perkylate-v7 in sw.js.
+
+## v6
+- Birthdays show an age ("Turns 46") when the birth year is known. Each person has a Birth year setting (Known or Unknown); with Unknown only the day and month are used and no age is shown.
+- Date and time fields no longer run wider than the form on iPhone.
+- Settings added under More: appearance (System, Light or Dark), week start (Monday or Sunday), default event type, default habit time of day, and how far ahead Coming up looks.
+- Quick capture button: in a view for one kind of item (Calendar, Tasks, Habits, or a list under More such as People or Recipes) the first press opens the normal form for that kind. While that form is open the button changes to a lightning bolt and moves to the top right; pressing it again switches to the quick capture sheet. On Home and other views it opens quick capture directly.
+- Home no longer has Quick capture and Add event at the top. They sit at the bottom with Add task.
+- Relationships module (More): People have a gender (used for names such as brother and sister), a relation to you, and a Relationships screen for links to other people and groups. Relation types are editable records (name, optional female and male names, description, and kind: Directed with an opposite, Mutual, or Group). Defaults cover parent, child, sibling, half-sibling, spouse, partner, grandparent, grandchild, aunt or uncle, niece or nephew, cousin, in-laws, friend, and the groups colleague and household.
+- Inheritance rules are editable records of the form: if X is A of Y and Y is B of Z, then X is C of Z. Defaults give, for example, that a brother of yours is a sibling both ways, his children are your nieces and nephews, and his parents are also your parents. Opposites are added automatically.
+- Inherited links can be changed per pair: choose a different type (for example half-sibling) or Not related to hide it. Removing your setting restores the inherited link.
+- Other improvements: modal sheets have dialog roles, close with Escape and stop scrolling the page behind them; Me record added to People so relations can point to you; backups include settings and relationship data.
+
+## v5
+- New look: indigo and violet scheme, rounded type, floating icon tab bar, bordered groups on Home, gradient header.
+- Events have colours and default icons by type, a selectable icon, and a per-event or per-type lead time for the Coming up group on Home (birthdays 14 days).
+- Calendar dots take the colour of the event type.
+
+## v4
+- Home with Quick capture (note, task or event), unprocessed notes count, and Notes under More.
+- Events with start and end dates and times (end can be on a later day), types, and birthdays shown as yearly events.
+- Habits: daily, weekly or monthly targets; Morning, Afternoon, Evening and Anytime groups; green, amber and grey status dots.
+- Day types (work day, weekend, holiday, day off) with automatic rules, built-in New South Wales public holidays, vacation and day-off events, and a manual override per day.
+
+## v3
+- Service worker (sw.js) added so the app opens offline. Change the cache name in sw.js whenever index.html changes.
+
+## v1 and v2
+- First single-file version: local events with repeat, habits, tasks, fitness log, people, locations and recipes; data kept on the device; backup and restore as text.

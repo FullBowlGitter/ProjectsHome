@@ -2,10 +2,11 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import {
   D, setD, fresh, today, add, diffDays, ymd, pd, weekStart,
-  starts, occurs, nextDue, habFreq, habStreak, habDue, isDaily, onHome,
+  starts, occurs, eventsForDates, nextDue, habFreq, habStreak, habDue, isDaily, onHome,
   pubHol, dayType, graph, invalidateGraph, mergeData, buildICSLines,
   normStore, pickStoreEntry, deleteEntity, cnt, normPrio,
   UNDO_STACK, pushUndo, popUndo, clearUndo,
+  allSets, invalidateSets, sessionVolume,
 } from "../js/core.js";
 
 beforeEach(() => {
@@ -222,4 +223,31 @@ test("undo restores structured snapshots and keeps ten entries (AUD-025)", () =>
   assert.equal(D.tasks[0].title, "Before");
   for (let i = 0; i < 12; i++) pushUndo();
   assert.equal(UNDO_STACK.length, 10);
+});
+
+test("eventsForDates indexes recurring events and birthdays across a range (AUD-023)", () => {
+  D.events.push({ id: "e1", title: "Weekly", date: "2026-01-01", repeat: "Weekly" });
+  D.people.push({ id: "p1", name: "Sam", birthday: "1990-01-03" });
+  const dates = ["2026-01-01", "2026-01-03", "2026-01-08"];
+  const indexed = eventsForDates(dates);
+  assert.ok(indexed["2026-01-01"].some(e => e.id === "e1"));
+  assert.ok(indexed["2026-01-08"].some(e => e.id === "e1"));
+  assert.ok(!indexed["2026-01-03"].some(e => e.id === "e1"));
+  assert.ok(indexed["2026-01-03"].some(e => e.id === "p1" && e._t === "people"));
+});
+
+test("sessionVolume calculates sets times reps times weight (AUD-026)", () => {
+  const session = [{ n: "Squat", sets: [{ r: 5, w: 100 }, { r: 3, w: 120 }] }];
+  assert.equal(sessionVolume(session), 860);
+  assert.equal(sessionVolume([{ n: "Blank", sets: [{ r: "", w: "" }] }]), 0);
+});
+
+test("workout set cache is reused until invalidated (AUD-023)", () => {
+  D.workouts.push({ id: "w1", date: "2026-01-01", session: [{ n: "Squat", sets: [{ r: 5, w: 100 }] }] });
+  const first = allSets();
+  assert.equal(allSets(), first);
+  D.workouts[0].session[0].sets[0].w = 120;
+  invalidateSets();
+  assert.notEqual(allSets(), first);
+  assert.equal(allSets()[0].w, 120);
 });

@@ -1,4 +1,4 @@
-import { $, esc, K, DEF, D, normStore, pickStoreEntry, toastTimer, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, j, ws, weekStart, prevMo, ageOn, ageNow, starts, occurs, eventsOn, DT, DS, HC, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, PROJ_COLS, GRP_KINDS, EK, ICONS, LEADS, GR, T, byText, refName, parseTags, allTags, S, RT, RR, rt, tn, inv, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, deleteEntity, fresh, mergeData, resetAreas, sortTasks, isDaily, habDue, onHome, PLANS, allSets, prsOf, exNames, lastSets, prLine, icsEscape, G, invalidateGraph, taskFilt, setTaskFilt, setD, buildICSLines } from "./core.js";
+import { $, esc, K, DEF, D, normStore, pickStoreEntry, toastTimer, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, j, ws, weekStart, prevMo, ageOn, ageNow, starts, occurs, eventsOn, DT, DS, HC, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, PROJ_COLS, GRP_KINDS, EK, ICONS, LEADS, GR, T, byText, refName, parseTags, allTags, S, RT, RR, rt, tn, inv, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, deleteEntity, fresh, mergeData, resetAreas, sortTasks, isDaily, habDue, onHome, PLANS, allSets, invalidateSets, prsOf, exNames, lastSets, prLine, icsEscape, G, invalidateGraph, taskFilt, setTaskFilt, setD, buildICSLines } from "./core.js";
 
 function loadLocalFallback(){
   try{const s=localStorage.getItem(K);if(s)try{const p=JSON.parse(s);Object.assign(D,p&&p.data&&typeof p.data==="object"?p.data:p)}catch(e){BAD=s;console.warn("Saved application data could not be parsed.",e);try{localStorage.setItem(K+"-corrupt",s)}catch(err){console.warn("Could not preserve corrupt data marker.",err)}}}catch(e){console.warn("Local storage could not be read.",e)}
@@ -21,7 +21,6 @@ const idbPut=(key,value)=>new Promise((resolve,reject)=>{const tx=perkDB.transac
 let saveChain=Promise.resolve();
 const save=()=>{
   if(BAD!==null){toast("Saving is paused until you restore or wipe the corrupt data.");return}
-  invalidateGraph();
   const entry={savedAt:Date.now(),data:D};
   if(idbReady){saveChain=saveChain.then(()=>idbPut("app",entry)).catch(e=>{console.warn("IndexedDB save failed; retaining a local backup.",e);try{localStorage.setItem(K,JSON.stringify(entry))}catch(err){console.warn("Local backup also failed.",err);toast("Could not save. Device storage is full or blocked.")}});return}
   try{localStorage.setItem(K,JSON.stringify(entry))}catch(e){console.warn("Local storage save failed.",e);toast("Could not save. Storage is full or blocked.")}
@@ -84,7 +83,7 @@ function seed(){
     });
     D.rels=D.rels.filter(r=>!r.grp);
   }
-  save();
+  invalidateGraph();invalidateSets();save();
 }
 
 

@@ -54,16 +54,18 @@ function occurs(e,s){
   for(let k=0;k<=n;k++)if(starts(e,add(s,-k)))return true;
   return false;
 }
+const birthdayEvent=(p,s)=>({id:p.id,_t:"people",title:p.me?"My birthday":(p.nickname||p.name)+"’s birthday",kind:"Birthday",date:s,sub:ageOn(p,s)?"Turns "+ageOn(p,s):""});
+const birthdayMap=()=>{const m={};D.people.filter(p=>p.birthday).forEach(p=>{const key=p.birthday.slice(5);(m[key]||(m[key]=[])).push(p)});return m};
 const eventsOn=s=>[
   ...D.events.filter(e=>occurs(e,s)),
-  ...D.people.filter(p=>p.birthday&&p.birthday.slice(5)===s.slice(5)).map(p=>({
-    id:p.id,_t:"people",
-    title:p.me?"My birthday":(p.nickname||p.name)+"’s birthday",
-    kind:"Birthday",date:s,
-    sub:ageOn(p,s)?"Turns "+ageOn(p,s):""
-  }))
+  ...(birthdayMap()[s.slice(5)]||[]).map(p=>birthdayEvent(p,s))
 ].sort((a,b)=>(a.time||"").localeCompare(b.time||""));
-
+const eventsForDates=dates=>{
+  const out=Object.fromEntries(dates.map(s=>[s,[]])),birthdays=birthdayMap();
+  D.events.forEach(e=>dates.forEach(s=>{if(occurs(e,s))out[s].push(e)}));
+  dates.forEach(s=>{(birthdays[s.slice(5)]||[]).forEach(p=>out[s].push(birthdayEvent(p,s)));out[s].sort((a,b)=>(a.time||"").localeCompare(b.time||""))});
+  return out;
+};
 /* Day types (Australian state/territory public holidays + user overrides) */
 const DT=["Work day","Weekend","Holiday","Day off"],DS={"Work day":"w","Weekend":"e","Holiday":"h","Day off":"o"},HC={};
 function pubHol(y){
@@ -88,10 +90,10 @@ function pubHol(y){
   put(rel(E,-2),"Good Friday");put(rel(E,-1),"Easter Saturday");put(E,"Easter Sunday");put(rel(E,1),"Easter Monday");
   return H;
 }
-function dayType(s){
+function dayType(s,events=null){
   if(D.days[s])return{t:D.days[s],why:"set by you"};
   const h=pubHol(+s.slice(0,4))[s];if(h)return{t:"Holiday",why:h};
-  const ev=D.events.filter(e=>occurs(e,s)),hv=ev.find(e=>e.kind==="Holiday");
+  const ev=events||D.events.filter(e=>occurs(e,s)),hv=ev.find(e=>e.kind==="Holiday");
   if(hv)return{t:"Holiday",why:hv.title};
   const w=pd(s).getDay();if(w===0||w===6)return{t:"Weekend",why:""};
   const off=ev.find(e=>e.kind==="Vacation"||e.kind==="Day off");
@@ -382,7 +384,7 @@ function graph(){
   }
   return G=E;
 }
-const clr=(a,b)=>{D.rels=D.rels.filter(r=>r.grp||!((r.a===a&&r.b===b)||(r.a===b&&r.b===a)))};
+const clr=(a,b)=>{D.rels=D.rels.filter(r=>r.grp||!((r.a===a&&r.b===b)||(r.a===b&&r.b===a)));invalidateGraph()};
 
 /* ---------------- HABIT STATS & STREAKS ---------------- */
 const habFreq=h=>h.freq||(Number(h.target)===7||!h.target?"Daily":"Weekly");
@@ -437,7 +439,7 @@ function px7Bar(h){
 }
 
 
-const APP_VERSION="v24";
+const APP_VERSION="v25";
 const WIP=4;
 
 const cnt=x=>["tasks","habits","projects","events","notes","people","areas","groups","places","recipes","workouts","routines"].reduce((s,k)=>s+(Array.isArray(x[k])?x[k].length:0),0);
@@ -456,6 +458,8 @@ function nextDue(d,rep){
 
 function deleteEntity(type,id){
   if(id==="me"||!Array.isArray(D[type]))return false;
+  if(["people","rels","relTypes","relRules"].includes(type))invalidateGraph();
+  if(["workouts","routines"].includes(type))invalidateSets();
   D[type]=D[type].filter(x=>x.id!==id);
   const clearRef=(arr,key)=>arr.forEach(x=>{if(Array.isArray(x[key]))x[key]=x[key].filter(v=>v!==id);else if(x[key]===id)x[key]=""});
   if(type==="people"){
@@ -482,6 +486,7 @@ const fresh=o=>{const d={areas:[],events:[],habits:[],tasks:[],projects:[],worko
 
 function mergeData(L,I){
   let added=0,updated=0;
+  const graphChanged=["people","rels","relTypes","relRules"].some(k=>Array.isArray(I[k])&&I[k].length),setsChanged=["workouts","routines"].some(k=>Array.isArray(I[k])&&I[k].length);
   const dedupe=a=>[...new Map(a.map(x=>[JSON.stringify(x),x])).values()].sort((x,y)=>String(x.d||x).localeCompare(String(y.d||y)));
   Object.keys(I).forEach(k=>{
     if(k==="settings")return; // Local device settings are intentionally retained during merge.
@@ -497,6 +502,7 @@ function mergeData(L,I){
       keep.forEach(([f,v])=>{const incoming=Array.isArray(it[f])?it[f]:[];if(v.length||incoming.length)mine[f]=dedupe([...v,...incoming])});
     });
   });
+  if(graphChanged)invalidateGraph();if(setsChanged)invalidateSets();
   return{added,updated};
 }
 
@@ -556,12 +562,16 @@ function habDue(h){
 const onHome=h=>(h.log||[]).includes(today())||(!(h.rest||[]).includes(today())&&habDue(h).show);
 
 const PLANS={Blank:[],"Full body":["Squat","Bench press","Bent-over row","Overhead press","Romanian deadlift"],Push:["Bench press","Overhead press","Incline dumbbell press","Triceps pushdown"],Pull:["Deadlift","Lat pulldown","Seated row","Biceps curl"],Legs:["Squat","Leg press","Romanian deadlift","Calf raise"]};
+let setsCache=null;
+const invalidateSets=()=>{setsCache=null};
 const allSets=()=>{
+  if(setsCache)return setsCache;
   const out=[];
   D.workouts.forEach(w=>(w.session||[]).forEach(e=>(e.sets||[]).forEach(s=>out.push({n:e.n,r:+s.r||0,w:+s.w||0,d:w.date||""}))));
   (D.routines||[]).forEach(x=>(x.log||[]).forEach(l=>l.ex.forEach(e=>{const ss=e.sets&&e.sets.length?e.sets:Array.from({length:+e.s||1},()=>e);ss.forEach(s=>out.push({n:e.n,r:+s.r||0,w:+s.w||0,d:l.d||""}))})));
-  return out.filter(s=>s.w>0&&s.r>0);
+  return setsCache=out.filter(s=>s.w>0&&s.r>0);
 };
+const sessionVolume=ents=>(ents||[]).reduce((sum,e)=>sum+(e.sets||[]).reduce((n,s)=>n+(+s.r||0)*(+s.w||0),0),0);
 const prsOf=n=>{const m={};allSets().filter(s=>s.n===n).forEach(s=>{if(!m[s.r]||s.w>m[s.r].w)m[s.r]={w:s.w,d:s.d}});return m};
 const exNames=()=>[...new Set(allSets().map(s=>s.n))].sort();
 const lastSets=n=>{const e=allSets().filter(s=>s.n===n).sort((a,b)=>a.d.localeCompare(b.d));return e.length?e.filter(s=>s.d===e[e.length-1].d):null};
@@ -574,7 +584,7 @@ const invalidateGraph=()=>{G=null};
 // Task list filter state (shared with deleteEntity)
 let taskFilt=[];
 const setTaskFilt=v=>{taskFilt=v};
-const setD=v=>{D=v};
+const setD=v=>{D=v;invalidateGraph();invalidateSets()};
 // Pure iCalendar line builder (download handled in views)
 function buildICSLines(){
   const stamp=new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"");
@@ -606,4 +616,4 @@ function buildICSLines(){
 }
 
 
-export { $, esc, K, DEF, D, normStore, pickStoreEntry, toastTimer, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, j, ws, weekStart, prevMo, ageOn, ageNow, starts, occurs, eventsOn, DT, DS, HC, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, PROJ_COLS, GRP_KINDS, EK, ICONS, LEADS, GR, T, byText, refName, parseTags, allTags, S, RT, RR, rt, tn, inv, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, deleteEntity, fresh, mergeData, resetAreas, sortTasks, isDaily, habDue, onHome, PLANS, allSets, prsOf, exNames, lastSets, prLine, icsEscape, G, invalidateGraph, taskFilt, setTaskFilt, setD, buildICSLines, UNDO_STACK, pushUndo, popUndo, clearUndo, setUndoRestore };
+export { $, esc, K, DEF, D, normStore, pickStoreEntry, toastTimer, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, j, ws, weekStart, prevMo, ageOn, ageNow, starts, occurs, eventsOn, eventsForDates, DT, DS, HC, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, PROJ_COLS, GRP_KINDS, EK, ICONS, LEADS, GR, T, byText, refName, parseTags, allTags, S, RT, RR, rt, tn, inv, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, deleteEntity, fresh, mergeData, resetAreas, sortTasks, isDaily, habDue, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, icsEscape, G, invalidateGraph, taskFilt, setTaskFilt, setD, buildICSLines, UNDO_STACK, pushUndo, popUndo, clearUndo, setUndoRestore };

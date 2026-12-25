@@ -1,0 +1,595 @@
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const K="perkylate-mvp-v1";
+const DEF={theme:"System",palette:"Indigo Brew",fx:"Full",weekStart:"Monday",holidayRegion:"NSW",homeFlow:"Off",defKind:"Event",defGroup:"Anytime",defPrio:"Important",look:"30",taskGroup:"Project",taskSort:"Priority",qa1:"areas",qa2:"projects",qa3:"routines"};
+let D={areas:[],events:[],habits:[],tasks:[],projects:[],workouts:[],routines:[],people:[],groups:[],places:[],recipes:[],notes:[],days:{},rels:[],relTypes:[],relRules:[],settings:{...DEF}};
+
+const normStore=e=>e&&typeof e==="object"?(e.data&&typeof e.data==="object"?e:{savedAt:0,data:e}):null;
+const pickStoreEntry=(idbE,lsE)=>idbE&&lsE?(lsE.savedAt>idbE.savedAt?lsE:idbE):(idbE||lsE);
+
+let toastTimer;
+function toast(m,undo){
+  const t=$("#toast");t.textContent=m;t.classList.add("on");t.style.pointerEvents=undo?"auto":"";
+  if(undo){const b=document.createElement("button");b.type="button";b.className="sm";b.textContent="Undo";b.style.marginLeft="10px";
+    b.onclick=()=>{if(popUndo())t.classList.remove("on")};t.append(b)}
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("on"),undo?(undo===2?3000:5000):2700);
+}
+
+
+const p2=n=>String(n).padStart(2,"0");
+const ymd=d=>d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate());
+const pd=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
+const today=()=>ymd(new Date());
+const fmt=s=>{if(!s)return"";const[a,b,c]=s.split("-");return c+"/"+b+"/"+a};
+const add=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ymd(d)};
+const diffDays=(a,b)=>Math.round((pd(b)-pd(a))/864e5);
+const dname=s=>pd(s).toLocaleDateString("en-AU",{weekday:"long",day:"numeric",month:"long"});
+const j=(...a)=>a.filter(Boolean).join(" · ");
+const ws=()=>D.settings.weekStart==="Sunday"?0:1;
+const weekStart=s=>{const dt=pd(s);return add(s,-((dt.getDay()-ws()+7)%7))};
+const prevMo=ym=>{const[y,m]=ym.split("-").map(Number);const d=new Date(y,m-2,1);return d.getFullYear()+"-"+p2(d.getMonth()+1)};
+const ageOn=(p,s)=>{if(!p.birthday||p.byk==="Unknown")return"";const a=+s.slice(0,4)-+p.birthday.slice(0,4);return a>0?String(a):""};
+const ageNow=p=>{if(!p.birthday||p.byk==="Unknown")return"";const t=today();let a=+t.slice(0,4)-+p.birthday.slice(0,4);if(t.slice(5)<p.birthday.slice(5))a--;return a>=0?String(a):""};
+
+function starts(e,s){
+  if(!e.date||s<e.date||(e.until&&s>e.until))return false;
+  const r=(e.repeat||"None").toLowerCase();
+  if(r==="none")return s===e.date;
+  const a=pd(e.date),b=pd(s);
+  if(r==="daily")return true;
+  if(r==="weekly")return Math.round((b-a)/864e5)%7===0;
+  if(r==="monthly"){const last=new Date(b.getFullYear(),b.getMonth()+1,0).getDate();return b.getDate()===Math.min(a.getDate(),last)}
+  if(r==="yearly")return b.getMonth()===a.getMonth()&&b.getDate()===Math.min(a.getDate(),new Date(b.getFullYear(),b.getMonth()+1,0).getDate());
+  return false;
+}
+function occurs(e,s){
+  const n=e.edate&&e.edate>e.date?Math.round((pd(e.edate)-pd(e.date))/864e5):0;
+  for(let k=0;k<=n;k++)if(starts(e,add(s,-k)))return true;
+  return false;
+}
+const eventsOn=s=>[
+  ...D.events.filter(e=>occurs(e,s)),
+  ...D.people.filter(p=>p.birthday&&p.birthday.slice(5)===s.slice(5)).map(p=>({
+    id:p.id,_t:"people",
+    title:p.me?"My birthday":(p.nickname||p.name)+"’s birthday",
+    kind:"Birthday",date:s,
+    sub:ageOn(p,s)?"Turns "+ageOn(p,s):""
+  }))
+].sort((a,b)=>(a.time||"").localeCompare(b.time||""));
+
+/* Day types (Australian state/territory public holidays + user overrides) */
+const DT=["Work day","Weekend","Holiday","Day off"],DS={"Work day":"w","Weekend":"e","Holiday":"h","Day off":"o"},HC={};
+function pubHol(y){
+  const region=D.settings.holidayRegion||"NSW",cacheKey=region+":"+y;
+  if(HC[cacheKey])return HC[cacheKey];
+  const H=HC[cacheKey]={},at=(m,n)=>new Date(y,m,n),rel=(x,n)=>{x=new Date(x);x.setDate(x.getDate()+n);return x},
+  mon=(x,k)=>{x=new Date(x);while(x.getDay()!==1)x.setDate(x.getDate()+1);return rel(x,k||0)},
+  put=(x,n)=>{H[ymd(x)]=n},fix=(x,n,sub)=>{put(x,n);if(x.getDay()%6===0)put(sub,n+" (additional day)")};
+  fix(at(0,1),"New Year’s Day",mon(at(0,1)));fix(at(0,26),"Australia Day",mon(at(0,26)));
+  put(at(3,25),"Anzac Day");fix(at(11,25),"Christmas Day",at(11,27));fix(at(11,26),"Boxing Day",at(11,28));
+  const lastMon=month=>{const x=new Date(y,month+1,0);while(x.getDay()!==1)x.setDate(x.getDate()-1);return x};
+  const kings=region==="QLD"?mon(at(9,1)):region==="WA"?lastMon(8):mon(at(5,1),7);
+  const labour=({NSW:mon(at(9,1)),VIC:mon(at(2,1),7),QLD:mon(at(4,1)),WA:mon(at(2,1)),SA:mon(at(9,1)),TAS:mon(at(2,1),7),ACT:mon(at(9,1)),NT:mon(at(4,1))})[region]||mon(at(9,1));
+  put(kings,"King’s Birthday");put(labour,region==="TAS"?"Eight Hours Day":region==="NT"?"May Day":"Labour Day");
+  if(region==="VIC")put(mon(at(10,1)),"Melbourne Cup Day");
+  if(region==="WA")put(mon(at(5,1)),"Western Australia Day");
+  if(region==="NT")put(mon(at(7,1)),"Picnic Day");
+  if(region==="TAS")put(mon(at(10,1)),"Recreation Day (northern Tasmania)");
+  if(region==="ACT"){put(mon(at(2,1)),"Canberra Day");const r=at(4,27);while(r.getDay()!==1)r.setDate(r.getDate()-1);put(r,"Reconciliation Day");}
+  if(region==="SA")put(at(11,26),"Proclamation Day");
+  const a=y%19,b=Math.floor(y/100),c=y%100,g=Math.floor((b-Math.floor((b+8)/25)+1)/3),h=(19*a+b-Math.floor(b/4)-g+15)%30,l=(32+2*(b%4)+2*Math.floor(c/4)-h-c%4)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114,E=at(Math.floor(n/31)-1,n%31+1);
+  put(rel(E,-2),"Good Friday");put(rel(E,-1),"Easter Saturday");put(E,"Easter Sunday");put(rel(E,1),"Easter Monday");
+  return H;
+}
+function dayType(s){
+  if(D.days[s])return{t:D.days[s],why:"set by you"};
+  const h=pubHol(+s.slice(0,4))[s];if(h)return{t:"Holiday",why:h};
+  const ev=D.events.filter(e=>occurs(e,s)),hv=ev.find(e=>e.kind==="Holiday");
+  if(hv)return{t:"Holiday",why:hv.title};
+  const w=pd(s).getDay();if(w===0||w===6)return{t:"Weekend",why:""};
+  const off=ev.find(e=>e.kind==="Vacation"||e.kind==="Day off");
+  return off?{t:"Day off",why:off.title}:{t:"Work day",why:""};
+}
+
+
+/* ---------------- PRIORITIES, COLOURS & EVENT CONFIG ---------------- */
+const PRIO_LIST=["Essential","Important","Optional","Misc"];
+const PRIO_INFO={
+  Essential:{ord:0,col:"var(--p-ess)",hex:"#dc2626",desc:"Non-negotiable tasks. If these don’t get done, something breaks or a major goal fails."},
+  Important:{ord:1,col:"var(--p-imp)",hex:"#d97706",desc:"High-value tasks that move your goals forward, but won’t cause an immediate crisis if delayed by a day or two."},
+  Optional:{ord:2,col:"var(--p-opt)",hex:"#2563eb",desc:"“Nice-to-have” tasks or improvements that add polish, comfort, or extra value once the core work is finished."},
+  Misc:{ord:3,col:"var(--p-msc)",hex:"#6b7280",desc:"Low-stakes errands, random ideas, or admin tasks that have no real impact on your main goals."}
+};
+const normPrio=p=>PRIO_INFO[p]?p:p==="High"?"Essential":p==="Low"?"Optional":"Important";
+const PROJ_COLS=[["#5b4bdb","Indigo"],["#ec4899","Rose"],["#f97316","Orange"],["#eab308","Gold"],["#22c55e","Emerald"],["#14b8a6","Teal"],["#3b82f6","Blue"],["#8b5cf6","Violet"],["#64748b","Slate"]];
+const GRP_KINDS=["Sports team","Family group","Friendship group","Colleagues","Household","Club / Community","Other"];
+
+const EK={Event:["📌","#4f7cff",7],Meeting:["👥","#8b5cf6",3],Appointment:["🩺","#14b8a6",7],Social:["🎉","#ec4899",7],Travel:["✈️","#f97316",14],Vacation:["🏖️","#22c55e",14],"Day off":["🛋️","#64748b",7],Holiday:["🌟","#ef4444",14],Birthday:["🎂","#eab308",14]};
+const ICONS=[["","Default for the type"],...["🎂 Cake","🍽️ Meal","☕ Coffee","🎉 Party","👥 People","💼 Work","🩺 Health","🏃 Run","🏋️ Gym","🎬 Film","🎵 Music","🛒 Shopping","🚗 Drive","✈️ Flight","🏖️ Beach","🏠 Home","📞 Call","🎓 Study","🐾 Pets","🔧 Fix","❤️ Date","🌟 Star","📌 Pin"].map(x=>[x.split(" ")[0],x])];
+const LEADS=[["","Default for the type"],["0","Don’t show"],["1","1 day before"],["3","3 days before"],["7","1 week before"],["14","2 weeks before"],["30","1 month before"]];
+const GR=["Morning","Afternoon","Evening","Anytime"];
+
+/* ---------------- ENTITY SCHEMAS ---------------- */
+const T=(k,l,t,o,d)=>({k,l,t,o,d});
+const byText=k=>(a,b)=>String(a[k]||"").localeCompare(String(b[k]||""));
+const refName=(t,id,pre="")=>{const r=(D[t]||[]).find(x=>x.id===id);return r?(pre?pre+" ":"")+S[t].ti(r):""};
+const parseTags=v=>Array.isArray(v)?v.filter(Boolean):String(v||"").split(",").map(x=>x.trim().replace(/^#/,"")).filter(Boolean);
+const allTags=()=>[...new Set([...D.tasks.flatMap(k=>parseTags(k.tags)),...D.notes.flatMap(n=>parseTags(n.tags))])].sort((a,b)=>a.localeCompare(b));
+
+const S={
+  events:{l:"Event",pl:"Events",req:["title","date"],init:()=>({people:[]}),
+    chk:o=>o.edate&&o.edate<o.date?"The end date is before the start date.":(!o.edate||o.edate===o.date)&&o.time&&o.etime&&o.etime<o.time?"The end time is before the start time.":"",
+    f:[
+      T("title","Title","text"),
+      T("kind","Type","select",["Event","Meeting","Appointment","Social","Travel","Vacation","Day off","Holiday"],()=>D.settings.defKind),
+      T("date","Start date","date",0,today),
+      T("time","Start time (blank for all day)","time"),
+      T("edate","End date (optional, can be a later day)","date"),
+      T("etime","End time (optional)","time"),
+      T("icon","Icon","select",ICONS),
+      T("lead","Show under Upcoming","select",LEADS),
+      T("home","Show under Today on Home","select",["Yes","No"],"Yes"),
+      T("repeat","Repeats","select",["None","Daily","Weekly","Monthly","Yearly"]),
+      T("until","Repeat until (optional)","date"),
+      T("place","Location","ref","places"),
+      T("people","People","mref","people"),
+      T("url","Link / meeting URL (optional)","text"),
+      T("parked","Put in the parking lot","toggle",0,false),
+      T("notes","Notes","area")
+    ],
+    ti:r=>r.title,
+    su:r=>{
+      const m=r.edate&&r.edate!==r.date;
+      const ppl=(r.people||[]).map(id=>pn(id)).filter(x=>x&&x!=="?");
+      return j(
+        r.sub,
+        r.kind&&r.kind!=="Event"?r.kind:"",
+        m?(r.time||"")+" "+fmt(r.date)+" to "+(r.etime||"")+" "+fmt(r.edate):r.time?r.time+(r.etime?"–"+r.etime:""):"All day",
+        r.repeat&&r.repeat!=="None"?"repeats "+r.repeat.toLowerCase():"",
+        r.lead==="0"?"hidden from upcoming":"",
+        refName("places",r.place,"at"),
+        ppl.length?"with "+ppl.join(", "):""
+      );
+    }
+  },
+  tasks:{l:"Task",pl:"Tasks",req:["title"],init:()=>({done:false,priority:D.settings.defPrio||"Important",tags:[],people:[],showFromStart:false}),
+    chk:o=>o.start&&o.due&&o.start>o.due?"Suggested start date is after the due date.":"",
+    f:[
+      T("title","Task","text"),
+      T("description","Description","area"),
+      T("priority","Priority","prio",0,()=>D.settings.defPrio||"Important"),
+      T("energy","Energy needed","select",["Not set","Quick win","Low energy","Deep focus"],"Not set"),
+      T("next","Do next (shows under Now)","toggle",0,false),
+      T("area","Area","ref+","areas"),
+      T("places","Locations","mref","places"),
+      T("checklist","Checklist","checks"),
+      T("project","Project","ref+","projects"),
+      T("start","Suggested start date (optional)","date"),
+      T("showFromStart","Show on Home from start date","toggle",0,false),
+      T("due","Due date (optional)","date"),
+      T("repeat","Repeats","select",["None","Daily","Weekly","Monthly","Yearly"],"None"),
+      T("tags","Tags (comma-separated)","tags"),
+      T("event","Linked event (optional)","ref","events"),
+      T("people","Linked people (optional)","mref","people"),
+      T("notes","Notes","area")
+    ],
+    ti:r=>r.title,
+    su:r=>{
+      const t=today(),ov=!r.done&&r.due&&r.due<t;
+      const dt=r.due?(ov?"Due "+fmt(r.due)+" ("+diffDays(r.due,t)+"d late)":"Due "+fmt(r.due)):"";
+      const st=r.start?"Start "+fmt(r.start)+(r.showFromStart?" (Home)":""):"";
+      const cl=r.checklist||[];
+      return j(dt,st,refName("events",r.event,"for"),r.energy&&r.energy!=="Not set"?r.energy:"",cl.length?cl.filter(x=>x.done).length+"/"+cl.length+" steps":"",refName("areas",r.area,"in"),r.repeat&&r.repeat!=="None"?"↻ "+r.repeat:"",(r.places||[]).map(id=>refName("places",id,"at")).filter(Boolean).join(", "));
+    }
+  },
+  projects:{l:"Project",pl:"Projects",req:["title"],init:()=>({status:"Active",color:"#5b4bdb"}),sort:byText("title"),
+    f:[
+      T("title","Project name","text"),
+      T("logo","Logo emoji","text"),
+      T("img","Or a logo image","img"),
+      T("goals","Goals: what does done look like?","area"),
+      T("start","Start date","date"),
+      T("people","People","mref","people"),
+      T("groups","Groups","mref","groups"),
+      T("tags","Tags","tags"),
+      T("milestones","Milestones","checks"),
+      T("area","Area","ref+","areas"),
+      T("status","Status","select",["Active","Parking lot","Completed","Archived"],"Active"),
+      T("color","Colour","select",PROJ_COLS,"#5b4bdb"),
+      T("targetDate","Due date","date"),
+      T("notes","Notes","area")
+    ],
+    ti:r=>(r.logo?r.logo+" ":"")+r.title,
+    su:r=>{
+      const cnt=D.tasks.filter(k=>k.project===r.id&&!k.done).length;
+      const nx=sortTasks(D.tasks.filter(k=>k.project===r.id&&!k.done),"Priority")[0],ms=r.milestones||[];
+      return j(r.status||"Active",nx?"Next: "+nx.title:"",ms.length?ms.filter(m=>m.done).length+" of "+ms.length+" milestones":"",cnt?cnt+" open task"+(cnt>1?"s":""):"No open tasks",r.targetDate?"Due "+fmt(r.targetDate):"");
+    }
+  },
+  areas:{l:"Area",pl:"Areas",req:["title"],init:()=>({}),sort:byText("title"),
+    f:[T("title","Area (an ongoing responsibility)","text"),T("logo","Logo emoji","text"),T("checklist","Routine checklist","checks"),T("reset","Untick the checklist","select",["Never","Daily","Weekly","Monthly"],"Never"),T("people","People","mref","people"),T("notes","Notes","area")],
+    ti:r=>(r.logo?r.logo+" ":"")+r.title,
+    su:r=>{const n=D.tasks.filter(k=>live(k)&&k.area===r.id).length,c=r.checklist||[];return j(n+" open task"+(n==1?"":"s"),r.reset&&r.reset!=="Never"?"resets "+r.reset.toLowerCase():"",c.length?c.filter(x=>x.done).length+"/"+c.length+" routine":"")}
+  },
+  habits:{l:"Habit",pl:"Habits",req:["title"],init:()=>({log:[]}),
+    f:[
+      T("title","Habit","text"),
+      T("area","Area","ref","areas"),
+      T("freq","How often","select",["Daily","Weekly","Monthly"]),
+      T("target","Goal per week or month","number",0,3),
+      T("days","Weekly: which days","days"),
+      T("mdays","Monthly: which dates (e.g. 1, 15)","text"),
+      T("gap","Weekly or monthly: days off in between","select",["0","1","2","3","5","7","14"],"0"),
+      T("group","Time of day","select",GR,()=>D.settings.defGroup),
+      T("cue","Trigger / cue (optional)","text"),
+      T("notes","Notes","area")
+    ],
+    ti:r=>r.title,su:r=>r.cue||""
+  },
+  notes:{l:"Note",pl:"Notes",req:["body"],init:()=>({status:"Unprocessed",pinned:"No",tags:[]}),sort:(a,b)=>((b.pinned==="Yes")-(a.pinned==="Yes"))||b.created_at.localeCompare(a.created_at),
+    f:[
+      T("title","Title (optional)","text"),
+      T("body","Note","area"),
+      T("category","Category","select",[["","General"],"Idea","Journal","Reference","Meeting","List","Quote"]),
+      T("tags","Tags (comma-separated)","tags"),
+      T("status","Status","select",["Unprocessed","Processed"],"Unprocessed"),
+      T("pinned","Pinned","select",["No","Yes"],"No")
+    ],
+    ti:r=>(r.pinned==="Yes"?"📌 ":"")+(r.title||r.body.split("\n")[0].slice(0,80)),
+    su:r=>j(r.status||"Unprocessed",r.category,parseTags(r.tags).map(x=>"#"+x).join(" "),fmt(ymd(new Date(r.created_at))))
+  },
+  workouts:{l:"Workout entry",pl:"Fitness log",req:["exercise"],init:()=>({kind:"Strength"}),sort:(a,b)=>(b.date||"").localeCompare(a.date||""),
+    f:[
+      T("exercise","Exercise / activity","text"),
+      T("kind","Activity type","select",["Strength","Cardio","Mobility / Stretch","Sport","Walk / Run","Class","Other"],"Strength"),
+      T("date","Date","date",0,today),
+      T("sets","Sets","number"),
+      T("reps","Reps","number"),
+      T("weight","Weight (kg)","number"),
+      T("duration","Duration (mins)","number"),
+      T("distance","Distance (km)","number"),
+      T("rpe","Effort","select",[["","Not set"],"Easy","Moderate","Hard","Max effort"]),
+      T("notes","Notes","area")
+    ],
+    ti:r=>r.exercise,
+    su:r=>j(fmt(r.date),r.kind,r.session?r.session.length+" exercises, "+r.sets+" sets":(r.sets&&r.reps?r.sets+" × "+r.reps:""),r.weight?r.weight+" kg":"",r.duration?r.duration+" min":"",r.distance?r.distance+" km":"",r.rpe)
+  },
+  people:{l:"Person",pl:"People",req:["name"],init:()=>({groups:[]}),sort:byText("name"),
+    f:[
+      T("name","Name","text"),
+      T("nickname","Nickname (optional)","text"),
+      T("birthday","Birthday (pick any year if unknown)","date"),
+      T("byk","Birth year","select",["Known","Unknown"]),
+      T("sex","Gender (for names like brother or sister)","select",[["","Not set"],"Female","Male"]),
+      T("groups","Groups","mref+","groups"),
+      T("phone","Phone","tel"),
+      T("email","Email","email"),
+      T("company","Company / organisation (optional)","text"),
+      T("address","Address / suburb (optional)","text"),
+      T("notes","Notes","area")
+    ],
+    ti:r=>r.nickname?`${r.name} “${r.nickname}”`:r.name,
+    su:r=>{
+      const c=graph()[r.id+"|me"];
+      const gs=(r.groups||[]).map(id=>D.groups.find(g=>g.id===id)?.name).filter(Boolean);
+      return j(
+        r.me?"You":c?rname(c.t,r):"",
+        gs.length?gs.join(", "):"",
+        r.birthday?"🎂 "+fmt(r.birthday).slice(0,5)+(ageNow(r)?" (age "+ageNow(r)+")":""):"",
+        r.company,r.phone
+      );
+    }
+  },
+  groups:{l:"Group",pl:"Groups",req:["name"],init:()=>({kind:"Friendship group",color:"#5b4bdb"}),sort:byText("name"),
+    f:[
+      T("name","Group name","text"),
+      T("kind","Group type","select",GRP_KINDS,"Friendship group"),
+      T("color","Colour","select",PROJ_COLS,"#5b4bdb"),
+      T("notes","Notes","area")
+    ],
+    ti:r=>r.name,
+    su:r=>{
+      const mem=D.people.filter(p=>(p.groups||[]).includes(r.id));
+      return j(r.kind,mem.length?mem.length+" member"+(mem.length>1?"s":"")+" ("+mem.slice(0,3).map(p=>p.me?"You":p.nickname||p.name).join(", ")+(mem.length>3?"…":"")+")":"No members yet");
+    }
+  },
+  relTypes:{l:"Relation type",pl:"Relation types",req:["name"],init:()=>({}),sort:byText("name"),
+    f:[T("name","Name (neutral)","text"),T("fn","Name for a woman (optional)","text"),T("mn","Name for a man (optional)","text"),T("mode","Kind","select",["Directed","Mutual","Group"]),T("inverse","Opposite, for directed types","ref","relTypes"),T("desc","Description","area")],
+    ti:r=>r.name,su:r=>j(r.mode,r.desc)
+  },
+  relRules:{l:"Inheritance rule",pl:"Inheritance rules",req:["a","b","c"],init:()=>({}),sort:(a,b)=>S.relRules.ti(a).localeCompare(S.relRules.ti(b)),
+    f:[T("a","If X is this of Y","ref","relTypes"),T("b","and Y is this of Z","ref","relTypes"),T("c","then X is this of Z","ref","relTypes")],
+    ti:r=>tn(r.a)+" then "+tn(r.b)+" gives "+tn(r.c),
+    su:r=>"If X is the "+tn(r.a).toLowerCase()+" of Y and Y is the "+tn(r.b).toLowerCase()+" of Z, then X is the "+tn(r.c).toLowerCase()+" of Z"
+  },
+  places:{l:"Location",pl:"Locations",req:["name"],init:()=>({}),sort:byText("name"),
+    f:[
+      T("name","Name","text"),
+      T("category","Category","select",[["","Not set"],"Home","Work","Cafe / Restaurant","Shop","Park / Outdoors","Gym / Sport","Health","Friend / Family","Travel","Other"]),
+      T("address","Address","text"),
+      T("suburb","Suburb / City","text"),
+      T("phone","Phone (optional)","tel"),
+      T("url","Website / Maps link (optional)","text"),
+      T("notes","Notes","area")
+    ],
+    ti:r=>r.name,su:r=>j(r.category,r.address,r.suburb)
+  },
+  recipes:{l:"Recipe",pl:"Recipes",req:["title"],init:()=>({}),sort:byText("title"),
+    f:[
+      T("title","Recipe","text"),
+      T("mealType","Meal type","select",[["","Not set"],"Breakfast","Lunch","Main meal","Snack","Dessert","Side","Drink"]),
+      T("cuisine","Cuisine / style (optional)","text"),
+      T("serves","Serves","number"),
+      T("prepTime","Prep time (mins)","number"),
+      T("cookTime","Cook time (mins)","number"),
+      T("dietary","Dietary / tags (optional)","text"),
+      T("source","Source / URL (optional)","text"),
+      T("ingr","Ingredients","ingr"),
+      T("method","Method","area")
+    ],
+    ti:r=>r.title,
+    su:r=>{
+      const tot=(Number(r.prepTime)||0)+(Number(r.cookTime)||0);
+      return j(r.mealType,r.cuisine,r.serves?"Serves "+r.serves:"",tot?tot+" min":"",r.dietary);
+    }
+  }
+};
+
+
+/* ---------------- RELATIONSHIPS & DATA MIGRATION ---------------- */
+const RT=[
+  ["parent","Parent","Mother","Father","child","Directed","Is a parent of the other person."],
+  ["child","Child","Daughter","Son","parent","Directed","Is a child of the other person."],
+  ["sibling","Sibling","Sister","Brother","sibling","Mutual","Shares both parents with the other person."],
+  ["halfsib","Half-sibling","Half-sister","Half-brother","halfsib","Mutual","Shares one parent with the other person."],
+  ["spouse","Spouse","Wife","Husband","spouse","Mutual","Married to the other person."],
+  ["partner","Partner","Girlfriend","Boyfriend","partner","Mutual","In a relationship with the other person."],
+  ["grandparent","Grandparent","Grandmother","Grandfather","grandchild","Directed","Parent of the other person’s parent."],
+  ["grandchild","Grandchild","Granddaughter","Grandson","grandparent","Directed","Child of the other person’s child."],
+  ["auncle","Aunt or uncle","Aunt","Uncle","nibling","Directed","Sibling of the other person’s parent."],
+  ["nibling","Niece or nephew","Niece","Nephew","auncle","Directed","Child of the other person’s sibling."],
+  ["cousin","Cousin","","","cousin","Mutual","Child of the other person’s aunt or uncle."],
+  ["parentinlaw","Parent-in-law","Mother-in-law","Father-in-law","childinlaw","Directed","Parent of the other person’s spouse."],
+  ["childinlaw","Child-in-law","Daughter-in-law","Son-in-law","parentinlaw","Directed","Spouse of the other person’s child."],
+  ["friend","Friend","","","friend","Mutual","A friend."],
+  ["colleague","Colleague","","","colleague","Group","People who work together."],
+  ["household","Household","","","household","Group","People who live together."],
+  ["sportsteam","Sports team","","","sportsteam","Group","People who play on the same sports team."],
+  ["familygroup","Family group","","","familygroup","Group","A family circle or extended family group."],
+  ["friendgroup","Friendship group","","","friendgroup","Group","A circle of friends."],
+  ["clubgroup","Club / Community","","","clubgroup","Group","A club, hobby, or community group."]
+];
+const RR=[["parent","parent","grandparent"],["child","child","grandchild"],["child","sibling","nibling"],["child","halfsib","nibling"],["sibling","parent","auncle"],["halfsib","parent","auncle"],["child","auncle","cousin"],["child","parent","sibling"],["sibling","sibling","sibling"],["parent","sibling","parent"],["parent","spouse","parentinlaw"],["spouse","child","childinlaw"]];
+const rt=id=>D.relTypes.find(x=>x.id===id),tn=id=>rt(id)?rt(id).name:"?";
+const inv=id=>{const t=rt(id);return t&&t.mode==="Directed"&&t.inverse?t.inverse:id};
+const pn=id=>{const q=D.people.find(x=>x.id===id);return q?(q.me?"you":q.nickname||q.name):"?"};
+const rname=(id,q)=>{const t=rt(id);if(!t)return id;return(q&&q.sex==="Female"?t.fn:q&&q.sex==="Male"?t.mn:"")||t.name};
+
+function graph(){
+  if(G)return G;
+  const E={},ex=new Set(),put=(a,b,t,s)=>{E[a+"|"+b]={a,b,t,s}};
+  D.rels.filter(r=>!r.grp).forEach(r=>{ex.add(r.a+"|"+r.b);ex.add(r.b+"|"+r.a);if(r.type){put(r.a,r.b,r.type,"you");put(r.b,r.a,inv(r.type),"you")}});
+  for(let n=0;n<3;n++){let ch=0;const L=Object.values(E);
+    D.relRules.forEach(u=>L.forEach(x=>{if(x.t!==u.a)return;L.forEach(y=>{if(y.t!==u.b||y.a!==x.b||x.a===y.b)return;const k=x.a+"|"+y.b;if(ex.has(k)||E[k])return;put(x.a,y.b,u.c,"inherited");put(y.b,x.a,inv(u.c),"inherited");ch++})}));
+    if(!ch)break;
+  }
+  return G=E;
+}
+const clr=(a,b)=>{D.rels=D.rels.filter(r=>r.grp||!((r.a===a&&r.b===b)||(r.a===b&&r.b===a)))};
+
+/* ---------------- HABIT STATS & STREAKS ---------------- */
+const habFreq=h=>h.freq||(Number(h.target)===7||!h.target?"Daily":"Weekly");
+function habStat(h){
+  const t=today(),dt=pd(t),log=h.log||[],f=habFreq(h),tgt=f==="Daily"?7:Math.max(1,Number(h.target)||1),mo=f==="Monthly";
+  const from=mo?t.slice(0,8)+"01":weekStart(t),len=mo?new Date(dt.getFullYear(),dt.getMonth()+1,0).getDate():7;
+  const el=Math.round((dt-pd(from))/864e5),done=log.filter(x=>x>=from&&x<=t).length,exp=Math.floor(tgt*el/len);
+  const n=done===0?"not started":done>=exp?"on track":"behind";
+  return{c:done===0?"var(--grey)":done>=exp?"var(--g)":"var(--am)",n,txt:f==="Daily"?done+" of 7 days this week":done+" of "+tgt+(mo?" this month":" this week")};
+}
+function habStreak(h){
+  const log=[...new Set(h.log||[])].sort();
+  const f=habFreq(h);
+  const tgt=f==="Daily"?1:Math.max(1,Number(h.target)||1);
+  if(!log.length)return{cur:0,best:0,unit:f==="Daily"?"d":f==="Weekly"?"w":"m",total:0};
+  const t=today();
+  if(f==="Daily"){
+    const lg=new Set(log),set=new Set([...log,...(h.rest||[])]);
+    let cur=0,d=set.has(t)?t:set.has(add(t,-1))?add(t,-1):null;
+    while(d&&set.has(d)){if(lg.has(d))cur++;d=add(d,-1)}
+    const timeline=[...new Set([...log,...(h.rest||[])])].sort();let best=0,run=0,prev=null;
+    timeline.forEach(d=>{if(!prev||diffDays(prev,d)!==1)run=0;if(lg.has(d)){run++;if(run>best)best=run}prev=d});
+    return{cur,best,unit:"d",total:log.length};
+  }
+  if(f==="Weekly"){
+    const m={};log.forEach(d=>{const w=weekStart(d);m[w]=(m[w]||0)+1});
+    const cw=weekStart(t);
+    let cur=0,w=(m[cw]||0)>=tgt?cw:add(cw,-7);
+    while((m[w]||0)>=tgt){cur++;w=add(w,-7)}
+    const wks=Object.keys(m).filter(k=>m[k]>=tgt).sort();
+    let best=wks.length?1:0,run=1;
+    for(let i=1;i<wks.length;i++){run=diffDays(wks[i-1],wks[i])===7?run+1:1;if(run>best)best=run}
+    return{cur,best,unit:"w",total:log.length};
+  }
+  const m={};log.forEach(d=>{const k=d.slice(0,7);m[k]=(m[k]||0)+1});
+  const cm0=t.slice(0,7);
+  let cur=0,k=(m[cm0]||0)>=tgt?cm0:prevMo(cm0);
+  while((m[k]||0)>=tgt){cur++;k=prevMo(k)}
+  const mos=Object.keys(m).filter(x=>m[x]>=tgt).sort();
+  let best=mos.length?1:0,run=1;
+  for(let i=1;i<mos.length;i++){run=prevMo(mos[i])===mos[i-1]?run+1:1;if(run>best)best=run}
+  return{cur,best,unit:"m",total:log.length};
+}
+function px7Bar(h){
+  const t=today(),set=new Set(h.log||[]);
+  let out='<div class="px7" aria-label="Last 7 days">';
+  for(let i=6;i>=0;i--){
+    const d=add(t,-i);
+    out+=`<i class="${set.has(d)?"on":""} ${i===0?"td":""}" title="${fmt(d)}"></i>`;
+  }
+  return out+"</div>";
+}
+
+
+const APP_VERSION="v22";
+const WIP=4;
+
+const cnt=x=>["tasks","habits","projects","events","notes","people","areas","groups","places","recipes","workouts","routines"].reduce((s,k)=>s+(Array.isArray(x[k])?x[k].length:0),0);
+
+function nextDue(d,rep){
+  const t=today(),q=pd(d);let x=d,n=0;
+  if(rep==="Daily"||rep==="Weekly"){do{x=add(x,rep==="Daily"?1:7)}while(x<=t);return x}
+  do{
+    n++;
+    const m=new Date(q.getFullYear()+(rep==="Yearly"?n:0),q.getMonth()+(rep==="Monthly"?n:0),1);
+    m.setDate(Math.min(q.getDate(),new Date(m.getFullYear(),m.getMonth()+1,0).getDate()));x=ymd(m);
+  }while(x<=t);
+  return x;
+}
+
+
+function deleteEntity(type,id){
+  if(id==="me"||!Array.isArray(D[type]))return false;
+  D[type]=D[type].filter(x=>x.id!==id);
+  const clearRef=(arr,key)=>arr.forEach(x=>{if(Array.isArray(x[key]))x[key]=x[key].filter(v=>v!==id);else if(x[key]===id)x[key]=""});
+  if(type==="people"){
+    D.rels=D.rels.filter(x=>x.a!==id&&x.b!==id);
+    ["tasks","events","projects","routines"].forEach(k=>clearRef(D[k]||[],"people"));
+  }else if(type==="projects"){
+    D.tasks.forEach(x=>{if(x.project===id)x.project=""});taskFilt=taskFilt.filter(x=>x!=="p:"+id);
+  }else if(type==="events")D.tasks.forEach(x=>{if(x.event===id)x.event=""});
+  else if(type==="groups")D.people.forEach(x=>{x.groups=(x.groups||[]).filter(v=>v!==id)});
+  else if(type==="areas")["tasks","projects","habits"].forEach(k=>D[k].forEach(x=>{if(x.area===id)x.area=""}));
+  else if(type==="places"){
+    D.tasks.forEach(x=>{x.places=(x.places||[]).filter(v=>v!==id)});
+    D.events.forEach(x=>{if(x.place===id)x.place=""});
+  }else if(type==="routines")D.workouts.forEach(x=>{if(x.routine===id)x.routine=""});
+  else if(type==="relTypes"){
+    D.rels=D.rels.filter(r=>r.type!==id);
+    D.relRules=D.relRules.filter(u=>u.a!==id&&u.b!==id&&u.c!==id);
+    D.relTypes.forEach(t=>{if(t.inverse===id)t.inverse=""});
+  }
+  return true;
+}
+
+const fresh=o=>{const d={areas:[],events:[],habits:[],tasks:[],projects:[],workouts:[],routines:[],people:[],groups:[],places:[],recipes:[],notes:[],days:{},rels:[],relTypes:[],relRules:[],settings:{...DEF},...o};d.settings={...DEF,...d.settings};return d};
+
+function mergeData(L,I){
+  let added=0,updated=0;
+  const dedupe=a=>[...new Map(a.map(x=>[JSON.stringify(x),x])).values()].sort((x,y)=>String(x.d||x).localeCompare(String(y.d||y)));
+  Object.keys(I).forEach(k=>{
+    if(k==="settings")return; // Local device settings are intentionally retained during merge.
+    if(k==="days"){L.days=L.days||{};Object.keys(I.days||{}).forEach(d=>{if(!L.days[d]){L.days[d]=I.days[d];added++}});return}
+    if(!Array.isArray(I[k]))return;
+    L[k]=L[k]||[];
+    I[k].forEach(it=>{
+      const mine=it&&it.id?L[k].find(x=>x.id===it.id):L[k].find(x=>JSON.stringify(x)===JSON.stringify(it));
+      if(!mine){L[k].push(it);added++;return}
+      if(!it.id)return;
+      const keep=(k==="habits"||k==="routines")?["log","rest"].map(f=>[f,Array.isArray(mine[f])?mine[f]:[]]):[];
+      if((it.updated_at||"")>(mine.updated_at||"")){Object.assign(mine,it);updated++}
+      keep.forEach(([f,v])=>{const incoming=Array.isArray(it[f])?it[f]:[];if(v.length||incoming.length)mine[f]=dedupe([...v,...incoming])});
+    });
+  });
+  return{added,updated};
+}
+
+function resetAreas(){
+  const t=today(),wk=weekStart(t);let ch=false;
+  D.areas.forEach(a=>{
+    const k={Daily:t,Weekly:wk,Monthly:t.slice(0,7)}[a.reset];if(!k||a.rk===k)return;
+    if(a.rk)(a.checklist||[]).forEach(x=>x.done=false);
+    a.rk=k;ch=true;
+  });
+  return ch;
+}
+
+function sortTasks(list,by){
+  return [...list].sort((a,b)=>{
+    if(by==="Priority"){
+      const d=PRIO_INFO[normPrio(a.priority)].ord-PRIO_INFO[normPrio(b.priority)].ord;
+      return d||((a.due||"9")<(b.due||"9")?-1:(a.due||"9")>(b.due||"9")?1:a.title.localeCompare(b.title));
+    }
+    if(by==="Due date")return (a.due||"9").localeCompare(b.due||"9")||(PRIO_INFO[normPrio(a.priority)].ord-PRIO_INFO[normPrio(b.priority)].ord);
+    if(by==="Start date")return (a.start||"9").localeCompare(b.start||"9")||(PRIO_INFO[normPrio(a.priority)].ord-PRIO_INFO[normPrio(b.priority)].ord);
+    if(by==="Title")return a.title.localeCompare(b.title);
+    if(by==="Project"){
+      const pa=D.projects.find(x=>x.id===a.project)?.title||"zzz",pb=D.projects.find(x=>x.id===b.project)?.title||"zzz";
+      return pa.localeCompare(pb)||(PRIO_INFO[normPrio(a.priority)].ord-PRIO_INFO[normPrio(b.priority)].ord);
+    }
+    return (b.created_at||"").localeCompare(a.created_at||"");
+  });
+}
+
+
+const isDaily=h=>habFreq(h)==="Daily";
+function habDue(h){
+  const t=today();
+  if(isDaily(h))return{show:true};
+  const mo=h.freq==="Monthly",gap=Number(h.gap)||0,log=[...new Set(h.log||[])].sort();
+  const last=log.filter(d=>d<t).pop(),ready=last?add(last,gap+1):"";
+  const days=mo?String(h.mdays||"").split(/\D+/).map(Number).filter(Boolean):(h.days||[]);
+  let due;
+  if(days.length){
+    const made=h.created_at?ymd(new Date(h.created_at)):t;
+    let d=add(t,-62),owed=[],early=false;if(made>d)d=made;
+    for(;d<=t;d=add(d,1)){
+      if(days.includes(mo?pd(d).getDate():pd(d).getDay())){
+        if(early)early=false;else owed=[...owed,d].slice(-days.length);
+      }
+      if(d<t&&(log.includes(d)||(h.rest||[]).includes(d))){if(owed.length)owed.shift();else early=true}
+    }
+    if(!owed.length)return{show:false};
+    due=owed[0]>ready?owed[0]:ready;
+  }else{
+    const every=Math.max(gap+1,Math.floor((mo?30:7)/(Number(h.target)||1)));
+    due=last?add(last,every):t;
+  }
+  return{show:due<=t,late:due<t};
+}
+const onHome=h=>(h.log||[]).includes(today())||(!(h.rest||[]).includes(today())&&habDue(h).show);
+
+const PLANS={Blank:[],"Full body":["Squat","Bench press","Bent-over row","Overhead press","Romanian deadlift"],Push:["Bench press","Overhead press","Incline dumbbell press","Triceps pushdown"],Pull:["Deadlift","Lat pulldown","Seated row","Biceps curl"],Legs:["Squat","Leg press","Romanian deadlift","Calf raise"]};
+const allSets=()=>{
+  const out=[];
+  D.workouts.forEach(w=>(w.session||[]).forEach(e=>(e.sets||[]).forEach(s=>out.push({n:e.n,r:+s.r||0,w:+s.w||0,d:w.date||""}))));
+  (D.routines||[]).forEach(x=>(x.log||[]).forEach(l=>l.ex.forEach(e=>{const ss=e.sets&&e.sets.length?e.sets:Array.from({length:+e.s||1},()=>e);ss.forEach(s=>out.push({n:e.n,r:+s.r||0,w:+s.w||0,d:l.d||""}))})));
+  return out.filter(s=>s.w>0&&s.r>0);
+};
+const prsOf=n=>{const m={};allSets().filter(s=>s.n===n).forEach(s=>{if(!m[s.r]||s.w>m[s.r].w)m[s.r]={w:s.w,d:s.d}});return m};
+const exNames=()=>[...new Set(allSets().map(s=>s.n))].sort();
+const lastSets=n=>{const e=allSets().filter(s=>s.n===n).sort((a,b)=>a.d.localeCompare(b.d));return e.length?e.filter(s=>s.d===e[e.length-1].d):null};
+const prLine=(n,max)=>{const m=prsOf(n),k=Object.keys(m).map(Number).sort((a,b)=>a-b);return k.slice(0,max||99).map(q=>q+" × "+m[q].w+" kg").join(" · ")};
+
+function icsEscape(value){return String(value||"").replace(/\\/g,"\\\\").replace(/\r?\n/g,"\\n").replace(/,/g,"\\,").replace(/;/g,"\\;")}
+// Relationship graph cache (invalidated on save)
+let G=null;
+const invalidateGraph=()=>{G=null};
+// Task list filter state (shared with deleteEntity)
+let taskFilt=[];
+const setTaskFilt=v=>{taskFilt=v};
+const setD=v=>{D=v};
+// Pure iCalendar line builder (download handled in views)
+function buildICSLines(){
+  const stamp=new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"");
+  const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Perkylate//Personal Calendar//EN","CALSCALE:GREGORIAN"];
+  const add=(uid,title,start,extra=[],startTime="",end="",endTime="")=>{
+    if(!start)return;
+    const dt=(date,time)=>date.replace(/-/g,"")+(time?"T"+time.replace(/:/g,"")+"00":"");
+    const startLine=startTime?"DTSTART:"+dt(start,startTime):"DTSTART;VALUE=DATE:"+dt(start,"");
+    const endLine=end?(endTime?"DTEND:"+dt(end,endTime):"DTEND;VALUE=DATE:"+dt(end,"")):"";
+    lines.push("BEGIN:VEVENT","UID:"+uid+"@perkylate","DTSTAMP:"+stamp,startLine,...(endLine?[endLine]:[]),"SUMMARY:"+icsEscape(title),...extra,"END:VEVENT");
+  };
+  D.events.forEach(e=>{
+    const extra=[];
+    if(e.repeat&&e.repeat!=="None")extra.push("RRULE:FREQ="+({Daily:"DAILY",Weekly:"WEEKLY",Monthly:"MONTHLY",Yearly:"YEARLY"}[e.repeat]||"DAILY")+(e.until?";UNTIL="+e.until.replace(/-/g,"")+"T235959Z":""));
+    if(e.notes)extra.push("DESCRIPTION:"+icsEscape(e.notes));
+    if(e.place){const p=D.places.find(x=>x.id===e.place);if(p?.name)extra.push("LOCATION:"+icsEscape(p.name))}
+    add(e.id,e.title,e.date,extra,e.time||"",e.edate||(e.etime?e.date:""),e.etime||"");
+  });
+  D.people.filter(p=>p.birthday).forEach(p=>add("birthday-"+p.id,(p.nickname||p.name)+" birthday",p.birthday,["RRULE:FREQ=YEARLY"]));
+  lines.push("END:VCALENDAR");
+  return lines;
+}
+
+
+export { $, esc, K, DEF, D, normStore, pickStoreEntry, toastTimer, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, j, ws, weekStart, prevMo, ageOn, ageNow, starts, occurs, eventsOn, DT, DS, HC, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, PROJ_COLS, GRP_KINDS, EK, ICONS, LEADS, GR, T, byText, refName, parseTags, allTags, S, RT, RR, rt, tn, inv, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, deleteEntity, fresh, mergeData, resetAreas, sortTasks, isDaily, habDue, onHome, PLANS, allSets, prsOf, exNames, lastSets, prLine, icsEscape, G, invalidateGraph, taskFilt, setTaskFilt, setD, buildICSLines };

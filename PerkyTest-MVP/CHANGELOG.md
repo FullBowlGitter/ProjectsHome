@@ -1,5 +1,14 @@
 # Perkylate changelog
 
+## v22
+- Audit phase 2 — modular architecture, code hygiene and automated tests:
+  - Split the single-file script into zero-build ES modules: js/core.js (domain logic and shared state), js/state.js (storage and persistence), js/ui.js (sheets and form engine), js/views.js (views and actions), js/app.js (entry point and event wiring)
+  - Moved styles to styles.css; index.html now loads js/app.js as a module
+  - Added a node --test regression suite (tests/core.test.mjs) covering dates, recurrence, streaks, holidays, relationships, merge, iCalendar export and storage reconciliation
+  - Unified the global keyboard handlers into one dispatcher and merged the visibilitychange listeners; replaced inline onclick handlers with delegated data-act actions
+  - Removed dead code: unused .chip.ovc styles, redundant role="status" assignment and the dead undo===2 branch
+  - sw.js now precaches all module and style files
+
 ## v21
 - Audit phase 1 — critical and high-severity reliability fixes, no feature changes:
   - Fixed inline "+ New" creation writing to the wrong label field, which corrupted Area records (now derives the field from the entity schema, with a repair migration for existing bad records)

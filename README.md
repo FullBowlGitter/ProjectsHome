@@ -19,13 +19,20 @@ projects, people and groups, events (including recurring and yearly repeats), re
 routines and workout sessions, places, notes, a calendar, global search, and JSON backup/restore.
 The app is a self-contained pixel-art PWA with multiple color palettes and light/dark mode.
 
-**Data structure:** all data stays in the browser under a single `localStorage` key
-(`perkylate-mvp-v1`) as one JSON document with collections for `tasks`, `habits`, `projects`,
+**Data structure:** all data stays on the device in IndexedDB (with a `localStorage` fallback),
+as one JSON document with collections for `tasks`, `habits`, `projects`,
 `people`, `groups`, `events`, `recipes`, `workouts`, `routines`, `places`, `notes`, `areas`,
 `rels`/`relTypes`/`relRules`, `days`, and `settings`. Entities have UUIDs plus `created_at` and
 `updated_at` timestamps.
 
-- `index.html` — the current Perkylate MVP app (APP_VERSION v21). Open this file to use the app.
-- `CHANGELOG.md` — version history for the app.
+- `index.html` — the app shell (APP_VERSION v22). Open this file to use the app; it loads `styles.css` and the ES modules in `js/`
+- `js/core.js` — domain logic and shared state (dates, recurrence, streaks, holidays, relationships, schemas)
+- `js/state.js` — storage and persistence (IndexedDB with localStorage fallback)
+- `js/ui.js` — sheets, forms and shared UI helpers
+- `js/views.js` — views, rendering and actions
+- `js/app.js` — entry point and event wiring
+- `styles.css` — app styles
 - `sw.js` — the service worker that caches the app shell so Perkylate loads offline (network-first,
-  falling back to the cache). Bump the cache name in this file whenever `index.html` changes.
+  falling back to the cache). Bump the cache name in this file whenever the app files change.
+- `CHANGELOG.md` — version history for the app.
+- `tests/core.test.mjs` — regression tests for the domain logic. Run with `node --test tests/core.test.mjs`

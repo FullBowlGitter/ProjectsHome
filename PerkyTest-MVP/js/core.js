@@ -55,15 +55,15 @@ function occurs(e,s){
   return false;
 }
 const birthdayEvent=(p,s)=>({id:p.id,_t:"people",title:p.me?"My birthday":(p.nickname||p.name)+"’s birthday",kind:"Birthday",date:s,sub:ageOn(p,s)?"Turns "+ageOn(p,s):""});
-const birthdayMap=()=>{const m={};D.people.filter(p=>p.birthday).forEach(p=>{const key=p.birthday.slice(5);(m[key]||(m[key]=[])).push(p)});return m};
+const birthdayMap=year=>{const m={};D.people.filter(p=>p.birthday).forEach(p=>{let key=p.birthday.slice(5);if(key==="02-29"&&!(year%4===0&&(year%100!==0||year%400===0)))key="02-28";(m[key]||(m[key]=[])).push(p)});return m};
 const eventsOn=s=>[
   ...D.events.filter(e=>!e.parked&&occurs(e,s)),
-  ...(birthdayMap()[s.slice(5)]||[]).map(p=>birthdayEvent(p,s))
+  ...(birthdayMap(+s.slice(0,4))[s.slice(5)]||[]).map(p=>birthdayEvent(p,s))
 ].sort((a,b)=>(a.time||"").localeCompare(b.time||""));
 const eventsForDates=dates=>{
-  const out=Object.fromEntries(dates.map(s=>[s,[]])),birthdays=birthdayMap();
+  const out=Object.fromEntries(dates.map(s=>[s,[]])),years=[...new Set(dates.map(s=>+s.slice(0,4)))],birthdays=Object.fromEntries(years.map(y=>[y,birthdayMap(y)]));
   D.events.filter(e=>!e.parked).forEach(e=>dates.forEach(s=>{if(occurs(e,s))out[s].push(e)}));
-  dates.forEach(s=>{(birthdays[s.slice(5)]||[]).forEach(p=>out[s].push(birthdayEvent(p,s)));out[s].sort((a,b)=>(a.time||"").localeCompare(b.time||""))});
+  dates.forEach(s=>{(birthdays[+s.slice(0,4)][s.slice(5)]||[]).forEach(p=>out[s].push(birthdayEvent(p,s)));out[s].sort((a,b)=>(a.time||"").localeCompare(b.time||""))});
   return out;
 };
 /* Day types (Australian state/territory public holidays + user overrides) */
@@ -84,7 +84,7 @@ function pubHol(y){
   if(region==="WA")put(mon(at(5,1)),"Western Australia Day");
   if(region==="NT")put(mon(at(7,1)),"Picnic Day");
   if(region==="TAS")put(mon(at(10,1)),"Recreation Day (northern Tasmania)");
-  if(region==="ACT"){put(mon(at(2,1)),"Canberra Day");put(mon(at(4,27)),"Reconciliation Day");}
+  if(region==="ACT"){put(mon(at(2,1),7),"Canberra Day");put(mon(at(4,27)),"Reconciliation Day");}
   if(region==="SA")put(at(11,26),"Proclamation Day");
   const a=y%19,b=Math.floor(y/100),c=y%100,g=Math.floor((b-Math.floor((b+8)/25)+1)/3),h=(19*a+b-Math.floor(b/4)-g+15)%30,l=(32+2*(b%4)+2*Math.floor(c/4)-h-c%4)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114,E=at(Math.floor(n/31)-1,n%31+1);
   put(rel(E,-2),"Good Friday");put(rel(E,-1),"Easter Saturday");put(E,"Easter Sunday");put(rel(E,1),"Easter Monday");
@@ -445,7 +445,7 @@ function px7Bar(h){
 }
 
 
-const APP_VERSION="v27";
+const APP_VERSION="v28";
 const WIP=4;
 
 const cnt=x=>["tasks","habits","projects","events","notes","people","areas","groups","places","recipes","workouts","routines"].reduce((s,k)=>s+(Array.isArray(x[k])?x[k].length:0),0);
@@ -468,24 +468,40 @@ function deleteEntity(type,id){
   if(["people","rels","relTypes","relRules"].includes(type))invalidateGraph();
   if(["workouts","routines"].includes(type))invalidateSets();
   D[type]=D[type].filter(x=>x.id!==id);
-  const clearRef=(arr,key)=>arr.forEach(x=>{if(Array.isArray(x[key]))x[key]=x[key].filter(v=>v!==id);else if(x[key]===id)x[key]=""});
+  const now=new Date().toISOString();
+  const clearRef=(arr,key)=>(arr||[]).forEach(x=>{
+    let changed=false;
+    if(Array.isArray(x[key])){
+      const filtered=x[key].filter(v=>v!==id);
+      if(filtered.length!==x[key].length){x[key]=filtered;changed=true}
+    }else if(x[key]===id){x[key]="";changed=true}
+    if(changed)x.updated_at=now;
+  });
+  const pruneSavedFilters=()=>Object.values(D.settings?.lv||{}).forEach(st=>{
+    if(!st||!st.f||typeof st.f!=="object")return;
+    Object.keys(st.f).forEach(key=>{
+      const value=st.f[key];
+      if(Array.isArray(value)&&value.includes(id))st.f[key]=value.filter(v=>v!==id);
+      else if(value===id)st.f[key]="";
+    });
+  });
   if(type==="people"){
     D.rels=D.rels.filter(x=>x.a!==id&&x.b!==id);
-    ["tasks","events","projects","routines"].forEach(k=>clearRef(D[k]||[],"people"));
+    ["tasks","events","projects","areas"].forEach(k=>clearRef(D[k],"people"));
   }else if(type==="projects"){
-    D.tasks.forEach(x=>{if(x.project===id)x.project=""});taskFilt=taskFilt.filter(x=>x!=="p:"+id);
-  }else if(type==="events")D.tasks.forEach(x=>{if(x.event===id)x.event=""});
-  else if(type==="groups")D.people.forEach(x=>{x.groups=(x.groups||[]).filter(v=>v!==id)});
-  else if(type==="areas")["tasks","projects","habits"].forEach(k=>D[k].forEach(x=>{if(x.area===id)x.area=""}));
+    clearRef(D.tasks,"project");taskFilt=taskFilt.filter(x=>x!=="p:"+id);
+  }else if(type==="events")clearRef(D.tasks,"event");
+  else if(type==="groups"){clearRef(D.people,"groups");clearRef(D.projects,"groups")}
+  else if(type==="areas")["tasks","projects","habits"].forEach(k=>clearRef(D[k],"area"));
   else if(type==="places"){
-    D.tasks.forEach(x=>{x.places=(x.places||[]).filter(v=>v!==id)});
-    D.events.forEach(x=>{if(x.place===id)x.place=""});
-  }else if(type==="routines")D.workouts.forEach(x=>{if(x.routine===id)x.routine=""});
+    clearRef(D.tasks,"places");clearRef(D.events,"place");taskFilt=taskFilt.filter(x=>x!=="l:"+id);
+  }else if(type==="routines")clearRef(D.workouts,"routine");
   else if(type==="relTypes"){
     D.rels=D.rels.filter(r=>r.type!==id);
     D.relRules=D.relRules.filter(u=>u.a!==id&&u.b!==id&&u.c!==id);
-    D.relTypes.forEach(t=>{if(t.inverse===id)t.inverse=""});
+    D.relTypes.forEach(t=>{if(t.inverse===id){t.inverse="";t.updated_at=now}});
   }
+  pruneSavedFilters();
   return true;
 }
 
@@ -581,7 +597,13 @@ const invalidateSets=()=>{setsCache=null};
 const allSets=()=>{
   if(setsCache)return setsCache;
   const out=[];
-  D.workouts.forEach(w=>(w.session||[]).forEach(e=>(e.sets||[]).forEach(s=>out.push({n:e.n,r:+s.r||0,w:+s.w||0,d:w.date||""}))));
+  D.workouts.forEach(w=>{
+    (w.session||[]).forEach(e=>(e.sets||[]).forEach(s=>out.push({n:e.n,r:+s.r||0,w:+s.w||0,d:w.date||""})));
+    if(!w.session&&w.exercise&&+w.weight>0&&+w.reps>0){
+      const sets=+w.sets,count=Number.isFinite(sets)?Math.max(1,Math.floor(sets)):1;
+      for(let i=0;i<count;i++)out.push({n:w.exercise,r:+w.reps,w:+w.weight,d:w.date||""});
+    }
+  });
   (D.routines||[]).forEach(x=>(x.log||[]).forEach(l=>l.ex.forEach(e=>{const ss=e.sets&&e.sets.length?e.sets:Array.from({length:+e.s||1},()=>e);ss.forEach(s=>out.push({n:e.n,r:+s.r||0,w:+s.w||0,d:l.d||""}))})));
   return setsCache=out.filter(s=>s.w>0&&s.r>0);
 };
@@ -600,6 +622,15 @@ let taskFilt=[];
 const setTaskFilt=v=>{taskFilt=v};
 const setD=v=>{D=v;invalidateGraph();invalidateSets()};
 // Pure iCalendar line builder (download handled in views)
+const foldICSLine=line=>{
+  const encoder=new TextEncoder();let out="",current="",octets=0,limit=75;
+  for(const char of String(line)){
+    const size=encoder.encode(char).length;
+    if(octets+size>limit){out+=current+"\r\n ";current="";octets=0;limit=74}
+    current+=char;octets+=size;
+  }
+  return out+current;
+};
 function buildICSLines(){
   const stamp=new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"");
   const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Perkylate//Personal Calendar//EN","CALSCALE:GREGORIAN"];
@@ -607,7 +638,7 @@ function buildICSLines(){
     if(!start)return;
     const dt=(date,time)=>date.replace(/-/g,"")+(time?"T"+time.replace(/:/g,"")+"00":"");
     const startLine=startTime?"DTSTART:"+dt(start,startTime):"DTSTART;VALUE=DATE:"+dt(start,"");
-    const endLine=end?(endTime?"DTEND:"+dt(end,endTime):"DTEND;VALUE=DATE:"+dt(end,"")):"";
+    const endLine=end?(startTime?"DTEND:"+dt(end,endTime||"23:59"):"DTEND;VALUE=DATE:"+dt(end,"")):"";
     lines.push("BEGIN:VEVENT","UID:"+uid+"@perkylate","DTSTAMP:"+stamp,startLine,...(endLine?[endLine]:[]),"SUMMARY:"+icsEscape(title),...extra,"END:VEVENT");
   };
   D.events.filter(e=>!e.parked).forEach(e=>{
@@ -626,7 +657,7 @@ function buildICSLines(){
   });
   D.people.filter(p=>p.birthday).forEach(p=>addEvent("birthday-"+p.id,(p.nickname||p.name)+" birthday",p.birthday,["RRULE:FREQ=YEARLY"]));
   lines.push("END:VCALENDAR");
-  return lines;
+  return lines.map(foldICSLine);
 }
 
 

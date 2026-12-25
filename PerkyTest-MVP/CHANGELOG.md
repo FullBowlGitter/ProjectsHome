@@ -1,5 +1,13 @@
 # Perkylate changelog
 
+## v28
+- Audit phase 2 — domain accuracy, referential integrity, and PWA reliability:
+  - Completed deletion cascades for people, groups, places, saved list filters, and task filters, with timestamps on modified parent records
+  - Corrected ACT Canberra Day and non-leap-year Feb 29 birthday indexing
+  - Matched timed iCalendar DTSTART/DTEND value types and added UTF-8-safe 75-octet line folding
+  - Made offline HTML and module loading atomic within the active cache version and awaited runtime cache writes
+  - Included standalone strength entries in fitness personal bests and prevented concurrent or late wake-lock leaks
+
 ## v27
 - Audit phase 1 — critical and high-severity workflow and data-safety fixes:
   - Fixed More list multi-select filters and removed legacy stray filter state during initialization

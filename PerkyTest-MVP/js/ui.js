@@ -294,11 +294,26 @@ function wireFormHelpers(container){
 }
 
 
-const WAKE={min:0,lock:null,until:0,t:null};
+const WAKE={min:0,lock:null,until:0,t:null,pending:false};
+function wakeSchedule(){
+  clearTimeout(WAKE.t);
+  if(!WAKE.lock)return;
+  const lock=WAKE.lock;
+  WAKE.t=setTimeout(()=>{if(WAKE.lock===lock)lock.release()},Math.max(0,WAKE.until-Date.now()));
+}
 async function wakeOn(){
   if(!WAKE.min||document.hidden)return;
-  try{if(!WAKE.lock){WAKE.lock=await navigator.wakeLock.request("screen");WAKE.lock.addEventListener("release",()=>{WAKE.lock=null})}}catch(e){console.warn("A non-fatal operation failed.",e)}
-  clearTimeout(WAKE.t);WAKE.t=setTimeout(()=>{if(WAKE.lock)WAKE.lock.release()},Math.max(0,WAKE.until-Date.now()));
+  if(WAKE.lock){wakeSchedule();return}
+  if(WAKE.pending)return;
+  WAKE.pending=true;
+  try{
+    const lock=await navigator.wakeLock.request("screen");
+    if(!WAKE.min||document.hidden){await lock.release();return}
+    WAKE.lock=lock;
+    lock.addEventListener("release",()=>{if(WAKE.lock===lock)WAKE.lock=null});
+    wakeSchedule();
+  }catch(e){console.warn("A non-fatal operation failed.",e)}
+  finally{WAKE.pending=false}
 }
 function wakeSet(min){
   WAKE.min=+min;

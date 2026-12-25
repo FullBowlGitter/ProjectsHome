@@ -1,4 +1,4 @@
-import { $, esc, K, DEF, D, normStore, pickStoreEntry, toastTimer, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, j, ws, weekStart, prevMo, ageOn, ageNow, starts, occurs, eventsOn, eventsForDates, DT, DS, HC, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, PROJ_COLS, GRP_KINDS, EK, ICONS, LEADS, GR, T, byText, refName, parseTags, allTags, S, RT, RR, rt, tn, inv, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, deleteEntity, fresh, mergeData, resetAreas, sortTasks, isDaily, habDue, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, icsEscape, G, invalidateGraph, taskFilt, setTaskFilt, setD, buildICSLines, UNDO_STACK, pushUndo, popUndo, clearUndo, setUndoRestore } from "./core.js";
+import { $, esc, K, DEF, D, normStore, pickStoreEntry, toastTimer, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, j, ws, weekStart, prevMo, ageOn, ageNow, starts, occurs, eventsOn, eventsForDates, DT, DS, HC, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, PROJ_COLS, GRP_KINDS, EK, ICONS, LEADS, GR, T, byText, refName, parseTags, scaleQuantity, recipeChecklist, allTags, S, RT, RR, rt, tn, inv, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, resetAreas, sortTasks, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, icsEscape, G, invalidateGraph, taskFilt, setTaskFilt, setD, buildICSLines, UNDO_STACK, pushUndo, popUndo, clearUndo, setUndoRestore } from "./core.js";
 import { loadLocalFallback, perkDB, BAD, afterInit, setAfterInit, setBAD, openPerkDB, idbGet, idbPut, saveChain, save, initialiseStorage, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport } from "./state.js";
 import { ask, recovery, pxSvg, PX, FX, fxWidth, fxHeight, fxResize, sparkBurst, fxLoop, burstEl, field, tryClose, sheet, lastFocus, onSheetClose, closeSheet, updateFab, UNITS, ingRow, addIng, HELP, COND, ap, dropdowns, msRow, setLogo, wireFormHelpers, WAKE, wakeOn, wakeSet, wakeStop, mq, applyTheme, setOnSheetClose, initTheme } from "./ui.js";
 
@@ -92,6 +92,8 @@ function clearValidationError(sh,key){
     el.removeAttribute("aria-invalid");
   });
 }
+const DETAIL_TYPES=new Set(["people","projects","areas","events","places"]);
+function openEntity(type,id){if(id&&DETAIL_TYPES.has(type))detailSheet(type,id);else edit(type,id)}
 function edit(type,id,pre){
   if(type==="workouts"&&id){
     const w=D.workouts.find(x=>x.id===id);
@@ -224,6 +226,44 @@ function edit(type,id,pre){
 }
 
 
+function detailSheet(type,id){
+  const r=D[type]?.find(x=>x.id===id);if(!r)return;
+  const sc=S[type],title=sc.ti(r),actions=[],pre=type==="people"?{people:[id]}:type==="projects"?{project:id}:type==="areas"?{area:id}:type==="places"?{places:[id]}:type==="events"?{event:id}:{};
+  const action=(href,label)=>`<a class="sm action-link" href="${esc(href)}">${label}</a>`;
+  const link=(t,x)=>`<button type="button" class="it" data-linked-type="${t}" data-linked-id="${esc(x.id)}"><span class="tx"><b>${esc(S[t].ti(x))}</b><small>${esc(S[t].su(x))}</small></span></button>`;
+  const section=(title,items)=>items.length?`<h3>${title}</h3>${items.join("")}`:"";
+  if(type==="people"){
+    if(r.phone)actions.push(action("tel:"+r.phone,"📞 Call"));
+    if(r.email)actions.push(action("mailto:"+r.email,"✉️ Email"));
+    actions.push(`<button type="button" class="sm" id="drel">Relationships</button>`);
+  }
+  if(type==="places"){
+    const query=r.url||[r.address,r.suburb].filter(Boolean).join(", ");
+    if(query)actions.push(action(/^https?:\/\//i.test(query)?query:"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(query),r.url?"Website / Maps":"📍 Maps"));
+    if(r.phone)actions.push(action("tel:"+r.phone,"📞 Call"));
+  }
+  if(type==="events"&&r.url&&/^https?:\/\//i.test(r.url))actions.push(action(r.url,"Open link"));
+  actions.push(`<button type="button" class="sm pri" id="dadd">+ Add task</button>`);
+  const linkedTasks=D.tasks.filter(k=>!k.done&&(type==="people"?(k.people||[]).includes(id):type==="projects"?k.project===id:type==="areas"?k.area===id:type==="events"?k.event===id:type==="places"?(k.places||[]).includes(id):false));
+  const linkedEvents=type==="people"?D.events.filter(e=>(e.people||[]).includes(id)):type==="places"?D.events.filter(e=>e.place===id):[];
+  const relationships=type==="people"?Object.values(graph()).filter(e=>e.a===id):[];
+  const relatedProjects=type==="areas"?D.projects.filter(p=>p.area===id):[];
+  const relatedHabits=type==="areas"?D.habits.filter(h=>h.area===id):[];
+  const parent=type==="projects"&&r.area?D.areas.find(a=>a.id===r.area):type==="events"&&r.place?D.places.find(p=>p.id===r.place):null;
+  const parentType=type==="projects"?"areas":"places",note=r.notes||r.goals||r.body;
+  const relationshipLinks=relationships.map(e=>{
+    const other=D.people.find(p=>p.id===e.b);if(!other)return"";
+    return `<button type="button" class="it" data-linked-type="people" data-linked-id="${esc(other.id)}"><span class="tx"><b>${esc(rname(e.t,r))} · ${esc(pn(other.id))}</b><small>${e.s==="you"?"Set by you":"Inherited"}</small></span></button>`;
+  }).filter(Boolean);
+  sheet(`<div class="hd"><h2>${esc(title)}</h2><button type="button" class="sm pri" id="de">Edit</button></div><p class="mute">${esc(sc.su(r))}</p><div class="row">${actions.join("")}</div>${note?`<h3>Notes</h3><p style="white-space:pre-wrap">${esc(note)}</p>`:""}${section("Open tasks",linkedTasks.map(k=>link("tasks",k)))}${section("Linked events",linkedEvents.map(e=>link("events",e)))}${section("Relationships",relationshipLinks)}${section("Projects",relatedProjects.map(p=>link("projects",p)))}${section("Habits",relatedHabits.map(h=>link("habits",h)))}${parent?section(parentType==="areas"?"Area":"Location",[link(parentType,parent)]):""}<div class="row"><button type="button" id="dc">Close</button></div>`,"detail");
+  const sh=$(".sheet");
+  $("#de").onclick=()=>edit(type,id);
+  $("#dc").onclick=closeSheet;
+  if($("#drel"))$("#drel").onclick=()=>relSheet(id);
+  $("#dadd").onclick=()=>edit("tasks",null,pre);
+  sh.querySelectorAll("[data-linked-type]").forEach(b=>b.onclick=()=>openEntity(b.dataset.linkedType,b.dataset.linkedId));
+}
+
 /* ---------------- HABIT HISTORY CALENDAR SHEET ---------------- */
 function monthGrid(y,m,cell){
   const first=new Date(y,m-1,1),off=(first.getDay()-ws()+7)%7,days=new Date(y,m,0).getDate();
@@ -292,7 +332,7 @@ function relSheet(pid){
   document.querySelectorAll("[data-o]").forEach(x=>x.onclick=()=>relEdit(pid,x.dataset.o));
   document.querySelectorAll("[data-jg]").forEach(x=>x.onclick=()=>edit("groups",x.dataset.jg));
   $("#ra").onclick=()=>relEdit(pid,"");
-  $("#rb").onclick=()=>edit("people",pid);
+  $("#rb").onclick=()=>openEntity("people",pid);
 }
 function relEdit(pid,oid){
   const q=D.people.find(x=>x.id===pid),cur=oid?graph()[pid+"|"+oid]:null;
@@ -311,6 +351,7 @@ function relEdit(pid,oid){
 
 /* ---------------- VIEWS & RENDERING ---------------- */
 let tab="today",sub=null,sel=today(),cm=today().slice(0,7);
+let calOverlay=false;
 let taskQ="",listQ="";
 
 const empty=(t)=>`<div class="empty-box">${PX.empty(46)}<p>No ${t.toLowerCase()} yet. Tap Add to create one.</p></div>`;
@@ -460,11 +501,12 @@ const homeHabits=()=>GR.map(g=>{
 }).join("");
 const habGroups=()=>GR.map(g=>sec(g==="Anytime"?"Habits":g+" habits",D.habits.filter(h=>(h.group||"Anytime")===g).map(habitCard).join(""))).join("");
 
+const recipeScale=new Map();
 const recipeCard=r=>{
-  const tot=(Number(r.prepTime)||0)+(Number(r.cookTime)||0);
+  const tot=(Number(r.prepTime)||0)+(Number(r.cookTime)||0),scale=recipeScale.get(r.id)||1,items=recipeChecklist(r,scale),open=openG.has("recipe:"+r.id);
   const pills=[r.mealType&&`<span class="pill">${esc(r.mealType)}</span>`,r.cuisine&&`<span class="pill tag">${esc(r.cuisine)}</span>`,r.serves&&`<span class="pill tag">Serves ${esc(r.serves)}</span>`,tot&&`<span class="pill mono">${tot} min</span>`,r.dietary&&`<span class="pill tag">${esc(r.dietary)}</span>`].filter(Boolean).join("");
   const isUrl=r.source&&/^https?:\/\//i.test(r.source);
-  return `<details class="it"><summary><b>${esc(r.title)}</b>${pills?`<div class="meta">${pills}</div>`:""}</summary>${r.prepTime||r.cookTime?`<p><small>Prep ${r.prepTime||0}m · Cook ${r.cookTime||0}m</small></p>`:""}${r.source?`<p><small>Source: ${isUrl?`<a href="${esc(r.source)}" target="_blank" rel="noopener">${esc(r.source)}</a>`:esc(r.source)}</small></p>`:""}${(r.ingr||[]).length?`<h3>Ingredients</h3><ul>${r.ingr.map(i=>`<li>${i.q?esc(i.q)+(i.u?" "+i.u:"")+" ":""}${esc(i.t)}</li>`).join("")}</ul>`:""}${r.method?`<h3>Method</h3><p style="white-space:pre-wrap">${esc(r.method)}</p>`:""}<div class="row"><button type="button" class="sm" data-a="edit" data-type="recipes" data-id="${r.id}">Edit recipe</button></div></details>`;
+  return `<details class="it" data-g="recipe:${esc(r.id)}" ${open?"open":""}><summary><b>${esc(r.title)}</b>${pills?`<div class="meta">${pills}</div>`:""}</summary>${r.prepTime||r.cookTime?`<p><small>Prep ${r.prepTime||0}m · Cook ${r.cookTime||0}m</small></p>`:""}${r.source?`<p><small>Source: ${isUrl?`<a href="${esc(r.source)}" target="_blank" rel="noopener">${esc(r.source)}</a>`:esc(r.source)}</small></p>`:""}${items.length?`<h3>Ingredients</h3><ul>${items.map(x=>`<li>${esc(x.t)}</li>`).join("")}</ul>`:""}${r.method?`<h3>Method</h3><p style="white-space:pre-wrap">${esc(r.method)}</p>`:""}<div class="row recipe-tools"><button type="button" class="sm" data-a="rscale" data-id="${esc(r.id)}" data-v="-1" aria-label="Decrease serving multiplier">−</button><span class="pill mono">${scale}×${r.serves?` · ${esc(scaleQuantity(r.serves,scale))} servings`:""}</span><button type="button" class="sm" data-a="rscale" data-id="${esc(r.id)}" data-v="1" aria-label="Increase serving multiplier">+</button><button type="button" class="sm pri" data-a="groceries" data-id="${esc(r.id)}">Add ingredients to Tasks</button><button type="button" class="sm" data-a="edit" data-type="recipes" data-id="${esc(r.id)}">Edit recipe</button></div></details>`;
 };
 
 function perkMeter(t){
@@ -649,10 +691,11 @@ const views={
   cal(){
     const[y,m]=cm.split("-").map(Number),first=new Date(y,m-1,1);
     const days=new Date(y,m,0).getDate(),dates=Array.from({length:days},(_,i)=>y+"-"+p2(m)+"-"+p2(i+1)),monthEvents=eventsForDates(dates);
+    const projectedTasks=calOverlay?Object.fromEntries(dates.map(s=>[s,D.tasks.filter(k=>live(k)&&taskProjectsOn(k,s))])):{},projectedHabits=calOverlay?Object.fromEntries(dates.map(s=>[s,D.habits.filter(h=>habitScheduledOn(h,s))])):{};
     const taskDueDates=new Set(D.tasks.filter(k=>!k.done&&k.due).map(k=>k.due));
     const g=monthGrid(y,m,(y,m,d)=>{
       const s=y+"-"+p2(m)+"-"+p2(d);
-      return `<button type="button" class="d t-${DS[dayType(s,monthEvents[s]||[]).t]} ${s===sel?"sel":""} ${s===today()?"now":""}" data-a="day" data-d="${s}">${d}${taskDueDates.has(s)?'<span class="tdot"></span>':""}${dots(s,monthEvents[s]||[])}</button>`;
+      return `<button type="button" class="d t-${DS[dayType(s,monthEvents[s]||[]).t]} ${s===sel?"sel":""} ${s===today()?"now":""}" data-a="day" data-d="${s}">${d}${taskDueDates.has(s)?'<span class="tdot"></span>':""}${calOverlay&&(projectedTasks[s]?.length||projectedHabits[s]?.length)?'<span class="tdot scheduled" title="Scheduled tasks and habits"></span>':""}${dots(s,monthEvents[s]||[])}</button>`;
     });
     const ev=monthEvents[sel]||eventsOn(sel),dueTasks=D.tasks.filter(k=>!k.done&&k.due===sel),selectedDay=dayType(sel,monthEvents[sel]);
     const isNow=cm===today().slice(0,7)&&sel===today();
@@ -662,11 +705,14 @@ const views={
       <div style="text-align:center"><h1 style="font-size:20px">${first.toLocaleDateString("en-AU",{month:"long",year:"numeric"})}</h1>${!isNow?`<button type="button" class="chip" style="margin-top:4px;font-size:11px;padding:2px 10px" data-a="gotoday">Jump to today</button>`:""}</div>
       <button type="button" class="sm" data-a="mo" data-n="1" aria-label="Next month">›</button>
     </div>
+    <div class="row" style="margin:0 0 10px"><button type="button" class="chip ${calOverlay?"pri":""}" data-a="caloverlay" aria-pressed="${calOverlay}">Show scheduled habits &amp; future repeats</button></div>
     <div class="grid">${g}</div>
     <h3>${dname(sel)}</h3>
     <p style="margin:0 0 8px"><button type="button" class="chip" data-a="dtype" data-d="${sel}">${selectedDay.t}${selectedDay.why?", "+esc(selectedDay.why):""}</button></p>
     ${ev.map(e=>item("events",e)).join("")||'<p class="mute">No events on this day.</p>'}
     ${dueTasks.length?sec("Tasks due on this day",dueTasks.map(taskCard).join("")):""}
+    ${calOverlay&&(projectedTasks[sel]||[]).length?sec("Projected recurring tasks",projectedTasks[sel].map(k=>item("tasks",k)).join("")):""}
+    ${calOverlay&&(projectedHabits[sel]||[]).length?sec("Scheduled habits",projectedHabits[sel].map(h=>item("habits",h)).join("")):""}
     <div class="row"><button type="button" class="pri" style="flex:1" data-a="new" data-type="events" data-date="${sel}">+ Event on day</button><button type="button" style="flex:1" data-a="new" data-type="tasks" data-due="${sel}">+ Task due</button></div>`;
   },
   tasks(){
@@ -850,7 +896,7 @@ function globalSearch(){
       if(hay.includes(q))hits.push({t,r});
     }));
     out.innerHTML=hits.length?hits.slice(0,25).map(({t,r})=>`<div class="it" data-gt="${t}" data-gi="${r.id}"><div class="tx"><b>${esc(t==="routines"?r.title:S[t].ti(r))}</b><small>${t==="routines"?"Fitness routine":S[t].l} · ${esc(t==="routines"?(r.ex||[]).map(x=>x.n).join(", "):S[t].su(r))}</small></div></div>`).join(""):`<p class="mute">No matches for “${esc(q)}”.</p>`;
-    out.querySelectorAll("[data-gt]").forEach(x=>x.onclick=()=>x.dataset.gt==="routines"?routineSheet(x.dataset.gi):edit(x.dataset.gt,x.dataset.gi));
+    out.querySelectorAll("[data-gt]").forEach(x=>x.onclick=()=>x.dataset.gt==="routines"?routineSheet(x.dataset.gi):openEntity(x.dataset.gt,x.dataset.gi));
   };
   $("#gsq").addEventListener("input",run);
   setTimeout(()=>$("#gsq").focus(),60);
@@ -903,7 +949,7 @@ function dayEdit(s){
   $("#sv").onclick=()=>{const v=$("#dt").value;if(v)D.days[s]=v;else delete D.days[s];save();closeSheet();render()};
 }
 
-const UNDO={tog:"Task updated",hab:"Habit updated",hrest:"Rest day updated",tstale:"Task moved",achk:"Checklist updated",pact:"Project activated"};
+const UNDO={tog:"Task updated",hab:"Habit updated",hrest:"Rest day updated",tstale:"Task moved",achk:"Checklist updated",pact:"Project activated",groceries:"Ingredients added to Tasks"};
 
 function exportCalendar(){
   const lines=buildICSLines();
@@ -918,7 +964,7 @@ const A={
   gsearch:globalSearch,
   dtype:d=>dayEdit(d.d),
   notes:()=>{tab="more";sub="notes";listQ="";render()},
-  edit:d=>edit(d.type,d.id),
+  edit:d=>openEntity(d.type,d.id),
   new:d=>edit(d.type,null,d.date?{date:d.date}:d.due?{due:d.due}:null),
   tog:(d,el)=>{
     const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;
@@ -953,6 +999,7 @@ const A={
   hhist:d=>habHistSheet(d.id,today().slice(0,7)),
   day:d=>{sel=d.d;render()},
   gotoday:()=>{sel=today();cm=today().slice(0,7);render()},
+  caloverlay:()=>{calOverlay=!calOverlay;render()},
   mo:d=>{const[y,m]=cm.split("-").map(Number),n=new Date(y,m-1+Number(d.n),1);cm=n.getFullYear()+"-"+p2(n.getMonth()+1);render()},
   sub:d=>{sub=d.k||null;listQ="";render();$("#main").scrollTop=0},
   rt:d=>routineSheet(d.id,d.run),
@@ -960,6 +1007,20 @@ const A={
   tcl:d=>{openC.has(d.id)?openC.delete(d.id):openC.add(d.id);render()},
   tchk:d=>{const x=D.tasks.find(q=>q.id===d.id)?.checklist?.[+d.i];if(!x)return;x.done=!x.done;save();render()},
   exh:d=>exerciseSheet(d.n),
+  rscale:d=>{const current=recipeScale.get(d.id)||1,next=Math.max(.25,Math.min(8,Math.round((current+Number(d.v)*.25)*100)/100));recipeScale.set(d.id,next);render()},
+  groceries:d=>{
+    const r=D.recipes.find(x=>x.id===d.id);if(!r)return false;
+    const items=recipeChecklist(r,recipeScale.get(r.id)||1);if(!items.length){toast("Add ingredients first");return false}
+    const title="Groceries: "+r.title,now=new Date().toISOString();
+    const task=D.tasks.find(k=>!k.done&&["groceries",title.toLowerCase()].includes(String(k.title||"").trim().toLowerCase()));
+    if(task){
+      task.checklist=task.checklist||[];
+      const seen=new Set(task.checklist.map(x=>x.t)),additions=items.filter(x=>!seen.has(x.t));
+      if(!additions.length){toast("Ingredients already added");return false}
+      task.checklist.push(...additions);task.updated_at=now;
+    }else D.tasks.push({id:crypto.randomUUID(),...S.tasks.init(),title,done:false,priority:D.settings.defPrio||"Important",tags:["groceries"],people:[],checklist:items,created_at:now,updated_at:now});
+    save();render();return true;
+  },
   ten:d=>{D.settings.energy=d.v;save();render()},
   snooze:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return;k.due=add(k.due||today(),7);k.updated_at=new Date().toISOString();save();render()},
   tstale:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;if(d.v==="do")k.next=true;else if(d.v==="park")k.parked=true;else k.dropped=true;k.updated_at=new Date().toISOString();save();render();return true},
@@ -1014,4 +1075,4 @@ const fabGo=async()=>{
 const goTab=t=>{tab=t;sub=null;listQ="";render();const m=document.querySelector("#main");if(m)m.scrollTop=0};
 
 
-export { UNDO_STACK, pushUndo, popUndo, selOf, msel, seenG, DEFG, REFT, gFields, fFields, monthName, filterOpts, fval, flab, lvState, SW, swReset, swMake, DEST, quickGo, fabMenuAbort, fabMenu, openC, backupNudge, homeAreas, projOf, live, isInbox, edit, monthGrid, habHistSheet, relFields, relSheet, relEdit, tab, sub, sel, cm, taskQ, listQ, empty, hd, evIc, greet, sec, upcoming, upRow, dots, item, taskCard, groupTasks, habitCard, openG, homeHabits, habGroups, recipeCard, perkMeter, dataView, settingsView, exList, routineSheet, workoutSheet, exerciseSheet, reviewView, routinesView, views, renderNav, filterCards, filterRenderedSearch, renderTab, renderSub, render, globalSearch, qk, qp, addRecord, capture, dayEdit, UNDO, exportCalendar, A, fabGo, goTab };
+export { UNDO_STACK, pushUndo, popUndo, selOf, msel, seenG, DEFG, REFT, gFields, fFields, monthName, filterOpts, fval, flab, lvState, SW, swReset, swMake, DEST, quickGo, fabMenuAbort, fabMenu, openC, backupNudge, homeAreas, projOf, live, isInbox, openEntity, detailSheet, edit, monthGrid, habHistSheet, relFields, relSheet, relEdit, tab, sub, sel, cm, taskQ, listQ, empty, hd, evIc, greet, sec, upcoming, upRow, dots, item, taskCard, groupTasks, habitCard, openG, homeHabits, habGroups, recipeCard, perkMeter, dataView, settingsView, exList, routineSheet, workoutSheet, exerciseSheet, reviewView, routinesView, views, renderNav, filterCards, filterRenderedSearch, renderTab, renderSub, render, globalSearch, qk, qp, addRecord, capture, dayEdit, UNDO, exportCalendar, A, fabGo, goTab };

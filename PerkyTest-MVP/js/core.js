@@ -123,7 +123,11 @@ const T=(k,l,t,o,d)=>({k,l,t,o,d});
 const byText=k=>(a,b)=>String(a[k]||"").localeCompare(String(b[k]||""));
 const refName=(t,id,pre="")=>{const r=(D[t]||[]).find(x=>x.id===id);return r?(pre?pre+" ":"")+S[t].ti(r):""};
 const parseTags=v=>Array.isArray(v)?v.filter(Boolean):String(v||"").split(",").map(x=>x.trim().replace(/^#/,"")).filter(Boolean);
+const formatAmount=n=>String(Math.round((n+Number.EPSILON)*100)/100);
+const scaleQuantity=(q,factor=1)=>{if(q===null||q===undefined||q==="")return"";const n=Number(q);return Number.isFinite(n)?formatAmount(n*factor):q};
+const recipeChecklist=(r,factor=1)=>(r.ingr||[]).map(i=>({done:false,t:[scaleQuantity(i.q,factor),i.u,i.t].filter(Boolean).join(" ")})).filter(x=>x.t);
 const allTags=()=>[...new Set([...D.tasks.flatMap(k=>parseTags(k.tags)),...D.notes.flatMap(n=>parseTags(n.tags))])].sort((a,b)=>a.localeCompare(b));
+const liveRecord=k=>!k.done&&!k.parked&&!k.dropped&&(D.projects.find(x=>x.id===k.project)||{status:"Active"}).status==="Active";
 
 const S={
   events:{l:"Event",pl:"Events",req:["title","date"],init:()=>({people:[]}),
@@ -218,7 +222,7 @@ const S={
   areas:{l:"Area",pl:"Areas",req:["title"],init:()=>({}),sort:byText("title"),
     f:[T("title","Area (an ongoing responsibility)","text"),T("logo","Logo emoji","text"),T("checklist","Routine checklist","checks"),T("reset","Untick the checklist","select",["Never","Daily","Weekly","Monthly"],"Never"),T("people","People","mref","people"),T("notes","Notes","area")],
     ti:r=>(r.logo?r.logo+" ":"")+r.title,
-    su:r=>{const n=D.tasks.filter(k=>live(k)&&k.area===r.id).length,c=r.checklist||[];return j(n+" open task"+(n==1?"":"s"),r.reset&&r.reset!=="Never"?"resets "+r.reset.toLowerCase():"",c.length?c.filter(x=>x.done).length+"/"+c.length+" routine":"")}
+    su:r=>{const n=D.tasks.filter(k=>liveRecord(k)&&k.area===r.id).length,c=r.checklist||[];return j(n+" open task"+(n==1?"":"s"),r.reset&&r.reset!=="Never"?"resets "+r.reset.toLowerCase():"",c.length?c.filter(x=>x.done).length+"/"+c.length+" routine":"")}
   },
   habits:{l:"Habit",pl:"Habits",req:["title"],init:()=>({log:[]}),
     f:[
@@ -439,7 +443,7 @@ function px7Bar(h){
 }
 
 
-const APP_VERSION="v25";
+const APP_VERSION="v26";
 const WIP=4;
 
 const cnt=x=>["tasks","habits","projects","events","notes","people","areas","groups","places","recipes","workouts","routines"].reduce((s,k)=>s+(Array.isArray(x[k])?x[k].length:0),0);
@@ -455,6 +459,7 @@ function nextDue(d,rep){
   return x;
 }
 
+const taskProjectsOn=(k,s)=>{const repeat=String(k.repeat||"None").toLowerCase();return!!(k.due&&repeat!=="none"&&starts({...k,date:k.due,until:k.until,repeat},s))};
 
 function deleteEntity(type,id){
   if(id==="me"||!Array.isArray(D[type]))return false;
@@ -559,6 +564,13 @@ function habDue(h){
   }
   return{show:due<=t,late:due<t};
 }
+const habitScheduledOn=(h,s)=>{
+  if((h.rest||[]).includes(s))return false;
+  const d=pd(s),f=habFreq(h);
+  if(f==="Weekly")return(h.days||[]).map(Number).includes(d.getDay());
+  if(f==="Monthly")return String(h.mdays||"").split(/\D+/).map(Number).filter(Boolean).includes(d.getDate());
+  return false;
+};
 const onHome=h=>(h.log||[]).includes(today())||(!(h.rest||[]).includes(today())&&habDue(h).show);
 
 const PLANS={Blank:[],"Full body":["Squat","Bench press","Bent-over row","Overhead press","Romanian deadlift"],Push:["Bench press","Overhead press","Incline dumbbell press","Triceps pushdown"],Pull:["Deadlift","Lat pulldown","Seated row","Biceps curl"],Legs:["Squat","Leg press","Romanian deadlift","Calf raise"]};
@@ -616,4 +628,4 @@ function buildICSLines(){
 }
 
 
-export { $, esc, K, DEF, D, normStore, pickStoreEntry, toastTimer, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, j, ws, weekStart, prevMo, ageOn, ageNow, starts, occurs, eventsOn, eventsForDates, DT, DS, HC, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, PROJ_COLS, GRP_KINDS, EK, ICONS, LEADS, GR, T, byText, refName, parseTags, allTags, S, RT, RR, rt, tn, inv, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, deleteEntity, fresh, mergeData, resetAreas, sortTasks, isDaily, habDue, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, icsEscape, G, invalidateGraph, taskFilt, setTaskFilt, setD, buildICSLines, UNDO_STACK, pushUndo, popUndo, clearUndo, setUndoRestore };
+export { $, esc, K, DEF, D, normStore, pickStoreEntry, toastTimer, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, j, ws, weekStart, prevMo, ageOn, ageNow, starts, occurs, eventsOn, eventsForDates, DT, DS, HC, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, PROJ_COLS, GRP_KINDS, EK, ICONS, LEADS, GR, T, byText, refName, parseTags, formatAmount, scaleQuantity, recipeChecklist, allTags, S, RT, RR, rt, tn, inv, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, resetAreas, sortTasks, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, icsEscape, G, invalidateGraph, taskFilt, setTaskFilt, setD, buildICSLines, UNDO_STACK, pushUndo, popUndo, clearUndo, setUndoRestore };

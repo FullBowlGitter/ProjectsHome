@@ -463,6 +463,6 @@ test("standalone strength workouts contribute sets and personal bests (AUD-014)"
 
 test("APP_VERSION and the service-worker cache stay in lockstep", () => {
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.equal(APP_VERSION, "v28");
+  assert.equal(APP_VERSION, "v29");
   assert.ok(sw.includes(`const V = "perkylate-${APP_VERSION}"`));
 });

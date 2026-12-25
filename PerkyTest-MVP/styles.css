@@ -76,7 +76,7 @@ nav svg{width:22px;height:22px}
 .mug-wrap{position:relative;width:54px;height:54px;display:grid;place-items:center;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.24);border-radius:16px}
 .mug-wrap .steam{animation:steam 2.4s steps(4) infinite}
 .sky-px{position:absolute;top:10px;right:78px;opacity:.85;animation:twinkle 2.8s steps(3) infinite}
-.search-btn{width:34px;height:34px;padding:0;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.28);color:#fff}
+.search-btn{width:44px;height:44px;padding:0;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.28);color:#fff}
 
 /* Daily Perk Meter */
 .perk-bar{margin-top:14px;position:relative;z-index:1;background:rgba(0,0,0,.18);border-radius:14px;padding:8px 11px;border:1px solid rgba(255,255,255,.16)}
@@ -105,9 +105,11 @@ nav svg{width:22px;height:22px}
 .ic{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;font-size:21px;flex:none;background:color-mix(in srgb,var(--c) 18%,var(--card));border:1.5px solid color-mix(in srgb,var(--c) 32%,transparent)}
 
 /* Priority Check Circles */
-.ck{width:28px;height:28px;padding:0;flex:none;border:2.5px solid var(--pc,var(--acc));border-radius:50%;background:color-mix(in srgb,var(--pc,var(--acc)) 8%,transparent);position:relative;transition:transform .18s cubic-bezier(.34,1.56,.64,1),background .15s}
-.ck.on{background:var(--pc,var(--acc));border-color:var(--pc,var(--acc));animation:pop .26s cubic-bezier(.34,1.56,.64,1)}
-.ck.on::after{content:"✓";position:absolute;inset:0;color:#fff;font-weight:900;font-size:15px;line-height:23px;text-align:center}
+.ck{width:44px;height:44px;padding:0;flex:none;border:0;border-radius:50%;background:transparent;position:relative;transition:transform .18s cubic-bezier(.34,1.56,.64,1)}
+.ck::before{content:"";position:absolute;inset:8px;box-sizing:border-box;border:2.5px solid var(--pc,var(--acc));border-radius:50%;background:color-mix(in srgb,var(--pc,var(--acc)) 8%,transparent);transition:background .15s,border-color .15s}
+.ck.on{background:transparent;animation:pop .26s cubic-bezier(.34,1.56,.64,1)}
+.ck.on::before{background:var(--pc,var(--acc));border-color:var(--pc,var(--acc))}
+.ck.on::after{content:"✓";position:absolute;inset:8px;color:#fff;font-weight:900;font-size:15px;line-height:23px;text-align:center}
 .ck[data-p="Essential"]{--pc:var(--p-ess)}
 .ck[data-p="Important"]{--pc:var(--p-imp)}
 .ck[data-p="Optional"]{--pc:var(--p-opt)}
@@ -132,7 +134,7 @@ nav svg{width:22px;height:22px}
 
 /* Habit 7-day pixel bar & history button */
 .h-end{display:flex;align-items:center;gap:6px;flex:none}
-.h-btn{width:32px;height:32px;padding:0;border-radius:10px;display:grid;place-items:center;background:var(--bg);border:1.5px solid var(--line);color:var(--mute)}
+.h-btn{width:44px;height:44px;padding:0;border-radius:10px;display:grid;place-items:center;background:var(--bg);border:1.5px solid var(--line);color:var(--mute)}
 .h-btn:hover{border-color:var(--acc);color:var(--acc)}
 .px7{display:flex;gap:3px;margin-top:4px;align-items:center}
 .px7 i{width:9px;height:9px;border-radius:2px;background:var(--line);display:block}
@@ -235,6 +237,7 @@ input::-webkit-date-and-time-value{text-align:left;min-width:0}
 details.grp summary{cursor:pointer;min-height:32px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
 details.grp[open] summary{margin-bottom:8px}
 .lab{display:block;margin:10px 0;font-size:13px;color:var(--mute);font-weight:700}
+fieldset.lab{border:0;padding:0;min-width:0}fieldset.lab>legend{padding:0;color:inherit;font:inherit;font-weight:inherit}
 .dd summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:46px;box-sizing:border-box;background:var(--bg);margin-top:4px;border:1.5px solid var(--line);border-radius:12px;padding:10px;cursor:pointer;color:var(--ink);font-size:16px}
 .dd input[type=search]{width:100%;box-sizing:border-box;margin:6px 0}
 .dd .mchips{display:block;max-height:220px;overflow:auto}

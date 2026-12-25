@@ -1,5 +1,15 @@
 # Perkylate changelog
 
+## v27
+- Audit phase 1 — critical and high-severity workflow and data-safety fixes:
+  - Fixed More list multi-select filters and removed legacy stray filter state during initialization
+  - Protected pre-import rollback snapshots from Merge mutations and restored snapshots by clone
+  - Extended unsaved-change prompts to custom form controls, repeaters, reordering, workout buttons, and Quick Capture Cancel
+  - Fixed recipe search and made task live search expand matching groups, restore prior group state, and report no matches
+  - Made Quick Capture use the current default priority, reject tag-only Task/Event titles, and support editable Event tags
+  - Preserved workout session notes and historical exercise titles when editing; routine deletion now clears workout references and supports Undo
+  - Wired parked Events out of Home, Calendar, day-type calculations, and iCalendar export while keeping them recoverable in Calendar
+
 ## v26
 - Audit phase 6 — new product features:
   - Added read-first detail sheets for People, Projects, Areas, Events, and Locations with quick actions, linked items, relationship backlinks, notes, and an explicit Edit button

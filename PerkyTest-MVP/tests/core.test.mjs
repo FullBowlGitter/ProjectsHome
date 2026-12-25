@@ -2,11 +2,11 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import {
   D, setD, fresh, today, add, diffDays, ymd, pd, weekStart,
-  starts, occurs, eventsForDates, nextDue, habFreq, habStreak, habDue, isDaily, onHome,
+  starts, occurs, eventsForDates, nextDue, taskProjectsOn, habFreq, habStreak, habDue, habitScheduledOn, isDaily, onHome,
   pubHol, dayType, graph, invalidateGraph, mergeData, buildICSLines,
   normStore, pickStoreEntry, deleteEntity, cnt, normPrio,
   UNDO_STACK, pushUndo, popUndo, clearUndo,
-  allSets, invalidateSets, sessionVolume,
+  allSets, invalidateSets, sessionVolume, scaleQuantity, recipeChecklist,
 } from "../js/core.js";
 
 beforeEach(() => {
@@ -250,4 +250,33 @@ test("workout set cache is reused until invalidated (AUD-023)", () => {
   invalidateSets();
   assert.notEqual(allSets(), first);
   assert.equal(allSets()[0].w, 120);
+});
+
+test("taskProjectsOn projects recurring tasks without mutating them (AUD-029)", () => {
+  const task = { id: "t1", due: "2026-01-01", repeat: "Weekly" };
+  assert.equal(taskProjectsOn(task, "2026-01-01"), true);
+  assert.equal(taskProjectsOn(task, "2026-01-08"), true);
+  assert.equal(taskProjectsOn(task, "2026-01-09"), false);
+  assert.equal(taskProjectsOn({ ...task, repeat: "None" }, "2026-01-08"), false);
+  assert.equal(task.due, "2026-01-01");
+});
+
+test("habitScheduledOn respects weekly/monthly days and rest days (AUD-029)", () => {
+  const weekly = { freq: "Weekly", days: [1, 3] };
+  assert.equal(habitScheduledOn(weekly, "2026-01-05"), true);
+  assert.equal(habitScheduledOn(weekly, "2026-01-07"), true);
+  assert.equal(habitScheduledOn(weekly, "2026-01-06"), false);
+  assert.equal(habitScheduledOn({ ...weekly, rest: ["2026-01-05"] }, "2026-01-05"), false);
+  const monthly = { freq: "Monthly", mdays: "1, 15" };
+  assert.equal(habitScheduledOn(monthly, "2026-01-15"), true);
+  assert.equal(habitScheduledOn(monthly, "2026-01-16"), false);
+});
+
+test("recipeChecklist scales quantities and preserves freeform amounts (AUD-031)", () => {
+  const recipe = { ingr: [{ t: "Flour", q: 2, u: "kg" }, { t: "Salt", q: "to taste", u: "" }] };
+  assert.equal(scaleQuantity(2, 1.5), "3");
+  assert.deepEqual(recipeChecklist(recipe, 1.5), [
+    { done: false, t: "3 kg Flour" },
+    { done: false, t: "to taste Salt" },
+  ]);
 });

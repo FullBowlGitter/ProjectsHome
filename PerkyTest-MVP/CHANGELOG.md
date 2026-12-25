@@ -1,5 +1,12 @@
 # Perkylate changelog
 
+## v26
+- Audit phase 6 — new product features:
+  - Added read-first detail sheets for People, Projects, Areas, Events, and Locations with quick actions, linked items, relationship backlinks, notes, and an explicit Edit button
+  - Added a Calendar toggle for projected recurring tasks and explicitly scheduled weekly/monthly habits, without mutating stored tasks
+  - Added recipe serving multipliers and an Add ingredients to Tasks action that creates or appends to a Groceries checklist with scaled quantities
+  - Fixed Area summaries to use the shared live-record rule after modularization
+
 ## v25
 - Audit phase 5 — performance and workout parity:
   - Memoized workout sets and personal-best calculations, invalidating them only for workout or routine mutations

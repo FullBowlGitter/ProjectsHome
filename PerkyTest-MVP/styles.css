@@ -47,6 +47,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .pri:active{box-shadow:0 1px 0 rgba(0,0,0,.18)}
 .dng{color:var(--warn);border-color:var(--warn)}
 .sm{padding:6px 11px;font-size:13px;border-radius:11px;min-height:44px}
+a.action-link{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:9px 14px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);text-decoration:none;font-weight:600}
+a.action-link:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .wide{width:100%;margin-top:12px}
 .row{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;align-items:center}
 .hd{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
@@ -191,6 +193,7 @@ fieldset.pgrid{border:0;padding:0;margin:0;min-width:0}fieldset.pgrid legend{pad
 .d em{position:absolute;left:0;right:0;bottom:4px;display:flex;justify-content:center;gap:2px}
 .d s{width:5px;height:5px;border-radius:1px}
 .d .tdot{position:absolute;top:4px;right:5px;width:4px;height:4px;border-radius:1px;background:var(--p-imp)}
+.d .tdot.scheduled{right:11px;background:var(--g)}
 .d.sel .tdot{background:#ffe57f}
 
 /* Details / Recipes */

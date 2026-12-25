@@ -1,5 +1,16 @@
 # Perkylate changelog
 
+## v27
+- Audit phase 1 — critical and high-severity workflow and data-safety fixes:
+  - Fixed More list multi-select filters and removed legacy `undefined` filter keys during startup (AUD-005)
+  - Made pre-import snapshots and restore results defensive deep copies so Merge cannot mutate rollback data (AUD-009)
+  - Added unsaved-change tracking for custom form controls, repeaters, reordering, Quick Capture, and workout editing (AUD-006)
+  - Fixed recipe search, auto-opened matching task groups during live search, restored group state afterwards, and added a no-matches message (AUD-007)
+  - Quick Capture now uses the current default priority, rejects tag-only task/event titles, and supports editable Event tags (AUD-008)
+  - Workout editing preserves historical titles and separates routine notes from session notes; routine deletion now clears links and supports Undo (AUD-010)
+  - Parked events are hidden from event projections, day types, and iCalendar exports, with a recoverable Parked events section on Calendar (AUD-017)
+  - Added state and view regression tests; bumped APP_VERSION and the service worker cache to v27
+
 ## v26
 - Audit phase 6 — new product features:
   - Added read-first detail sheets for People, Projects, Areas, Events, and Locations with quick actions, linked items, relationship backlinks, notes, and an explicit Edit button

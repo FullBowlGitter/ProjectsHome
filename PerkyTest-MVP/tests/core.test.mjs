@@ -2,9 +2,9 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import {
   D, setD, fresh, today, add, diffDays, ymd, pd, weekStart,
-  starts, occurs, eventsForDates, nextDue, taskProjectsOn, habFreq, habStreak, habDue, habitScheduledOn, isDaily, onHome,
+  starts, occurs, eventsOn, eventsForDates, nextDue, taskProjectsOn, habFreq, habStreak, habDue, habitScheduledOn, isDaily, onHome,
   pubHol, dayType, graph, invalidateGraph, mergeData, buildICSLines,
-  normStore, pickStoreEntry, deleteEntity, cnt, normPrio,
+  normStore, pickStoreEntry, deleteEntity, cnt, normPrio, parseQuickCapture, allTags, S,
   UNDO_STACK, pushUndo, popUndo, clearUndo,
   allSets, invalidateSets, sessionVolume, scaleQuantity, recipeChecklist,
 } from "../js/core.js";
@@ -279,4 +279,47 @@ test("recipeChecklist scales quantities and preserves freeform amounts (AUD-031)
     { done: false, t: "3 kg Flour" },
     { done: false, t: "to taste Salt" },
   ]);
+});
+
+test("Quick Capture strips tags and identifies tag-only titles (AUD-008)", () => {
+  assert.deepEqual(parseQuickCapture("Buy milk #groceries #errands"), { title: "Buy milk", tags: ["groceries", "errands"] });
+  assert.deepEqual(parseQuickCapture("#groceries"), { title: "", tags: ["groceries"] });
+  assert.deepEqual(parseQuickCapture("Plan #café"), { title: "Plan", tags: ["café"] });
+  assert.deepEqual(parseQuickCapture("C# sharp"), { title: "C# sharp", tags: [] });
+});
+
+test("event and project tags are editable and available to tag pickers (AUD-008)", () => {
+  D.events.push({ id: "e1", tags: ["calendar"] });
+  D.projects.push({ id: "p1", tags: ["home"] });
+  assert.ok(S.events.f.some(f => f.k === "tags" && f.t === "tags"));
+  assert.deepEqual(allTags(), ["calendar", "home"]);
+});
+
+test("parked events stay out of projections, day types and iCalendar (AUD-017)", () => {
+  const date = "2026-03-02";
+  D.events.push(
+    { id: "e1", title: "Active", kind: "Event", date, repeat: "None" },
+    { id: "e2", title: "Parked vacation", kind: "Vacation", date, repeat: "None", parked: true },
+    { id: "e3", title: "Parked holiday", kind: "Holiday", date, repeat: "None", parked: true },
+  );
+  assert.deepEqual(eventsOn(date).map(e => e.id), ["e1"]);
+  assert.deepEqual(eventsForDates([date])[date].map(e => e.id), ["e1"]);
+  assert.equal(dayType(date).t, "Work day");
+  assert.equal(dayType(date, [D.events[1], D.events[2]]).t, "Work day");
+  const lines = buildICSLines();
+  assert.ok(lines.includes("UID:e1@perkylate"));
+  assert.ok(!lines.includes("UID:e2@perkylate"));
+  assert.ok(!lines.includes("UID:e3@perkylate"));
+});
+
+test("routine deletion clears workout links and remains undoable (AUD-010)", () => {
+  D.routines.push({ id: "r1", title: "Strength" });
+  D.workouts.push({ id: "w1", routine: "r1", exercise: "Strength" });
+  pushUndo();
+  assert.equal(deleteEntity("routines", "r1"), true);
+  assert.equal(D.routines.length, 0);
+  assert.equal(D.workouts[0].routine, "");
+  assert.equal(popUndo(), true);
+  assert.equal(D.routines[0].id, "r1");
+  assert.equal(D.workouts[0].routine, "r1");
 });

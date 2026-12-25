@@ -1,6 +1,6 @@
-import { $, esc, K, DEF, D, normStore, pickStoreEntry, toastTimer, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, j, ws, weekStart, prevMo, ageOn, ageNow, starts, occurs, eventsOn, eventsForDates, DT, DS, HC, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, PROJ_COLS, GRP_KINDS, EK, ICONS, LEADS, GR, T, byText, refName, parseTags, scaleQuantity, recipeChecklist, allTags, S, RT, RR, rt, tn, inv, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, resetAreas, sortTasks, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, icsEscape, G, invalidateGraph, taskFilt, setTaskFilt, setD, buildICSLines, UNDO_STACK, pushUndo, popUndo, clearUndo, setUndoRestore } from "./core.js";
+import { $, esc, K, DEF, D, normStore, pickStoreEntry, toastTimer, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, j, ws, weekStart, prevMo, ageOn, ageNow, starts, occurs, eventsOn, eventsForDates, DT, DS, HC, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, PROJ_COLS, GRP_KINDS, EK, ICONS, LEADS, GR, T, byText, refName, parseTags, parseQuickCapture, scaleQuantity, recipeChecklist, allTags, S, RT, RR, rt, tn, inv, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, resetAreas, sortTasks, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, icsEscape, G, invalidateGraph, taskFilt, setTaskFilt, setD, buildICSLines, UNDO_STACK, pushUndo, popUndo, clearUndo, setUndoRestore } from "./core.js";
 import { loadLocalFallback, perkDB, BAD, afterInit, setAfterInit, setBAD, openPerkDB, idbGet, idbPut, saveChain, save, initialiseStorage, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport } from "./state.js";
-import { ask, recovery, pxSvg, PX, FX, fxWidth, fxHeight, fxResize, sparkBurst, fxLoop, burstEl, field, tryClose, sheet, lastFocus, onSheetClose, closeSheet, updateFab, UNITS, ingRow, addIng, HELP, COND, ap, dropdowns, msRow, setLogo, wireFormHelpers, WAKE, wakeOn, wakeSet, wakeStop, mq, applyTheme, setOnSheetClose, initTheme } from "./ui.js";
+import { ask, recovery, pxSvg, PX, FX, fxWidth, fxHeight, fxResize, sparkBurst, fxLoop, burstEl, field, tryClose, markSheetDirty, sheet, lastFocus, onSheetClose, closeSheet, updateFab, UNITS, ingRow, addIng, HELP, COND, ap, dropdowns, msRow, setLogo, wireFormHelpers, WAKE, wakeOn, wakeSet, wakeStop, mq, applyTheme, setOnSheetClose, initTheme } from "./ui.js";
 
 setUndoRestore(()=>{save();render()});
 
@@ -160,7 +160,7 @@ function edit(type,id,pre){
   };
   sh.addEventListener("input",clearOnEdit);sh.addEventListener("change",clearOnEdit);
   sh.querySelectorAll("[data-jt]").forEach(x=>x.onclick=()=>edit("tasks",x.dataset.jt));
-  if($("#grp_mem"))$("#grp_mem").addEventListener("click",e=>{const b=e.target.closest(".mchip[data-mid]");if(b)b.classList.toggle("on")});
+  if($("#grp_mem"))$("#grp_mem").addEventListener("click",e=>{const b=e.target.closest(".mchip[data-mid]");if(b){b.classList.toggle("on");markSheetDirty()}});
   $("#cn").onclick=tryClose;
   $("#sv").onclick=async()=>{
     const o={};
@@ -338,14 +338,14 @@ function relEdit(pid,oid){
   const q=D.people.find(x=>x.id===pid),cur=oid?graph()[pid+"|"+oid]:null;
   const opts=D.relTypes.filter(t=>t.mode!=="Group").map(t=>`<option value="${t.id}" ${cur&&cur.t===t.id?"selected":""}>${esc(rname(t.id,q))}</option>`).join("");
   sheet(`<h2>${oid?"Change":"Add"} relationship</h2>${oid?`<p class="mute">${esc(q.me?"You":q.name)} and ${esc(pn(oid))}</p>`:`<label>Other person<select id="ro"><option value="">Choose person</option>${D.people.filter(x=>x.id!==pid).map(x=>`<option value="${x.id}">${esc(x.me?"You":S.people.ti(x))}</option>`).join("")}</select></label>`}<label>${q.me?"You are":esc(q.name)+" is"} the…<select id="rt"><option value="">Choose a type</option>${opts}<option value="-">Not related (hide inherited link)</option></select></label><div class="row"><button type="button" class="pri" id="rs">Save</button><button type="button" id="rc">Cancel</button>${cur&&cur.s==="you"?`<button type="button" class="dng" id="rd">Remove my setting</button>`:""}</div>${cur&&cur.s!=="you"?`<p class="mute">This link is inherited. Saving a choice replaces it for this pair only.</p>`:""}`,"rel",true);
-  $("#rc").onclick=()=>relSheet(pid);
+  $("#rc").onclick=async()=>{if(await tryClose())relSheet(pid)};
   $("#rs").onclick=()=>{
     const o=oid||$("#ro").value,t=$("#rt").value;
     if(!t)return toast("Choose a type");
     if(!o)return toast("Choose the other person");
-    setRel(pid,o,t);relSheet(pid);
+    setRel(pid,o,t);const sh=document.querySelector(".sheet");if(sh)delete sh.dataset.dirty;relSheet(pid);
   };
-  if($("#rd"))$("#rd").onclick=()=>{delRel(pid,oid);relSheet(pid)};
+  if($("#rd"))$("#rd").onclick=()=>{delRel(pid,oid);const sh=document.querySelector(".sheet");if(sh)delete sh.dataset.dirty;relSheet(pid)};
 }
 
 
@@ -506,7 +506,8 @@ const recipeCard=r=>{
   const tot=(Number(r.prepTime)||0)+(Number(r.cookTime)||0),scale=recipeScale.get(r.id)||1,items=recipeChecklist(r,scale),open=openG.has("recipe:"+r.id);
   const pills=[r.mealType&&`<span class="pill">${esc(r.mealType)}</span>`,r.cuisine&&`<span class="pill tag">${esc(r.cuisine)}</span>`,r.serves&&`<span class="pill tag">Serves ${esc(r.serves)}</span>`,tot&&`<span class="pill mono">${tot} min</span>`,r.dietary&&`<span class="pill tag">${esc(r.dietary)}</span>`].filter(Boolean).join("");
   const isUrl=r.source&&/^https?:\/\//i.test(r.source);
-  return `<details class="it" data-g="recipe:${esc(r.id)}" ${open?"open":""}><summary><b>${esc(r.title)}</b>${pills?`<div class="meta">${pills}</div>`:""}</summary>${r.prepTime||r.cookTime?`<p><small>Prep ${r.prepTime||0}m · Cook ${r.cookTime||0}m</small></p>`:""}${r.source?`<p><small>Source: ${isUrl?`<a href="${esc(r.source)}" target="_blank" rel="noopener">${esc(r.source)}</a>`:esc(r.source)}</small></p>`:""}${items.length?`<h3>Ingredients</h3><ul>${items.map(x=>`<li>${esc(x.t)}</li>`).join("")}</ul>`:""}${r.method?`<h3>Method</h3><p style="white-space:pre-wrap">${esc(r.method)}</p>`:""}<div class="row recipe-tools"><button type="button" class="sm" data-a="rscale" data-id="${esc(r.id)}" data-v="-1" aria-label="Decrease serving multiplier">−</button><span class="pill mono">${scale}×${r.serves?` · ${esc(scaleQuantity(r.serves,scale))} servings`:""}</span><button type="button" class="sm" data-a="rscale" data-id="${esc(r.id)}" data-v="1" aria-label="Increase serving multiplier">+</button><button type="button" class="sm pri" data-a="groceries" data-id="${esc(r.id)}">Add ingredients to Tasks</button><button type="button" class="sm" data-a="edit" data-type="recipes" data-id="${esc(r.id)}">Edit recipe</button></div></details>`;
+  const search=[r.title,r.mealType,r.cuisine,r.dietary,(r.ingr||[]).map(x=>[x.q,x.u,x.t].filter(Boolean).join(" ")).join(" "),r.method].filter(Boolean).join(" ").toLowerCase();
+  return `<details class="it" data-search="${esc(search)}" data-g="recipe:${esc(r.id)}" ${open?"open":""}><summary><b>${esc(r.title)}</b>${pills?`<div class="meta">${pills}</div>`:""}</summary>${r.prepTime||r.cookTime?`<p><small>Prep ${r.prepTime||0}m · Cook ${r.cookTime||0}m</small></p>`:""}${r.source?`<p><small>Source: ${isUrl?`<a href="${esc(r.source)}" target="_blank" rel="noopener">${esc(r.source)}</a>`:esc(r.source)}</small></p>`:""}${items.length?`<h3>Ingredients</h3><ul>${items.map(x=>`<li>${esc(x.t)}</li>`).join("")}</ul>`:""}${r.method?`<h3>Method</h3><p style="white-space:pre-wrap">${esc(r.method)}</p>`:""}<div class="row recipe-tools"><button type="button" class="sm" data-a="rscale" data-id="${esc(r.id)}" data-v="-1" aria-label="Decrease serving multiplier">−</button><span class="pill mono">${scale}×${r.serves?` · ${esc(scaleQuantity(r.serves,scale))} servings`:""}</span><button type="button" class="sm" data-a="rscale" data-id="${esc(r.id)}" data-v="1" aria-label="Increase serving multiplier">+</button><button type="button" class="sm pri" data-a="groceries" data-id="${esc(r.id)}">Add ingredients to Tasks</button><button type="button" class="sm" data-a="edit" data-type="recipes" data-id="${esc(r.id)}">Edit recipe</button></div></details>`;
 };
 
 function perkMeter(t){
@@ -552,10 +553,10 @@ function routineSheet(id,run){
     <div class="row"><button type="button" id="ra">Add exercise</button></div>
     <div class="row"><button type="button" class="pri" id="sv">Save</button><button type="button" id="cx">Cancel</button>${id?`<button type="button" class="dng" id="rd">Delete</button>`:""}</div>`);
   const rows=$("#rows");
-  $("#ra").onclick=()=>rows.insertAdjacentHTML("beforeend",row({n:"",s:3,r:10,w:""}));
+  $("#ra").onclick=()=>{rows.insertAdjacentHTML("beforeend",row({n:"",s:3,r:10,w:""}));markSheetDirty()};
   $("#cx").onclick=tryClose;
   if($("#rp"))$("#rp").onchange=e=>{rows.innerHTML=PLANS[e.target.value].map(n=>row({n,s:3,r:10,w:""})).join("");if(!$("#rn").value)$("#rn").value=e.target.value};
-  if($("#rd"))$("#rd").onclick=async()=>{if(await ask("Delete this fitness routine? Logged workouts stay in your fitness log.")){D.routines=D.routines.filter(q=>q.id!==id);invalidateSets();save();closeSheet();render()}};
+  if($("#rd"))$("#rd").onclick=async()=>{if(await ask("Delete this fitness routine? Logged workouts stay in your fitness log.")){pushUndo();deleteEntity("routines",id);save();closeSheet();render();toast("Fitness routine deleted",1)}};
   $("#sv").onclick=()=>{
     const title=$("#rn").value.trim();if(!title)return toast("Add a name");
     const ex=[...rows.querySelectorAll(".rx")].map(el=>{const o={};el.querySelectorAll("[data-k]").forEach(i=>o[i.dataset.k]=i.value.trim());return o}).filter(o=>o.n);
@@ -564,14 +565,20 @@ function routineSheet(id,run){
     invalidateSets();save();closeSheet();render();toast("Fitness routine saved");
   };
 }
+const workoutModel=(existing,routine)=>{
+  const x=existing?(routine||{title:existing.exercise,notes:"",ex:existing.session||[]}):routine;
+  if(!x)return null;
+  const model=(existing?(existing.session||[]):x.ex).map(e=>({n:e.n,plan:existing?((routine?.ex||[]).find(rx=>rx.n===e.n)?.note||""):(e.note||""),note:e.note||"",sets:(e.sets||(lastSets(e.n)||Array.from({length:Math.max(1,+e.s||1)},()=>({r:e.r,w:e.w})))).map(s=>({r:s.r,w:s.w}))}));
+  return{x,title:existing?.exercise||x.title,model};
+};
 function workoutSheet(rid,sessionId=null){
   const existing=sessionId?D.workouts.find(q=>q.id===sessionId):null;
   const routine=D.routines.find(q=>q.id===rid);
-  const x=existing?(routine||{title:existing.exercise,notes:"",ex:existing.session||[]}):routine;
-  if(!x)return;
-  const model=(existing?(existing.session||[]):x.ex).map(e=>({n:e.n,plan:e.note||"",note:e.note||"",sets:(e.sets||(lastSets(e.n)||Array.from({length:Math.max(1,+e.s||1)},()=>({r:e.r,w:e.w})))).map(s=>({r:s.r,w:s.w}))}));
+  const built=workoutModel(existing,routine);
+  if(!built)return;
+  const{x,title,model}=built;
   const mins=D.settings.wakeMin??3;
-  sheet(`<h2>${existing?"Edit":"Log"} ${esc(x.title)} <span id="wvolume" class="pill mono"></span></h2><p class="mute">Changes here affect this logged workout only, not the routine.</p>
+  sheet(`<h2>${existing?"Edit":"Log"} ${esc(title)} <span id="wvolume" class="pill mono"></span></h2><p class="mute">Changes here affect this logged workout only, not the routine.</p>
     <label>Date<input type="date" id="wd" value="${existing?.date||today()}"></label>
     ${x.notes?`<p class="mute">${esc(x.notes)}</p>`:""}
     <label>Keep the screen on<select id="wkw">${[[0,"Off"],[3,"3 minutes after my last tap"],[10,"10 minutes after my last tap"],[30,"30 minutes after my last tap"]].map(([v,l])=>`<option value="${v}" ${+mins===v?"selected":""}>${l}</option>`).join("")}</select></label>${exList()}
@@ -604,6 +611,8 @@ function workoutSheet(rid,sessionId=null){
     else if(b.dataset.rs){const[i,j]=b.dataset.rs.split(":").map(Number);model[i].sets.splice(j,1)}
     else if(b.dataset.rx!==undefined)model.splice(+b.dataset.rx,1);
     else if(b.id==="wx")model.push({n:"",plan:"",note:"",sets:[{r:"",w:""}]});
+    else return;
+    markSheetDirty();
     draw();
   };
   $("#wkw").onchange=e=>{D.settings.wakeMin=+e.target.value;save();wakeSet(e.target.value)};
@@ -614,7 +623,7 @@ function workoutSheet(rid,sessionId=null){
     const ents=model.filter(e=>e.n.trim()).map(e=>({n:e.n.trim(),note:e.note.trim(),sets:e.sets.filter(s=>+s.r||+s.w).map(s=>({r:s.r,w:s.w}))})).filter(e=>e.sets.length);
     if(!ents.length)return toast("Add reps or weight for at least one set");
     const t=new Date().toISOString(),wdate=$("#wd").value||today();
-    if(existing)Object.assign(existing,{exercise:x.title,date:wdate,notes:$("#wn").value.trim(),session:ents,sets:ents.reduce((a,e)=>a+e.sets.length,0),updated_at:t});else D.workouts.push({id:crypto.randomUUID(),...S.workouts.init(),exercise:x.title,date:wdate,routine:x.id,notes:$("#wn").value.trim(),session:ents,sets:ents.reduce((a,e)=>a+e.sets.length,0),created_at:t,updated_at:t});
+    if(existing)Object.assign(existing,{exercise:title,date:wdate,notes:$("#wn").value.trim(),session:ents,sets:ents.reduce((a,e)=>a+e.sets.length,0),updated_at:t});else D.workouts.push({id:crypto.randomUUID(),...S.workouts.init(),exercise:title,date:wdate,routine:x.id,notes:$("#wn").value.trim(),session:ents,sets:ents.reduce((a,e)=>a+e.sets.length,0),created_at:t,updated_at:t});
     invalidateSets();save();closeSheet();render();toast(existing?"Workout updated":"Workout saved to your fitness log");
   };
   if(existing)$("#wdel").onclick=async()=>{if(await ask("Delete this workout entry?")){pushUndo();deleteEntity("workouts",existing.id);save();closeSheet();render();toast("Workout deleted",1)}};
@@ -697,7 +706,7 @@ const views={
       const s=y+"-"+p2(m)+"-"+p2(d);
       return `<button type="button" class="d t-${DS[dayType(s,monthEvents[s]||[]).t]} ${s===sel?"sel":""} ${s===today()?"now":""}" data-a="day" data-d="${s}">${d}${taskDueDates.has(s)?'<span class="tdot"></span>':""}${calOverlay&&(projectedTasks[s]?.length||projectedHabits[s]?.length)?'<span class="tdot scheduled" title="Scheduled tasks and habits"></span>':""}${dots(s,monthEvents[s]||[])}</button>`;
     });
-    const ev=monthEvents[sel]||eventsOn(sel),dueTasks=D.tasks.filter(k=>!k.done&&k.due===sel),selectedDay=dayType(sel,monthEvents[sel]);
+    const ev=monthEvents[sel]||eventsOn(sel),dueTasks=D.tasks.filter(k=>!k.done&&k.due===sel),selectedDay=dayType(sel,monthEvents[sel]),parked=D.events.filter(e=>e.parked);
     const isNow=cm===today().slice(0,7)&&sel===today();
     return `<div class="hd">
       <button type="button" class="sm" data-a="ics">Export .ics</button>
@@ -713,6 +722,7 @@ const views={
     ${dueTasks.length?sec("Tasks due on this day",dueTasks.map(taskCard).join("")):""}
     ${calOverlay&&(projectedTasks[sel]||[]).length?sec("Projected recurring tasks",projectedTasks[sel].map(k=>item("tasks",k)).join("")):""}
     ${calOverlay&&(projectedHabits[sel]||[]).length?sec("Scheduled habits",projectedHabits[sel].map(h=>item("habits",h)).join("")):""}
+    ${parked.length?sec("Parked events",parked.map(e=>item("events",e)).join("")+'<p class="mute">Open an event and turn off “Put in the parking lot” to restore it.</p>'):""}
     <div class="row"><button type="button" class="pri" style="flex:1" data-a="new" data-type="events" data-date="${sel}">+ Event on day</button><button type="button" style="flex:1" data-a="new" data-type="tasks" data-due="${sel}">+ Task due</button></div>`;
   },
   tasks(){
@@ -746,7 +756,7 @@ const views={
       :groups.map((g,i)=>{
         if(!g.t)return g.items.map(taskCard).join("");
         const key="t:"+gb+g.t;
-        return `<details class="grp" ${calm?`data-g="${esc(key)}" ${openG.has(key)?"open":""}`:"open"}><summary><span>${g.t}</span><span>${g.items.length}</span></summary>${g.items.map(taskCard).join("")}</details>`;
+        return `<details class="grp" data-g="${esc(key)}" ${calm?(openG.has(key)?"open":""):"open"}><summary><span>${g.t}</span><span>${g.items.length}</span></summary>${g.items.map(taskCard).join("")}</details>`;
       }).join("");
     return hd("Tasks","tasks")+
       `<input id="qa" placeholder="Add a task, then press return" enterkeyhint="done" style="width:100%;box-sizing:border-box">`+
@@ -824,15 +834,46 @@ function renderNav(){
   nav.innerHTML=tabs.map(([t,l,ic])=>`<button type="button" data-t="${t}" class="${t===tab?"on":""}">${ic}${l}</button>`).join("");
 }
 
+const searchOpenState=new WeakMap(),searchKeyState=new Map();
+function trackGroupToggle(group){
+  const key=group.dataset.g,open=!group.open;
+  if(key){
+    if(searchKeyState.has(key))searchKeyState.set(key,open);
+    if(open)openG.add(key);else openG.delete(key);
+  }else if(searchOpenState.has(group))searchOpenState.set(group,open);
+}
 function filterCards(root,q,sel){
-  root.querySelectorAll(sel).forEach(card=>{card.hidden=!!q&&!((card.dataset.search||card.textContent).toLowerCase().includes(q))});
+  if(!root)return;
+  q=String(q||"").trim();
+  const query=q.toLowerCase(),cards=[...root.querySelectorAll(sel)];
+  cards.forEach(card=>{card.hidden=!!q&&!((card.dataset.search||card.textContent).toLowerCase().includes(query))});
   root.querySelectorAll("details.grp").forEach(group=>{
     const rows=[...group.querySelectorAll(":scope > "+sel)];
-    if(rows.length)group.hidden=!!q&&!rows.some(row=>!row.hidden);
+    if(!rows.length)return;
+    const match=rows.some(row=>!row.hidden),key=group.dataset.g;
+    group.hidden=!!q&&!match;
+    if(q){
+      if(key){if(!searchKeyState.has(key))searchKeyState.set(key,group.open)}
+      else if(!searchOpenState.has(group))searchOpenState.set(group,group.open);
+      group.open=match;
+    }else if(key&&searchKeyState.has(key)){
+      group.open=searchKeyState.get(key);
+      searchKeyState.delete(key);
+    }else if(!key&&searchOpenState.has(group)){
+      group.open=searchOpenState.get(group);
+      searchOpenState.delete(group);
+    }
   });
+  if(!q)searchKeyState.clear();
+  const visible=cards.some(card=>!card.hidden&&!card.closest("details.grp[hidden]"));
+  let message=root.querySelector(":scope > [data-filter-empty]");
+  if(q&&cards.length&&!visible){
+    if(!message){message=document.createElement("p");message.className="mute";message.dataset.filterEmpty="1";root.append(message)}
+    message.textContent=`No matches for “${q}”.`;
+  }else if(message)message.remove();
 }
 function filterRenderedSearch(input,selector){
-  const q=(input.value||"").trim().toLowerCase(),root=$(selector);if(!root)return;
+  const q=(input.value||"").trim(),root=$(selector);if(!root)return;
   filterCards(root,q,'.it[data-search]');
   const completed=root.querySelector('#task-completed');
   if(completed){const rows=[...completed.querySelectorAll('.it[data-search]')],shown=rows.filter(x=>!x.hidden).length;completed.hidden=!!q&&!shown;const count=completed.querySelector('summary span:last-child');if(count)count.textContent=shown;}
@@ -871,7 +912,7 @@ function render(){
   const tq=$("#tq");
   if(tq){tq.addEventListener("input",e=>{taskQ=e.target.value;filterRenderedSearch(e.target,"#task-results")});filterRenderedSearch(tq,"#task-results")}
   const lq=$("#lq");
-  if(lq){const apply=()=>filterCards($("#main"),listQ.trim().toLowerCase(),'.it[data-card="edit"]');lq.addEventListener("input",e=>{listQ=e.target.value;apply()});apply()}
+  if(lq){const apply=()=>filterCards($("#main"),listQ,'.it[data-search]');lq.addEventListener("input",e=>{listQ=e.target.value;apply()});apply()}
   const imp=$("#impf");
   if(imp)imp.onchange=e=>{
     const f=e.target.files[0];if(!f)return;
@@ -904,9 +945,9 @@ function globalSearch(){
 
 
 /* ---------------- QUICK CAPTURE & ACTIONS ---------------- */
-let qk="Note",qp=D.settings.defPrio||"Important";
+let qk="Note",qp="Important";
 const addRecord=(type,o)=>{const n=new Date().toISOString();D[type].push({id:crypto.randomUUID(),created_at:n,updated_at:n,...o});save()};
-function capture(){qk="Note";
+function capture(){qk="Note";qp=D.settings.defPrio||"Important";
   sheet(`<h2>⚡ Quick capture</h2>
     <div class="row" role="group" aria-label="Capture type"><button type="button" class="sm pri" data-q="Note">Note</button><button type="button" class="sm" data-q="Task">Task</button><button type="button" class="sm" data-q="Event">Event</button></div>
     <textarea id="qx" rows="3" placeholder="What is on your mind?"></textarea>
@@ -923,19 +964,21 @@ function capture(){qk="Note";
   document.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{
     qk=b.dataset.q;
     document.querySelectorAll("[data-q]").forEach(x=>x.className="sm "+(x.dataset.q===qk?"pri":""));
-    hint();$("#qx").focus();
+    hint();markSheetDirty();$("#qx").focus();
   });
   document.querySelectorAll("#qpbox .pbtn").forEach(b=>b.onclick=()=>{
     qp=b.dataset.pv;
     document.querySelectorAll("#qpbox .pbtn").forEach(x=>{const on=x.dataset.pv===qp;x.classList.toggle("on",on);x.setAttribute("aria-pressed",String(on))});
-    hint();
+    hint();markSheetDirty();
   });
-  $("#cn").onclick=closeSheet;
+  $("#cn").onclick=tryClose;
   $("#qs").onclick=()=>{
-    const v=$("#qx").value.trim();if(!v)return toast("Type something first");const tags=[...v.matchAll(/(?:^|\s)#([\p{L}\p{N}_-]+)/gu)].map(m=>m[1]);
+    const v=$("#qx").value.trim();if(!v)return toast("Type something first");
+    const{title,tags}=parseQuickCapture(v);
+    if(qk!=="Note"&&!title)return toast("Add a title as well as tags");
     if(qk==="Note")addRecord("notes",{body:v,status:"Unprocessed",pinned:"No",tags});
-    else if(qk==="Task")addRecord("tasks",{title:v.replace(/(?:^|\s)#[\p{L}\p{N}_-]+/gu,"").trim(),done:false,priority:qp,tags,people:[],showFromStart:false});
-    else addRecord("events",{title:v.replace(/(?:^|\s)#[\p{L}\p{N}_-]+/gu,"").trim(),kind:"Event",date:today(),repeat:"None",people:[],tags});
+    else if(qk==="Task")addRecord("tasks",{title,done:false,priority:qp,tags,people:[],showFromStart:false});
+    else addRecord("events",{title,kind:"Event",date:today(),repeat:"None",people:[],tags});
     burstEl($("#qs"),["#5b4bdb","#8f5cf0","#ffe57f"],14);
     closeSheet();render();toast("Saved as "+qk.toLowerCase());
   };
@@ -945,7 +988,7 @@ function capture(){qk="Note";
 function dayEdit(s){
   const t=dayType(s);
   sheet(`<h2>${dname(s)}</h2><p class="mute">Currently ${t.t.toLowerCase()}${t.why?" ("+esc(t.why)+")":""}.</p><label>Day type<select id="dt"><option value="">Automatic</option>${DT.map(o=>`<option ${D.days[s]===o?"selected":""}>${o}</option>`).join("")}</select></label><div class="row"><button type="button" class="pri" id="sv">Save</button><button type="button" id="cn">Cancel</button></div>`,"day");
-  $("#cn").onclick=closeSheet;
+  $("#cn").onclick=tryClose;
   $("#sv").onclick=()=>{const v=$("#dt").value;if(v)D.days[s]=v;else delete D.days[s];save();closeSheet();render()};
 }
 
@@ -1075,4 +1118,4 @@ const fabGo=async()=>{
 const goTab=t=>{tab=t;sub=null;listQ="";render();const m=document.querySelector("#main");if(m)m.scrollTop=0};
 
 
-export { UNDO_STACK, pushUndo, popUndo, selOf, msel, seenG, DEFG, REFT, gFields, fFields, monthName, filterOpts, fval, flab, lvState, SW, swReset, swMake, DEST, quickGo, fabMenuAbort, fabMenu, openC, backupNudge, homeAreas, projOf, live, isInbox, openEntity, detailSheet, edit, monthGrid, habHistSheet, relFields, relSheet, relEdit, tab, sub, sel, cm, taskQ, listQ, empty, hd, evIc, greet, sec, upcoming, upRow, dots, item, taskCard, groupTasks, habitCard, openG, homeHabits, habGroups, recipeCard, perkMeter, dataView, settingsView, exList, routineSheet, workoutSheet, exerciseSheet, reviewView, routinesView, views, renderNav, filterCards, filterRenderedSearch, renderTab, renderSub, render, globalSearch, qk, qp, addRecord, capture, dayEdit, UNDO, exportCalendar, A, fabGo, goTab };
+export { UNDO_STACK, pushUndo, popUndo, selOf, msel, seenG, DEFG, REFT, gFields, fFields, monthName, filterOpts, fval, flab, lvState, SW, swReset, swMake, DEST, quickGo, fabMenuAbort, fabMenu, openC, backupNudge, homeAreas, projOf, live, isInbox, openEntity, detailSheet, edit, monthGrid, habHistSheet, relFields, relSheet, relEdit, tab, sub, sel, cm, taskQ, listQ, empty, hd, evIc, greet, sec, upcoming, upRow, dots, item, taskCard, groupTasks, habitCard, openG, homeHabits, habGroups, recipeCard, perkMeter, dataView, settingsView, exList, routineSheet, workoutModel, workoutSheet, exerciseSheet, reviewView, routinesView, views, renderNav, trackGroupToggle, filterCards, filterRenderedSearch, renderTab, renderSub, render, globalSearch, qk, qp, addRecord, capture, dayEdit, UNDO, exportCalendar, A, fabGo, goTab };

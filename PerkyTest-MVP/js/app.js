@@ -153,18 +153,9 @@ export function init() {
     }
   });
 
-  /* ---------------- PWA: pixel-art coffee icon & manifest ---------------- */
-  (() => {
-    const c = document.createElement("canvas"); c.width = c.height = 180; const x = c.getContext("2d");
-    const px = (col, a, b, w, h) => { x.fillStyle = col; x.fillRect(a * 12, b * 12, w * 12, h * 12) };
-    px("#2a2470", 0, 0, 15, 15); px("#a89cff", 6, 3, 1, 2); px("#a89cff", 8, 2, 1, 2);
-    px("#e6eeea", 4, 6, 7, 6); px("#e6eeea", 11, 7, 2, 1); px("#e6eeea", 12, 8, 1, 2); px("#e6eeea", 11, 10, 2, 1);
-    px("#7a4e2d", 5, 6, 5, 1); px("#ffe57f", 3, 12, 10, 1);
-    const url = c.toDataURL("image/png"), h = document.head;
-    const i = document.createElement("link"); i.rel = "apple-touch-icon"; i.href = url; h.append(i);
-    try { const m = document.createElement("link"); m.rel = "manifest"; m.href = URL.createObjectURL(new Blob([JSON.stringify({ name: "Perkylate", short_name: "Perkylate", start_url: location.href.split("#")[0], display: "standalone", background_color: "#0e0d1a", theme_color: "#0e0d1a", icons: [{ src: url, sizes: "180x180", type: "image/png" }] })], { type: "application/manifest+json" })); h.append(m) } catch (e) { console.warn("A non-fatal operation failed.", e); }
-    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
-  })();
+  /* ---------------- PWA ---------------- */
+  // Static manifest.webmanifest and icons are linked in index.html; sw.js precaches them.
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost"))
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(e => console.warn("Service worker registration failed.", e)));
 

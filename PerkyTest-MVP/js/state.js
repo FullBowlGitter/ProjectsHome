@@ -36,6 +36,7 @@ async function initialiseStorage(){
     if(winner)Object.assign(D,winner.data);
     await idbPut("app",{savedAt:Date.now(),data:D});
     idbReady=true;
+    await loadBeforeImport();
     try{localStorage.removeItem(K)}catch(e){console.warn("Could not remove migrated local data.",e)}
   }catch(e){idbFailed=true;console.warn("IndexedDB unavailable; using local storage.",e)}
   seed();
@@ -90,6 +91,11 @@ function seed(){
 function setRel(a,b,type){clr(a,b);const now=new Date().toISOString();D.rels.push({id:crypto.randomUUID(),a,b,type:type==="-"?"":type,created_at:now,updated_at:now});save()}
 function delRel(a,b){clr(a,b);save()}
 
-const hasPrev=()=>{try{return !!localStorage.getItem(K+"-before-import")}catch(e){return false}};
+let beforeImport=null;
+const hasPrev=()=>!!beforeImport;
+const saveBeforeImport=async()=>{beforeImport={savedAt:Date.now(),data:D};if(idbReady){try{await idbPut("before-import",beforeImport)}catch(e){console.warn("Could not save pre-import snapshot",e)}}else{try{localStorage.setItem(K+"-before-import",JSON.stringify(beforeImport))}catch(e){console.warn("Could not save pre-import snapshot",e)}}};
+const loadBeforeImport=async()=>{if(idbReady)try{beforeImport=normStore(await idbGet("before-import"))}catch(e){}if(!beforeImport)try{beforeImport=normStore(JSON.parse(localStorage.getItem(K+"-before-import")||"null"))}catch(e){}};
+const getBeforeImport=async()=>{if(beforeImport)return beforeImport.data;if(idbReady)try{const e=normStore(await idbGet("before-import"));if(e){beforeImport=e;return e.data}}catch(e){}try{const e=normStore(JSON.parse(localStorage.getItem(K+"-before-import")||"null"));if(e){beforeImport=e;return e.data}}catch(e){}return null};
+const clearBeforeImport=()=>{beforeImport=null;if(idbReady)try{const tx=perkDB.transaction("state","readwrite");tx.objectStore("state").delete("before-import")}catch(e){}try{localStorage.removeItem(K+"-before-import")}catch(e){}};
 
-export { loadLocalFallback, perkDB, BAD, afterInit, setAfterInit, setBAD, openPerkDB, idbGet, idbPut, saveChain, save, initialiseStorage, seed, setRel, delRel, hasPrev };
+export { loadLocalFallback, perkDB, BAD, afterInit, setAfterInit, setBAD, openPerkDB, idbGet, idbPut, saveChain, save, initialiseStorage, seed, setRel, delRel, hasPrev, saveBeforeImport, loadBeforeImport, getBeforeImport, clearBeforeImport };

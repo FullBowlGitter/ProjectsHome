@@ -1,5 +1,5 @@
 import { $, esc, K, DEF, D, normStore, pickStoreEntry, toastTimer, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, j, ws, weekStart, prevMo, ageOn, ageNow, starts, occurs, eventsOn, DT, DS, HC, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, PROJ_COLS, GRP_KINDS, EK, ICONS, LEADS, GR, T, byText, refName, parseTags, allTags, S, RT, RR, rt, tn, inv, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, deleteEntity, fresh, mergeData, resetAreas, sortTasks, isDaily, habDue, onHome, PLANS, allSets, prsOf, exNames, lastSets, prLine, icsEscape, G, invalidateGraph, taskFilt, setTaskFilt, setD, buildICSLines } from "./core.js";
-import { loadLocalFallback, perkDB, BAD, afterInit, setAfterInit, setBAD, openPerkDB, idbGet, idbPut, saveChain, save, initialiseStorage, seed, setRel, delRel, hasPrev } from "./state.js";
+import { loadLocalFallback, perkDB, BAD, afterInit, setAfterInit, setBAD, openPerkDB, idbGet, idbPut, saveChain, save, initialiseStorage, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport } from "./state.js";
 import { ask, recovery, pxSvg, PX, FX, fxWidth, fxHeight, fxResize, sparkBurst, fxLoop, burstEl, field, tryClose, sheet, lastFocus, onSheetClose, closeSheet, updateFab, UNITS, ingRow, addIng, HELP, COND, ap, dropdowns, msRow, setLogo, wireFormHelpers, WAKE, wakeOn, wakeSet, wakeStop, mq, applyTheme, setOnSheetClose, initTheme } from "./ui.js";
 
 const UNDO_STACK=[];
@@ -913,24 +913,25 @@ const A={
       if(!await ask("Replace everything on this device? You have "+cnt(D)+" items and the backup has "+cnt(o)+". Anything that isn't in the backup will be lost.",{ok:"Continue"}))return;
       const w=await ask("Last check. Type REPLACE to swap all your data for the backup.",{input:true,ok:"Replace everything"});
       if(!w||w.trim().toUpperCase()!=="REPLACE")return toast("Nothing was changed");
-      try{localStorage.setItem(K+"-before-import",JSON.stringify(D))}catch(e){console.warn("A non-fatal operation failed.",e)}
+      await saveBeforeImport();
       setD(fresh(o));UNDO_STACK.length=0;setBAD(null);try{localStorage.removeItem(K+"-corrupt")}catch(e){console.warn("Could not clear corrupt backup marker",e)}
       seed();applyTheme();save();render();toast("Backup restored. Your previous data was kept as a safety copy.");
     }else{
+      await saveBeforeImport();
       const r=mergeData(D,o);
       seed();applyTheme();save();render();toast("Merged: "+r.added+" added, "+r.updated+" updated");
     }
   },
   prev:async()=>{
-    let o;try{o=JSON.parse(localStorage.getItem(K+"-before-import"))}catch(e){console.warn("A non-fatal operation failed.",e)}
+    const o=await getBeforeImport();
     if(!o||typeof o!=="object")return toast("No earlier copy was found");
-    if(!await ask("Restore the data you had before the last replace import? What is on this device now will be swapped out, and kept as a new safety copy.",{ok:"Restore"}))return;
-    try{localStorage.setItem(K+"-before-import",JSON.stringify(D))}catch(e){return toast("Not enough storage to keep a copy of your current data")}
+    if(!await ask("Restore the data you had before the last import? What is on this device now will be swapped out, and kept as a new safety copy.",{ok:"Restore"}))return;
+    await saveBeforeImport();
     setD(fresh(o));UNDO_STACK.length=0;seed();applyTheme();save();render();toast("Previous data restored");
   },
   wipe:async()=>{
     if(await ask("Delete all Perkylate data on this device? This cannot be undone.")){
-      setD(fresh({}));UNDO_STACK.length=0;setBAD(null);try{localStorage.removeItem(K+"-before-import");localStorage.removeItem(K+"-corrupt")}catch(e){console.warn("Could not clear recovery data",e)}
+      setD(fresh({}));UNDO_STACK.length=0;setBAD(null);clearBeforeImport();try{localStorage.removeItem(K+"-corrupt")}catch(e){console.warn("Could not clear recovery data",e)}
       seed();applyTheme();save();render();toast("All data deleted");
     }
   }

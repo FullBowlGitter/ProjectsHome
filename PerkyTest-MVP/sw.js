@@ -3,8 +3,8 @@
    network first, so the latest index.html loads when online. If the network is
    slow or down, the cached copy is used instead.
    Change V whenever the cached files change so devices clear old caches. */
-const V = "perkylate-v22";
-const FILES = ["./", "./index.html", "./styles.css", "./js/core.js", "./js/state.js", "./js/ui.js", "./js/views.js", "./js/app.js"];
+const V = "perkylate-v23";
+const FILES = ["./", "./index.html", "./styles.css", "./manifest.webmanifest", "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png", "./js/core.js", "./js/state.js", "./js/ui.js", "./js/views.js", "./js/app.js"];
 const PAGE_WAIT_MS = 4000;
 const APP_SHELL = new URL("./index.html", self.location.href).href;
 
@@ -22,12 +22,14 @@ self.addEventListener("activate", e => {
 
 async function latestPage(e) {
   const c = await caches.open(V);
+  let putPromise = Promise.resolve();
   const net = fetch(e.request, { cache: "no-cache" }).then(res => {
     if (!res.ok) throw new Error("bad status");
-    c.put(APP_SHELL, res.clone()).catch(() => {});
+    // Keep both shell keys fresh and let waitUntil() hold the event open until the writes finish
+    putPromise = Promise.all([c.put(APP_SHELL, res.clone()), c.put("./", res.clone())]).catch(() => {});
     return res;
   });
-  e.waitUntil(net.catch(() => {}));
+  e.waitUntil(net.then(() => putPromise).catch(() => {}));
   let timer;
   const wait = new Promise(done => { timer = setTimeout(() => done(null), PAGE_WAIT_MS); });
   try {

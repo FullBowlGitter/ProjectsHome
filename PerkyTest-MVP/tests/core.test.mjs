@@ -169,6 +169,40 @@ test("deleteEntity relTypes cascades to rels, rules and inverses", () => {
   assert.equal(D.relTypes.find(t => t.id === "rt2").inverse, "");
 });
 
+test("VIC Melbourne Cup is the first Tuesday of November (AUD-013)", () => {
+  D.settings.holidayRegion = "VIC";
+  const hol = pubHol(2026);
+  // 2026-11-01 is a Sunday, so the first Tuesday is 2026-11-03
+  assert.equal(hol["2026-11-03"], "Melbourne Cup Day");
+  assert.equal(hol["2026-11-02"], undefined);
+});
+
+test("ACT Reconciliation Day is the first Monday on or after 27 May (AUD-013)", () => {
+  D.settings.holidayRegion = "ACT";
+  // 2026-05-27 is a Wednesday, so the first Monday on/after is 2026-06-01
+  assert.equal(pubHol(2026)["2026-06-01"], "Reconciliation Day");
+  // 2024-05-27 is already a Monday
+  assert.equal(pubHol(2024)["2024-05-27"], "Reconciliation Day");
+});
+
+test("iCalendar all-day DTEND is exclusive (AUD-014)", () => {
+  D.events.push({ id: "e1", title: "Vacation", date: "2026-12-20", edate: "2026-12-25", repeat: "None" });
+  const lines = buildICSLines();
+  assert.ok(lines.includes("DTSTART;VALUE=DATE:20261220"));
+  assert.ok(lines.includes("DTEND;VALUE=DATE:20261226")); // day after the inclusive end date
+});
+
+test("iCalendar UNTIL matches the DTSTART value type (AUD-014)", () => {
+  D.events.push(
+    { id: "e1", title: "All-day repeat", date: "2026-01-01", repeat: "Weekly", until: "2026-06-01" },
+    { id: "e2", title: "Timed repeat", date: "2026-01-01", time: "09:00", repeat: "Daily", until: "2026-06-01" },
+  );
+  const lines = buildICSLines();
+  assert.ok(lines.includes("RRULE:FREQ=WEEKLY;UNTIL=20260601"));
+  assert.ok(lines.includes("RRULE:FREQ=DAILY;UNTIL=20260601T235959"));
+  assert.ok(!lines.some(l => l.includes("UNTIL") && l.includes("Z")));
+});
+
 test("cnt and normPrio helpers", () => {
   D.tasks.push({ id: "t1" }, { id: "t2" });
   D.notes.push({ id: "n1" });

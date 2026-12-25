@@ -1,5 +1,14 @@
 # Perkylate changelog
 
+## v23
+- Audit phase 3 — domain accuracy, offline/PWA reliability and import safety:
+  - Fixed Australian holiday dates: VIC Melbourne Cup Day is now the first Tuesday of November and ACT Reconciliation Day the first Monday on or after 27 May
+  - Fixed iCalendar export to RFC 5545: all-day DTEND is now exclusive (+1 day) and RRULE UNTIL matches the DTSTART value type
+  - Service worker now awaits cache writes inside waitUntil() and refreshes both app-shell cache keys
+  - Replaced the runtime Blob-URL manifest with a static manifest.webmanifest and static PNG icons (180/192/512), linked in index.html and precached
+  - Pre-import safety snapshots are now stored in IndexedDB before both Merge and Replace imports, with one-tap restore
+  - Runtime errors now show a non-destructive recovery overlay (Save backup / Reload / Dismiss); the destructive wipe is only offered for actual corrupt-data parse failures and requires confirmation
+
 ## v22
 - Audit phase 2 — modular architecture, code hygiene and automated tests:
   - Split the single-file script into zero-build ES modules: js/core.js (domain logic and shared state), js/state.js (storage and persistence), js/ui.js (sheets and form engine), js/views.js (views and actions), js/app.js (entry point and event wiring)

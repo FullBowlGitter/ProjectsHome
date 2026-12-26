@@ -1,5 +1,13 @@
 # Perkylate changelog
 
+## v30
+- Audit phase 4 — code hygiene, performance, and automated test expansion:
+  - Pruned module APIs and private state, added module-API and parser-backed linting, and documented test/release workflows
+  - Consolidated live-task logic and settings defaults, removed dead refactor artifacts, and guarded imported note timestamps
+  - Added per-render entity indexes, memoized birthday maps, and indexed relationship-graph closure
+  - Scoped routine undo snapshots to affected collections and deferred async-confirmation snapshots
+  - Made text backup generation on demand and added a 1,000+ record render/backup benchmark
+
 ## v29
 - Audit phase 3 — accessibility, focus management, and keyboard ergonomics:
   - Restored focus to the exact post-render control, including navigation, filter chips, and sort/group selects

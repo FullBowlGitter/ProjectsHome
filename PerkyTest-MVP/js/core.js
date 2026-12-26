@@ -1,15 +1,27 @@
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const K="perkylate-mvp-v1";
-const DEF={theme:"System",palette:"Indigo Brew",fx:"Full",weekStart:"Monday",holidayRegion:"NSW",homeFlow:"Off",defKind:"Event",defGroup:"Anytime",defPrio:"Important",look:"30",taskGroup:"Project",taskSort:"Priority",qa1:"areas",qa2:"projects",qa3:"routines"};
+const DEF={theme:"System",palette:"Indigo Brew",fx:"Full",weekStart:"Monday",holidayRegion:"NSW",homeFlow:"Off",defKind:"Event",defGroup:"Anytime",defPrio:"Important",energy:"Any",wakeMin:3,look:"30",taskGroup:"Project",taskSort:"Priority",qa1:"areas",qa2:"projects",qa3:"routines"};
 let D={areas:[],events:[],habits:[],tasks:[],projects:[],workouts:[],routines:[],people:[],groups:[],places:[],recipes:[],notes:[],days:{},rels:[],relTypes:[],relRules:[],settings:{...DEF}};
 
 const UNDO_STACK=[];
 let undoRestore=()=>{};
 const setUndoRestore=fn=>{undoRestore=fn};
 const pushUndo=(snapshot=structuredClone(D))=>{UNDO_STACK.push(snapshot);if(UNDO_STACK.length>10)UNDO_STACK.shift()};
+const snapshotCollection=key=>{
+  if(!Array.isArray(D[key]))throw new TypeError("Unknown collection: "+key);
+  return{key,snapshot:structuredClone(D[key])};
+};
 const clearUndo=()=>{UNDO_STACK.length=0};
-const popUndo=()=>{const s=UNDO_STACK.pop();if(!s)return false;setD(structuredClone(s));undoRestore();return true};
+const undoDepth=()=>UNDO_STACK.length;
+const popUndo=()=>{
+  const s=UNDO_STACK.pop();if(!s)return false;
+  if(s&&typeof s.key==="string"&&Object.keys(s).length===2){
+    if(!Array.isArray(s.snapshot)||!Array.isArray(D[s.key]))return false;
+    D[s.key]=structuredClone(s.snapshot);invalidateGraph();invalidateSets();
+  }else setD(structuredClone(s));
+  undoRestore();return true;
+};
 
 const normStore=e=>e&&typeof e==="object"?(e.data&&typeof e.data==="object"?e:{savedAt:0,data:e}):null;
 const pickStoreEntry=(idbE,lsE)=>idbE&&lsE?(lsE.savedAt>idbE.savedAt?lsE:idbE):(idbE||lsE);
@@ -19,7 +31,7 @@ function toast(m,undo){
   const t=$("#toast");t.textContent=m;t.classList.add("on");t.style.pointerEvents=undo?"auto":"";
   if(undo){const b=document.createElement("button");b.type="button";b.className="sm";b.textContent="Undo";b.style.marginLeft="10px";
     b.onclick=()=>{if(popUndo())t.classList.remove("on")};t.append(b)}
-  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("on"),undo?(undo===2?3000:5000):2700);
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("on"),undo?5000:2700);
 }
 
 
@@ -55,7 +67,12 @@ function occurs(e,s){
   return false;
 }
 const birthdayEvent=(p,s)=>({id:p.id,_t:"people",title:p.me?"My birthday":(p.nickname||p.name)+"’s birthday",kind:"Birthday",date:s,sub:ageOn(p,s)?"Turns "+ageOn(p,s):""});
-const birthdayMap=year=>{const m={};D.people.filter(p=>p.birthday).forEach(p=>{let key=p.birthday.slice(5);if(key==="02-29"&&!(year%4===0&&(year%100!==0||year%400===0)))key="02-28";(m[key]||(m[key]=[])).push(p)});return m};
+const birthdayMaps=new Map();
+const birthdayMap=year=>{
+  if(birthdayMaps.has(year))return birthdayMaps.get(year);
+  const m={};D.people.filter(p=>p.birthday).forEach(p=>{let key=p.birthday.slice(5);if(key==="02-29"&&!(year%4===0&&(year%100!==0||year%400===0)))key="02-28";(m[key]||(m[key]=[])).push(p)});
+  birthdayMaps.set(year,m);return m;
+};
 const eventsOn=s=>[
   ...D.events.filter(e=>!e.parked&&occurs(e,s)),
   ...(birthdayMap(+s.slice(0,4))[s.slice(5)]||[]).map(p=>birthdayEvent(p,s))
@@ -128,7 +145,10 @@ const formatAmount=n=>String(Math.round((n+Number.EPSILON)*100)/100);
 const scaleQuantity=(q,factor=1)=>{if(q===null||q===undefined||q==="")return"";const n=Number(q);return Number.isFinite(n)?formatAmount(n*factor):q};
 const recipeChecklist=(r,factor=1)=>(r.ingr||[]).map(i=>({done:false,t:[scaleQuantity(i.q,factor),i.u,i.t].filter(Boolean).join(" ")})).filter(x=>x.t);
 const allTags=()=>[...new Set(["tasks","events","projects","notes"].flatMap(k=>(D[k]||[]).flatMap(r=>parseTags(r.tags))))].sort((a,b)=>a.localeCompare(b));
-const liveRecord=k=>!k.done&&!k.parked&&!k.dropped&&(D.projects.find(x=>x.id===k.project)||{status:"Active"}).status==="Active";
+const isLiveTask=(k,projectsById)=>{
+  const project=projectsById?projectsById.get(k.project):D.projects.find(x=>x.id===k.project);
+  return!k.done&&!k.parked&&!k.dropped&&(project||{status:"Active"}).status==="Active";
+};
 
 const S={
   events:{l:"Event",pl:"Events",req:["title","date"],init:()=>({people:[]}),
@@ -225,7 +245,7 @@ const S={
   areas:{l:"Area",pl:"Areas",req:["title"],init:()=>({}),sort:byText("title"),
     f:[T("title","Area (an ongoing responsibility)","text"),T("logo","Logo emoji","text"),T("checklist","Routine checklist","checks"),T("reset","Untick the checklist","select",["Never","Daily","Weekly","Monthly"],"Never"),T("people","People","mref","people"),T("notes","Notes","area")],
     ti:r=>(r.logo?r.logo+" ":"")+r.title,
-    su:r=>{const n=D.tasks.filter(k=>liveRecord(k)&&k.area===r.id).length,c=r.checklist||[];return j(n+" open task"+(n==1?"":"s"),r.reset&&r.reset!=="Never"?"resets "+r.reset.toLowerCase():"",c.length?c.filter(x=>x.done).length+"/"+c.length+" routine":"")}
+    su:r=>{const n=D.tasks.filter(k=>isLiveTask(k)&&k.area===r.id).length,c=r.checklist||[];return j(n+" open task"+(n==1?"":"s"),r.reset&&r.reset!=="Never"?"resets "+r.reset.toLowerCase():"",c.length?c.filter(x=>x.done).length+"/"+c.length+" routine":"")}
   },
   habits:{l:"Habit",pl:"Habits",req:["title"],init:()=>({log:[]}),
     f:[
@@ -242,7 +262,7 @@ const S={
     ],
     ti:r=>r.title,su:r=>r.cue||""
   },
-  notes:{l:"Note",pl:"Notes",req:["body"],init:()=>({status:"Unprocessed",pinned:"No",tags:[]}),sort:(a,b)=>((b.pinned==="Yes")-(a.pinned==="Yes"))||b.created_at.localeCompare(a.created_at),
+  notes:{l:"Note",pl:"Notes",req:["body"],init:()=>({status:"Unprocessed",pinned:"No",tags:[]}),sort:(a,b)=>((b.pinned==="Yes")-(a.pinned==="Yes"))||String(b.created_at||"").localeCompare(String(a.created_at||"")),
     f:[
       T("title","Title (optional)","text"),
       T("body","Note","area"),
@@ -252,7 +272,7 @@ const S={
       T("pinned","Pinned","select",["No","Yes"],"No")
     ],
     ti:r=>(r.pinned==="Yes"?"📌 ":"")+(r.title||r.body.split("\n")[0].slice(0,80)),
-    su:r=>j(r.status||"Unprocessed",r.category,parseTags(r.tags).map(x=>"#"+x).join(" "),fmt(ymd(new Date(r.created_at))))
+    su:r=>j(r.status||"Unprocessed",r.category,parseTags(r.tags).map(x=>"#"+x).join(" "),r.created_at&&Number.isFinite(Date.parse(r.created_at))?fmt(ymd(new Date(r.created_at))):"")
   },
   workouts:{l:"Workout entry",pl:"Fitness log",req:["exercise"],init:()=>({kind:"Strength"}),sort:(a,b)=>(b.date||"").localeCompare(a.date||""),
     f:[
@@ -367,13 +387,7 @@ const RT=[
   ["cousin","Cousin","","","cousin","Mutual","Child of the other person’s aunt or uncle."],
   ["parentinlaw","Parent-in-law","Mother-in-law","Father-in-law","childinlaw","Directed","Parent of the other person’s spouse."],
   ["childinlaw","Child-in-law","Daughter-in-law","Son-in-law","parentinlaw","Directed","Spouse of the other person’s child."],
-  ["friend","Friend","","","friend","Mutual","A friend."],
-  ["colleague","Colleague","","","colleague","Group","People who work together."],
-  ["household","Household","","","household","Group","People who live together."],
-  ["sportsteam","Sports team","","","sportsteam","Group","People who play on the same sports team."],
-  ["familygroup","Family group","","","familygroup","Group","A family circle or extended family group."],
-  ["friendgroup","Friendship group","","","friendgroup","Group","A circle of friends."],
-  ["clubgroup","Club / Community","","","clubgroup","Group","A club, hobby, or community group."]
+  ["friend","Friend","","","friend","Mutual","A friend."]
 ];
 const RR=[["parent","parent","grandparent"],["child","child","grandchild"],["child","sibling","nibling"],["child","halfsib","nibling"],["sibling","parent","auncle"],["halfsib","parent","auncle"],["child","auncle","cousin"],["child","parent","sibling"],["sibling","sibling","sibling"],["parent","sibling","parent"],["parent","spouse","parentinlaw"],["spouse","child","childinlaw"]];
 const rt=id=>D.relTypes.find(x=>x.id===id),tn=id=>rt(id)?rt(id).name:"?";
@@ -385,8 +399,16 @@ function graph(){
   if(G)return G;
   const E={},ex=new Set(),put=(a,b,t,s)=>{E[a+"|"+b]={a,b,t,s}};
   D.rels.filter(r=>!r.grp).forEach(r=>{ex.add(r.a+"|"+r.b);ex.add(r.b+"|"+r.a);if(r.type){put(r.a,r.b,r.type,"you");put(r.b,r.a,inv(r.type),"you")}});
-  for(let n=0;n<3;n++){let ch=0;const L=Object.values(E);
-    D.relRules.forEach(u=>L.forEach(x=>{if(x.t!==u.a)return;L.forEach(y=>{if(y.t!==u.b||y.a!==x.b||x.a===y.b)return;const k=x.a+"|"+y.b;if(ex.has(k)||E[k])return;put(x.a,y.b,u.c,"inherited");put(y.b,x.a,inv(u.c),"inherited");ch++})}));
+  for(let n=0;n<3;n++){
+    let ch=0;const L=Object.values(E),bySourceType=new Map();
+    L.forEach(y=>{const key=y.a+"|"+y.t,list=bySourceType.get(key)||[];list.push(y);bySourceType.set(key,list)});
+    D.relRules.forEach(u=>L.forEach(x=>{
+      if(x.t!==u.a)return;
+      (bySourceType.get(x.b+"|"+u.b)||[]).forEach(y=>{
+        if(x.a===y.b)return;const k=x.a+"|"+y.b;if(ex.has(k)||E[k])return;
+        put(x.a,y.b,u.c,"inherited");put(y.b,x.a,inv(u.c),"inherited");ch++;
+      });
+    }));
     if(!ch)break;
   }
   return G=E;
@@ -446,7 +468,7 @@ function px7Bar(h){
 }
 
 
-const APP_VERSION="v29";
+const APP_VERSION="v30";
 const WIP=4;
 
 const cnt=x=>["tasks","habits","projects","events","notes","people","areas","groups","places","recipes","workouts","routines"].reduce((s,k)=>s+(Array.isArray(x[k])?x[k].length:0),0);
@@ -617,7 +639,7 @@ const prLine=(n,max)=>{const m=prsOf(n),k=Object.keys(m).map(Number).sort((a,b)=
 function icsEscape(value){return String(value||"").replace(/\\/g,"\\\\").replace(/\r?\n/g,"\\n").replace(/,/g,"\\,").replace(/;/g,"\\;")}
 // Relationship graph cache (invalidated on save)
 let G=null;
-const invalidateGraph=()=>{G=null};
+const invalidateGraph=()=>{G=null;birthdayMaps.clear()};
 // Task list filter state (shared with deleteEntity)
 let taskFilt=[];
 const setTaskFilt=v=>{taskFilt=v};
@@ -662,4 +684,4 @@ function buildICSLines(){
 }
 
 
-export { $, esc, K, DEF, D, normStore, pickStoreEntry, toastTimer, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, j, ws, weekStart, prevMo, ageOn, ageNow, starts, occurs, eventsOn, eventsForDates, DT, DS, HC, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, PROJ_COLS, GRP_KINDS, EK, ICONS, LEADS, GR, T, byText, refName, parseTags, parseQuickCapture, formatAmount, scaleQuantity, recipeChecklist, allTags, S, RT, RR, rt, tn, inv, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, resetAreas, sortTasks, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, icsEscape, G, invalidateGraph, taskFilt, setTaskFilt, setD, buildICSLines, UNDO_STACK, pushUndo, popUndo, clearUndo, setUndoRestore };
+export { $, esc, K, DEF, D, normStore, pickStoreEntry, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, ws, weekStart, starts, occurs, eventsOn, eventsForDates, DT, DS, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickCapture, scaleQuantity, recipeChecklist, allTags, S, RT, RR, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, resetAreas, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setTaskFilt, setD, snapshotCollection, buildICSLines, undoDepth, pushUndo, popUndo, clearUndo, setUndoRestore };

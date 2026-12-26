@@ -1,7 +1,7 @@
-import { D, resetAreas, deleteEntity, taskFilt, setTaskFilt, $, toast } from "./core.js";
+import { D, resetAreas, deleteEntity, taskFilt, setTaskFilt, snapshotCollection, pushUndo, popUndo, $, toast } from "./core.js";
 import { loadLocalFallback, initialiseStorage, setAfterInit, BAD, save } from "./state.js";
-import { recovery, tryClose, markSheetDirty, msRow, addIng, setLogo, fxResize, initTheme, applyTheme, updateFab, WAKE, wakeOn, ask } from "./ui.js";
-import { render, globalSearch, capture, A, UNDO, pushUndo, popUndo, SW, swMake, swReset, syncGroupOpen, lvState, toggleListFilterTarget, goTab, fabGo, addRecord, sub } from "./views.js";
+import { recovery, markSheetDirty, msRow, addIng, setLogo, fxResize, initTheme, applyTheme, updateFab, WAKE, wakeOn, ask } from "./ui.js";
+import { render, globalSearch, capture, A, UNDO, UNDO_COLLECTIONS, SW, swMake, swReset, syncGroupOpen, lvState, toggleListFilterTarget, goTab, fabGo, addRecord, currentSub } from "./views.js";
 
 function isEditableTarget(el) { return !!el&&(/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)||el.isContentEditable); }
 export function modalSurfaceOpen(sheetEl){return !!(sheetEl||$("#askov")||$("#rec"))}
@@ -10,7 +10,7 @@ export function handleGlobalUndo(e,sheetEl){
   e.preventDefault();popUndo();return true;
 }
 
-export function init() {
+function init() {
   /* ---------------- Global error recovery ---------------- */
   window.addEventListener("error", e => recovery(e.message || "An unexpected error stopped the app."));
   window.addEventListener("unhandledrejection", e => recovery(String(e.reason && e.reason.message || e.reason || "An unexpected error stopped the app.")));
@@ -126,7 +126,7 @@ export function init() {
   /* ---------------- Main / nav / fab wiring ---------------- */
   $("#main").addEventListener("change", e => {
     const t = e.target; if (!t.dataset) return;
-    if (t.dataset.lv && sub) { const st = lvState(); if (t.dataset.lv === "g") st.g = t.value; else { st.f = st.f || {}; st.f[t.dataset.lv.slice(2)] = t.value } save(); render(); return; }
+    if (t.dataset.lv && currentSub()) { const st = lvState(); if (t.dataset.lv === "g") st.g = t.value; else { st.f = st.f || {}; st.f[t.dataset.lv.slice(2)] = t.value } save(); render(); return; }
     const k = t.dataset.set; if (k) { D.settings[k] = t.value; save(); if (["theme", "palette"].includes(k)) applyTheme(); render(); }
   });
   $("#main").addEventListener("click", async e => {
@@ -137,9 +137,10 @@ export function init() {
     const t = e.target.closest("[data-a]");
     if (t && A[t.dataset.a]) {
       e.stopPropagation();
-      const action = A[t.dataset.a], u = UNDO[t.dataset.a], before = u ? structuredClone(D) : null;
+      const action = A[t.dataset.a], u = UNDO[t.dataset.a], collection = UNDO_COLLECTIONS[t.dataset.a];
+      const before = collection ? snapshotCollection(collection) : null;
       const result = await action(t.dataset, t);
-      if (u && result) { pushUndo(before); toast(typeof result === "string" ? result : u, 1); }
+      if (u && result) { if (before) pushUndo(before); toast(typeof result === "string" ? result : u, 1); }
     }
   });
   $("#nav").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; goTab(b.dataset.t); });

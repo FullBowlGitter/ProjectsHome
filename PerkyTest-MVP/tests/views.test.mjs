@@ -1,11 +1,13 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { D, setD, fresh, today, clearUndo, setTaskFilt, S, undoDepth } from "../js/core.js";
+import { D, setD, fresh, today, add, clearUndo, setTaskFilt, S, undoDepth } from "../js/core.js";
 import {
   recipeCard, recipeSearchText, buildWorkoutForm, views, filterCards, syncGroupOpen,
   toggleListFilter, toggleListFilterTarget, groupOpenState, setTaskQ, captureFocus, restoreFocus,
-  taskCard, groupTasks, reviewView, dataView, A, UNDO, UNDO_COLLECTIONS, msel,
+  taskCard, groupTasks, reviewView, dataView, detailHeading, dayFlow, quickPreview, addCapturedRecord,
+  reviewTrendData, exerciseTrendData, reviewTrends, exerciseTrends, currentTaskExportList,
+  A, UNDO, UNDO_COLLECTIONS, msel,
 } from "../js/views.js";
 
 function withGlobal(name, value, run) {
@@ -322,7 +324,7 @@ test("Backup view stays empty and serializes only on explicit generation (AUD-02
   withGlobal("document", doc, () => withGlobal("setTimeout", () => 1, () => withGlobal("clearTimeout", () => {}, () => {
     A.genbk();
     const parsed = JSON.parse(box.value);
-    assert.equal(parsed.app_version, "v30");
+    assert.equal(parsed.app_version, "v31");
     assert.equal(parsed.data.tasks[0].title, "Unique backup marker");
     box.value = "";
     let clipboardWrites = 0;
@@ -330,6 +332,197 @@ test("Backup view stays empty and serializes only on explicit generation (AUD-02
     assert.equal(clipboardWrites, 0);
     assert.equal(toastEl.textContent, "Generate or paste a backup first");
   })));
+});
+
+test("Day Flow renders interactive all-day, due, timed, and habit cards in order (AUD-021)", () => {
+  const t = today();
+  D.events.push(
+    { id: "all", title: "All-day event", date: t, kind: "Event" },
+    { id: "timed", title: "Timed event", date: t, time: "10:00", kind: "Meeting" },
+  );
+  D.tasks.push({ id: "due", title: "Due task", done: false, due: t, priority: "Important", people: [], tags: [], checklist: [] });
+  D.habits.push({ id: "habit", title: "Morning habit", freq: "Daily", group: "Morning", log: [], rest: [] });
+  const html = dayFlow(t, D.events, D.tasks);
+  assert.ok(html.indexOf("All-day event") < html.indexOf("Due task"));
+  assert.ok(html.indexOf("Due task") < html.indexOf("Morning habit"));
+  assert.ok(html.indexOf("Morning habit") < html.indexOf("Timed event"));
+  assert.ok(html.includes('data-a="edit" data-type="events" data-id="all"'));
+  assert.ok(html.includes('data-a="edit" data-type="events" data-id="timed"'));
+  assert.ok(html.includes('data-a="tog" data-id="due"'));
+  assert.ok(html.includes('data-a="hab" data-id="habit"'));
+  assert.ok(html.includes('data-a="edit" data-type="habits" data-id="habit"'));
+  assert.ok(!html.includes('<div class="tx">'));
+  D.habits[0].log = [t];
+  const done = dayFlow(t, D.events, D.tasks);
+  assert.ok(done.includes("it day-flow-item done"));
+  assert.ok(done.includes("Mark Morning habit not done"));
+  D.habits = [];
+  assert.ok(dayFlow(t, [], []).includes("No events, tasks, or habits for today."));
+});
+
+test("Quick Capture stores parsed Task and Event fields while Notes keep their original body (AUD-025)", () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: { setItem() {} } });
+  try {
+    D.projects.push({ id: "p1", title: "Home", status: "Active" });
+    assert.equal(addCapturedRecord("Task", "Task #home !essential @tomorrow +Home", "Important"), true);
+    assert.equal(D.tasks[0].title, "Task");
+    assert.equal(D.tasks[0].priority, "Essential");
+    assert.equal(D.tasks[0].due, add(today(), 1));
+    assert.equal(D.tasks[0].project, "p1");
+    assert.deepEqual(D.tasks[0].tags, ["home"]);
+    assert.equal(addCapturedRecord("Event", "Party !important @tomorrow +Home #fun", "Important"), true);
+    assert.equal(D.events[0].title, "Party !important +Home");
+    assert.equal(D.events[0].date, add(today(), 1));
+    assert.deepEqual(D.events[0].tags, ["fun"]);
+    assert.equal(addCapturedRecord("Note", "Note #home @today", "Important"), true);
+    assert.equal(D.notes[0].body, "Note #home @today");
+    assert.deepEqual(D.notes[0].tags, ["home"]);
+    assert.equal(addCapturedRecord("Task", "#only", "Important"), false);
+    assert.equal(D.tasks.length, 1);
+  } finally {
+    if (original) Object.defineProperty(globalThis, "localStorage", original);
+    else delete globalThis.localStorage;
+  }
+});
+
+test("quick-input previews show extracted pills and preserve Event-specific behavior (AUD-025)", () => {
+  D.projects.push({ id: "p1", title: "Home", status: "Active" });
+  const task = quickPreview("Task #home !important @tomorrow +Home");
+  assert.ok(task.includes("#home"));
+  assert.ok(task.includes("!important"));
+  assert.ok(task.includes("@"));
+  assert.ok(task.includes("+Home"));
+  const event = quickPreview("Party !important @tomorrow +Home", "Event");
+  assert.ok(event.includes("@"));
+  assert.ok(!event.includes("!important"));
+  assert.ok(!event.includes("+Home"));
+  const note = quickPreview("Note #home !important @tomorrow +Home", "Note");
+  assert.ok(note.includes("#home"));
+  assert.ok(!note.includes("!important"));
+  assert.ok(!note.includes("@"));
+  assert.ok(!note.includes("+Home"));
+  assert.ok(quickPreview("", "Note").includes("Try #tag"));
+  assert.ok(!quickPreview("", "Note").includes("!important"));
+  assert.ok(views.tasks().includes('id="qapreview"'));
+  assert.ok(views.tasks().includes("#tag !priority @date +Project"));
+});
+
+test("four-week review and exercise trends calculate tasks, habits, volume, and e1RM (AUD-026)", () => {
+  const weeks = ["2025-12-15", "2025-12-22", "2025-12-29", "2026-01-05"];
+  const tasks = [{ doneOn: "2025-12-15" }, { doneOn: "2026-01-05" }, { doneOn: "2026-01-06" }];
+  const habits = [{ freq: "Daily", log: ["2026-01-05", "2026-01-06"], rest: [] }];
+  const review = reviewTrendData(tasks, habits, weeks);
+  assert.deepEqual(review.map(x => x.tasks), [1, 0, 0, 2]);
+  assert.deepEqual(review.map(x => x.habits), [0, 0, 0, 29]);
+  const flexible = reviewTrendData([], [
+    { freq: "Weekly", target: 3, log: ["2026-01-05", "2026-01-06", "2026-01-07"], rest: ["2026-01-08"] },
+    { freq: "Monthly", target: 2, log: ["2026-01-05"], rest: [] },
+  ], weeks);
+  assert.deepEqual(flexible.map(x => x.habits), [0, 0, 0, 29]);
+  const fixed = reviewTrendData([], [{ freq: "Weekly", days: [1], log: ["2026-01-05", "2026-01-06"], rest: [] }], weeks);
+  assert.deepEqual(fixed.map(x => x.habits), [0, 0, 0, 100]);
+  setD(fresh({ tasks, habits }));
+  const reviewHtml = reviewTrends("2026-01-07");
+  assert.equal((reviewHtml.match(/<svg /g) || []).length, 2);
+  assert.ok(reviewHtml.includes("Tasks completed"));
+  assert.ok(reviewHtml.includes("Average daily habit completion"));
+  assert.ok(reviewHtml.includes('role="img"'));
+  const sets = [
+    { n: "Squat", d: "2025-12-15", r: 10, w: 60 },
+    { n: "Squat", d: "2026-01-05", r: 5, w: 100 },
+    { n: "Squat", d: "2026-01-06", r: 3, w: 80 },
+    { n: "Other", d: "2026-01-06", r: 5, w: 200 },
+  ];
+  const exercise = exerciseTrendData(sets, "Squat", weeks);
+  assert.equal(exercise[0].volume, 600);
+  assert.equal(exercise[0].e1rm, 80);
+  assert.equal(exercise[3].volume, 740);
+  assert.equal(exercise[3].e1rm, 116.7);
+  setD(fresh({ workouts: [{ date: today(), session: [{ n: "Squat", sets: [{ r: 5, w: 100 }] }] }] }));
+  const exerciseHtml = exerciseTrends("Squat");
+  assert.equal((exerciseHtml.match(/<svg /g) || []).length, 2);
+  assert.ok(exerciseHtml.includes("Volume"));
+  assert.ok(exerciseHtml.includes("Estimated 1RM"));
+});
+
+test("task Markdown export uses the current filter and search with completed matches (AUD-026)", () => {
+  D.projects.push({ id: "p1", title: "One", status: "Active" }, { id: "p2", title: "Two", status: "Active" });
+  D.tasks.push(
+    { id: "t1", title: "Alpha one", project: "p1", done: false, priority: "Important", people: [], tags: [], checklist: [] },
+    { id: "t2", title: "Alpha two", project: "p2", done: false, priority: "Important", people: [], tags: [], checklist: [] },
+    { id: "t3", title: "Beta", project: "p1", done: false, priority: "Important", people: [], tags: [], checklist: [] },
+    { id: "t4", title: "Alpha done elsewhere", project: "p2", done: true, priority: "Important", people: [], tags: [], checklist: [] },
+    { id: "t5", title: "Alpha done here", project: "p1", done: true, priority: "Important", people: [], tags: [], checklist: [] },
+  );
+  setTaskFilt(["p:p1"]);
+  setTaskQ("alpha");
+  assert.deepEqual(currentTaskExportList().map(x => x.id), ["t1", "t5"]);
+  setTaskQ("beta");
+  assert.deepEqual(currentTaskExportList().map(x => x.id), ["t3"]);
+  setTaskQ("");
+  setTaskFilt([]);
+  assert.deepEqual(new Set(currentTaskExportList().map(x => x.id)), new Set(["t1", "t2", "t3", "t4", "t5"]));
+});
+
+test("completed task Markdown export honors place, schedule, parked, dropped, and inbox filters (AUD-026)", () => {
+  const t = today();
+  setD(fresh({
+    projects: [{ id: "p1", title: "One", status: "Active" }],
+    places: [{ id: "l1", name: "Home" }, { id: "l2", name: "Away" }],
+    tasks: [
+      { id: "place", title: "Place", project: "p1", places: ["l1"], done: true },
+      { id: "overdue", title: "Overdue", due: add(t, -1), done: true },
+      { id: "today", title: "Today", due: t, done: true },
+      { id: "parked", title: "Parked", parked: true, done: true },
+      { id: "dropped", title: "Dropped", dropped: true, done: true },
+      { id: "inbox", title: "Inbox", done: true },
+    ],
+  }));
+  for (const [filter, expected] of [
+    ["l:l1", ["place"]],
+    ["overdue", ["overdue"]],
+    ["today", ["today"]],
+    ["parked", ["parked"]],
+    ["dropped", ["dropped"]],
+    ["inbox", ["inbox"]],
+  ]) {
+    setTaskFilt([filter]);
+    assert.deepEqual(currentTaskExportList().map(x => x.id), expected, filter);
+  }
+});
+
+test("Project detail headings render an existing logo beside the escaped title (AUD-022)", () => {
+  const html = detailHeading("projects", { img: "data:image/webp;base64,abc" }, "My <Project>");
+  assert.ok(html.includes('class="detail-logo"'));
+  assert.ok(html.includes('src="data:image/webp;base64,abc"'));
+  assert.ok(html.includes("My &lt;Project&gt;"));
+  assert.equal(detailHeading("projects", {}, "Plain"), "Plain");
+});
+
+test("selective export actions download CSV and Markdown content (AUD-026)", () => {
+  D.recipes.push({ title: "Soup", ingr: [{ t: "Water", q: 1, u: "cup" }], method: "Heat" });
+  D.workouts.push({ date: today(), session: [{ n: "Squat", sets: [{ r: 5, w: 100 }] }] });
+  D.tasks.push({ id: "t1", title: "Export me", done: false, priority: "Important", people: [], tags: [], checklist: [] });
+  const blobs = [], downloads = [], toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
+  class BlobMock { constructor(parts, options) { this.parts = parts; this.options = options; } }
+  const url = { createObjectURL(blob) { blobs.push(blob); return "blob:test"; }, revokeObjectURL() {} };
+  const doc = {
+    querySelector: selector => selector === "#toast" ? toastEl : null,
+    createElement: () => ({ click() { downloads.push(this.download); } }),
+  };
+  withGlobal("Blob", BlobMock, () => withGlobal("URL", url, () => withGlobal("document", doc, () => withGlobal("setTimeout", fn => { fn(); return 1; }, () => withGlobal("clearTimeout", () => {}, () => {
+    A.recipesmd();
+    A.fitnesscsv();
+    A.tasksmd();
+  })))));
+  assert.equal(blobs.length, 3);
+  assert.ok(blobs[0].parts[0].includes("# Soup"));
+  assert.ok(blobs[1].parts[0].startsWith("date,exercise,reps,weight_kg,volume_kg"));
+  assert.ok(blobs[2].parts[0].includes("- [ ] Export me"));
+  assert.ok(downloads[0].endsWith(".md"));
+  assert.ok(downloads[1].endsWith(".csv"));
+  assert.ok(downloads[2].endsWith(".md"));
 });
 
 test("interactive rows use buttons, workout sets are labelled, and core touch rules are 44px (AUD-003/AUD-004)", () => {

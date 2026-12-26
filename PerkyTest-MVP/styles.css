@@ -345,3 +345,19 @@ select,input:not([type=checkbox]):not([type=radio]){min-height:46px}
   body{top:0;bottom:auto;height:100vh}
   @supports (height:100lvh){html{height:100lvh}body{height:100lvh}}
 }
+.day-flow-item{cursor:default}
+.day-flow-item:active{transform:none}
+.day-flow-item .card-open{display:flex;align-items:center;min-height:44px}
+.quick-preview{min-height:28px;margin-top:6px}
+.logo-preview,.detail-logo{object-fit:cover;border-radius:12px;vertical-align:middle}
+.logo-preview{margin-top:8px}
+.detail-logo{margin-right:9px}
+.trend-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.trend{margin:0;min-width:0}
+.trend figcaption{font-size:12px;color:var(--mute);font-weight:700;margin-bottom:4px}
+.trend svg{display:block;width:100%;height:auto}
+.trend-bar{fill:var(--acc)}
+.trend-base{stroke:var(--line);stroke-width:1}
+.trend-value{fill:var(--ink);font-size:8px;font-family:var(--mono)}
+.trend-label{fill:var(--mute);font-size:8px}
+@media (max-width:520px){.trend-grid{grid-template-columns:1fr}}

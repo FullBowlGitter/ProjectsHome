@@ -141,9 +141,57 @@ const byText=k=>(a,b)=>String(a[k]||"").localeCompare(String(b[k]||""));
 const refName=(t,id,pre="")=>{const r=(D[t]||[]).find(x=>x.id===id);return r?(pre?pre+" ":"")+S[t].ti(r):""};
 const parseTags=v=>Array.isArray(v)?v.filter(Boolean):String(v||"").split(",").map(x=>x.trim().replace(/^#/,"")).filter(Boolean);
 const parseQuickCapture=value=>{const v=String(value??""),tags=[...v.matchAll(/(?:^|\s)#([\p{L}\p{N}_-]+)/gu)].map(m=>m[1]);return{title:v.replace(/(?:^|\s)#[\p{L}\p{N}_-]+/gu,"").trim(),tags}};
+const parseQuickInput=(value,projects=D.projects,base=today(),options={})=>{
+  const tags=[];let priority="",date="",project="",projectTitle="";
+  const allowed=token=>!options.tokens||options.tokens.includes(token);
+  const normalized=s=>String(s??"").toLowerCase().replace(/[\p{P}\p{S}\s]/gu,"");
+  const quickDate=token=>{
+    const key=token.toLowerCase();
+    if(key==="today")return base;
+    if(key==="tomorrow")return add(base,1);
+    const days={sun:0,mon:1,tue:2,wed:3,thu:4,fri:5,sat:6};
+    if(key in days)return add(base,(days[key]-pd(base).getDay()+7)%7);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(key))return"";
+    return ymd(pd(key))===key?key:"";
+  };
+  const title=String(value??"").replace(/(^|\s)(#[\p{L}\p{N}_-]+|![\p{L}\p{N}_-]+|@[\p{L}\p{N}_-]+|\+[\p{L}\p{N}_-]+)/gu,(match,prefix,token)=>{
+    const type={"#":"tags","!":"priority","@":"date","+":"project"}[token[0]];
+    if(!allowed(type))return match;
+    let consumed=true;
+    if(token[0]==="#"){
+      const tag=token.slice(1);if(!tags.some(x=>x.toLowerCase()===tag.toLowerCase()))tags.push(tag);
+    }else if(token[0]==="!"){
+      const key=token.slice(1).toLowerCase(),aliases={essential:0,important:1,optional:2,misc:3,"1":0,"2":1,"3":2,"4":3};
+      if(key in aliases)priority=PRIO_LIST[aliases[key]];else consumed=false;
+    }else if(token[0]==="@"){
+      const parsed=quickDate(token.slice(1));if(parsed)date=parsed;else consumed=false;
+    }else{
+      const query=normalized(token.slice(1)),active=(projects||[]).filter(x=>x&&x.status==="Active");
+      const match=query&&(active.find(x=>normalized(x.title)===query)||active.find(x=>normalized(x.title).startsWith(query))||active.find(x=>normalized(x.title).includes(query)));
+      if(match){project=match.id;projectTitle=match.title}else consumed=false;
+    }
+    return consumed?prefix:match;
+  }).trim().replace(/\s+/g," ");
+  return{title,tags,priority,date,project,projectTitle};
+};
 const formatAmount=n=>String(Math.round((n+Number.EPSILON)*100)/100);
 const scaleQuantity=(q,factor=1)=>{if(q===null||q===undefined||q==="")return"";const n=Number(q);return Number.isFinite(n)?formatAmount(n*factor):q};
 const recipeChecklist=(r,factor=1)=>(r.ingr||[]).map(i=>({done:false,t:[scaleQuantity(i.q,factor),i.u,i.t].filter(Boolean).join(" ")})).filter(x=>x.t);
+const csvCell=value=>{const text=String(value??"");return /[",\r\n]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text};
+const fitnessCSV=sets=>["date,exercise,reps,weight_kg,volume_kg",...(sets||[]).map(s=>[s.d,s.n,s.r,s.w,formatAmount((+s.r||0)*(+s.w||0))].map(csvCell).join(","))].join("\r\n")+"\r\n";
+const recipesMarkdown=recipes=>(recipes||[]).map(r=>{
+  const clean=value=>String(value??"").replace(/\r/g,"").trim(),lines=[`# ${clean(r.title)||"Untitled recipe"}`,""];
+  const meta=[r.mealType,r.cuisine,r.serves?"Serves "+r.serves:"",r.prepTime?"Prep "+r.prepTime+" min":"",r.cookTime?"Cook "+r.cookTime+" min":"",r.dietary].filter(Boolean);
+  if(meta.length)lines.push(meta.join(" · "),"");
+  if(clean(r.source))lines.push("Source: "+clean(r.source),"");
+  lines.push("## Ingredients","");
+  const ingredients=r.ingr||[],rows=ingredients.map(i=>[i.q,i.u,i.t].map(clean).filter(Boolean).join(" ")).filter(Boolean);
+  if(rows.length)rows.forEach(row=>lines.push("- "+row));
+  else lines.push("- No ingredients listed");
+  lines.push("","## Method","",clean(r.method)||"No method provided.","");
+  return lines.join("\n");
+}).join("\n---\n\n");
+const tasksMarkdown=tasks=>{const list=tasks||[];return list.length?list.map(k=>{const title=String(k.title??"").trim().replace(/\s+/g," ")||"Untitled task";return`- [${k.done?"x":" "}] ${title}${k.due?" (due "+k.due+")":""}`}).join("\n")+"\n":""};
 const allTags=()=>[...new Set(["tasks","events","projects","notes"].flatMap(k=>(D[k]||[]).flatMap(r=>parseTags(r.tags))))].sort((a,b)=>a.localeCompare(b));
 const isLiveTask=(k,projectsById)=>{
   const project=projectsById?projectsById.get(k.project):D.projects.find(x=>x.id===k.project);
@@ -468,7 +516,7 @@ function px7Bar(h){
 }
 
 
-const APP_VERSION="v30";
+const APP_VERSION="v31";
 const WIP=4;
 
 const cnt=x=>["tasks","habits","projects","events","notes","people","areas","groups","places","recipes","workouts","routines"].reduce((s,k)=>s+(Array.isArray(x[k])?x[k].length:0),0);
@@ -684,4 +732,4 @@ function buildICSLines(){
 }
 
 
-export { $, esc, K, DEF, D, normStore, pickStoreEntry, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, ws, weekStart, starts, occurs, eventsOn, eventsForDates, DT, DS, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickCapture, scaleQuantity, recipeChecklist, allTags, S, RT, RR, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, resetAreas, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setTaskFilt, setD, snapshotCollection, buildICSLines, undoDepth, pushUndo, popUndo, clearUndo, setUndoRestore };
+export { $, esc, K, DEF, D, normStore, pickStoreEntry, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, ws, weekStart, starts, occurs, eventsOn, eventsForDates, DT, DS, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickCapture, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, RT, RR, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, resetAreas, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setTaskFilt, setD, snapshotCollection, buildICSLines, undoDepth, pushUndo, popUndo, clearUndo, setUndoRestore };

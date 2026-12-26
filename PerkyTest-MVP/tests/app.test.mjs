@@ -1,7 +1,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { handleGlobalUndo, modalSurfaceOpen } from "../js/app.js";
-import { D, setD, fresh, pushUndo, clearUndo, setUndoRestore, undoDepth } from "../js/core.js";
+import { handleGlobalUndo, modalSurfaceOpen, addQuickTask } from "../js/app.js";
+import { D, setD, fresh, today, add, pushUndo, clearUndo, setUndoRestore, undoDepth } from "../js/core.js";
 
 beforeEach(() => {
   setD(fresh({}));
@@ -23,6 +23,27 @@ const keyboardEvent = (target, overrides = {}) => ({
   target, defaultPrevented: false,
   preventDefault() { this.defaultPrevented = true; },
   ...overrides,
+});
+
+test("Tasks quick-add stores parsed title, tags, priority, date, and project (AUD-025)", () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: { setItem() {} } });
+  try {
+    D.projects.push({ id: "p1", title: "Home", status: "Active" });
+    assert.equal(addQuickTask("Task #home !essential @tomorrow +Home"), true);
+    assert.equal(D.tasks.length, 1);
+    assert.equal(D.tasks[0].title, "Task");
+    assert.deepEqual(D.tasks[0].tags, ["home"]);
+    assert.equal(D.tasks[0].priority, "Essential");
+    assert.equal(D.tasks[0].due, add(today(), 1));
+    assert.equal(D.tasks[0].project, "p1");
+    assert.equal(D.tasks[0].done, false);
+    assert.equal(addQuickTask("#only-a-tag"), false);
+    assert.equal(D.tasks.length, 1);
+  } finally {
+    if (original) Object.defineProperty(globalThis, "localStorage", original);
+    else delete globalThis.localStorage;
+  }
 });
 
 test("modal surface detection blocks sheets, Confirmation, and Recovery (AUD-002/AUD-023)", () => {

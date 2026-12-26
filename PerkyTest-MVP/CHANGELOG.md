@@ -1,5 +1,13 @@
 # Perkylate changelog
 
+## v31
+- Audit phase 5 — product enhancements and new capabilities:
+  - Made Home Day Flow interactive and included all-day events plus tasks due today
+  - Added Project logo compression, error cleanup, Clear image, and detail-sheet rendering
+  - Added guarded BroadcastChannel synchronization with dirty-sheet protection
+  - Added shared quick-input tokens and live previews for Quick Capture and Tasks quick-add
+  - Added four-week SVG insights and Fitness CSV, Recipes Markdown, and filtered Tasks Markdown exports
+
 ## v30
 - Audit phase 4 — code hygiene, performance, and automated test expansion:
   - Pruned module APIs and private state, added module-API and parser-backed linting, and documented test/release workflows

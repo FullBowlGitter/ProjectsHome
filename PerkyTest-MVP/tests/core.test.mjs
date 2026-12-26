@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import {
   D, setD, fresh, today, add, diffDays, ymd, pd, weekStart,
   starts, occurs, eventsOn, eventsForDates, nextDue, taskProjectsOn, habFreq, habStreak, habDue, habitScheduledOn, isDaily, onHome,
-  pubHol, dayType, graph, invalidateGraph, mergeData, buildICSLines, parseQuickCapture, allTags, S, APP_VERSION,
+  pubHol, dayType, graph, invalidateGraph, mergeData, buildICSLines, parseQuickCapture, parseQuickInput, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, APP_VERSION,
   normStore, pickStoreEntry, deleteEntity, cnt, normPrio, taskFilt, setTaskFilt, isLiveTask, snapshotCollection,
   undoDepth, pushUndo, popUndo, clearUndo,
   allSets, invalidateSets, sessionVolume, scaleQuantity, recipeChecklist, prsOf, exNames, lastSets,
@@ -560,6 +560,67 @@ test("standalone strength workouts contribute sets and personal bests (AUD-014)"
   assert.equal(prsOf("Squat")[5].w, 120);
 });
 
+test("parseQuickInput extracts tags, priority, dates, and fuzzy active projects (AUD-025)", () => {
+  const projects = [
+    { id: "p1", title: "Home Renovation", status: "Active" },
+    { id: "p2", title: "Home Admin", status: "Parking lot" },
+    { id: "p3", title: "Homework", status: "Active" },
+  ];
+  const parsed = parseQuickInput("  Plan #Home #home #Urgent !essential @tomorrow +HomeRenovation  ", projects, "2026-01-05");
+  assert.equal(parsed.title, "Plan");
+  assert.deepEqual(parsed.tags, ["Home", "Urgent"]);
+  assert.equal(parsed.priority, "Essential");
+  assert.equal(parsed.date, "2026-01-06");
+  assert.equal(parsed.project, "p1");
+  assert.equal(parsed.projectTitle, "Home Renovation");
+  const numeric = parseQuickInput("Task !4 @mon", projects, "2026-01-05");
+  assert.equal(numeric.priority, "Misc");
+  assert.equal(numeric.date, "2026-01-05");
+  assert.equal(parseQuickInput("Task @sun", projects, "2026-01-05").date, "2026-01-11");
+  assert.equal(parseQuickInput("Task @2024-02-29", projects, "2026-01-05").date, "2024-02-29");
+});
+
+test("parseQuickInput preserves invalid, unmatched, and disallowed tokens (AUD-025)", () => {
+  const projects = [{ id: "p1", title: "Home", status: "Active" }, { id: "p2", title: "Inactive", status: "Archived" }];
+  const invalid = parseQuickInput("Task !urgent @2026-02-30 +Missing +Inactive #ok", projects, "2026-01-05");
+  assert.equal(invalid.title, "Task !urgent @2026-02-30 +Missing +Inactive");
+  assert.deepEqual(invalid.tags, ["ok"]);
+  assert.equal(invalid.priority, "");
+  assert.equal(invalid.date, "");
+  assert.equal(invalid.project, "");
+  const event = parseQuickInput("Party !important @fri +Home #fun", projects, "2026-01-05", { tokens: ["tags", "date"] });
+  assert.equal(event.title, "Party !important +Home");
+  assert.equal(event.date, "2026-01-09");
+  assert.deepEqual(event.tags, ["fun"]);
+  assert.equal(event.priority, "");
+  assert.equal(event.project, "");
+  assert.equal(parseQuickInput("___ +___", projects, "2026-01-05").project, "");
+});
+
+test("selective exporters escape content and handle empty inputs (AUD-026)", () => {
+  const csv = fitnessCSV([{ d: "2026-01-01", n: "Bench, \"Deep\"", r: 5, w: 100 }, { d: "2026-01-02", n: "Squat", r: 3, w: 50 }]);
+  assert.ok(csv.startsWith("date,exercise,reps,weight_kg,volume_kg\r\n"));
+  assert.ok(csv.includes("2026-01-01,\"Bench, \"\"Deep\"\"\",5,100,500\r\n"));
+  assert.ok(csv.includes("2026-01-02,Squat,3,50,150\r\n"));
+  assert.equal(fitnessCSV([]), "date,exercise,reps,weight_kg,volume_kg\r\n");
+  const markdown = recipesMarkdown([{
+    title: "Rice bowl", mealType: "Dinner", serves: 2, prepTime: 5, cookTime: 20,
+    source: "https://example.test/receipe", ingr: [{ q: 0, u: "cups", t: "Rice" }], method: "Rinse\nSimmer",
+  }]);
+  assert.ok(markdown.startsWith("# Rice bowl\n\nDinner · Serves 2 · Prep 5 min · Cook 20 min"));
+  assert.ok(markdown.includes("Source: https://example.test/receipe"));
+  assert.ok(markdown.includes("- 0 cups Rice"));
+  assert.ok(markdown.includes("Rinse\nSimmer"));
+  assert.equal(recipesMarkdown([]), "");
+  const mixedIngredients = recipesMarkdown([{ title: "Mixed", ingr: [{}, { q: " ", u: null, t: "" }, { q: 1, u: "cup", t: " Rice " }], method: "Mix" }]);
+  assert.ok(mixedIngredients.includes("- 1 cup Rice"));
+  assert.ok(!mixedIngredients.includes("- \n"));
+  assert.ok(recipesMarkdown([{ title: "Empty", ingr: [{}, { q: "", u: "", t: "" }] }]).includes("- No ingredients listed"));
+  assert.equal(tasksMarkdown([{ title: "Done   task", done: true, due: "2026-01-02" }, { title: "Open\ntask", done: false }]), "- [x] Done task (due 2026-01-02)\n- [ ] Open task\n");
+  assert.equal(tasksMarkdown([{ title: "   " }, { title: null }, {}]), "- [ ] Untitled task\n- [ ] Untitled task\n- [ ] Untitled task\n");
+  assert.equal(tasksMarkdown([]), "");
+});
+
 test("toast timing has no legacy undo===2 branch (AUD-018)", () => {
   const source = readFileSync(new URL("../js/core.js", import.meta.url), "utf8");
   assert.doesNotMatch(source, /undo\s*===\s*2/);
@@ -568,6 +629,6 @@ test("toast timing has no legacy undo===2 branch (AUD-018)", () => {
 
 test("APP_VERSION and the service-worker cache stay in lockstep", () => {
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.equal(APP_VERSION, "v30");
+  assert.equal(APP_VERSION, "v31");
   assert.ok(sw.includes(`const V = "perkylate-${APP_VERSION}"`));
 });

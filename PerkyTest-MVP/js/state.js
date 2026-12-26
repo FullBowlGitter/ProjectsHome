@@ -1,4 +1,4 @@
-import { K, DEF, D, normStore, pickStoreEntry, toast, normPrio, parseTags, RT, RR, clr, resetAreas, invalidateSets, invalidateGraph } from "./core.js";
+import { K, DEF, D, normStore, pickStoreEntry, toast, normPrio, parseTags, RT, RR, clr, resetAreas, invalidateSets, invalidateGraph, setD } from "./core.js";
 
 function loadLocalFallback(){
   try{const s=localStorage.getItem(K);if(s)try{const p=JSON.parse(s);Object.assign(D,p&&p.data&&typeof p.data==="object"?p.data:p)}catch(e){BAD=s;console.warn("Saved application data could not be parsed.",e);try{localStorage.setItem(K+"-corrupt",s)}catch(err){console.warn("Could not preserve corrupt data marker.",err)}}}catch(e){console.warn("Local storage could not be read.",e)}
@@ -18,12 +18,50 @@ const idbGet=key=>new Promise((resolve,reject)=>{const tx=perkDB.transaction("st
 const idbPut=(key,value)=>new Promise((resolve,reject)=>{const tx=perkDB.transaction("state","readwrite");tx.objectStore("state").put(value,key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)});
 // Stored entries are envelopes {savedAt, data}; legacy raw state records count as oldest.
 
-let saveChain=Promise.resolve();
+let saveChain=Promise.resolve(),syncChain=Promise.resolve(),syncChannel=null,saveVersion=0;
+const senderId=crypto.randomUUID();
+let syncBefore=()=>true,syncAfter=()=>{};
+const setSyncHandlers=(before,after)=>{syncBefore=before||(()=>true);syncAfter=after||(()=>{})};
+const postSaved=savedAt=>{if(!syncChannel)return;try{syncChannel.postMessage({type:"saved",savedAt,senderId})}catch(e){console.warn("Could not notify other tabs.",e)}};
+const storedApp=async()=>{
+  let idbE=null,lsE=null;
+  if(idbReady)try{idbE=normStore(await idbGet("app"))}catch(e){console.warn("Could not read IndexedDB during sync; trying the local backup.",e)}
+  try{lsE=normStore(JSON.parse(localStorage.getItem(K)||"null"))}catch(e){console.warn("Could not read local data during sync.",e)}
+  return pickStoreEntry(idbE,lsE);
+};
+const applyRemote=async()=>{
+  while(true){
+    const version=saveVersion,remote=await storedApp();
+    if(!remote||!remote.data||typeof remote.data!=="object"||Array.isArray(remote.data))return false;
+    if(!await syncBefore(remote))return false;
+    const saved=await saveChain;
+    if(saved===false)return false;
+    if(version!==saveVersion)continue;
+    setD(remote.data);invalidateGraph();invalidateSets();await syncAfter(remote);return true;
+  }
+};
+const receiveSync=message=>{
+  if(!message||message.type!=="saved"||typeof message.senderId!=="string"||message.senderId===senderId||!Number.isFinite(message.savedAt))return Promise.resolve(false);
+  syncChain=syncChain.then(()=>saveChain).then(()=>applyRemote()).catch(e=>{console.warn("Could not apply another tab's saved data.",e);return false});
+  return syncChain;
+};
+const startSync=()=>{
+  if(syncChannel||typeof window==="undefined"||!("BroadcastChannel" in window))return syncChannel;
+  try{
+    syncChannel=new BroadcastChannel("perkylate-sync");
+    syncChannel.onmessage=e=>receiveSync(e.data);
+  }catch(e){syncChannel=null;console.warn("Cross-tab synchronisation is unavailable.",e)}
+  return syncChannel;
+};
 const save=()=>{
-  if(BAD!==null){toast("Saving is paused until you restore or wipe the corrupt data.");return}
+  saveVersion++;
+  if(BAD!==null){toast("Saving is paused until you restore or wipe the corrupt data.");return Promise.resolve(false)}
   const entry={savedAt:Date.now(),data:D};
-  if(idbReady){saveChain=saveChain.then(()=>idbPut("app",entry)).catch(e=>{console.warn("IndexedDB save failed; retaining a local backup.",e);try{localStorage.setItem(K,JSON.stringify(entry))}catch(err){console.warn("Local backup also failed.",err);toast("Could not save. Device storage is full or blocked.")}});return}
-  try{localStorage.setItem(K,JSON.stringify(entry))}catch(e){console.warn("Local storage save failed.",e);toast("Could not save. Storage is full or blocked.")}
+  if(idbReady){
+    saveChain=saveChain.then(async()=>{await idbPut("app",entry);postSaved(entry.savedAt);return true}).catch(e=>{console.warn("IndexedDB save failed; retaining a local backup.",e);try{localStorage.setItem(K,JSON.stringify(entry));postSaved(entry.savedAt);return true}catch(err){console.warn("Local backup also failed.",err);toast("Could not save. Device storage is full or blocked.");return false}});
+    return saveChain;
+  }
+  try{localStorage.setItem(K,JSON.stringify(entry));postSaved(entry.savedAt);return Promise.resolve(true)}catch(e){console.warn("Local storage save failed.",e);toast("Could not save. Storage is full or blocked.");return Promise.resolve(false)}
 };
 async function initialiseStorage(){
   if(BAD!==null)return;
@@ -39,6 +77,7 @@ async function initialiseStorage(){
     try{localStorage.removeItem(K)}catch(e){console.warn("Could not remove migrated local data.",e)}
   }catch(e){idbFailed=true;console.warn("IndexedDB unavailable; using local storage.",e)}
   seed();
+  startSync();
   if(afterInit)afterInit();
   if(idbFailed&&navigator.storage?.estimate){navigator.storage.estimate().then(x=>console.info("Storage estimate",x)).catch(e=>console.warn("Storage estimate unavailable.",e))}
 }
@@ -99,4 +138,4 @@ const getBeforeImport=async()=>{
 };
 const clearBeforeImport=()=>{beforeImport=null;if(idbReady)try{const tx=perkDB.transaction("state","readwrite");tx.objectStore("state").delete("before-import")}catch{}try{localStorage.removeItem(K+"-before-import")}catch{}};
 
-export { loadLocalFallback, perkDB, BAD, setAfterInit, setBAD, save, initialiseStorage, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport };
+export { loadLocalFallback, perkDB, BAD, setAfterInit, setBAD, setSyncHandlers, startSync, save, initialiseStorage, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport };

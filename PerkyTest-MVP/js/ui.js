@@ -129,7 +129,7 @@ function field(f,v,isRequired=false){
   }
   if(f.t==="ingr"){const du=val&&val.length?(val[val.length-1].u||""):"";return `<div class="lab">${label}<label>Default unit for new ingredients<select id="iu">${UNITS.map(u=>`<option value="${u}" ${u===du?"selected":""}>${u||"(count, e.g. 3 cans)"}</option>`).join("")}</select></label><div id="${id}">${(val||[]).map(m=>ingRow(m,du)).join("")}</div><button type="button" class="sm" data-act="add-ing">Add ingredient</button></div>`}
   if(f.t==="checks")return `<div class="lab">${label}<div id="${id}" data-cl="1">${(val||[]).map(msRow).join("")}</div><button type="button" class="sm" data-act="add-check">Add item</button></div>`;
-  if(f.t==="img")return `<div class="lab">${label}<input type="hidden" id="${id}" value="${esc(val||"")}"><img alt="" width="48" height="48" ${val?`src="${esc(val)}"`:""}><input type="file" accept="image/*" data-act="logo-file"></div>`;
+  if(f.t==="img")return `<div class="lab">${label}<input type="hidden" id="${id}" value="${esc(val||"")}"><img class="logo-preview" alt="" width="48" height="48" ${val?`src="${esc(val)}"`:"hidden"}><div class="row"><input type="file" accept="image/*" data-act="logo-file"><button type="button" class="sm" data-act="clear-logo" ${val?"":"hidden"}>Clear image</button></div></div>`;
   if(f.t==="days")return `<fieldset class="lab"><legend>${label}</legend><div id="${id}" class="row">${[1,2,3,4,5,6,0].map(n=>`<label><input type="checkbox" value="${n}" ${(val||[]).includes(n)?"checked":""}> ${"Sun Mon Tue Wed Thu Fri Sat".split(" ")[n]}</label>`).join("")}</div></fieldset>`;
   if(f.t==="toggle"){
     const on=!!val;
@@ -272,13 +272,23 @@ function dropdowns(c){
 }
 
 const msRow=m=>`<div class="row" style="flex-wrap:nowrap;margin-top:8px"><span class="grip" role="button" tabindex="0" aria-label="Drag to reorder">⠿</span><input type="checkbox" aria-label="Checklist item completed" ${m.done?"checked":""}><input style="flex:1" aria-label="Checklist item text" placeholder="Item" value="${esc(m.t||"")}"><button type="button" class="sm" aria-label="Remove item" data-act="remove-row">✕</button></div>`;
+function clearLogo(button){
+  const box=button.closest(".lab")||button.parentNode,hidden=box.querySelector("[type=hidden]"),img=box.querySelector("img"),file=box.querySelector("[type=file]");
+  if(hidden)hidden.value="";if(img){img.removeAttribute("src");img.hidden=true}if(file)file.value="";button.hidden=true;markSheetDirty();
+}
 function setLogo(inp){
   const f=inp.files[0];if(!f)return;
-  const im=new Image();
-  im.onload=()=>{const cv=document.createElement("canvas");cv.width=cv.height=96;const k=Math.min(96/im.width,96/im.height),w=im.width*k,h=im.height*k;
-    cv.getContext("2d").drawImage(im,(96-w)/2,(96-h)/2,w,h);URL.revokeObjectURL(im.src);
-    inp.previousElementSibling.src=inp.parentNode.querySelector("[type=hidden]").value=cv.toDataURL();markSheetDirty()};
-  im.src=URL.createObjectURL(f);
+  const url=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{try{
+    if(!im.width||!im.height)throw new Error("Empty image");
+    const cv=document.createElement("canvas");cv.width=cv.height=96;const k=Math.min(96/im.width,96/im.height),w=im.width*k,h=im.height*k;
+    cv.getContext("2d").drawImage(im,(96-w)/2,(96-h)/2,w,h);
+    const webp=cv.toDataURL("image/webp",.82),data=webp.startsWith("data:image/webp")?webp:cv.toDataURL("image/png");
+    const box=inp.closest(".lab")||inp.parentNode,hidden=box.querySelector("[type=hidden]"),img=box.querySelector("img"),clear=box.querySelector("[data-act='clear-logo']");
+    hidden.value=data;img.src=data;img.hidden=false;if(clear)clear.hidden=false;markSheetDirty();
+  }catch{toast("Could not process that image")}finally{URL.revokeObjectURL(url)}};
+  im.onerror=()=>{URL.revokeObjectURL(url);toast("Could not load that image")};
+  im.src=url;
 }
 
 function wireFormHelpers(container){
@@ -381,4 +391,4 @@ const setOnSheetClose=fn=>{onSheetClose=fn};
 const initTheme=()=>{if(!mq)mq=matchMedia("(prefers-color-scheme: dark)");mq.addEventListener("change",applyTheme);applyTheme()};
 
 
-export { ask, recovery, attachDialogTrap, stackDialog, PX, fxResize, burstEl, field, markSheetDirty, tryClose, sheet, closeSheet, updateFab, ingRow, addIng, COND, msRow, setLogo, wireFormHelpers, WAKE, wakeOn, wakeSet, wakeStop, applyTheme, setOnSheetClose, initTheme };
+export { ask, recovery, attachDialogTrap, stackDialog, PX, fxResize, burstEl, field, markSheetDirty, tryClose, sheet, closeSheet, updateFab, ingRow, addIng, COND, msRow, setLogo, clearLogo, wireFormHelpers, WAKE, wakeOn, wakeSet, wakeStop, applyTheme, setOnSheetClose, initTheme };

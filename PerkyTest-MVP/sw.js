@@ -1,7 +1,7 @@
 /* Perkylate service worker: caches the app shell and serves it offline.
    Navigation and precached files come from the active version so HTML and modules
    cannot mix versions. Change V whenever the cached files change. */
-const V = "perkylate-v30";
+const V = "perkylate-v31";
 const FILES = ["./", "./index.html", "./styles.css", "./manifest.webmanifest", "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png", "./js/core.js", "./js/state.js", "./js/ui.js", "./js/views.js", "./js/app.js"];
 const APP_SHELL = new URL("./index.html", self.location.href).href;
 const PRECACHE_PATHS = new Set(FILES.map(f => new URL(f, self.location.href).pathname));

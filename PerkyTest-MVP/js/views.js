@@ -1,4 +1,4 @@
-import { $, esc, K, D, toast, p2, pd, today, fmt, add, diffDays, dname, ws, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickCapture, scaleQuantity, recipeChecklist, S, pn, rname, graph, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setD, snapshotCollection, buildICSLines, pushUndo, clearUndo, setUndoRestore } from "./core.js";
+import { $, esc, K, D, toast, p2, pd, today, fmt, add, diffDays, dname, ws, weekStart, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, S, pn, rname, graph, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setD, snapshotCollection, buildICSLines, pushUndo, clearUndo, setUndoRestore } from "./core.js";
 import { setBAD, save, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport } from "./state.js";
 import { ask, PX, burstEl, field, markSheetDirty, tryClose, sheet, closeSheet, updateFab, COND, wireFormHelpers, wakeSet, applyTheme, setOnSheetClose } from "./ui.js";
 
@@ -241,6 +241,7 @@ function edit(type,id,pre){
 }
 
 
+const detailHeading=(type,r,title)=>`${type==="projects"&&r.img?`<img class="detail-logo" alt="" width="48" height="48" src="${esc(r.img)}">`:""}${esc(title)}`;
 function detailSheet(type,id){
   const r=D[type]?.find(x=>x.id===id);if(!r)return;
   const sc=S[type],title=sc.ti(r),actions=[],pre=type==="people"?{people:[id]}:type==="projects"?{project:id}:type==="areas"?{area:id}:type==="places"?{places:[id]}:type==="events"?{event:id}:{};
@@ -270,7 +271,7 @@ function detailSheet(type,id){
     const other=D.people.find(p=>p.id===e.b);if(!other)return"";
     return `<button type="button" class="it" data-linked-type="people" data-linked-id="${esc(other.id)}"><span class="tx"><b>${esc(rname(e.t,r))} · ${esc(pn(other.id))}</b><small>${e.s==="you"?"Set by you":"Inherited"}</small></span></button>`;
   }).filter(Boolean);
-  sheet(`<div class="hd"><h2>${esc(title)}</h2><button type="button" class="sm pri" id="de">Edit</button></div><p class="mute">${esc(sc.su(r))}</p><div class="row">${actions.join("")}</div>${note?`<h3>Notes</h3><p style="white-space:pre-wrap">${esc(note)}</p>`:""}${section("Open tasks",linkedTasks.map(k=>link("tasks",k)))}${section("Linked events",linkedEvents.map(e=>link("events",e)))}${section("Relationships",relationshipLinks)}${section("Projects",relatedProjects.map(p=>link("projects",p)))}${section("Habits",relatedHabits.map(h=>link("habits",h)))}${parent?section(parentType==="areas"?"Area":"Location",[link(parentType,parent)]):""}<div class="row"><button type="button" id="dc">Close</button></div>`,"detail");
+  sheet(`<div class="hd"><h2>${detailHeading(type,r,title)}</h2><button type="button" class="sm pri" id="de">Edit</button></div><p class="mute">${esc(sc.su(r))}</p><div class="row">${actions.join("")}</div>${note?`<h3>Notes</h3><p style="white-space:pre-wrap">${esc(note)}</p>`:""}${section("Open tasks",linkedTasks.map(k=>link("tasks",k)))}${section("Linked events",linkedEvents.map(e=>link("events",e)))}${section("Relationships",relationshipLinks)}${section("Projects",relatedProjects.map(p=>link("projects",p)))}${section("Habits",relatedHabits.map(h=>link("habits",h)))}${parent?section(parentType==="areas"?"Area":"Location",[link(parentType,parent)]):""}<div class="row"><button type="button" id="dc">Close</button></div>`,"detail");
   const sh=$(".sheet");
   $("#de").onclick=()=>edit(type,id);
   $("#dc").onclick=closeSheet;
@@ -399,6 +400,12 @@ const item=(type,r,pre="",cls="")=>{
   return `<div class="it ${cls}" data-search="${esc(search)}" data-card="edit" ${r._t?"data-derived=\"1\" ":""}data-type="${r._t||type}" data-id="${r.id}">${editButton(r._t||type,r.id,`${icon}<span class="tx"><b>${esc(S[type].ti(r))}</b><small>${esc(S[type].su(r))}</small></span>`,!!r._t)}</div>`;
 }
 
+const taskSearchText=(k,idx=viewIndexes())=>{
+  const proj=k.project?idx.projects.get(k.project):null,ev=k.event?idx.events.get(k.event):null;
+  const ppl=(k.people||[]).map(id=>idx.people.get(id)).filter(Boolean),tags=parseTags(k.tags),cl=k.checklist||[];
+  return[k.title,k.notes,k.description,k.priority,proj?.title,ev?.title,ppl.map(x=>x.nickname||x.name).join(" "),(k.places||[]).map(id=>idx.places.get(id)?.name||"").join(" "),tags.join(" "),cl.map(x=>x.t).join(" ")].filter(Boolean).join(" ").toLowerCase();
+};
+
 function taskCard(k,compact){
   const t=today(),p=normPrio(k.priority),ov=!k.done&&k.due&&k.due<t,idx=viewIndexes();
   const proj=k.project?idx.projects.get(k.project):null;
@@ -417,7 +424,7 @@ function taskCard(k,compact){
   tags.forEach(x=>pills.push(`<span class="pill tag">#${esc(x)}</span>`));
   const mini=k.due?[`<span class="pill ${ov?"ov":"mono"}">${ov?PX.flag(11)+" ":""}Due ${fmt(k.due)}</span>`]:[],shown=compact===true?mini:pills;
   const cl=k.checklist||[],cd=cl.filter(x=>x.done).length,oc=openC.has(k.id);
-  const searchText=[k.title,k.notes,k.description,k.priority,proj?.title,ev?.title,ppl.map(x=>x.nickname||x.name).join(" "),(k.places||[]).map(id=>idx.places.get(id)?.name||"").join(" "),tags.join(" "),cl.map(x=>x.t).join(" ")].filter(Boolean).join(" ").toLowerCase();
+  const searchText=taskSearchText(k,idx);
   return `<div class="it ${k.done?"done":""} ${ov?"overdue":""}" data-search="${esc(searchText)}" data-card="edit" data-type="tasks" data-id="${k.id}">
     <button type="button" class="ck ${k.done?"on":""}" data-p="${p}" data-a="tog" data-id="${k.id}" aria-label="Mark ${esc(k.title)} ${k.done?"not done":"done"}"></button>
     <div class="card-body">
@@ -545,7 +552,7 @@ function perkMeter(t){
   return `<div class="perk-bar"><div class="perk-hd"><span>⚡ DAILY PERK</span><span>${done}/${tot} (${pct}%)${full?" ★":""}</span></div><div class="perk-seg">${segs}</div></div>`;
 }
 
-const dataView=()=>`<div class="hd"><button type="button" class="sm" data-a="sub" data-k="">‹ More</button></div><h1>Backup and data</h1><p class="mute">Everything is stored on this device only. Export a JSON file or copy a backup before clearing Safari data.</p><div class="row" style="margin:12px 0"><button type="button" class="pri" data-a="dljson">Download .json</button><button type="button" data-a="uljson">Import .json file</button><input type="file" id="impf" accept=".json,application/json" style="display:none"></div><textarea id="bk" rows="7" spellcheck="false" placeholder="Paste a backup here to restore, or generate a text backup."></textarea><div class="row"><button type="button" data-a="genbk">Generate text backup</button><button type="button" data-a="copy">Copy backup</button><button type="button" data-a="restore">Restore from text</button></div>${hasPrev()?`<button type="button" class="wide" data-a="prev">Restore data from before the last import</button>`:""}<button type="button" class="dng wide" data-a="wipe">Delete all data</button><p id="storage-estimate" class="mute">Checking device storage…</p><p class="mute" style="margin-top:14px">Perkylate ${APP_VERSION} · screen ${screen.width}x${screen.height}, app ${innerWidth}x${innerHeight}</p>`;
+const dataView=()=>`<div class="hd"><button type="button" class="sm" data-a="sub" data-k="">‹ More</button></div><h1>Backup and data</h1><p class="mute">Everything is stored on this device only. Export a JSON file or copy a backup before clearing Safari data.</p><div class="row" style="margin:12px 0"><button type="button" class="pri" data-a="dljson">Download .json</button><button type="button" data-a="uljson">Import .json file</button><input type="file" id="impf" accept=".json,application/json" style="display:none"></div><h3>Selective exports</h3><div class="row"><button type="button" data-a="fitnesscsv">Fitness .csv</button><button type="button" data-a="recipesmd">Recipes .md</button><button type="button" data-a="tasksmd">Tasks .md (current filter)</button></div><textarea id="bk" rows="7" spellcheck="false" placeholder="Paste a backup here to restore, or generate a text backup."></textarea><div class="row"><button type="button" data-a="genbk">Generate text backup</button><button type="button" data-a="copy">Copy backup</button><button type="button" data-a="restore">Restore from text</button></div>${hasPrev()?`<button type="button" class="wide" data-a="prev">Restore data from before the last import</button>`:""}<button type="button" class="dng wide" data-a="wipe">Delete all data</button><p id="storage-estimate" class="mute">Checking device storage…</p><p class="mute" style="margin-top:14px">Perkylate ${APP_VERSION} · screen ${screen.width}x${screen.height}, app ${innerWidth}x${innerHeight}</p>`;
 
 const settingsView=()=>{
   const s=D.settings,SETS=[
@@ -649,10 +656,47 @@ function workoutSheet(rid,sessionId=null){
   };
   if(existing)$("#wdel").onclick=async()=>{if(await ask("Delete this workout entry?")){pushUndo();deleteEntity("workouts",existing.id);save();closeSheet();render();toast("Workout deleted",1)}};
 }
+const trendWeeks=end=>{const current=weekStart(end);return Array.from({length:4},(_,i)=>add(current,-21+i*7))};
+const trendLabel=start=>pd(start).toLocaleDateString("en-AU",{day:"numeric",month:"short"});
+const reviewTrendData=(tasks,habits,weeks)=>weeks.map(start=>{
+  const end=add(start,6),days=Array.from({length:7},(_,i)=>add(start,i));
+  const rates=days.map(day=>{
+    const due=habits.filter(h=>{
+      if((h.rest||[]).includes(day))return false;
+      if(isDaily(h)||habitScheduledOn(h,day))return true;
+      const unscheduled=!(h.days||[]).length&&!String(h.mdays||"").split(/\D+/).map(Number).filter(Boolean).length;
+      return unscheduled;
+    });
+    return due.length?due.filter(h=>(h.log||[]).includes(day)).length/due.length:null;
+  }).filter(x=>x!==null);
+  return{start,label:trendLabel(start),tasks:tasks.filter(k=>k.doneOn&&k.doneOn>=start&&k.doneOn<=end).length,habits:rates.length?Math.round(rates.reduce((sum,x)=>sum+x,0)/rates.length*100):0};
+});
+const exerciseTrendData=(sets,name,weeks)=>weeks.map(start=>{
+  const end=add(start,6),entries=(sets||[]).filter(s=>s.n===name&&s.d>=start&&s.d<=end);
+  const volume=entries.reduce((sum,s)=>(sum+(+s.r||0)*(+s.w||0)),0),e1rm=entries.reduce((best,s)=>Math.max(best,(+s.w||0)*(1+(+s.r||0)/30)),0);
+  return{start,label:trendLabel(start),volume:Math.round(volume*100)/100,e1rm:Math.round(e1rm*10)/10};
+});
+const trendSVG=(label,rows,key,format)=>{
+  const max=Math.max(1,...rows.map(x=>+x[key]||0));
+  const bars=rows.map((r,i)=>{
+    const value=+r[key]||0,height=value?Math.max(2,Math.round(value/max*40)):0,x=8+i*68,y=60-height;
+    return`<rect class="trend-bar" x="${x}" y="${y}" width="44" height="${height}" rx="3"><title>${esc(r.label)}: ${esc(format(value))}</title></rect><text class="trend-value" x="${x+22}" y="${Math.max(9,y-4)}" text-anchor="middle">${esc(format(value))}</text><text class="trend-label" x="${x+22}" y="76" text-anchor="middle">${esc(r.label)}</text>`;
+  }).join("");
+  return`<figure class="trend"><figcaption>${esc(label)}</figcaption><svg viewBox="0 0 280 82" role="img" aria-label="${esc(label)}"><line class="trend-base" x1="4" y1="61" x2="276" y2="61"/>${bars}</svg></figure>`;
+};
+const reviewTrends=t=>{
+  const rows=reviewTrendData(D.tasks,D.habits,trendWeeks(t));
+  return`<div class="trend-grid">${trendSVG("Tasks completed",rows,"tasks",String)}${trendSVG("Average daily habit completion",rows,"habits",x=>x+"%")}</div>`;
+};
+const exerciseTrends=n=>{
+  const rows=exerciseTrendData(allSets(),n,trendWeeks(today()));
+  return`<div class="trend-grid">${trendSVG("Volume",rows,"volume",x=>x+" kg")}${trendSVG("Estimated 1RM",rows,"e1rm",x=>x+" kg")}</div>`;
+};
+
 function exerciseSheet(n){
   const m=prsOf(n),ks=Object.keys(m).map(Number).sort((a,b)=>a-b),by={};
   allSets().filter(s=>s.n===n).forEach(s=>(by[s.d]=by[s.d]||[]).push(s));
-  sheet(`<h2>${esc(n)}</h2><h3>Heaviest weight at each rep count</h3>
+  sheet(`<h2>${esc(n)}</h2>${sec("4-week trends",exerciseTrends(n))}<h3>Heaviest weight at each rep count</h3>
     ${ks.map(q=>`<div class="it"><div class="tx"><b>${q} rep${q==1?"":"s"}: ${m[q].w} kg</b><small>${fmt(m[q].d)}</small></div></div>`).join("")||`<p class="mute">Nothing logged yet.</p>`}
     <h3>History</h3>${Object.keys(by).sort().reverse().map(d=>`<div class="it"><div class="tx"><b>${fmt(d)}</b><small>${by[d].map(s=>s.r+" × "+s.w+" kg").join(" · ")}</small></div></div>`).join("")}
     <div class="row"><button type="button" id="cx">Close</button></div>`);
@@ -665,6 +709,7 @@ const reviewView=()=>{
   const trio=k=>`<div class="it">${editButton("tasks",k.id,`<span class="tx"><b>${esc(k.title)}</b></span>`)}<button type="button" class="sm" data-a="tog" data-id="${k.id}">Done</button><button type="button" class="sm" data-a="snooze" data-id="${k.id}">+1w</button>${[["do","Do"],["park","Park"],["drop","Drop"]].map(([v,l])=>`<button type="button" class="sm" data-a="tstale" data-id="${k.id}" data-v="${v}">${l}</button>`).join("")}</div>`;
   const none=`<p class="mute">Nothing here.</p>`;
   return `<div class="hd"><button type="button" class="sm" data-a="sub" data-k="">Back</button><h1>Weekly review</h1></div>`+
+    sec("4-week trends",reviewTrends(t))+
     sec("Inbox ("+ib.length+")",ib.map(trio).join("")||none)+sec("Overdue ("+ov.length+")",ov.map(trio).join("")||none)+
     sec("Untouched for 14 days ("+old.length+")",old.map(trio).join("")||none)+
     sec("Active projects ("+ac.length+" of "+WIP+")",ac.map(x=>item("projects",x)).join("")||none)+
@@ -680,6 +725,49 @@ const routinesView=()=>{
     sec("Personal bests",names.map(n=>{const m=prByName.get(n)||{},ks=Object.keys(m).map(Number).sort((a,b)=>a-b);return `<button type="button" class="it" data-a="exh" data-n="${esc(n)}"><span class="tx"><b>${esc(n)}</b><small>${esc(ks.slice(0,3).map(q=>q+" × "+m[q].w+" kg").join(" · "))}</small></span></button>`}).join(""));
 };
 
+const dayFlowCard=(x,t)=>{
+  const body=`<span class="tx"><b>${esc(x.time)} · ${esc(x.label)}</b><small>${esc(x.kind)}</small></span>`,open=editButton(x.type,x.id,body);
+  if(x.type==="events"||x.type==="people")return`<div class="it day-flow-item">${open}</div>`;
+  const done=x.type==="habits"?(x.record.log||[]).includes(t):!!x.record.done,action=x.type==="habits"?"hab":"tog";
+  return`<div class="it day-flow-item ${done?"done":""}"><button type="button" class="ck ${done?"on":""}" data-a="${action}" data-id="${esc(x.id)}"${x.priority?` data-p="${esc(x.priority)}"`:""} aria-label="Mark ${esc(x.label)} ${done?"not done":"done"}"></button>${open}</div>`;
+};
+const dayFlow=(t,ev,open)=>{
+  const rows=[
+    ...ev.filter(e=>!e.time).map(e=>({id:e.id,type:e._t||"events",time:"All day",label:e.title,kind:e.kind||"Event",order:0,record:e})),
+    ...open.filter(k=>k.due===t).map(k=>({id:k.id,type:"tasks",time:"Due today",label:k.title,kind:"Task",order:1,record:k,priority:normPrio(k.priority)})),
+    ...ev.filter(e=>e.time).map(e=>({id:e.id,type:e._t||"events",time:e.time,label:e.title,kind:e.kind||"Event",order:2,record:e})),
+    ...D.habits.filter(h=>onHome(h)).map(h=>({id:h.id,type:"habits",time:({Morning:"08:00",Afternoon:"14:00",Evening:"19:00",Anytime:"12:00"})[h.group||"Anytime"],label:h.title,kind:"Habit",order:2,record:h})),
+  ].sort((a,b)=>a.order-b.order||a.time.localeCompare(b.time)||a.label.localeCompare(b.label));
+  return sec("Day Flow",rows.map(x=>dayFlowCard(x,t)).join("")||'<p class="mute">No events, tasks, or habits for today.</p>');
+};
+
+const taskFilterMatch=(k,tk,t,includeCompleted=false)=>{
+  const candidate=includeCompleted?{...k,done:false}:k;
+  if(tk==="inbox")return isInbox(candidate);
+  if(tk==="parked")return(includeCompleted||!k.done)&&!k.dropped&&(k.parked||!live({...candidate,parked:false}));
+  if(tk==="dropped")return!!k.dropped;
+  if(!live(candidate))return false;
+  if(tk==="overdue")return!!(k.due&&k.due<t);
+  if(tk==="today")return k.due===t||!!(k.showFromStart&&k.start&&k.start<=t);
+  if(tk.startsWith("p:"))return k.project===tk.slice(2);
+  if(tk.startsWith("l:"))return(k.places||[]).includes(tk.slice(2));
+  return false;
+};
+const taskViewTasks=()=>{
+  const t=today(),allOpen=D.tasks.filter(live);let list=allOpen;
+  if(taskFilt.length){
+    const seen=new Set(),out=[];
+    taskFilt.forEach(tk=>D.tasks.filter(k=>taskFilterMatch(k,tk,t)).forEach(k=>{if(!seen.has(k.id)){seen.add(k.id);out.push(k)}}));
+    list=out;
+  }
+  return{allOpen,list};
+};
+const currentTaskExportList=()=>{
+  const t=today(),{list}=taskViewTasks(),q=taskQ.trim().toLowerCase(),matches=k=>!q||taskSearchText(k).includes(q);
+  const visible=list.filter(matches),completed=D.tasks.filter(k=>k.done&&matches(k)&&(!taskFilt.length||taskFilt.some(tk=>taskFilterMatch(k,tk,t,true)))),seen=new Set();
+  return[...sortTasks(visible,D.settings.taskSort||"Priority"),...completed].filter(k=>{const key=k.id||k;if(seen.has(key))return false;seen.add(key);return true});
+};
+
 const views={
   today(){
     const t=today(),ev=eventsOn(t),dt=dayType(t),unp=D.notes.filter(n=>n.status!=="Processed").length;
@@ -688,7 +776,7 @@ const views={
     const late=open.filter(k=>k.due&&k.due<t);
     const now=open.filter(k=>k.due===t);
     const started=open.filter(k=>k.showFromStart&&k.start&&k.start<=t&&(!k.due||k.due>t));
-    const flow= D.settings.homeFlow==="On" ? (()=>{const rows=[...ev.filter(e=>e.time).map(e=>({time:e.time,label:e.title,kind:"Event"})),...D.habits.filter(h=>onHome(h)).map(h=>({time:({Morning:"08:00",Afternoon:"14:00",Evening:"19:00",Anytime:"12:00"})[h.group||"Anytime"],label:h.title,kind:"Habit"}))].sort((a,b)=>a.time.localeCompare(b.time));return sec("Day Flow",rows.map(x=>`<div class="it"><div class="tx"><b>${esc(x.time)} · ${esc(x.label)}</b><small>${x.kind}</small></div></div>`).join("")||'<p class="mute">No timed events or habits.</p>')})():"";
+    const flow=D.settings.homeFlow==="On"?dayFlow(t,ev,open):"";
     const body=
       flow+
       sec("Today",ev.filter(e=>e.home!=="No").map(e=>item("events",e)).join(""))+
@@ -748,24 +836,8 @@ const views={
     <div class="row"><button type="button" class="pri" style="flex:1" data-a="new" data-type="events" data-date="${sel}">+ Event on day</button><button type="button" style="flex:1" data-a="new" data-type="tasks" data-due="${sel}">+ Task due</button></div>`;
   },
   tasks(){
-    const t=today(),allOpen=D.tasks.filter(live),ovCnt=allOpen.filter(k=>k.due&&k.due<t).length;
+    const t=today(),{allOpen,list}=taskViewTasks(),ovCnt=allOpen.filter(k=>k.due&&k.due<t).length;
     const gb=D.settings.taskGroup||"Project",sb=D.settings.taskSort||"Priority";
-    let list=allOpen;
-    if(taskFilt.length){
-      const seen=new Set(),out=[];
-      taskFilt.forEach(tk=>{
-        let l=[];
-        if(tk==="inbox")l=allOpen.filter(isInbox);
-        else if(tk==="parked")l=D.tasks.filter(k=>!k.done&&!k.dropped&&(k.parked||!live({...k,parked:false})));
-        else if(tk==="dropped")l=D.tasks.filter(k=>k.dropped);
-        else if(tk==="overdue")l=allOpen.filter(k=>k.due&&k.due<t);
-        else if(tk==="today")l=allOpen.filter(k=>k.due===t||(k.showFromStart&&k.start&&k.start<=t));
-        else if(tk.startsWith("p:"))l=allOpen.filter(k=>k.project===tk.slice(2));
-        else if(tk.startsWith("l:"))l=allOpen.filter(k=>(k.places||[]).includes(tk.slice(2)));
-        l.forEach(k=>{if(!seen.has(k.id)){seen.add(k.id);out.push(k)}});
-      });
-      list=out;
-    }
     const sorted=sortTasks(list,sb),groups=groupTasks(sorted,gb);
     const dn=D.tasks.filter(k=>k.done);
     const opt=(v,l,c)=>`<option value="${esc(v)}" ${v===c?"selected":""}>${esc(l)}</option>`;
@@ -781,7 +853,8 @@ const views={
         return `<details class="grp" data-g="${esc(key)}" ${taskFilt.length||openG.has(key)?"open":""}><summary><span>${g.t}</span><span>${g.items.length}</span></summary>${g.items.map(taskCard).join("")}</details>`;
       }).join("");
     return hd("Tasks","tasks")+
-      `<input id="qa" placeholder="Add a task, then press return" enterkeyhint="done" style="width:100%;box-sizing:border-box">`+
+      `<input id="qa" placeholder="Add a task: #tag !priority @date +Project" enterkeyhint="done" style="width:100%;box-sizing:border-box">`+
+      `<div id="qapreview" class="quick-preview" aria-live="polite">${quickPreview("")}</div>`+
       `<div class="row" style="margin:10px 0">${["Any","Quick win","Low energy","Deep focus"].map(v=>`<button type="button" class="sm ${v===en?"pri":""}" data-a="ten" data-v="${v}">${v}</button>`).join("")}</div>`+
       (calm?sec("Now (up to 3)",next.map(taskCard).join("")||`<p class="mute">Nothing flagged for this energy. Switch "Do next" on for a task, or check the Inbox.</p>`):"")+
       (stale.length?sec("Untouched for 14 days",stale.map(k=>`<div class="it"><div class="tx"><b>${esc(k.title)}</b></div>${[["do","Do"],["park","Park"],["drop","Drop"]].map(([v,l])=>`<button type="button" class="sm" data-a="tstale" data-id="${k.id}" data-v="${v}">${l}</button>`).join("")}</div>`).join("")):"")+
@@ -930,6 +1003,8 @@ function render(){
   if(same){m.scrollTop=st;restoreFocus(m,focus)}
   const tq=$("#tq");
   if(tq){tq.addEventListener("input",e=>{setTaskQ(e.target.value);filterRenderedSearch(e.target,"#task-results")});filterRenderedSearch(tq,"#task-results")}
+  const qa=$("#qa");
+  if(qa){const preview=()=>{$("#qapreview").innerHTML=quickPreview(qa.value)};qa.addEventListener("input",preview);preview()}
   const lq=$("#lq");
   if(lq){const apply=()=>filterCards($("#main"),listQ.trim().toLowerCase(),'.it[data-search]');lq.addEventListener("input",e=>{listQ=e.target.value;apply()});apply()}
   const imp=$("#impf");
@@ -966,10 +1041,31 @@ function globalSearch(){
 /* ---------------- QUICK CAPTURE & ACTIONS ---------------- */
 let qk="Note",qp="Important";
 const addRecord=(type,o)=>{const n=new Date().toISOString();D[type].push({id:crypto.randomUUID(),created_at:n,updated_at:n,...o});save()};
+const quickPreview=(value,kind="Task")=>{
+  const options=kind==="Event"?{tokens:["tags","date"]}:kind==="Note"?{tokens:["tags"]}:{};
+  const parsed=parseQuickInput(value,D.projects,today(),options),pills=[
+    ...parsed.tags.map(x=>"#"+x),
+    ...(parsed.priority?["!"+parsed.priority.toLowerCase()]:[]),
+    ...(parsed.date?["@"+parsed.date]:[]),
+    ...(parsed.project?["+"+parsed.projectTitle]:[]),
+  ],hint=kind==="Note"?"Try #tag":kind==="Event"?"Try #tag @tomorrow":"Try #tag !important @tomorrow +Project";
+  return pills.length?`<div class="mchips">${pills.map(x=>`<span class="pill tag">${esc(x)}</span>`).join("")}</div>`:`<span class="mute">${hint}</span>`;
+};
+const addCapturedRecord=(kind,value,priority)=>{
+  const text=String(value??"").trim();if(!text)return false;
+  const options=kind==="Event"?{tokens:["tags","date"]}:kind==="Note"?{tokens:["tags"]}:{};
+  const parsed=parseQuickInput(text,D.projects,today(),options);
+  if(kind==="Note"){addRecord("notes",{body:text,status:"Unprocessed",pinned:"No",tags:parsed.tags});return true}
+  if(!parsed.title)return false;
+  if(kind==="Task")addRecord("tasks",{title:parsed.title,done:false,priority:parsed.priority||priority,due:parsed.date,project:parsed.project,tags:parsed.tags,people:[],showFromStart:false});
+  else addRecord("events",{title:parsed.title,kind:"Event",date:parsed.date||today(),repeat:"None",people:[],tags:parsed.tags});
+  return true;
+};
 function capture(){qk="Note";qp=D.settings.defPrio||"Important";
   sheet(`<h2>⚡ Quick capture</h2>
     <div class="row" role="group" aria-label="Capture type"><button type="button" class="sm pri" data-q="Note">Note</button><button type="button" class="sm" data-q="Task">Task</button><button type="button" class="sm" data-q="Event">Event</button></div>
     <textarea id="qx" rows="3" placeholder="What is on your mind?"></textarea>
+    <div id="qxpreview" class="quick-preview" aria-live="polite">${quickPreview("",qk)}</div>
     <div id="qpbox" style="display:${qk==="Task"?"block":"none"};margin-top:8px">
       <div class="pgrid" role="group" aria-label="Task priority">${PRIO_LIST.map(p=>`<button type="button" class="pbtn ${qp===p?"on":""}" data-pv="${p}" aria-pressed="${qp===p}">${p}</button>`).join("")}</div>
     </div>
@@ -980,10 +1076,12 @@ function capture(){qk="Note";qp=D.settings.defPrio||"Important";
     $("#qpbox").style.display=qk==="Task"?"block":"none";
   };
   hint();
+  const preview=()=>{$("#qxpreview").innerHTML=quickPreview($("#qx").value,qk)};
+  $("#qx").addEventListener("input",preview);preview();
   document.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{
     qk=b.dataset.q;markSheetDirty();
     document.querySelectorAll("[data-q]").forEach(x=>x.className="sm "+(x.dataset.q===qk?"pri":""));
-    hint();$("#qx").focus();
+    hint();preview();$("#qx").focus();
   });
   document.querySelectorAll("#qpbox .pbtn").forEach(b=>b.onclick=()=>{
     qp=b.dataset.pv;markSheetDirty();
@@ -992,13 +1090,8 @@ function capture(){qk="Note";qp=D.settings.defPrio||"Important";
   });
   $("#cn").onclick=tryClose;
   $("#qs").onclick=()=>{
-    const v=$("#qx").value.trim();if(!v)return toast("Type something first");const{title,tags}=parseQuickCapture(v);
-    if(qk==="Note")addRecord("notes",{body:v,status:"Unprocessed",pinned:"No",tags});
-    else{
-      if(!title)return toast("Add a title as well as tags");
-      if(qk==="Task")addRecord("tasks",{title,done:false,priority:qp,tags,people:[],showFromStart:false});
-      else addRecord("events",{title,kind:"Event",date:today(),repeat:"None",people:[],tags});
-    }
+    const v=$("#qx").value.trim();if(!v)return toast("Type something first");
+    if(!addCapturedRecord(qk,v,qp))return toast("Add a title as well as tokens");
     burstEl($("#qs"),["#5b4bdb","#8f5cf0","#ffe57f"],14);
     closeSheet();render();toast("Saved as "+qk.toLowerCase());
   };
@@ -1015,10 +1108,12 @@ function dayEdit(s){
 const UNDO={tog:"Task updated",tunpark:"Task restored",hab:"Habit updated",hrest:"Rest day updated",tstale:"Task moved",achk:"Checklist updated",pact:"Project activated",groceries:"Ingredients added to Tasks"};
 const UNDO_COLLECTIONS={tog:"tasks",tunpark:"tasks",tstale:"tasks",hab:"habits",hrest:"habits",achk:"areas",groceries:"tasks"};
 
+const downloadText=(content,type,filename)=>{
+  const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+};
 function exportCalendar(){
-  const lines=buildICSLines();
-  const blob=new Blob([lines.join("\r\n")+"\r\n"],{type:"text/calendar;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
-  a.href=url;a.download="perkylate-calendar.ics";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);toast("Calendar export downloaded");
+  const lines=buildICSLines();downloadText(lines.join("\r\n")+"\r\n","text/calendar;charset=utf-8","perkylate-calendar.ics");toast("Calendar export downloaded");
 }
 
 
@@ -1089,6 +1184,9 @@ const A={
   snooze:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return;k.due=add(k.due||today(),7);k.updated_at=new Date().toISOString();save();render()},
   tstale:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;if(d.v==="do")k.next=true;else if(d.v==="park")k.parked=true;else k.dropped=true;k.updated_at=new Date().toISOString();save();render();return true},
   tunpark:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k||(!k.parked&&!k.dropped))return false;k.parked=false;k.dropped=false;k.updated_at=new Date().toISOString();save();render();return true},
+  fitnesscsv:()=>{const sets=allSets();if(!sets.length)return toast("No fitness sets to export");downloadText(fitnessCSV(sets),"text/csv;charset=utf-8","perkylate-fitness-"+today()+".csv");toast("Fitness CSV downloaded")},
+  recipesmd:()=>{if(!D.recipes.length)return toast("No recipes to export");downloadText(recipesMarkdown(D.recipes),"text/markdown;charset=utf-8","perkylate-recipes-"+today()+".md");toast("Recipes Markdown downloaded")},
+  tasksmd:()=>{const tasks=currentTaskExportList();if(!tasks.length)return toast("No tasks match this filter");downloadText(tasksMarkdown(tasks),"text/markdown;charset=utf-8","perkylate-tasks-"+today()+".md");toast("Tasks Markdown downloaded")},
   dljson:()=>{
     const blob=new Blob([JSON.stringify({app:"perkylate-mvp",schema_version:2,app_version:APP_VERSION,exported_at:new Date().toISOString(),data:D},null,2)],{type:"application/json"});
     const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="perkylate-backup-"+today()+".json";a.click();D.settings.lastBackup=today();save();
@@ -1141,4 +1239,4 @@ const fabGo=async()=>{
 const goTab=t=>{tab=t;sub=null;listQ="";render();const m=document.querySelector("#main");if(m)m.scrollTop=0};
 
 
-export { toggleListFilter, toggleListFilterTarget, msel, lvState, SW, swReset, swMake, fabMenu, setTaskQ, taskCard, groupTasks, groupOpenState, recipeCard, recipeSearchText, dataView, buildWorkoutForm, reviewView, views, captureFocus, restoreFocus, filterCards, syncGroupOpen, render, globalSearch, addRecord, capture, UNDO, UNDO_COLLECTIONS, A, fabGo, goTab, currentSub };
+export { toggleListFilter, toggleListFilterTarget, msel, lvState, SW, swReset, swMake, fabMenu, setTaskQ, taskCard, groupTasks, groupOpenState, recipeCard, recipeSearchText, dataView, detailHeading, dayFlow, quickPreview, buildWorkoutForm, reviewTrendData, exerciseTrendData, reviewTrends, exerciseTrends, reviewView, currentTaskExportList, views, captureFocus, restoreFocus, filterCards, syncGroupOpen, render, globalSearch, addRecord, addCapturedRecord, capture, UNDO, UNDO_COLLECTIONS, A, fabGo, goTab, currentSub };

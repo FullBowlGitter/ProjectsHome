@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { markSheetDirty, addIng, WAKE, wakeOn, wakeStop, field, ingRow, msRow, attachDialogTrap, stackDialog, sheet } from "../js/ui.js";
+import { markSheetDirty, addIng, WAKE, wakeOn, wakeStop, field, ingRow, msRow, setLogo, clearLogo, attachDialogTrap, stackDialog, sheet } from "../js/ui.js";
 
 function withDocument(mock, run) {
   const original = Object.getOwnPropertyDescriptor(globalThis, "document");
@@ -8,6 +8,15 @@ function withDocument(mock, run) {
   try { return run(); } finally {
     if (original) Object.defineProperty(globalThis, "document", original);
     else delete globalThis.document;
+  }
+}
+
+function withGlobal(name, value, run) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, name);
+  Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+  try { return run(); } finally {
+    if (original) Object.defineProperty(globalThis, name, original);
+    else delete globalThis[name];
   }
 }
 
@@ -58,6 +67,102 @@ test("custom form controls and repeaters have explicit accessible labels (AUD-00
   const checklist = msRow({ done: false, t: "Rinse" });
   assert.ok(checklist.includes('aria-label="Checklist item completed"'));
   assert.ok(checklist.includes('aria-label="Checklist item text"'));
+});
+
+const makeLogoBox = () => {
+  const hidden = { value: "" }, img = { src: "", hidden: true, removeAttribute() { this.src = ""; } }, file = { value: "" }, clear = { hidden: true };
+  const box = {
+    querySelector(selector) {
+      if (selector === "[type=hidden]") return hidden;
+      if (selector === "img") return img;
+      if (selector === "[type=file]") return file;
+      if (selector === "[data-act='clear-logo']") return clear;
+      return null;
+    },
+  };
+  clear.closest = () => box;
+  return { box, hidden, img, file, clear };
+};
+
+test("logo fields include clear controls and uploads use WebP with PNG fallback (AUD-022)", () => {
+  const markup = field({ k: "img", l: "Logo", t: "img" }, "data:image/png;base64,old");
+  assert.ok(markup.includes("Clear image"));
+  assert.ok(markup.includes('value="data:image/png;base64,old"'));
+  assert.ok(field({ k: "img", l: "Logo", t: "img" }, "").includes("hidden>Clear image"));
+  for (const supported of [true, false]) {
+    const { box, hidden, img, clear } = makeLogoBox(), images = [], revoked = [], formats = [], sheet = { dataset: {} };
+    class ImageMock { constructor() { this.width = 200; this.height = 100; images.push(this); } }
+    const canvas = {
+      width: 0, height: 0,
+      getContext: () => ({ drawImage() {} }),
+      toDataURL(type, quality) {
+        formats.push([type, quality]);
+        if (type === "image/webp" && supported) return "data:image/webp;base64,new";
+        return "data:image/png;base64,fallback";
+      },
+    };
+    const doc = { querySelector: selector => selector === ".sheet" ? sheet : null, createElement: () => canvas };
+    const url = { createObjectURL: () => "blob:logo", revokeObjectURL: value => revoked.push(value) };
+    withGlobal("Image", ImageMock, () => withGlobal("URL", url, () => withGlobal("document", doc, () => {
+      setLogo({ files: [{}], closest: () => box });
+      images[0].onload();
+    })));
+    assert.equal(hidden.value, supported ? "data:image/webp;base64,new" : "data:image/png;base64,fallback");
+    assert.equal(img.src, hidden.value);
+    assert.equal(img.hidden, false);
+    assert.equal(clear.hidden, false);
+    assert.equal(sheet.dataset.dirty, "1");
+    assert.deepEqual(revoked, ["blob:logo"]);
+    assert.equal(formats[0][0], "image/webp");
+    assert.equal(formats[0][1], 0.82);
+    assert.equal(formats.length, supported ? 1 : 2);
+  }
+});
+
+test("logo errors revoke object URLs and Clear image resets the control (AUD-022)", () => {
+  const { box, hidden, img, file, clear } = makeLogoBox(), images = [], revoked = [], sheet = { dataset: {} };
+  const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
+  class ImageMock { constructor() { images.push(this); } }
+  const doc = { querySelector: selector => selector === ".sheet" ? sheet : selector === "#toast" ? toastEl : null };
+  const url = { createObjectURL: () => "blob:bad", revokeObjectURL: value => revoked.push(value) };
+  withGlobal("Image", ImageMock, () => withGlobal("URL", url, () => withGlobal("document", doc, () => withGlobal("setTimeout", () => 1, () => withGlobal("clearTimeout", () => {}, () => {
+    setLogo({ files: [{}], closest: () => box });
+    images[0].onerror();
+  })))));
+  assert.deepEqual(revoked, ["blob:bad"]);
+  assert.equal(toastEl.textContent, "Could not load that image");
+  hidden.value = "old"; img.src = "old"; img.hidden = false; file.value = "chosen"; clear.hidden = false;
+  withGlobal("document", doc, () => clearLogo(clear));
+  assert.equal(hidden.value, "");
+  assert.equal(img.src, "");
+  assert.equal(img.hidden, true);
+  assert.equal(file.value, "");
+  assert.equal(clear.hidden, true);
+  assert.equal(sheet.dataset.dirty, "1");
+});
+
+test("logo processing errors preserve the old value, revoke the URL, and show a toast (AUD-022)", () => {
+  const { box, hidden, img, clear } = makeLogoBox(), images = [], revoked = [], sheet = { dataset: {} };
+  hidden.value = "old"; img.src = "old"; img.hidden = false; clear.hidden = false;
+  const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
+  class ImageMock { constructor() { this.width = 200; this.height = 100; images.push(this); } }
+  const canvas = { getContext() { throw new Error("Canvas unavailable"); } };
+  const doc = {
+    querySelector: selector => selector === ".sheet" ? sheet : selector === "#toast" ? toastEl : null,
+    createElement: () => canvas,
+  };
+  const url = { createObjectURL: () => "blob:processing", revokeObjectURL: value => revoked.push(value) };
+  withGlobal("Image", ImageMock, () => withGlobal("URL", url, () => withGlobal("document", doc, () => withGlobal("setTimeout", () => 1, () => withGlobal("clearTimeout", () => {}, () => {
+    setLogo({ files: [{}], closest: () => box });
+    images[0].onload();
+  })))));
+  assert.equal(toastEl.textContent, "Could not process that image");
+  assert.deepEqual(revoked, ["blob:processing"]);
+  assert.equal(hidden.value, "old");
+  assert.equal(img.src, "old");
+  assert.equal(img.hidden, false);
+  assert.equal(clear.hidden, false);
+  assert.equal(sheet.dataset.dirty, undefined);
 });
 
 test("dialog traps wrap focus, handle Escape only on top, and clean up listeners (AUD-002)", () => {

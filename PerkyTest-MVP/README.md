@@ -2,6 +2,14 @@
 
 Perkylate is a local-first, zero-dependency personal organization PWA. The application uses native ES modules and stores data on the current device. There is no build step or runtime package installation. Verification uses Node.js built-ins plus a pinned ESLint version executed by `npx`; ESLint is not an application dependency.
 
+## Included workflows
+
+- Home Day Flow opens events and edits tasks/habits, with working completion buttons and all-day/due items first.
+- Quick Capture and Tasks quick-add support `#tag`, `!priority`, `@date`, and `+Project` tokens with live previews.
+- Project logos use WebP compression with PNG fallback, error cleanup, and a Clear image control.
+- Cross-tab saves synchronize through `BroadcastChannel` when available; open dirty sheets are protected from remote replacement.
+- Weekly Review and exercise details include four-week SVG trends. More → Backup and data offers Fitness CSV, Recipes Markdown, and current-filter Tasks Markdown exports.
+
 ## Run locally
 
 Serve this directory on loopback, then open the displayed localhost URL. A localhost or HTTPS origin is required for service-worker registration.

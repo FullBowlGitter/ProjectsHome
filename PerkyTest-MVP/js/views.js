@@ -1,6 +1,6 @@
-import { $, esc, K, DEF, D, normStore, pickStoreEntry, toastTimer, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, j, ws, weekStart, prevMo, ageOn, ageNow, starts, occurs, eventsOn, eventsForDates, DT, DS, HC, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, PROJ_COLS, GRP_KINDS, EK, ICONS, LEADS, GR, T, byText, refName, parseTags, parseQuickCapture, scaleQuantity, recipeChecklist, allTags, S, RT, RR, rt, tn, inv, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, resetAreas, sortTasks, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, icsEscape, G, invalidateGraph, taskFilt, setTaskFilt, setD, buildICSLines, UNDO_STACK, pushUndo, popUndo, clearUndo, setUndoRestore } from "./core.js";
-import { loadLocalFallback, perkDB, BAD, afterInit, setAfterInit, setBAD, openPerkDB, idbGet, idbPut, saveChain, save, initialiseStorage, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport } from "./state.js";
-import { ask, recovery, pxSvg, PX, FX, fxWidth, fxHeight, fxResize, sparkBurst, fxLoop, burstEl, field, markSheetDirty, tryClose, sheet, lastFocus, onSheetClose, closeSheet, updateFab, UNITS, ingRow, addIng, HELP, COND, ap, dropdowns, msRow, setLogo, wireFormHelpers, WAKE, wakeOn, wakeSet, wakeStop, mq, applyTheme, setOnSheetClose, initTheme } from "./ui.js";
+import { $, esc, K, D, toast, p2, pd, today, fmt, add, diffDays, dname, ws, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickCapture, scaleQuantity, recipeChecklist, S, pn, rname, graph, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setD, snapshotCollection, buildICSLines, pushUndo, clearUndo, setUndoRestore } from "./core.js";
+import { setBAD, save, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport } from "./state.js";
+import { ask, PX, burstEl, field, markSheetDirty, tryClose, sheet, closeSheet, updateFab, COND, wireFormHelpers, wakeSet, applyTheme, setOnSheetClose } from "./ui.js";
 
 setUndoRestore(()=>{save();render()});
 
@@ -80,8 +80,11 @@ const homeAreas=()=>D.areas.filter(a=>(a.checklist||[]).length).map(a=>{
   const c=a.checklist,n=c.filter(x=>x.done).length,key="a:"+a.id;
   return `<details class="grp" data-g="${key}" ${openG.has(key)?"open":""}><summary><span>${esc(S.areas.ti(a))}</span><span>${n}/${c.length}</span></summary>${c.map((x,i)=>`<button type="button" class="it" data-a="achk" data-id="${a.id}" data-i="${i}"><span class="tx"><b>${x.done?"☑":"☐"} ${esc(x.t)}</b></span></button>`).join("")}</details>`;
 }).join("");
-const projOf=k=>D.projects.find(x=>x.id===k.project);
-const live=k=>!k.done&&!k.parked&&!k.dropped&&(projOf(k)||{status:"Active"}).status==="Active";
+let renderIndexes=null;
+const indexById=records=>{const map=new Map();records.forEach(x=>{if(!map.has(x.id))map.set(x.id,x)});return map};
+const buildViewIndexes=()=>({projects:indexById(D.projects),events:indexById(D.events),people:indexById(D.people),places:indexById(D.places)});
+const viewIndexes=()=>renderIndexes||buildViewIndexes();
+const live=k=>isLiveTask(k,viewIndexes().projects);
 const isInbox=k=>live(k)&&!k.project&&!k.area&&!k.due&&!k.start&&!k.next;
 
 function validationControl(el){
@@ -131,7 +134,6 @@ function edit(type,id,pre){
   if(type==="notes"&&id){
     extra+=`<div class="row"><button type="button" class="sm" id="n2t">→ Convert to task</button><button type="button" class="sm" id="n2e">→ Convert to event</button></div>`;
   }
-  if(type==="workouts"&&r.session)extra+=`<h3>Session</h3>`+r.session.map(e=>`<div class="it"><div class="tx"><b>${esc(e.n)}</b><small>${e.sets.map(s=>s.r+" × "+s.w+" kg").join(" · ")}${e.note?" · "+esc(e.note):""}</small></div></div>`).join("");
   if(type==="places"&&id){
     const l=D.tasks.filter(k=>live(k)&&(k.places||[]).includes(id));
     extra+=`<h3>Open tasks here</h3>`+(l.map(k=>`<button type="button" class="it" data-jt="${k.id}"><span class="tx"><b>${esc(k.title)}</b></span></button>`).join("")||`<p class="mute">None yet.</p>`)+`<div class="row"><button type="button" class="sm" id="plt">Add task here</button></div>`;
@@ -364,6 +366,7 @@ function relEdit(pid,oid){
 
 /* ---------------- VIEWS & RENDERING ---------------- */
 let tab="today",sub=null,sel=today(),cm=today().slice(0,7);
+const currentSub=()=>sub;
 let calOverlay=false;
 let taskQ="",listQ="";
 const setTaskQ=v=>{taskQ=v};
@@ -397,10 +400,10 @@ const item=(type,r,pre="",cls="")=>{
 }
 
 function taskCard(k,compact){
-  const t=today(),p=normPrio(k.priority),ov=!k.done&&k.due&&k.due<t;
-  const proj=k.project?D.projects.find(x=>x.id===k.project):null;
-  const ev=k.event?D.events.find(x=>x.id===k.event):null;
-  const ppl=(k.people||[]).map(id=>D.people.find(x=>x.id===id)).filter(Boolean);
+  const t=today(),p=normPrio(k.priority),ov=!k.done&&k.due&&k.due<t,idx=viewIndexes();
+  const proj=k.project?idx.projects.get(k.project):null;
+  const ev=k.event?idx.events.get(k.event):null;
+  const ppl=(k.people||[]).map(id=>idx.people.get(id)).filter(Boolean);
   const tags=parseTags(k.tags);
   const pills=[];
   if(ov)pills.push(`<span class="pill ov">${PX.flag(11)} OVERDUE · ${diffDays(k.due,t)}d</span>`);
@@ -409,12 +412,12 @@ function taskCard(k,compact){
   if(k.due&&!ov)pills.push(`<span class="pill mono">Due ${fmt(k.due)}</span>`);
   if(k.start)pills.push(`<span class="pill tag">Start ${fmt(k.start)}${k.showFromStart?" · Home":""}</span>`);
   if(ev)pills.push(`<span class="pill tag">📅 ${esc(ev.title)}</span>`);
-  (k.places||[]).map(id=>D.places.find(x=>x.id===id)).filter(Boolean).forEach(x=>pills.push(`<span class="pill tag">📍 ${esc(x.name)}</span>`));
+  (k.places||[]).map(id=>idx.places.get(id)).filter(Boolean).forEach(x=>pills.push(`<span class="pill tag">📍 ${esc(x.name)}</span>`));
   ppl.forEach(x=>pills.push(`<span class="pill tag">👤 ${esc(x.me?"You":x.nickname||x.name)}</span>`));
   tags.forEach(x=>pills.push(`<span class="pill tag">#${esc(x)}</span>`));
   const mini=k.due?[`<span class="pill ${ov?"ov":"mono"}">${ov?PX.flag(11)+" ":""}Due ${fmt(k.due)}</span>`]:[],shown=compact===true?mini:pills;
   const cl=k.checklist||[],cd=cl.filter(x=>x.done).length,oc=openC.has(k.id);
-  const searchText=[k.title,k.notes,k.description,k.priority,proj?.title,ev?.title,ppl.map(x=>x.nickname||x.name).join(" "),(k.places||[]).map(id=>D.places.find(x=>x.id===id)?.name||"").join(" "),tags.join(" "),cl.map(x=>x.t).join(" ")].filter(Boolean).join(" ").toLowerCase();
+  const searchText=[k.title,k.notes,k.description,k.priority,proj?.title,ev?.title,ppl.map(x=>x.nickname||x.name).join(" "),(k.places||[]).map(id=>idx.places.get(id)?.name||"").join(" "),tags.join(" "),cl.map(x=>x.t).join(" ")].filter(Boolean).join(" ").toLowerCase();
   return `<div class="it ${k.done?"done":""} ${ov?"overdue":""}" data-search="${esc(searchText)}" data-card="edit" data-type="tasks" data-id="${k.id}">
     <button type="button" class="ck ${k.done?"on":""}" data-p="${p}" data-a="tog" data-id="${k.id}" aria-label="Mark ${esc(k.title)} ${k.done?"not done":"done"}"></button>
     <div class="card-body">
@@ -428,10 +431,11 @@ function taskCard(k,compact){
 
 
 function groupTasks(list,by){
+  const idx=viewIndexes();
   if(by==="None")return[{t:"",c:"",items:list}];
   const t=today(),map=new Map(),put=(k,c,item)=>{if(!map.has(k))map.set(k,{t:k,c,items:[]});map.get(k).items.push(item)};
   if(by==="Location"){
-    list.forEach(k=>{const ps=(k.places||[]).map(id=>D.places.find(x=>x.id===id)).filter(Boolean);if(!ps.length)put("No location","var(--mute)",k);else ps.forEach(x=>put(x.name,"var(--acc)",k))});
+    list.forEach(k=>{const ps=(k.places||[]).map(id=>idx.places.get(id)).filter(Boolean);if(!ps.length)put("No location","var(--mute)",k);else ps.forEach(x=>put(x.name,"var(--acc)",k))});
     return [...map.values()].sort((a,b)=>a.t==="No location"?1:b.t==="No location"?-1:a.t.localeCompare(b.t));
   }
   if(by==="Priority"){
@@ -458,7 +462,7 @@ function groupTasks(list,by){
   }
   if(by==="Project"){
     list.forEach(k=>{
-      const pr=D.projects.find(x=>x.id===k.project);
+      const pr=idx.projects.get(k.project);
       put(pr?pr.title:"No project",pr?pr.color:"var(--grey)",k);
     });
     return [...map.values()].sort((a,b)=>a.t==="No project"?1:b.t==="No project"?-1:a.t.localeCompare(b.t));
@@ -473,7 +477,7 @@ function groupTasks(list,by){
   }
   if(by==="Person"){
     list.forEach(k=>{
-      const ps=(k.people||[]).map(id=>D.people.find(x=>x.id===id)).filter(Boolean);
+      const ps=(k.people||[]).map(id=>idx.people.get(id)).filter(Boolean);
       if(!ps.length)put("Unassigned","var(--grey)",k);
       else ps.forEach(p=>put(p.me?"You":S.people.ti(p),"var(--acc)",k));
     });
@@ -481,7 +485,7 @@ function groupTasks(list,by){
   }
   if(by==="Event"){
     list.forEach(k=>{
-      const ev=D.events.find(x=>x.id===k.event);
+      const ev=idx.events.get(k.event);
       put(ev?ev.title:"No linked event",ev?(EK[ev.kind]||EK.Event)[1]:"var(--grey)",k);
     });
     return [...map.values()].sort((a,b)=>a.t==="No linked event"?1:b.t==="No linked event"?-1:a.t.localeCompare(b.t));
@@ -507,6 +511,11 @@ function habitCard(h){
 }
 
 const openG=new Set();
+const groupOpenState=(key,open)=>{
+  if(open===undefined)return openG.has(key);
+  if(open)openG.add(key);else openG.delete(key);
+  return openG.has(key);
+};
 
 const homeHabits=()=>GR.map(g=>{
   const l=D.habits.filter(h=>(h.group||"Anytime")===g&&onHome(h));
@@ -536,7 +545,7 @@ function perkMeter(t){
   return `<div class="perk-bar"><div class="perk-hd"><span>⚡ DAILY PERK</span><span>${done}/${tot} (${pct}%)${full?" ★":""}</span></div><div class="perk-seg">${segs}</div></div>`;
 }
 
-const dataView=()=>`<div class="hd"><button type="button" class="sm" data-a="sub" data-k="">‹ More</button></div><h1>Backup and data</h1><p class="mute">Everything is stored on this device only. Export a JSON file or copy a backup before clearing Safari data.</p><div class="row" style="margin:12px 0"><button type="button" class="pri" data-a="dljson">Download .json</button><button type="button" data-a="uljson">Import .json file</button><input type="file" id="impf" accept=".json,application/json" style="display:none"></div><textarea id="bk" rows="7" spellcheck="false">${esc(JSON.stringify({app:"perkylate-mvp",schema_version:2,app_version:APP_VERSION,exported_at:new Date().toISOString(),data:D}))}</textarea><div class="row"><button type="button" data-a="copy">Copy backup</button><button type="button" data-a="restore">Restore from text</button></div>${hasPrev()?`<button type="button" class="wide" data-a="prev">Restore data from before the last import</button>`:""}<button type="button" class="dng wide" data-a="wipe">Delete all data</button><p id="storage-estimate" class="mute">Checking device storage…</p><p class="mute" style="margin-top:14px">Perkylate ${APP_VERSION} · screen ${screen.width}x${screen.height}, app ${innerWidth}x${innerHeight}</p>`;
+const dataView=()=>`<div class="hd"><button type="button" class="sm" data-a="sub" data-k="">‹ More</button></div><h1>Backup and data</h1><p class="mute">Everything is stored on this device only. Export a JSON file or copy a backup before clearing Safari data.</p><div class="row" style="margin:12px 0"><button type="button" class="pri" data-a="dljson">Download .json</button><button type="button" data-a="uljson">Import .json file</button><input type="file" id="impf" accept=".json,application/json" style="display:none"></div><textarea id="bk" rows="7" spellcheck="false" placeholder="Paste a backup here to restore, or generate a text backup."></textarea><div class="row"><button type="button" data-a="genbk">Generate text backup</button><button type="button" data-a="copy">Copy backup</button><button type="button" data-a="restore">Restore from text</button></div>${hasPrev()?`<button type="button" class="wide" data-a="prev">Restore data from before the last import</button>`:""}<button type="button" class="dng wide" data-a="wipe">Delete all data</button><p id="storage-estimate" class="mute">Checking device storage…</p><p class="mute" style="margin-top:14px">Perkylate ${APP_VERSION} · screen ${screen.width}x${screen.height}, app ${innerWidth}x${innerHeight}</p>`;
 
 const settingsView=()=>{
   const s=D.settings,SETS=[
@@ -766,7 +775,7 @@ const views={
     const en=D.settings.energy||"Any",stale=calm?allOpen.filter(k=>Date.now()-new Date(k.updated_at||k.created_at)>14*864e5).slice(0,5):[];
     const next=calm?sortTasks(allOpen.filter(k=>(en==="Any"||k.energy===en)&&(k.next||(k.due&&k.due<=t)||(k.showFromStart&&k.start&&k.start<=t))),"Priority").sort((a,b)=>!!b.next-!!a.next).slice(0,3):[];
     const body=!list.length?(allOpen.length?`<div class="empty-box"><p>No tasks match this filter.</p></div>`:empty("tasks"))
-      :groups.map((g,i)=>{
+      :groups.map(g=>{
         if(!g.t)return g.items.map(taskCard).join("");
         const key="t:"+gb+g.t;
         return `<details class="grp" data-g="${esc(key)}" ${taskFilt.length||openG.has(key)?"open":""}><summary><span>${g.t}</span><span>${g.items.length}</span></summary>${g.items.map(taskCard).join("")}</details>`;
@@ -911,7 +920,8 @@ function render(){
   renderTab=tab;renderSub=sub;
   document.title="Perkylate · "+tab[0].toUpperCase()+tab.slice(1);
   m.dataset.tab=tab;m.dataset.sub=sub||"";
-  m.innerHTML=views[tab]();
+  renderIndexes=buildViewIndexes();
+  try{m.innerHTML=views[tab]()}finally{renderIndexes=null}
   if($("#storage-estimate")&&navigator.storage?.estimate)navigator.storage.estimate().then(x=>{const e=$("#storage-estimate");if(e){const used=x.usage||0,quota=x.quota||0;e.textContent="Device storage: "+(used/1048576).toFixed(1)+" MB used of "+(quota/1048576).toFixed(0)+" MB available (browser estimate)."}}).catch(e=>console.warn("Storage estimate unavailable.",e));
   if(tab==="cal"){
     const k=[...m.children],gi=k.map(e=>e.matches(".grid")).lastIndexOf(true);
@@ -1003,6 +1013,7 @@ function dayEdit(s){
 }
 
 const UNDO={tog:"Task updated",tunpark:"Task restored",hab:"Habit updated",hrest:"Rest day updated",tstale:"Task moved",achk:"Checklist updated",pact:"Project activated",groceries:"Ingredients added to Tasks"};
+const UNDO_COLLECTIONS={tog:"tasks",tunpark:"tasks",tstale:"tasks",hab:"habits",hrest:"habits",achk:"areas",groceries:"tasks"};
 
 function exportCalendar(){
   const lines=buildICSLines();
@@ -1034,7 +1045,7 @@ const A={
     save();render();return true;
   },
   hrest:d=>{const h=D.habits.find(x=>x.id===d.id),t=today();if(!h)return false;h.rest=h.rest||[];const i=h.rest.indexOf(t);i<0?h.rest.push(t):h.rest.splice(i,1);save();render();return true},
-  pact:async d=>{const x=D.projects.find(q=>q.id===d.id);if(!x)return false;if(D.projects.filter(q=>q.status==="Active").length>=WIP&&!(await ask("You already have "+WIP+" active projects. Activate this one anyway?",{ok:"Activate"})))return false;x.status="Active";x.updated_at=new Date().toISOString();save();render();return true},
+  pact:async(d,el,confirm=ask)=>{const x=D.projects.find(q=>q.id===d.id);if(!x)return false;if(D.projects.filter(q=>q.status==="Active").length>=WIP&&!(await confirm("You already have "+WIP+" active projects. Activate this one anyway?",{ok:"Activate"})))return false;pushUndo(snapshotCollection("projects"));x.status="Active";x.updated_at=new Date().toISOString();save();render();return true},
   hab:(d,el)=>{
     const h=D.habits.find(x=>x.id===d.id),t=today();if(!h)return false;
     let message=true;
@@ -1085,11 +1096,12 @@ const A={
     toast("Backup file downloaded");
   },
   uljson:()=>$("#impf").click(),
-  copy:()=>{const b=$("#bk");navigator.clipboard.writeText(b.value).then(()=>toast("Backup copied"),()=>{b.select();toast("Select the text and copy it")})},
+  genbk:()=>{const b=$("#bk");b.value=JSON.stringify({app:"perkylate-mvp",schema_version:2,app_version:APP_VERSION,exported_at:new Date().toISOString(),data:D});toast("Text backup generated")},
+  copy:()=>{const b=$("#bk");if(!b.value.trim())return toast("Generate or paste a backup first");navigator.clipboard.writeText(b.value).then(()=>toast("Backup copied"),()=>{b.select();toast("Select the text and copy it")})},
   restore:async()=>{
     let o;
     try{const parsed=JSON.parse($("#bk").value);o=parsed.data||parsed;if(!o||typeof o!=="object"||!Array.isArray(o.events||[]))throw 0}
-    catch(e){return toast("That text is not a valid backup")}
+    catch{return toast("That text is not a valid backup")}
     const mode=await ask("This backup has "+cnt(o)+" items (tasks, habits, projects, events, notes and people) and you have "+cnt(D)+". How should it be imported? Merge keeps your data and adds or updates items from the backup. Replace swaps everything for the backup.",{ok:"Merge",alt:"Replace"});
     if(!mode)return;
     if(mode==="alt"){
@@ -1129,4 +1141,4 @@ const fabGo=async()=>{
 const goTab=t=>{tab=t;sub=null;listQ="";render();const m=document.querySelector("#main");if(m)m.scrollTop=0};
 
 
-export { UNDO_STACK, pushUndo, popUndo, selOf, toggleListFilter, toggleListFilterTarget, msel, seenG, DEFG, REFT, gFields, fFields, monthName, filterOpts, fval, flab, lvState, SW, swReset, swMake, DEST, quickGo, fabMenuAbort, fabMenu, openC, backupNudge, homeAreas, projOf, live, isInbox, openEntity, detailSheet, edit, monthGrid, habHistSheet, relFields, relSheet, relEdit, tab, sub, sel, cm, taskQ, setTaskQ, listQ, empty, hd, evIc, greet, sec, upcoming, upRow, dots, item, taskCard, groupTasks, habitCard, openG, homeHabits, habGroups, recipeCard, recipeSearchText, perkMeter, dataView, settingsView, exList, routineSheet, buildWorkoutForm, workoutSheet, exerciseSheet, reviewView, routinesView, views, renderNav, captureFocus, restoreFocus, filterCards, syncGroupOpen, filterRenderedSearch, renderTab, renderSub, render, globalSearch, qk, qp, addRecord, capture, dayEdit, UNDO, exportCalendar, A, fabGo, goTab };
+export { toggleListFilter, toggleListFilterTarget, msel, lvState, SW, swReset, swMake, fabMenu, setTaskQ, taskCard, groupTasks, groupOpenState, recipeCard, recipeSearchText, dataView, buildWorkoutForm, reviewView, views, captureFocus, restoreFocus, filterCards, syncGroupOpen, render, globalSearch, addRecord, capture, UNDO, UNDO_COLLECTIONS, A, fabGo, goTab, currentSub };

@@ -5,8 +5,8 @@ import {
   D, setD, fresh, today, add, diffDays, ymd, pd, weekStart,
   starts, occurs, eventsOn, eventsForDates, nextDue, taskProjectsOn, habFreq, habStreak, habDue, habitScheduledOn, isDaily, onHome,
   pubHol, dayType, graph, invalidateGraph, mergeData, buildICSLines, parseQuickCapture, allTags, S, APP_VERSION,
-  normStore, pickStoreEntry, deleteEntity, cnt, normPrio, taskFilt, setTaskFilt,
-  UNDO_STACK, pushUndo, popUndo, clearUndo,
+  normStore, pickStoreEntry, deleteEntity, cnt, normPrio, taskFilt, setTaskFilt, isLiveTask, snapshotCollection,
+  undoDepth, pushUndo, popUndo, clearUndo,
   allSets, invalidateSets, sessionVolume, scaleQuantity, recipeChecklist, prsOf, exNames, lastSets,
 } from "../js/core.js";
 
@@ -226,7 +226,106 @@ test("undo restores structured snapshots and keeps ten entries (AUD-025)", () =>
   assert.equal(popUndo(), true);
   assert.equal(D.tasks[0].title, "Before");
   for (let i = 0; i < 12; i++) pushUndo();
-  assert.equal(UNDO_STACK.length, 10);
+  assert.equal(undoDepth(), 10);
+});
+
+test("collection undo patches restore only their target and remain isolated (AUD-020)", () => {
+  D.tasks.push({ id: "t1", title: "Before" });
+  D.habits.push({ id: "h1", title: "Keep this habit" });
+  const patch = snapshotCollection("tasks");
+  assert.deepEqual(Object.keys(patch).sort(), ["key", "snapshot"]);
+  D.tasks[0].title = "After";
+  D.habits[0].title = "Newer unrelated change";
+  assert.equal(patch.snapshot[0].title, "Before");
+  pushUndo(patch);
+  assert.equal(popUndo(), true);
+  assert.equal(D.tasks[0].title, "Before");
+  assert.equal(D.habits[0].title, "Newer unrelated change");
+  pushUndo({ key: "missing", snapshot: [] });
+  assert.equal(popUndo(), false);
+  assert.throws(() => snapshotCollection("missing"), TypeError);
+  pushUndo({ key: "tasks", snapshot: null });
+  assert.equal(popUndo(), false);
+  assert.equal(Array.isArray(D.tasks), true);
+});
+
+test("fresh defaults and the shared live-task predicate support indexed projects (AUD-016/AUD-019)", () => {
+  const data = fresh({});
+  assert.equal(data.settings.energy, "Any");
+  assert.equal(data.settings.wakeMin, 3);
+  D.projects.push({ id: "p1", status: "Parking lot" }, { id: "p1", status: "Active" });
+  const task = { done: false, parked: false, dropped: false, project: "p1" };
+  assert.equal(isLiveTask(task), false);
+  assert.equal(isLiveTask(task, new Map([["p1", D.projects[1]]])), true);
+  assert.equal(isLiveTask({ ...task, done: true }, new Map([["p1", D.projects[1]]])), false);
+  assert.equal(isLiveTask({ ...task, parked: true }, new Map([["p1", D.projects[1]]])), false);
+  assert.equal(isLiveTask({ ...task, dropped: true }, new Map([["p1", D.projects[1]]])), false);
+});
+
+test("note summaries and sorting tolerate missing or invalid timestamps (AUD-018)", () => {
+  const note = { body: "Imported note", tags: [] };
+  assert.equal(S.notes.su(note), "Unprocessed");
+  note.created_at = "not-a-date";
+  assert.equal(S.notes.su(note), "Unprocessed");
+  assert.doesNotThrow(() => [note, { body: "Dated", created_at: "2026-01-01", pinned: "No" }].sort(S.notes.sort));
+});
+
+test("birthday caches invalidate after people edits and data replacement (AUD-019)", () => {
+  D.people.push({ id: "p1", name: "Sam", birthday: "2000-01-02" });
+  assert.equal(eventsOn("2026-01-02").length, 1);
+  D.people[0].birthday = "2000-01-03";
+  invalidateGraph();
+  assert.equal(eventsOn("2026-01-02").length, 0);
+  assert.equal(eventsOn("2026-01-03").length, 1);
+  setD(fresh({ people: [{ id: "p2", name: "Alex", birthday: "2000-01-04" }] }));
+  assert.equal(eventsOn("2026-01-03").length, 0);
+  assert.equal(eventsOn("2026-01-04").length, 1);
+});
+
+test("indexed relationship closure matches the reference algorithm and explicit precedence (AUD-019)", () => {
+  D.relTypes.push(
+    { id: "parent", mode: "Directed", inverse: "child" },
+    { id: "child", mode: "Directed", inverse: "parent" },
+    { id: "grandparent", mode: "Directed", inverse: "grandchild" },
+    { id: "grandchild", mode: "Directed", inverse: "grandparent" },
+  );
+  D.relRules.push({ a: "parent", b: "parent", c: "grandparent" });
+  D.rels.push(
+    { a: "a", b: "b", type: "parent" },
+    { a: "b", b: "c", type: "parent" },
+    { a: "c", b: "d", type: "parent" },
+    { a: "a", b: "c", type: "child" },
+  );
+  const reference = () => {
+    const E = {}, ex = new Set();
+    const inv = id => { const t = D.relTypes.find(x => x.id === id); return t && t.mode === "Directed" && t.inverse ? t.inverse : id; };
+    const put = (a, b, t, s) => { E[a + "|" + b] = { a, b, t, s }; };
+    D.rels.filter(r => !r.grp).forEach(r => {
+      ex.add(r.a + "|" + r.b); ex.add(r.b + "|" + r.a);
+      if (r.type) { put(r.a, r.b, r.type, "you"); put(r.b, r.a, inv(r.type), "you"); }
+    });
+    for (let n = 0; n < 3; n++) {
+      let changed = 0; const L = Object.values(E);
+      D.relRules.forEach(u => L.forEach(x => {
+        if (x.t !== u.a) return;
+        L.forEach(y => {
+          if (y.t !== u.b || y.a !== x.b || x.a === y.b) return;
+          const k = x.a + "|" + y.b;
+          if (ex.has(k) || E[k]) return;
+          put(x.a, y.b, u.c, "inherited"); put(y.b, x.a, inv(u.c), "inherited"); changed++;
+        });
+      }));
+      if (!changed) break;
+    }
+    return E;
+  };
+  const expected = reference();
+  assert.deepEqual(graph(), expected);
+  assert.equal(graph()["b|d"].t, "grandparent");
+  assert.equal(graph()["b|d"].s, "inherited");
+  assert.equal(graph()["d|b"].t, "grandchild");
+  assert.equal(graph()["a|c"].t, "child");
+  assert.equal(graph()["a|c"].s, "you");
 });
 
 test("eventsForDates indexes recurring events and birthdays across a range (AUD-023)", () => {
@@ -461,8 +560,14 @@ test("standalone strength workouts contribute sets and personal bests (AUD-014)"
   assert.equal(prsOf("Squat")[5].w, 120);
 });
 
+test("toast timing has no legacy undo===2 branch (AUD-018)", () => {
+  const source = readFileSync(new URL("../js/core.js", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /undo\s*===\s*2/);
+  assert.ok(source.includes("undo?5000:2700"));
+});
+
 test("APP_VERSION and the service-worker cache stay in lockstep", () => {
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.equal(APP_VERSION, "v29");
+  assert.equal(APP_VERSION, "v30");
   assert.ok(sw.includes(`const V = "perkylate-${APP_VERSION}"`));
 });

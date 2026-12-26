@@ -1,7 +1,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { handleGlobalUndo, modalSurfaceOpen } from "../js/app.js";
-import { D, setD, fresh, pushUndo, clearUndo, setUndoRestore, UNDO_STACK } from "../js/core.js";
+import { D, setD, fresh, pushUndo, clearUndo, setUndoRestore, undoDepth } from "../js/core.js";
 
 beforeEach(() => {
   setD(fresh({}));
@@ -49,7 +49,7 @@ test("Cmd/Ctrl+Z restores the latest snapshot outside editors and modal surfaces
       assert.equal(handleGlobalUndo(event, null), true);
       assert.equal(event.defaultPrevented, true);
       assert.equal(D.tasks[0].title, "Before");
-      assert.equal(UNDO_STACK.length, 0);
+      assert.equal(undoDepth(), 0);
       assert.equal(handleGlobalUndo(keyboardEvent(body, modifier), null), true);
     });
   }
@@ -79,7 +79,7 @@ test("global undo leaves native editor, sheet, dialog, and redo shortcuts alone 
       assert.equal(handleGlobalUndo(event, item.sheet || null), false);
       assert.equal(event.defaultPrevented, false);
       assert.equal(D.tasks[0].title, "After");
-      assert.equal(UNDO_STACK.length, 1);
+      assert.equal(undoDepth(), 1);
       clearUndo();
       setD(fresh({}));
     });

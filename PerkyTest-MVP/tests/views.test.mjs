@@ -1,11 +1,11 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { D, setD, fresh, today, clearUndo, setTaskFilt, S } from "../js/core.js";
+import { D, setD, fresh, today, clearUndo, setTaskFilt, S, undoDepth } from "../js/core.js";
 import {
   recipeCard, recipeSearchText, buildWorkoutForm, views, filterCards, syncGroupOpen,
-  toggleListFilter, toggleListFilterTarget, openG, setTaskQ, captureFocus, restoreFocus,
-  taskCard, reviewView, A, UNDO, msel,
+  toggleListFilter, toggleListFilterTarget, groupOpenState, setTaskQ, captureFocus, restoreFocus,
+  taskCard, groupTasks, reviewView, dataView, A, UNDO, UNDO_COLLECTIONS, msel,
 } from "../js/views.js";
 
 function withGlobal(name, value, run) {
@@ -17,10 +17,19 @@ function withGlobal(name, value, run) {
   }
 }
 
+async function withGlobalAsync(name, value, run) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, name);
+  Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+  try { return await run(); } finally {
+    if (original) Object.defineProperty(globalThis, name, original);
+    else delete globalThis[name];
+  }
+}
+
 beforeEach(() => {
   setD(fresh({}));
   clearUndo();
-  openG.clear();
+  for (const key of ["closed", "opened", "t:ProjectNo project", "tf"]) groupOpenState(key, false);
   setTaskFilt([]);
   setTaskQ("");
 });
@@ -96,8 +105,8 @@ test("live search preserves group state across toggle events and renders (AUD-00
   });
   const buildView = () => {
     const alpha = makeCard("alpha"), beta = makeCard("beta"), alphaTwo = makeCard("alpha two");
-    const closed = makeGroup("closed", openG.has("closed"), [alpha, beta]);
-    const opened = makeGroup("opened", openG.has("opened"), [alphaTwo]);
+    const closed = makeGroup("closed", groupOpenState("closed"), [alpha, beta]);
+    const opened = makeGroup("opened", groupOpenState("opened"), [alphaTwo]);
     alpha.parentElement = beta.parentElement = closed;
     alphaTwo.parentElement = opened;
     const cards = [alpha, beta, alphaTwo], groups = [closed, opened], empty = { hidden: true };
@@ -108,7 +117,7 @@ test("live search preserves group state across toggle events and renders (AUD-00
     return { root, closed, opened, empty };
   };
   const flush = view => { syncGroupOpen(view.closed); syncGroupOpen(view.opened); };
-  openG.add("opened");
+  groupOpenState("opened", true);
   let view = buildView();
   assert.equal(filterCards(view.root, "alpha", ".it[data-search]"), 2);
   assert.equal(view.closed.open, true);
@@ -116,7 +125,8 @@ test("live search preserves group state across toggle events and renders (AUD-00
   assert.equal(view.opened.open, true);
   assert.equal(view.empty.hidden, true);
   flush(view);
-  assert.deepEqual([...openG], ["opened"]);
+  assert.equal(groupOpenState("opened"), true);
+  assert.equal(groupOpenState("closed"), false);
   view = buildView();
   assert.equal(view.closed.open, false);
   assert.equal(filterCards(view.root, "alpha", ".it[data-search]"), 2);
@@ -125,7 +135,8 @@ test("live search preserves group state across toggle events and renders (AUD-00
   flush(view);
   assert.equal(view.closed.open, false);
   assert.equal(view.opened.open, true);
-  assert.deepEqual([...openG], ["opened"]);
+  assert.equal(groupOpenState("opened"), true);
+  assert.equal(groupOpenState("closed"), false);
   assert.equal(filterCards(view.root, "missing", ".it[data-search]"), 0);
   assert.equal(view.closed.hidden, true);
   assert.equal(view.opened.hidden, true);
@@ -136,11 +147,12 @@ test("live search preserves group state across toggle events and renders (AUD-00
   assert.equal(filterCards(view.root, "", ".it[data-search]"), 3);
   flush(view); flush(view);
   assert.equal(view.closed.open, false);
-  assert.deepEqual([...openG], ["opened"]);
+  assert.equal(groupOpenState("opened"), true);
+  assert.equal(groupOpenState("closed"), false);
   view.closed.open = true; syncGroupOpen(view.closed);
-  assert.equal(openG.has("closed"), true);
+  assert.equal(groupOpenState("closed"), true);
   view.closed.open = false; syncGroupOpen(view.closed);
-  assert.equal(openG.has("closed"), false);
+  assert.equal(groupOpenState("closed"), false);
 });
 
 test("task groups keep their keys and saved open state when rendered during search (AUD-007)", () => {
@@ -151,9 +163,9 @@ test("task groups keep their keys and saved open state when rendered during sear
   const closed = groupTag(views.tasks());
   assert.ok(closed);
   assert.equal(closed.includes(" open"), false);
-  openG.add(key);
+  groupOpenState(key, true);
   assert.ok(groupTag(views.tasks()).includes(" open"));
-  openG.clear();
+  groupOpenState(key, false);
   setTaskFilt(["inbox"]);
   assert.ok(groupTag(views.tasks()).includes(" open"));
 });
@@ -261,6 +273,65 @@ test("Restore clears both parked and dropped state, saves, renders, and rejects 
   }));
 });
 
+test("task cards and groups use current first-ID-wins entity indexes (AUD-019)", () => {
+  D.projects.push({ id: "p1", title: "First project", color: "#111111" }, { id: "p1", title: "Duplicate project", color: "#222222" });
+  D.events.push({ id: "e1", title: "Linked event", kind: "Event" });
+  D.people.push({ id: "person", name: "Linked person" });
+  D.places.push({ id: "place", name: "Linked place" });
+  const task = { id: "t1", title: "Task", done: false, priority: "Important", project: "p1", event: "e1", people: ["person"], places: ["place"], tags: [], checklist: [] };
+  const html = taskCard(task);
+  assert.ok(html.includes("First project"));
+  assert.ok(!html.includes("Duplicate project"));
+  assert.ok(html.includes("Linked event"));
+  assert.ok(html.includes("Linked person"));
+  assert.ok(html.includes("Linked place"));
+  D.projects[0].title = "Updated project";
+  assert.ok(taskCard(task).includes("Updated project"));
+  assert.equal(groupTasks([task], "Project")[0].t, "Updated project");
+});
+
+test("undoable actions map to collection patches except manually snapshotted pact (AUD-020)", () => {
+  assert.deepEqual(UNDO_COLLECTIONS, {
+    tog: "tasks", tunpark: "tasks", tstale: "tasks", hab: "habits",
+    hrest: "habits", achk: "areas", groceries: "tasks",
+  });
+  assert.equal(UNDO_COLLECTIONS.pact, undefined);
+});
+
+test("cancelled async project activation does not clone or push undo (AUD-020)", async () => {
+  for (let i = 0; i < 4; i++) D.projects.push({ id: "active" + i, status: "Active" });
+  D.projects.push({ id: "target", status: "Parking lot" });
+  const original = globalThis.structuredClone;
+  let clones = 0;
+  await withGlobalAsync("structuredClone", value => { clones++; return original(value); }, async () => {
+    assert.equal(await A.pact({ id: "target" }, null, async () => false), false);
+  });
+  assert.equal(clones, 0);
+  assert.equal(undoDepth(), 0);
+  assert.equal(D.projects.find(p => p.id === "target").status, "Parking lot");
+});
+
+test("Backup view stays empty and serializes only on explicit generation (AUD-020)", () => {
+  D.tasks.push({ id: "t1", title: "Unique backup marker" });
+  const html = withGlobal("screen", { width: 375, height: 812 }, () => withGlobal("innerWidth", 375, () => withGlobal("innerHeight", 812, () => dataView())));
+  assert.ok(!html.includes("Unique backup marker"));
+  assert.match(html, /<textarea id="bk"[^>]*><\/textarea>/);
+  assert.ok(html.includes('data-a="genbk"'));
+  const box = { value: "" }, toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
+  const doc = { querySelector: selector => selector === "#bk" ? box : selector === "#toast" ? toastEl : null };
+  withGlobal("document", doc, () => withGlobal("setTimeout", () => 1, () => withGlobal("clearTimeout", () => {}, () => {
+    A.genbk();
+    const parsed = JSON.parse(box.value);
+    assert.equal(parsed.app_version, "v30");
+    assert.equal(parsed.data.tasks[0].title, "Unique backup marker");
+    box.value = "";
+    let clipboardWrites = 0;
+    withGlobal("navigator", { clipboard: { writeText: () => { clipboardWrites++; } } }, () => A.copy());
+    assert.equal(clipboardWrites, 0);
+    assert.equal(toastEl.textContent, "Generate or paste a backup first");
+  })));
+});
+
 test("interactive rows use buttons, workout sets are labelled, and core touch rules are 44px (AUD-003/AUD-004)", () => {
   const source = readFileSync(new URL("../js/views.js", import.meta.url), "utf8");
   const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
@@ -269,6 +340,7 @@ test("interactive rows use buttons, workout sets are labelled, and core touch ru
     assert.ok(source.includes(`<button type="button" class="it" ${attribute}=`));
   }
   assert.doesNotMatch(source, /<a[^>]*>\s*<button/);
+  assert.doesNotMatch(source, /if\(type==="workouts"&&r\.session\)extra/);
   assert.ok(source.includes('aria-label="Set ${j+1} reps"'));
   assert.ok(source.includes('aria-label="Set ${j+1} weight in kg"'));
   for (const selector of ["ck", "h-btn", "search-btn"]) {

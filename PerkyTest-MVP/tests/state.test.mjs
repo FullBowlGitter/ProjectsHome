@@ -37,6 +37,26 @@ test("seed removes legacy undefined list filters and preserves valid filters (AU
   assert.deepEqual(D.settings.lv.notes.f.status, ["Unprocessed"]);
 });
 
+test("seed omits legacy Group relation types on fresh and existing data (AUD-018)", () => {
+  seed();
+  assert.equal(D.relTypes.some(t => t.mode === "Group"), false);
+  D.relTypes = [];
+  D.settings.seeded = 1;
+  seed();
+  assert.equal(D.relTypes.some(t => t.mode === "Group"), false);
+});
+
+test("seed retains the one-time legacy group migration without relation-type backfill (AUD-018)", () => {
+  D.people.push({ id: "p1", name: "Person", groups: [] });
+  D.rels.push({ id: "r1", a: "p1", b: "me", grp: "Family", type: "familygroup" });
+  seed();
+  assert.equal(D.relTypes.some(t => t.mode === "Group"), false);
+  assert.equal(D.groups.length, 1);
+  assert.equal(D.groups[0].kind, "Family group");
+  assert.deepEqual(D.people.find(p => p.id === "p1").groups, [D.groups[0].id]);
+  assert.equal(D.rels.length, 0);
+});
+
 test("Merge cannot mutate the pre-import snapshot and restores are isolated (AUD-009)", async () => {
   D.tasks.push({ id: "t1", title: "Before", updated_at: "2026-01-01T00:00:00.000Z" });
   await saveBeforeImport();

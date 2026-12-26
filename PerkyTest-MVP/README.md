@@ -1,0 +1,55 @@
+# Perkylate
+
+Perkylate is a local-first, zero-dependency personal organization PWA. The application uses native ES modules and stores data on the current device. There is no build step or runtime package installation. Verification uses Node.js built-ins plus a pinned ESLint version executed by `npx`; ESLint is not an application dependency.
+
+## Run locally
+
+Serve this directory on loopback, then open the displayed localhost URL. A localhost or HTTPS origin is required for service-worker registration.
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1
+```
+
+## Project layout
+
+- `js/core.js`: domain model, schemas, dates, recurrence, relationships, caches, and undo snapshots
+- `js/state.js`: IndexedDB/local-storage persistence, migrations, and import safety copies
+- `js/ui.js`: dialogs, forms, theme, and wake-lock behavior
+- `js/views.js`: views, rendering, actions, and per-render entity indexes
+- `js/app.js`: application startup and event wiring
+- `tests/`: Node tests and lightweight DOM/service-worker mocks
+- `scripts/`: module-API lint and performance benchmark
+- `eslint.config.mjs`: parser-backed undefined/unused variable checks
+
+Module imports and exports are intentionally limited to consumed APIs. Private caches and mutable implementation state stay inside their modules.
+
+## Verification
+
+Run all commands from this directory with Node.js 22 or newer. The first ESLint run may download the pinned development tool into the npm cache; it does not install application packages.
+
+```sh
+node --test
+npx --yes eslint@10.17.0 js sw.js tests scripts eslint.config.mjs
+node scripts/lint-modules.mjs
+for f in js/*.js sw.js tests/*.mjs scripts/*.mjs eslint.config.mjs; do node --check "$f" || exit; done
+node -e 'import("./js/app.js").then(() => console.log("App import passed"))'
+node scripts/benchmark.mjs
+```
+
+ESLint enforces `no-undef` and `no-unused-vars` across application, service-worker, test, and script modules, with browser, worker, and Node/test globals scoped separately. The zero-dependency module linter separately checks unconsumed exports, missing export bindings, and application-module loading. The test suite uses Node's built-in test runner and does not require browser packages.
+
+The benchmark creates 1,200 tasks and 1,200 workouts (2,400 sets), then measures Tasks and Fitness rendering through the real `render()` path and Backup tab opening. It fails if Backup serializes text into `#bk` during rendering or if a timing exceeds its documented limit. These are Node performance smoke checks, not real-browser frame-rate or mobile-layout measurements.
+
+## Backup behavior
+
+Download `.json` remains the primary backup path. The Backup text area is empty on opening and accepts pasted restore data. **Generate text backup** serializes the current database only when explicitly requested; **Copy backup** requires generated or pasted text.
+
+## Release checklist
+
+1. Update `APP_VERSION` in `js/core.js`.
+2. Update `V` in `sw.js` to `perkylate-<same-version>` so old caches are replaced.
+3. Update the expected version in `tests/core.test.mjs`; the parity test compares it with the service-worker cache name.
+4. Add a release entry to `CHANGELOG.md` describing only the included changes.
+5. Run every verification command above and inspect the complete diff, including untracked files.
+
+Do not change only one of `APP_VERSION` and `V`: HTML, modules, styles, and offline cache entries must move to the same version together.

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ask, markSheetDirty, addIng, WAKE, wakeOn, wakeStop, field, ingRow, contactRow, quoteRow, wireFormHelpers, msRow, setLogo, clearLogo, attachDialogTrap, stackDialog, sheet, updateFab } from "../js/ui.js";
+import { ask, markSheetDirty, markSheetEdited, isSheetDirty, tryClose, addIng, WAKE, wakeOn, wakeStop, field, ingRow, contactRow, quoteRow, wireFormHelpers, msRow, setLogo, clearLogo, attachDialogTrap, stackDialog, sheet, updateFab } from "../js/ui.js";
 
 function withDocument(mock, run) {
   const original = Object.getOwnPropertyDescriptor(globalThis, "document");
@@ -48,6 +48,40 @@ test("custom sheet mutations mark an open sheet dirty and tolerate no sheet (AUD
   } finally {
     if (originalDocument) Object.defineProperty(globalThis, "document", originalDocument);
     else delete globalThis.document;
+  }
+});
+
+test("search events and read-only sheets never create dirty-close state (AUD-005)", () => {
+  const editable = { dataset: { tag: "edit" } };
+  for (const eventType of ["input", "change"]) {
+    markSheetEdited(editable, { type: eventType, target: { type: "search" } });
+    assert.equal(editable.dataset.dirty, undefined);
+    markSheetEdited(editable, { type: eventType, target: { type: "text" } });
+    assert.equal(editable.dataset.dirty, "1");
+    assert.equal(isSheetDirty(editable), true);
+    delete editable.dataset.dirty;
+  }
+  for (const tag of ["search", "detail", "hist", "merge-preview"]) {
+    const readOnly = { dataset: { tag, dirty: "1" } };
+    markSheetEdited(readOnly, { target: { type: "text" } });
+    markSheetDirty(readOnly);
+    assert.equal(isSheetDirty(readOnly), false, tag);
+  }
+  assert.equal(isSheetDirty(null), false);
+  assert.equal(isSheetDirty({ dataset: { tag: "edit" } }), false);
+});
+
+test("read-only sheets close without requesting discard confirmation (AUD-005)", async () => {
+  for (const tag of ["search", "detail", "hist", "merge-preview"]) {
+    const current = { dataset: { tag, dirty: "1" }, remove() { this.removed = true; } };
+    const fab = { setAttribute() {}, removeAttribute() {} };
+    const doc = {
+      querySelector: selector => selector === ".sheet" ? current : selector === "#fab" ? fab : null,
+      body: { classList: { contains: () => false, remove() {} } },
+      createElement() { throw new Error("Unexpected confirmation dialog"); },
+    };
+    await withDocument(doc, () => tryClose());
+    assert.equal(current.removed, true, tag);
   }
 });
 

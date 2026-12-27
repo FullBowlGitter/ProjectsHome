@@ -171,13 +171,17 @@ function field(f,v,isRequired=false){
   return `<label>${label}${i}</label>`;
 }
 
-function markSheetDirty(){
-  const s=document.querySelector(".sheet");
-  if(s)s.dataset.dirty="1";
+const READ_ONLY_SHEETS=new Set(["search","detail","hist","merge-preview"]);
+const isSheetDirty=s=>!!s&&!READ_ONLY_SHEETS.has(s.dataset.tag)&&s.dataset.dirty==="1";
+function markSheetDirty(s=document.querySelector(".sheet")){
+  if(s&&!READ_ONLY_SHEETS.has(s.dataset.tag))s.dataset.dirty="1";
+}
+function markSheetEdited(s,e){
+  if(e.target.type!=="search")markSheetDirty(s);
 }
 async function tryClose(){
   const s=document.querySelector(".sheet");
-  if(s&&s.dataset.dirty&&!(await ask("Discard your changes?",{ok:"Discard"})))return false;
+  if(isSheetDirty(s)&&!(await ask("Discard your changes?",{ok:"Discard"})))return false;
   closeSheet();return true;
 }
 function syncSheetTitle(s){
@@ -206,8 +210,8 @@ function sheet(h,tag="",inPlace=false){
   s.innerHTML="<div>"+h+"</div>";
   syncSheetTitle(s);
   s.onclick=e=>{if(e.target===s)tryClose()};
-  s.addEventListener("input",e=>{if(e.target.type!=="search")s.dataset.dirty="1"});
-  s.addEventListener("change",()=>{s.dataset.dirty="1"});
+  s.addEventListener("input",e=>markSheetEdited(s,e));
+  s.addEventListener("change",e=>markSheetEdited(s,e));
   modalOpened();document.body.append(s);stackDialog(s,LAYER.sheet);
   document.body.classList.add("sh");
   updateFab();
@@ -418,4 +422,4 @@ const setOnSheetClose=fn=>{onSheetClose=fn};
 const initTheme=()=>{if(!mq)mq=matchMedia("(prefers-color-scheme: dark)");mq.addEventListener("change",applyTheme);applyTheme()};
 
 
-export { ask, recovery, attachDialogTrap, stackDialog, PX, fxResize, burstEl, field, markSheetDirty, tryClose, sheet, closeSheet, updateFab, ingRow, addIng, contactRow, quoteRow, COND, msRow, setLogo, clearLogo, wireFormHelpers, WAKE, wakeOn, wakeSet, wakeStop, applyTheme, setOnSheetClose, initTheme };
+export { ask, recovery, attachDialogTrap, stackDialog, PX, fxResize, burstEl, field, markSheetDirty, markSheetEdited, isSheetDirty, tryClose, sheet, closeSheet, updateFab, ingRow, addIng, contactRow, quoteRow, COND, msRow, setLogo, clearLogo, wireFormHelpers, WAKE, wakeOn, wakeSet, wakeStop, applyTheme, setOnSheetClose, initTheme };

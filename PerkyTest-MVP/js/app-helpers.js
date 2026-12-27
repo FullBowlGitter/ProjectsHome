@@ -4,6 +4,7 @@ import { A, UNDO, UNDO_COLLECTIONS } from "./views.js";
 import { addRecord } from "./capture.js";
 
 export const isEditableTarget = element => !!element && (/^(INPUT|TEXTAREA|SELECT)$/.test(element.tagName) || element.isContentEditable);
+export const serviceWorkerAllowed = ({ protocol, hostname }) => protocol === "https:" || ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
 
 export function modalSurfaceOpen(sheetElement) {
   return !!(sheetElement || $("#askov") || $("#rec"));

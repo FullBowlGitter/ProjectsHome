@@ -15,7 +15,7 @@ Perkylate is a local-first, zero-dependency personal organization PWA. The appli
 
 ## Run locally
 
-Serve this directory on loopback, then open the displayed localhost URL. A localhost or HTTPS origin is required for service-worker registration.
+Serve this directory on loopback, then open the displayed loopback URL. HTTPS or a loopback origin (`localhost`, `127.0.0.1`, or `::1`) is required for service-worker registration.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1

@@ -4,7 +4,7 @@ import { recovery, markSheetDirty, msRow, addIng, contactRow, setLogo, clearLogo
 import { render, globalSearch, capture, A, SW, swMake, swReset, lvState, goTab, fabGo, currentSub, openEntity } from "./views.js";
 import { syncGroupOpen } from "./view-utils.js";
 import { toggleListFilterTarget } from "./filters.js";
-import { isEditableTarget, modalSurfaceOpen, runAction, handleGlobalUndo, addQuickTask, handleCardNavigation, handleChecklistAddKey, addQuote, syncSchemaAllowed, syncSheetAllowed } from "./app-helpers.js";
+import { isEditableTarget, modalSurfaceOpen, runAction, handleGlobalUndo, addQuickTask, handleCardNavigation, handleChecklistAddKey, addQuote, syncSchemaAllowed, syncSheetAllowed, serviceWorkerAllowed } from "./app-helpers.js";
 
 function init() {
   /* ---------------- Global error recovery ---------------- */
@@ -158,7 +158,7 @@ function init() {
   /* ---------------- PWA ---------------- */
   // Static manifest.webmanifest and icons are linked in index.html; sw.js precaches them.
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
-  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost"))
+  if ("serviceWorker" in navigator && serviceWorkerAllowed(location))
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(e => console.warn("Service worker registration failed.", e)));
 
   /* ---------------- Bootstrap ---------------- */

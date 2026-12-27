@@ -1,7 +1,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { handleGlobalUndo, modalSurfaceOpen, runAction, addQuickTask, addQuote, syncSchemaAllowed, syncSheetAllowed, handleCardNavigation, handleChecklistAddKey } from "../js/app-helpers.js";
+import { handleGlobalUndo, modalSurfaceOpen, runAction, addQuickTask, addQuote, syncSchemaAllowed, syncSheetAllowed, handleCardNavigation, handleChecklistAddKey, serviceWorkerAllowed } from "../js/app-helpers.js";
 import { D, setD, fresh, today, add, pushUndo, popUndo, runUndoableAction, clearUndo, setUndoRestore, SCHEMA_VERSION } from "../js/core.js";
 import { undoDepth } from "../js/undo.js";
 import { A } from "../js/views.js";
@@ -194,6 +194,18 @@ test("add-quote uses the previous element sibling, renders a quote row, and mark
   assert.equal(sheet.dataset.dirty, "1");
   const source = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   assert.ok(source.includes('else if (act === "add-quote") addQuote(b);'));
+});
+
+test("service-worker registration allows HTTPS and loopback but not ordinary HTTP (final audit)", () => {
+  const cases = [
+    ["https://example.test/", true],
+    ["http://localhost:8000/", true],
+    ["http://127.0.0.1:8000/", true],
+    ["http://[::1]:8000/", true],
+    ["http://example.test/", false],
+    ["http://127.0.0.1.example.test/", false],
+  ];
+  for (const [url, expected] of cases) assert.equal(serviceWorkerAllowed(new URL(url)), expected, url);
 });
 
 test("cross-tab sync accepts only the current schema and explains mismatches", () => {

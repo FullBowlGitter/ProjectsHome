@@ -1,5 +1,8 @@
 # Perkylate changelog
 
+## v54
+- Added type validation for known backup settings while preserving nulls, legacy strings, numeric compatibility, and unknown custom settings
+
 ## v53
 - Final full-codebase audit fixes:
   - Preserved unknown quick-date tokens and rejected NaN-shaped backup dates

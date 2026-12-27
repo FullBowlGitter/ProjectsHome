@@ -480,7 +480,7 @@ const habGroups=()=>GR.map(g=>sec(g==="Anytime"?"Habits":g+" habits",D.habits.fi
 function perkMeter(t){
   const open=D.tasks.filter(k=>live(k)&&((k.due&&k.due<=t)||(k.showFromStart&&k.start&&k.start<=t)));
   const tDone=D.tasks.filter(k=>k.done&&k.doneOn===t).length,tTot=open.length+tDone;
-  const hDone=D.habits.filter(h=>(h.log||[]).includes(t)).length,hTot=D.habits.filter(onHome).length;
+  const hDone=D.habits.filter(h=>(h.log||[]).includes(t)).length,hTot=D.habits.filter(h=>onHome(h,t)).length;
   const done=tDone+hDone,tot=tTot+hTot;
   if(!tot)return "";
   const pct=Math.round(done/tot*100),lit=Math.round(done/tot*12),full=done===tot;
@@ -1143,7 +1143,7 @@ const A={
     k.next=!k.next;k.updated_at=new Date().toISOString();save();render();return k.next?"Added to Do next":"Removed from Do next";
   },
   snooze:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;const base=k.due||today();if(typeof base!=="string"||add(base,0)!==base){toast("Set a valid due date before snoozing");return false}k.due=add(base,7);k.updated_at=new Date().toISOString();save();render();return "Snoozed 1 week"},
-  tstale:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;if(d.v==="do")k.next=true;else if(d.v==="park")k.parked=true;else k.dropped=true;k.updated_at=new Date().toISOString();save();render();return true},
+  tstale:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;if(d.v==="do"){if(!k.next&&D.tasks.filter(x=>live(x)&&x.next).length>=3){toast("Choose up to 3 Do next priorities");return false}k.next=true}else if(d.v==="park")k.parked=true;else k.dropped=true;k.updated_at=new Date().toISOString();save();render();return true},
   tunpark:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k||(!k.parked&&!k.dropped))return false;k.parked=false;k.dropped=false;k.updated_at=new Date().toISOString();save();render();return true},
   fitnesscsv:()=>{const sets=allSets();if(!sets.length)return toast("No fitness sets to export");downloadText(fitnessCSV(sets),"text/csv;charset=utf-8","perkylate-fitness-"+today()+".csv");toast("Fitness CSV downloaded")},
   recipesmd:()=>{if(!D.recipes.length)return toast("No recipes to export");downloadText(recipesMarkdown(D.recipes),"text/markdown;charset=utf-8","perkylate-recipes-"+today()+".md");toast("Recipes Markdown downloaded")},

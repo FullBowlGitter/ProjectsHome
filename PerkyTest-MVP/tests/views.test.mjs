@@ -1,7 +1,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { D, setD, fresh, today, add, clearUndo, setTaskFilt, S, SCHEMA_VERSION, APP_VERSION, pushUndo, popUndo, snapshotCollection } from "../js/core.js";
+import { D, setD, fresh, today, add, pd, clearUndo, setTaskFilt, S, SCHEMA_VERSION, APP_VERSION, pushUndo, popUndo, snapshotCollection } from "../js/core.js";
 import { undoDepth } from "../js/undo.js";
 import { views, A, UNDO, UNDO_COLLECTIONS, goTab } from "../js/views.js";
 import { taskCard } from "../js/task-card.js";
@@ -976,6 +976,25 @@ test("Home backup download immediately clears the nudge (Phase 5 audit)", () => 
   }, "today");
 });
 
+test("Home perk totals evaluate scheduled habits on the rendered date (Phase 6 final audit)", () => {
+  const t = today();
+  D.habits.push({ id: "weekly", title: "Weekly habit", freq: "Weekly", target: 1, days: [pd(t).getDay()], log: [], rest: [] });
+  const html = views.today();
+  assert.ok(html.includes("DAILY PERK"));
+  assert.ok(html.includes("0/1 (0%)"));
+  D.habits[0].rest = [t];
+  assert.ok(!views.today().includes("DAILY PERK"));
+});
+
+test("Stale review Do action enforces the three-priority limit (final audit)", () => {
+  withActionDom(({ doc }) => {
+    for (let index = 0; index < 4; index++) D.tasks.push({ id: "t" + index, title: "Task " + index, done: false, next: index < 3, priority: "Important" });
+    assert.equal(A.tstale({ id: "t3", v: "do" }), false);
+    assert.equal(D.tasks[3].next, false);
+    assert.equal(doc.querySelector("#toast").textContent, "Choose up to 3 Do next priorities");
+  });
+});
+
 test("Day Flow renders interactive all-day, due, timed, and habit cards in order (AUD-021)", () => {
   const t = today();
   D.events.push(
@@ -1000,6 +1019,15 @@ test("Day Flow renders interactive all-day, due, timed, and habit cards in order
   assert.ok(done.includes("Mark Morning habit not done"));
   D.habits = [];
   assert.ok(dayFlow(t, [], []).includes("No events, tasks, or habits for today."));
+});
+
+test("Day Flow evaluates habits on its captured date (final audit)", () => {
+  const date = add(today(), -1);
+  D.habits.push({ id: "captured", title: "Captured date habit", freq: "Daily", log: [], rest: [date] });
+  assert.ok(!dayFlow(date, [], []).includes("Captured date habit"));
+  D.habits[0].rest = [];
+  D.habits[0].log = [date];
+  assert.ok(dayFlow(date, [], []).includes("Captured date habit"));
 });
 
 test("Quick Capture stores parsed Task and Event fields and strips Note tags (AUD-026)", () => {

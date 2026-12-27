@@ -13,7 +13,7 @@ export const dayFlow = (date, events, open) => {
     ...events.filter(event => !event.time).map(event => ({ id: event.id, type: event._t || "events", time: "All day", label: event.title, kind: event.kind || "Event", order: 0, record: event })),
     ...open.filter(task => task.due === date).map(task => ({ id: task.id, type: "tasks", time: "Due today", label: task.title, kind: "Task", order: 1, record: task, priority: normPrio(task.priority) })),
     ...events.filter(event => event.time).map(event => ({ id: event.id, type: event._t || "events", time: event.time, label: event.title, kind: event.kind || "Event", order: 2, record: event })),
-    ...D.habits.filter(habit => onHome(habit)).map(habit => ({ id: habit.id, type: "habits", time: ({ Morning: "08:00", Afternoon: "14:00", Evening: "19:00", Anytime: "12:00" })[habit.group || "Anytime"], label: habit.title, kind: "Habit", order: 2, record: habit })),
+    ...D.habits.filter(habit => onHome(habit, date)).map(habit => ({ id: habit.id, type: "habits", time: ({ Morning: "08:00", Afternoon: "14:00", Evening: "19:00", Anytime: "12:00" })[habit.group || "Anytime"], label: habit.title, kind: "Habit", order: 2, record: habit })),
   ].sort((a, b) => a.order - b.order || a.time.localeCompare(b.time) || a.label.localeCompare(b.label));
   return sec("Day Flow", rows.map(item => dayFlowCard(item, date)).join("") || '<p class="mute">No events, tasks, or habits for today.</p>');
 };

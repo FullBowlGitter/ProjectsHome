@@ -1,0 +1,124 @@
+import assert from "node:assert/strict";
+import { beforeEach, test } from "node:test";
+import { D, setD, fresh } from "../js/core.js";
+import { parseICS } from "../js/ics.js";
+
+const calendar = lines => ["BEGIN:VCALENDAR", "VERSION:2.0", ...lines, "END:VCALENDAR", ""].join("\r\n");
+const localParts = date => ({
+  date: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`,
+  time: `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`,
+});
+
+beforeEach(() => setD(fresh({})));
+
+test("ICS import unfolds lines, decodes text, and converts exclusive all-day ends (AUD-028)", () => {
+  const result = parseICS(calendar([
+    "BEGIN:VEVENT",
+    "UID:all-day@example.com",
+    "DTSTAMP:20260301T120000Z",
+    "BEGIN:VALARM", "DESCRIPTION:Not the event notes", "END:VALARM",
+    "DTSTART;VALUE=DATE:20260302",
+    "DTEND;VALUE=DATE:20260304",
+    "SUMMARY:Team\\, planning\\; part \\\\ one",
+    "  continued",
+    "DESCRIPTION:First line\\nSecond line",
+    "LOCATION:Room\\, A",
+    "CATEGORIES:One\\,Two,Three",
+    "URL:https://example.com/meeting?a=1&b=2",
+    "END:VEVENT",
+  ]));
+  assert.equal(result.skipped, 0);
+  assert.equal(result.events.length, 1);
+  assert.equal(result.places.length, 1);
+  const event = result.events[0];
+  assert.equal(event.title, "Team, planning; part \\ one continued");
+  assert.equal(event.date, "2026-03-02");
+  assert.equal(event.edate, "2026-03-03");
+  assert.equal(event.time, "");
+  assert.equal(event.notes, "First line\nSecond line");
+  assert.deepEqual(event.tags, ["One,Two", "Three"]);
+  assert.equal(event.url, "https://example.com/meeting?a=1&b=2");
+  assert.equal(event.updated_at, "2026-03-01T12:00:00.000Z");
+  assert.equal(result.places[0].name, "Room, A");
+  assert.equal(event.place, result.places[0].id);
+  assert.match(event.id, /^ics-/);
+  assert.ok(!event.id.includes("@"));
+});
+
+test("ICS import supports floating times and simple recurrence (AUD-028)", () => {
+  const result = parseICS(calendar([
+    "BEGIN:VEVENT",
+    "UID:weekly@example.com",
+    "DTSTART:20260302T093000",
+    "DTEND:20260302T103000",
+    "RRULE:FREQ=WEEKLY;INTERVAL=1;UNTIL=20260430",
+    "SUMMARY:Weekly review",
+    "END:VEVENT",
+  ]));
+  assert.equal(result.skipped, 0);
+  assert.deepEqual(result.events.map(event => ({
+    date: event.date, time: event.time, edate: event.edate, etime: event.etime,
+    repeat: event.repeat, until: event.until,
+  })), [{
+    date: "2026-03-02", time: "09:30", edate: "", etime: "10:30",
+    repeat: "Weekly", until: "2026-04-30",
+  }]);
+});
+
+test("ICS import converts UTC and named-timezone times to local wall time (AUD-028)", () => {
+  const result = parseICS(calendar([
+    "BEGIN:VEVENT",
+    "UID:utc@example.com",
+    "DTSTART:20260302T093000Z",
+    "DTEND:20260302T103000Z",
+    "SUMMARY:UTC",
+    "END:VEVENT",
+    "BEGIN:VEVENT",
+    "UID:sydney@example.com",
+    "DTSTART;TZID=Australia/Sydney:20260302T093000",
+    "DTEND;TZID=Australia/Sydney:20260302T103000",
+    "SUMMARY:Sydney",
+    "END:VEVENT",
+  ]));
+  assert.equal(result.skipped, 0);
+  assert.deepEqual(localParts(new Date(Date.UTC(2026, 2, 2, 9, 30))), {
+    date: result.events[0].date, time: result.events[0].time,
+  });
+  assert.deepEqual(localParts(new Date(Date.UTC(2026, 2, 1, 22, 30))), {
+    date: result.events[1].date, time: result.events[1].time,
+  });
+});
+
+test("ICS import skips invalid, duplicate, cancelled, override, and unsupported-recurrence events (AUD-028)", () => {
+  const result = parseICS(calendar([
+    "BEGIN:VEVENT", "UID:valid@example.com", "DTSTART:20260302T090000", "SUMMARY:Valid", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:valid@example.com", "DTSTART:20260303T090000", "SUMMARY:Duplicate", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:bad-date@example.com", "DTSTART:20260230T090000", "SUMMARY:Bad date", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:no-start@example.com", "SUMMARY:No start", "END:VEVENT",
+    "BEGIN:VEVENT", "DTSTART:20260302T090000", "SUMMARY:No UID", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:cancelled@example.com", "DTSTART:20260302T090000", "STATUS:CANCELLED", "SUMMARY:Cancelled", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:override@example.com", "RECURRENCE-ID:20260302T090000", "DTSTART:20260302T100000", "SUMMARY:Override", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:count@example.com", "DTSTART:20260302T090000", "RRULE:FREQ=DAILY;COUNT=3", "SUMMARY:Count", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:interval@example.com", "DTSTART:20260302T090000", "RRULE:FREQ=DAILY;INTERVAL=2", "SUMMARY:Interval", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:timezone@example.com", "DTSTART;TZID=Not/AZone:20260302T090000", "SUMMARY:Timezone", "END:VEVENT",
+  ]));
+  assert.deepEqual(result.events.map(event => event.title), ["Valid"]);
+  assert.equal(result.skipped, 9);
+});
+
+test("ICS import rejects malformed calendars and preserves existing Perkylate export IDs", () => {
+  assert.throws(() => parseICS("not a calendar"), /calendar/i);
+  assert.throws(() => parseICS("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:x\r\nEND:VCALENDAR"), /calendar/i);
+  assert.throws(() => parseICS("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:x\r\nDTSTART;VALUE=DATE:20260302\r\nEND:VEVENT"), /calendar/i);
+  D.events.push({ id: "local-<id>", title: "Existing" });
+  const own = parseICS(calendar([
+    "BEGIN:VEVENT", "UID:local-<id>@perkylate", "DTSTART;VALUE=DATE:20260302", "SUMMARY:Existing", "END:VEVENT",
+  ]));
+  assert.equal(own.events[0].id, "local-<id>");
+  const external = parseICS(calendar([
+    "BEGIN:VEVENT", "UID:\"><img src=x onerror=alert(1)>", "DTSTART;VALUE=DATE:20260302", "SUMMARY:Safe", "END:VEVENT",
+  ]));
+  assert.match(external.events[0].id, /^ics-[A-Za-z0-9%._~!$&'()*+,;=:-]+$/);
+  assert.ok(!external.events[0].id.includes("<"));
+  assert.ok(!external.events[0].id.includes('"'));
+});

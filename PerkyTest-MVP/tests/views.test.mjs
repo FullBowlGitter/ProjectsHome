@@ -883,6 +883,8 @@ test("Backup view stays empty and serializes only on explicit generation (AUD-02
   assert.ok(!html.includes("Unique backup marker"));
   assert.match(html, /<textarea id="bk"[^>]*><\/textarea>/);
   assert.ok(html.includes('data-a="genbk"'));
+  assert.ok(html.includes('data-a="ulics"'));
+  assert.match(html, /<input type="file" id="icsimpf" accept="\.ics,text\/calendar">/);
   const box = { value: "" }, toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
   const doc = { querySelector: selector => selector === "#bk" ? box : selector === "#toast" ? toastEl : null };
   withGlobal("document", doc, () => withGlobal("setTimeout", () => 1, () => withGlobal("clearTimeout", () => {}, () => {
@@ -897,6 +899,25 @@ test("Backup view stays empty and serializes only on explicit generation (AUD-02
     assert.equal(clipboardWrites, 0);
     assert.equal(toastEl.textContent, "Generate or paste a backup first");
   })));
+});
+
+test("Home backup nudge and Calendar expose direct backup and ICS import actions (AUD-028)", () => {
+  D.settings.lastBackup = add(today(), -14);
+  const home = views.today();
+  assert.ok(home.includes("Back up your data"));
+  assert.ok(home.includes('data-a="dljson">Download .json</button>'));
+  assert.ok(home.includes('data-a="sub" data-k="data">Open Backup</button>'));
+  const calendar = views.cal();
+  assert.ok(calendar.includes('data-a="ulics">Import .ics</button>'));
+  assert.ok(calendar.includes('id="icsimpf"'));
+  const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+  assert.ok(css.includes("#impf,#icsimpf{display:none}"));
+  let clicks = 0;
+  const input = { click() { clicks++; } };
+  withGlobal("document", { querySelector: selector => selector === "#icsimpf" ? input : null }, () => A.ulics());
+  assert.equal(clicks, 1);
+  D.settings.lastBackup = today();
+  assert.ok(!views.today().includes("Back up your data"));
 });
 
 test("Day Flow renders interactive all-day, due, timed, and habit cards in order (AUD-021)", () => {

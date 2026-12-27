@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test, beforeEach } from "node:test";
 import { D, setD, fresh, clearUndo, SCHEMA_VERSION, K } from "../js/core.js";
-import { A, goTab } from "../js/views.js";
+import { A, goTab, importCalendar } from "../js/views.js";
 
 class FakeElement {
   constructor(doc, tagName, parseHTML = false) {
@@ -259,5 +259,53 @@ test("cancelling merge preview closes without a safety copy or data mutation (AU
     assert.equal(JSON.stringify(D), before);
     assert.equal(harness.writes.length, 0);
     assert.deepEqual(harness.operations, ["sheet-close"]);
+  });
+});
+
+test("calendar import previews events and places before one confirmed safety-copy merge (AUD-028)", async () => {
+  await withHarness(async harness => {
+    const before = JSON.stringify(D);
+    const text = [
+      "BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VEVENT",
+      "UID:calendar@example.com", "DTSTAMP:20260301T120000Z",
+      "DTSTART:20260302T093000", "DTEND:20260302T103000",
+      "SUMMARY:<img src=x onerror=alert(1)>", "LOCATION:Room\\, A",
+      "END:VEVENT", "BEGIN:VEVENT", "UID:unsupported@example.com",
+      "DTSTART:20260302T090000", "RRULE:FREQ=DAILY;COUNT=2", "SUMMARY:Skip",
+      "END:VEVENT", "END:VCALENDAR", "",
+    ].join("\r\n");
+    assert.equal(importCalendar(text), true);
+    const preview = harness.doc.querySelector(".sheet");
+    assert.equal(preview.dataset.tag, "merge-preview");
+    assert.ok(preview.innerHTML.includes("Added (2)"));
+    assert.ok(preview.innerHTML.includes("&lt;img src=x onerror=alert(1)&gt;"));
+    assert.ok(!preview.innerHTML.includes("<img src=x"));
+    assert.equal(harness.toast.textContent, "1 invalid or unsupported calendar event was skipped");
+    assert.equal(JSON.stringify(D), before);
+    assert.equal(harness.writes.length, 0);
+    await harness.doc.querySelector("#sv").onclick();
+    assert.equal(D.events.length, 1);
+    assert.equal(D.events[0].title, "<img src=x onerror=alert(1)>");
+    assert.equal(D.events[0].time, "09:30");
+    assert.equal(D.places.length, 1);
+    assert.equal(D.places[0].name, "Room, A");
+    assert.equal(D.events[0].place, D.places[0].id);
+    assert.deepEqual(harness.writes, [K + "-before-import", K]);
+    assert.equal(JSON.parse(harness.values.get(K + "-before-import")).data.events.length, 0);
+    assert.match(harness.toast.textContent, /Merged: 2 added, 0 updated/);
+  });
+});
+
+test("calendar import rejects malformed and empty files without opening a merge (AUD-028)", async () => {
+  await withHarness(async harness => {
+    const before = JSON.stringify(D);
+    importCalendar("not a calendar");
+    assert.equal(harness.doc.querySelector(".sheet"), null);
+    assert.equal(harness.toast.textContent, "That file is not a valid iCalendar calendar");
+    importCalendar("BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n");
+    assert.equal(harness.doc.querySelector(".sheet"), null);
+    assert.equal(harness.toast.textContent, "No valid events were found in that calendar");
+    assert.equal(JSON.stringify(D), before);
+    assert.equal(harness.writes.length, 0);
   });
 });

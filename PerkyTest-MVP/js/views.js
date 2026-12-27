@@ -10,6 +10,7 @@ import { buildWorkoutForm, exerciseHistory } from "./workout.js";
 import { createRestTimer, prepareRestCue } from "./rest-timer.js";
 import { globalSearchText } from "./search.js";
 import { dataView } from "./data-view.js";
+import { parseICS } from "./ics.js";
 import { openG, openC, taskQ, setTaskQ } from "./view-state.js";
 import { filterCards, filterRenderedSearch, captureFocus, restoreFocus } from "./view-utils.js";
 import { buildViewIndexes, setRenderIndexes, live, isInbox } from "./view-indexes.js";
@@ -105,7 +106,7 @@ function fabMenu(){
 
 const backupNudge=()=>{
   const l=D.settings.lastBackup,n=l?diffDays(l,today()):99;
-  return n<14?"":`<div class="grp"><b>Back up your data</b><p class="mute">${l?"Last backup was "+n+" days ago.":"You haven't backed up yet."} Open More, then Backup and data.</p></div>`;
+  return n<14?"":`<div class="grp"><b>Back up your data</b><p class="mute">${l?"Last backup was "+n+" days ago.":"You haven't backed up yet."}</p><div class="row"><button type="button" class="pri" data-a="dljson">Download .json</button><button type="button" data-a="sub" data-k="data">Open Backup</button></div></div>`;
 };
 
 const homeAreas=()=>D.areas.filter(a=>(a.checklist||[]).length).map(a=>{
@@ -677,7 +678,7 @@ const views={
       <div class="calendar-title"><h1>${first.toLocaleDateString("en-AU",{month:"long",year:"numeric"})}</h1>${!isNow?`<button type="button" class="chip calendar-today" data-a="gotoday">Jump to today</button>`:""}</div>
       <button type="button" class="sm" data-a="mo" data-n="1" aria-label="Next month">›</button>
     </div>
-    <div class="row calendar-overlay-row"><button type="button" class="chip ${calOverlay?"pri":""}" data-a="caloverlay" aria-pressed="${calOverlay}">Show scheduled habits &amp; future repeats</button></div>
+    <div class="row calendar-overlay-row"><button type="button" class="chip ${calOverlay?"pri":""}" data-a="caloverlay" aria-pressed="${calOverlay}">Show scheduled habits &amp; future repeats</button><button type="button" class="chip" data-a="ulics">Import .ics</button><input type="file" id="icsimpf" accept=".ics,text/calendar"></div>
     <div class="grid">${g}</div>
     <h3>${dname(sel)}</h3>
     <p class="calendar-day-type"><button type="button" class="chip" data-a="dtype" data-d="${sel}">${selectedDay.t}${selectedDay.why?", "+esc(selectedDay.why):""}</button></p>
@@ -808,6 +809,8 @@ function render(){
     if($("#bk"))$("#bk").value=result;
     A.restore();
   });
+  const icsImp=$("#icsimpf");
+  if(icsImp)icsImp.onchange=e=>readBackupFile(e.target,importCalendar);
 }
 
 
@@ -962,6 +965,16 @@ function mergePreviewSheet(o){
   };
 }
 
+function importCalendar(text){
+  let parsed;
+  try{parsed=parseICS(text)}
+  catch{return toast("That file is not a valid iCalendar calendar")}
+  if(!parsed.events.length)return toast("No valid events were found in that calendar");
+  mergePreviewSheet({events:parsed.events,places:parsed.places});
+  if(parsed.skipped)toast(parsed.skipped+" invalid or unsupported calendar event"+(parsed.skipped===1?" was":"s were")+" skipped");
+  return true;
+}
+
 
 const A={
   ics:exportCalendarSheet,
@@ -1078,6 +1091,7 @@ const A={
     toast("Backup file downloaded");
   },
   uljson:()=>$("#impf").click(),
+  ulics:()=>$("#icsimpf").click(),
   genbk:()=>{const b=$("#bk");b.value=JSON.stringify(backupPayload());toast("Text backup generated")},
   copy:()=>{const b=$("#bk");if(!b.value.trim())return toast("Generate or paste a backup first");navigator.clipboard.writeText(b.value).then(()=>toast("Backup copied"),()=>{b.select();toast("Select the text and copy it")})},
   restore:async()=>{
@@ -1124,4 +1138,4 @@ const fabGo=async()=>{
 const goTab=t=>{tab=t;sub=null;listQ="";render();const m=document.querySelector("#main");if(m)m.scrollTop=0};
 
 
-export { lvState, SW, swReset, swMake, views, render, globalSearch, capture, UNDO, UNDO_COLLECTIONS, A, fabGo, goTab, currentSub, openEntity };
+export { lvState, SW, swReset, swMake, views, render, globalSearch, capture, UNDO, UNDO_COLLECTIONS, A, fabGo, goTab, currentSub, openEntity, importCalendar };

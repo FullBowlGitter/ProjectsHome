@@ -548,7 +548,7 @@ function px7Bar(h){
 }
 
 
-const APP_VERSION="v40";
+const APP_VERSION="v41";
 const WIP=4;
 
 const cnt=x=>["tasks","habits","projects","events","notes","people","areas","groups","places","recipes","workouts","routines"].reduce((s,k)=>s+(Array.isArray(x[k])?x[k].length:0),0);

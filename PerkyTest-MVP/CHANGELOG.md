@@ -1,5 +1,12 @@
 # Perkylate changelog
 
+## v41
+- Audit implementation phase 3 — workflow ergonomics and undo consistency:
+  - Prevented search fields and read-only sheets from triggering false discard prompts
+  - Shared project WIP decisions across editing, activation, and inline creation; fixed inline selectors and empty placeholders
+  - Centralized collection-scoped undo feedback for quick actions, habit history, and day overrides
+  - Added dirty-safe linked-sheet breadcrumbs with parent restoration and explicit history clearing
+
 ## v40
 - Audit implementation phase 2 — accessibility and design compliance:
   - Added semantic contrast tokens and a 330-check verification script across all ten light/dark palettes

@@ -8,6 +8,8 @@ Perkylate is a local-first, zero-dependency personal organization PWA. The appli
 - Quick Capture and Tasks quick-add support `#tag`, `!priority`, `@date`, and `+Project` tokens with live previews.
 - Project logos use WebP compression with PNG fallback, error cleanup, and a Clear image control.
 - Cross-tab saves synchronize through `BroadcastChannel` when available; open dirty sheets are protected from remote replacement.
+- Linked entity sheets offer dirty-safe Back breadcrumbs, while search and read-only sheets close without false discard prompts.
+- Snooze, project activation, habit-history toggles, and day overrides provide collection-scoped Undo feedback.
 - Weekly Review and exercise details include four-week SVG trends. More → Backup and data offers Fitness CSV, Recipes Markdown, and current-filter Tasks Markdown exports.
 
 ## Run locally

@@ -214,7 +214,7 @@ test("cross-tab sync accepts only the current schema and explains mismatches", (
   })));
 });
 
-test("cross-tab sync preserves clean and dirty sheet behavior and guards merge previews (AUD-008)", () => {
+test("cross-tab sync preserves clean and dirty sheet behavior and guards stale workflows (AUD-008/AUD-031)", () => {
   const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
   const doc = { querySelector: selector => selector === "#toast" ? toastEl : null };
   withGlobal("setTimeout", () => 1, () => withGlobal("clearTimeout", () => {}, () => withDocument(doc, () => {
@@ -224,6 +224,8 @@ test("cross-tab sync preserves clean and dirty sheet behavior and guards merge p
     assert.match(toastEl.textContent, /Save or close this sheet/);
     assert.equal(syncSheetAllowed({ dataset: { tag: "merge-preview" } }), false);
     assert.match(toastEl.textContent, /merge preview.*stale/);
+    assert.equal(syncSheetAllowed({ dataset: { tag: "morning-brew" } }), false);
+    assert.match(toastEl.textContent, /Morning Brew.*stale/);
     assert.equal(syncSheetAllowed({ dataset: { tag: "edit" } }), true);
   })));
 });

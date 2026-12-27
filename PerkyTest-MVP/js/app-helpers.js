@@ -87,5 +87,9 @@ export function syncSheetAllowed(openSheet) {
     toast("Another tab saved. Close the merge preview before reloading so its diff does not become stale.");
     return false;
   }
+  if (openSheet?.dataset.tag === "morning-brew") {
+    toast("Another tab saved. Close Morning Brew before reloading so its steps do not become stale.");
+    return false;
+  }
   return true;
 }

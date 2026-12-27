@@ -25,6 +25,17 @@ export function handleCardNavigation(e,navigate){
   return true;
 }
 
+export function handleChecklistAddKey(e){
+  if(e.key!=="Enter"||e.isComposing)return false;
+  const input=e.target?.closest?.(".cl-add-input");
+  if(!input)return false;
+  const button=input.closest(".cl")?.querySelector('[data-a="cladd"]');
+  if(!button)return false;
+  e.preventDefault();
+  button.click();
+  return true;
+}
+
 export function syncSchemaAllowed(remote){
   const remoteVersion=Number(remote?.data?.settings?.schemaVersion??1),localVersion=Number(D.settings.schemaVersion??SCHEMA_VERSION);
   if(!Number.isInteger(remoteVersion)||remoteVersion<1){toast("Another tab saved data with an invalid schema version.");return false}
@@ -56,6 +67,7 @@ function init() {
       if(moved)markSheetDirty();
       g.focus(); return;
     }
+    if (handleChecklistAddKey(e)) return;
     // 3. Enter adds a checklist row in forms
     if (e.key === "Enter" && !e.isComposing && e.target.closest) {
       const row = e.target.closest("[data-cl]>.row");

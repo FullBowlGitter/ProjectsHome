@@ -1,4 +1,4 @@
-import { $, esc, K, D, toast, p2, pd, today, fmt, add, diffDays, dname, ws, weekStart, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, pn, rname, graph, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setD, snapshotCollection, buildICSLines, pushUndo, clearUndo, setUndoRestore } from "./core.js";
+import { $, esc, K, D, toast, p2, pd, today, fmt, add, diffDays, dname, ws, weekStart, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, pn, rname, graph, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setD, snapshotCollection, buildICSLines, buildSingleEventICS, pushUndo, clearUndo, setUndoRestore } from "./core.js";
 import { setBAD, save, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport } from "./state.js";
 import { ask, PX, burstEl, field, markSheetDirty, tryClose, sheet, closeSheet, updateFab, COND, wireFormHelpers, wakeSet, applyTheme, setOnSheetClose } from "./ui.js";
 
@@ -194,6 +194,7 @@ function edit(type,id,pre){
     extra+=`<h3>Linked</h3><p class="mute">${ps} active project${ps==1?"":"s"}, ${hs} habit${hs==1?"":"s"}, ${ts.length} open task${ts.length==1?"":"s"}</p>`+ts.map(k=>`<button type="button" class="it" data-jt="${k.id}"><span class="tx"><b>${esc(k.title)}</b></span></button>`).join("")+`<div class="row"><button type="button" class="sm" id="ap">Promote to project</button></div>`;
   }
   if(type==="events"&&id){
+    extra+=`<div class="row"><button type="button" class="sm" id="icsone">Export .ics</button></div>`;
     const linked=D.tasks.filter(k=>!k.done&&k.event===id);
     if(linked.length)extra+=`<h3>Linked open tasks (${linked.length})</h3>`+linked.map(k=>`<button type="button" class="it" data-jt="${k.id}"><span class="tx"><b>${esc(k.title)}</b><small>${esc(S.tasks.su(k))}</small></span></button>`).join("");
   }
@@ -280,6 +281,7 @@ function edit(type,id,pre){
   if($("#plt"))$("#plt").onclick=()=>edit("tasks",null,{places:[id]});
   if($("#pt"))$("#pt").onclick=()=>edit("tasks",null,{project:id});
   if($("#hh"))$("#hh").onclick=()=>habHistSheet(id,today().slice(0,7));
+  if($("#icsone"))$("#icsone").onclick=()=>exportSingleEventICS(id);
   if($("#n2t"))$("#n2t").onclick=()=>{
     edit("tasks",null,{title:r.title||r.body.split("\n")[0].slice(0,80),notes:r.body,tags:parseTags(r.tags),_fromNote:r.id});
   };
@@ -307,6 +309,7 @@ function detailSheet(type,id){
     if(!url&&!hasAddress&&suburb)actions.push(action(mapHref(suburb),"📍 Maps"));
   }
   if(type==="events"&&r.url&&/^https?:\/\//i.test(r.url))actions.push(action(r.url,"Open link"));
+  if(type==="events")actions.push(`<button type="button" class="sm" id="icsone">Export .ics</button>`);
   actions.push(`<button type="button" class="sm pri" id="dadd">+ Add task</button>`);
   const linkedTasks=D.tasks.filter(k=>!k.done&&(type==="people"?(k.people||[]).includes(id):type==="projects"?k.project===id:type==="areas"?k.area===id:type==="events"?k.event===id:type==="places"?(k.places||[]).includes(id):false));
   const linkedEvents=type==="people"?D.events.filter(e=>(e.people||[]).includes(id)):type==="places"?D.events.filter(e=>e.place===id):[];
@@ -325,6 +328,7 @@ function detailSheet(type,id){
   $("#dc").onclick=closeSheet;
   if($("#drel"))$("#drel").onclick=()=>relSheet(id);
   $("#dadd").onclick=()=>edit("tasks",null,pre);
+  if($("#icsone"))$("#icsone").onclick=()=>exportSingleEventICS(id);
   sh.querySelectorAll("[data-linked-type]").forEach(b=>b.onclick=()=>openEntity(b.dataset.linkedType,b.dataset.linkedId));
 }
 
@@ -485,7 +489,7 @@ function taskCard(k,compact){
       ${children.length?`<div class="card-pills task-children"><span class="mute">Child tasks:</span>${children.map(c=>navPill("tasks",c.id,"tag",esc(c.title))).join("")}</div>`:""}
       ${k.parked||k.dropped?`<div class="clrow"><button type="button" class="sm" data-a="tunpark" data-id="${k.id}">Restore</button></div>`:""}
       ${cl.length?`<div class="clrow"><span class="pill ${cd===cl.length?"done":"tag"}">☑ ${cd}/${cl.length}</span><button type="button" class="sm cltog" data-a="tcl" data-id="${k.id}" aria-expanded="${oc}">${oc?"Hide":"Show"} checklist ${oc?"▴":"▾"}</button></div>`:""}
-      ${cl.length&&oc?`<div class="cl">${cd===cl.length?`<p class="mute">All done.</p>`:cl.map((x,i)=>x.done?"":`<div class="clr-row"><div class="clr" data-a="tchk" data-id="${esc(k.id)}" data-i="${i}" role="checkbox" tabindex="0" aria-checked="${!!x.done}"><span class="cb ${x.done?"on":""}"></span><span class="clr-text">${esc(x.t)}</span></div><button type="button" class="chk-convert" data-a="chk2task" data-id="${esc(k.id)}" data-i="${i}" aria-label="Convert ${esc(x.t)} to task" title="Convert to task">Convert</button></div>`).join("")}</div>`:""}
+      ${cl.length&&oc?`<div class="cl">${cd===cl.length?`<p class="mute">All done.</p>`:cl.map((x,i)=>x.done?"":`<div class="clr-row"><div class="clr" data-a="tchk" data-id="${esc(k.id)}" data-i="${i}" role="checkbox" tabindex="0" aria-checked="${!!x.done}"><span class="cb ${x.done?"on":""}"></span><span class="clr-text">${esc(x.t)}</span></div><button type="button" class="chk-convert" data-a="chk2task" data-id="${esc(k.id)}" data-i="${i}" aria-label="Convert ${esc(x.t)} to task" title="Convert to task">Convert</button></div>`).join("")}<div class="cl-add-row"><input type="text" class="cl-add-input" data-cl-add="${esc(k.id)}" aria-label="Add checklist item" placeholder="Add checklist item"><button type="button" class="sm cl-add-button" data-a="cladd" data-id="${esc(k.id)}" aria-label="Add checklist item">+</button></div></div>`:""}
     </div>
   </div>`;
 }
@@ -1023,7 +1027,7 @@ function filterRenderedSearch(input,selector){
   if(completed){const rows=[...completed.querySelectorAll('.it[data-search]')],shown=rows.filter(x=>!x.hidden).length;completed.hidden=!!q&&!shown;const count=completed.querySelector('summary span:last-child');if(count)count.textContent=shown;}
 }
 let renderTab=null,renderSub=null;
-const focusKeys=["a","id","i","n","type","k","v","d","t","set","tfv","lvf","tv"];
+const focusKeys=["a","id","i","n","type","k","v","d","t","set","tfv","lvf","tv","clAdd"];
 const FOCUSABLE='button,input,select,textarea,summary,a[href],[role="checkbox"],[tabindex="0"]';
 function captureFocus(m){
   const el=document.activeElement;if(!el||!m.contains(el))return null;
@@ -1162,8 +1166,8 @@ function dayEdit(s){
   $("#sv").onclick=()=>{const v=$("#dt").value;if(v)D.days[s]=v;else delete D.days[s];save();closeSheet();render()};
 }
 
-const UNDO={tog:"Task updated",tunpark:"Task restored",hab:"Habit updated",hrest:"Rest day updated",tstale:"Task moved",achk:"Checklist updated",chk2task:"Checklist item converted to task",tchk:"Checklist updated",pact:"Project activated",groceries:"Ingredients added to Tasks"};
-const UNDO_COLLECTIONS={tog:"tasks",tunpark:"tasks",tstale:"tasks",hab:"habits",hrest:"habits",achk:"areas",chk2task:"tasks",tchk:"tasks",groceries:"tasks"};
+const UNDO={tog:"Task updated",tunpark:"Task restored",hab:"Habit updated",hrest:"Rest day updated",tstale:"Task moved",achk:"Checklist updated",chk2task:"Checklist item converted to task",tchk:"Checklist updated",cladd:"Checklist item added",pact:"Project activated",groceries:"Ingredients added to Tasks"};
+const UNDO_COLLECTIONS={tog:"tasks",tunpark:"tasks",tstale:"tasks",hab:"habits",hrest:"habits",achk:"areas",chk2task:"tasks",tchk:"tasks",cladd:"tasks",groceries:"tasks"};
 const checklistIndex=value=>{
   if(!["string","number"].includes(typeof value))return-1;
   const index=Number(value);
@@ -1175,8 +1179,45 @@ const downloadText=(content,type,filename)=>{
   const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement("a");
   a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
 };
-function exportCalendar(){
-  const lines=buildICSLines();downloadText(lines.join("\r\n")+"\r\n","text/calendar;charset=utf-8","perkylate-calendar.ics");toast("Calendar export downloaded");
+function exportSingleEventICS(eventId){
+  const lines=buildSingleEventICS(eventId);
+  if(!lines.includes("BEGIN:VEVENT"))return toast("No exportable event was found");
+  downloadText(lines.join("\r\n")+"\r\n","text/calendar;charset=utf-8","perkylate-event.ics");toast("Event export downloaded");
+}
+function exportCalendarSheet(){
+  const saved=D.settings.icsExport||{},kinds=Object.keys(EK).filter(k=>k!=="Birthday");
+  const state={dateFrom:typeof saved.dateFrom==="string"?saved.dateFrom:"",dateTo:typeof saved.dateTo==="string"?saved.dateTo:"",kinds:Array.isArray(saved.kinds)?[...new Set(saved.kinds.filter(k=>kinds.includes(k)))]:[],includeBirthdays:saved.includeBirthdays!==false},summary=()=>state.kinds.length?state.kinds.join(", "):"All";
+  sheet(`<h2>Export calendar</h2><p class="mute">Recurring events are filtered by their start date, not by occurrences in the selected range. Birthdays are controlled separately.</p><div class="lab"><label for="ics-from">From date</label><input type="date" id="ics-from" value="${esc(state.dateFrom)}"></div><div class="lab"><label for="ics-to">To date</label><input type="date" id="ics-to" value="${esc(state.dateTo)}"></div><div class="lab"><span class="lbl2" id="ics-kinds-label">Event types</span><details class="dd multi"><summary id="ics-kinds-summary" aria-labelledby="ics-kinds-label">${esc(summary())}</summary><div class="mchips ics-kinds"><button type="button" class="mchip ${state.kinds.length?"":"on"}" data-ics-kind="" data-tv="" aria-pressed="${!state.kinds.length}">All</button>${kinds.map(k=>`<button type="button" class="mchip ${state.kinds.includes(k)?"on":""}" data-ics-kind="${esc(k)}" data-tv="${esc(k)}" aria-pressed="${state.kinds.includes(k)}">${esc(k)}</button>`).join("")}</div></details></div><label><input type="checkbox" id="ics-birthdays" ${state.includeBirthdays?"checked":""}> Include birthdays</label><div class="row"><button type="button" class="pri" id="ics-download">Export .ics</button><button type="button" id="ics-cancel">Cancel</button></div>`,"ics-export");
+  const sh=$(".sheet"),persist=()=>{
+    D.settings.icsExport={dateFrom:state.dateFrom,dateTo:state.dateTo,kinds:[...state.kinds],includeBirthdays:state.includeBirthdays};
+    save();delete sh.dataset.dirty;
+  },syncKinds=()=>{
+    sh.querySelectorAll("[data-ics-kind]").forEach(b=>{const value=b.dataset.icsKind,selected=value?state.kinds.includes(value):!state.kinds.length;b.classList.toggle("on",selected);b.setAttribute("aria-pressed",String(selected))});
+    $("#ics-kinds-summary").textContent=summary();
+  };
+  sh.addEventListener("change",e=>{
+    const target=e.target;
+    if(target.id==="ics-from")state.dateFrom=target.value;
+    else if(target.id==="ics-to")state.dateTo=target.value;
+    else if(target.id==="ics-birthdays")state.includeBirthdays=target.checked;
+    else return;
+    persist();
+  });
+  sh.querySelectorAll("[data-ics-kind]").forEach(b=>b.onclick=()=>{
+    const value=b.dataset.icsKind;
+    if(value)state.kinds=state.kinds.includes(value)?state.kinds.filter(k=>k!==value):[...state.kinds,value];
+    else state.kinds=[];
+    persist();syncKinds();
+  });
+  $("#ics-cancel").onclick=tryClose;
+  $("#ics-download").onclick=()=>{
+    state.dateFrom=$("#ics-from").value;state.dateTo=$("#ics-to").value;state.includeBirthdays=$("#ics-birthdays").checked;
+    if(state.dateFrom&&state.dateTo&&state.dateFrom>state.dateTo)return toast("From date must be on or before to date");
+    persist();
+    const lines=buildICSLines({dateFrom:state.dateFrom,dateTo:state.dateTo,kinds:[...state.kinds],includeBirthdays:state.includeBirthdays});
+    if(!lines.includes("BEGIN:VEVENT"))return toast("No events match these filters");
+    downloadText(lines.join("\r\n")+"\r\n","text/calendar;charset=utf-8","perkylate-calendar.ics");closeSheet();toast("Calendar export downloaded");
+  };
 }
 function mergePreviewSheet(o){
   const diff=diffMerge(D,o),previewValue=value=>{
@@ -1204,7 +1245,7 @@ function mergePreviewSheet(o){
 
 
 const A={
-  ics:exportCalendar,
+  ics:exportCalendarSheet,
   cap:capture,
   gsearch:globalSearch,
   dtype:d=>dayEdit(d.d),
@@ -1273,6 +1314,18 @@ const A={
     const index=checklistIndex(d.i),x=parent.checklist[index];
     if(index<0||!x)return false;
     x.done=!x.done;save();render();return true;
+  },
+  cladd:(d,el)=>{
+    const k=D.tasks.find(x=>x.id===d?.id);
+    if(!k)return false;
+    const input=el?.closest?.(".cl")?.querySelector(".cl-add-input");
+    if(!input)return false;
+    const text=String(input.value??"").trim();
+    if(!text||(k.checklist&&!Array.isArray(k.checklist)))return false;
+    k.checklist=k.checklist||[];
+    k.checklist.push({done:false,t:text});
+    k.updated_at=new Date().toISOString();
+    save();render();return true;
   },
   exh:d=>exerciseSheet(d.n),
   rscale:d=>{const current=recipeScale.get(d.id)||1,next=Math.max(.25,Math.min(8,Math.round((current+Number(d.v)*.25)*100)/100));recipeScale.set(d.id,next);render()},

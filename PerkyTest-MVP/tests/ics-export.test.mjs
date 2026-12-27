@@ -1,0 +1,289 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test, beforeEach } from "node:test";
+import { D, setD, fresh, clearUndo } from "../js/core.js";
+import { A, openEntity } from "../js/views.js";
+import { closeSheet } from "../js/ui.js";
+
+const decode = value => String(value ?? "").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+
+class FakeElement {
+  constructor(doc, tagName, parseHTML = false) {
+    this.ownerDocument = doc;
+    this.tagName = tagName.toUpperCase();
+    this.parseHTML = parseHTML;
+    this.id = "";
+    this.className = "";
+    this.dataset = {};
+    this.style = {};
+    this.attributes = {};
+    this.listeners = {};
+    this.children = [];
+    this.parentNode = null;
+    this.isConnected = false;
+    this.disabled = false;
+    this.checked = false;
+    this.value = "";
+    this.tabIndex = 0;
+    this._innerHTML = "";
+    this.textContent = "";
+    this.classList = {
+      add: (...names) => {
+        const values = new Set(this.className.split(/\s+/).filter(Boolean));
+        names.forEach(name => values.add(name));
+        this.className = [...values].join(" ");
+      },
+      remove: (...names) => {
+        this.className = this.className.split(/\s+/).filter(name => name && !names.includes(name)).join(" ");
+      },
+      contains: name => this.className.split(/\s+/).includes(name),
+      toggle: (name, force) => {
+        const enabled = force === undefined ? !this.classList.contains(name) : force;
+        if (enabled) this.classList.add(name); else this.classList.remove(name);
+        return enabled;
+      },
+    };
+  }
+  get firstElementChild() { return this.children[0] || null; }
+  get innerHTML() { return this._innerHTML; }
+  set innerHTML(value) {
+    this._innerHTML = String(value);
+    if (!this.parseHTML) return;
+    this.children = [];
+    const wrapped = this._innerHTML.startsWith("<div>") && this._innerHTML.endsWith("</div>");
+    const target = wrapped ? new FakeElement(this.ownerDocument, "div") : this;
+    if (wrapped) {
+      target._innerHTML = this._innerHTML.slice(5, -6);
+      this.append(target);
+    }
+    if (/<h2(?:\s[^>]*)?>/.test(target._innerHTML)) target.append(new FakeElement(this.ownerDocument, "h2"));
+    for (const match of target._innerHTML.matchAll(/<(input|button|summary)\b([^>]*)>/g)) {
+      const element = new FakeElement(this.ownerDocument, match[1]), attributes = match[2];
+      const attribute = name => attributes.match(new RegExp(`\\b${name}="([^"]*)"`))?.[1];
+      element.id = decode(attribute("id") || "");
+      element.className = decode(attribute("class") || "");
+      if (attribute("value") !== undefined) element.value = decode(attribute("value"));
+      if (attribute("data-ics-kind") !== undefined) element.dataset.icsKind = decode(attribute("data-ics-kind"));
+      if (attribute("aria-pressed") !== undefined) element.setAttribute("aria-pressed", attribute("aria-pressed"));
+      if (element.tagName === "INPUT" && /type="checkbox"/.test(attributes)) element.checked = /(?:^|\s)checked(?:\s|=|$)/.test(attributes);
+      if (element.tagName === "SUMMARY") {
+        const content = target._innerHTML.match(new RegExp(`<summary\\b[^>]*\\bid="${element.id}"[^>]*>([\\s\\S]*?)</summary>`));
+        element.textContent = decode(content?.[1].replace(/<[^>]*>/g, "") || "");
+      }
+      target.append(element);
+    }
+  }
+  append(...nodes) {
+    for (const node of nodes) {
+      node.parentNode = this;
+      node.isConnected = true;
+      this.children.push(node);
+    }
+  }
+  remove() {
+    if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(child => child !== this);
+    this.parentNode = null;
+    this.isConnected = false;
+  }
+  contains(element) { return element === this || this.children.some(child => child.contains(element)); }
+  descendants() { return this.children.flatMap(child => [child, ...child.descendants()]); }
+  querySelector(selector) {
+    return this.descendants().find(element => selector.startsWith("#") ? element.id === selector.slice(1) : selector === "h2" ? element.tagName === "H2" : selector === ".sheet" ? element.classList.contains("sheet") : false) || null;
+  }
+  querySelectorAll(selector) {
+    if (selector === "[data-ics-kind]") return this.descendants().filter(element => element.dataset.icsKind !== undefined);
+    return [];
+  }
+  setAttribute(name, value) { this.attributes[name] = String(value); }
+  removeAttribute(name) { delete this.attributes[name]; }
+  getAttribute(name) { return this.attributes[name] ?? null; }
+  addEventListener(type, handler) { (this.listeners[type] || (this.listeners[type] = [])).push(handler); }
+  removeEventListener(type, handler) { this.listeners[type] = (this.listeners[type] || []).filter(candidate => candidate !== handler); }
+  dispatch(type) {
+    const event = { target: this };
+    let current = this;
+    while (current) {
+      const property = current[`on${type}`];
+      if (typeof property === "function") property.call(current, event);
+      for (const handler of current.listeners[type] || []) handler.call(current, event);
+      current = current.parentNode;
+    }
+  }
+  focus() { this.ownerDocument.activeElement = this; }
+  click() { if (!this.disabled) return this.onclick?.({ target: this }); }
+}
+
+function makeHarness() {
+  const blobs = [], downloads = [], writes = [];
+  const doc = {
+    activeElement: null,
+    createElement(tag) {
+      if (tag === "a") return { click() { downloads.push({ filename: this.download, blob: blobs[Number(this.href.slice(5)) - 1] }); } };
+      return new FakeElement(this, tag, true);
+    },
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  doc.body = new FakeElement(doc, "body");
+  doc.body.isConnected = true;
+  const fab = new FakeElement(doc, "button"), toast = new FakeElement(doc, "div");
+  fab.id = "fab"; toast.id = "toast";
+  doc.body.append(fab, toast);
+  const all = root => [root, ...root.children.flatMap(all)];
+  doc.querySelector = selector => all(doc.body).find(element => element !== doc.body && (selector.startsWith("#") ? element.id === selector.slice(1) : selector === ".sheet" ? element.classList.contains("sheet") : false)) || null;
+  doc.querySelectorAll = selector => selector === "#askov,#rec,.sheet" ? all(doc.body).filter(element => element.id === "askov" || element.id === "rec" || element.classList.contains("sheet")) : [];
+  doc.contains = element => doc.body.contains(element);
+  const storage = {
+    getItem() { return null; },
+    setItem(key, value) { writes.push({ key, value: String(value) }); },
+    removeItem() {},
+  };
+  class BlobMock { constructor(parts, options) { this.parts = parts; this.options = options; } }
+  const url = {
+    createObjectURL(blob) { blobs.push(blob); return `blob:${blobs.length}`; },
+    revokeObjectURL() {},
+  };
+  return { doc, blobs, downloads, writes, storage, BlobMock, url, toast };
+}
+
+function withGlobals(values, run) {
+  const originals = new Map();
+  for (const [name, value] of Object.entries(values)) {
+    originals.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
+    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+  }
+  try { return run(); } finally {
+    for (const [name, original] of originals) {
+      if (original) Object.defineProperty(globalThis, name, original);
+      else delete globalThis[name];
+    }
+  }
+}
+
+function withHarness(run) {
+  const harness = makeHarness();
+  return withGlobals({
+    document: harness.doc,
+    localStorage: harness.storage,
+    Blob: harness.BlobMock,
+    URL: harness.url,
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+  }, () => {
+    try { return run(harness); } finally { closeSheet(); }
+  });
+}
+
+const kindButton = (doc, kind) => doc.querySelector(".sheet").querySelectorAll("[data-ics-kind]").find(button => button.dataset.icsKind === kind);
+const downloadedText = download => download.blob.parts.join("");
+
+beforeEach(() => {
+  setD(fresh({}));
+  clearUndo();
+});
+
+test("bulk ICS sheet persists filters, preserves chip focus, and downloads only matching events (AUD-009)", () => {
+  withHarness(harness => {
+    D.events.push(
+      { id: "e1", title: "Meeting", date: "2026-03-01", kind: "Meeting" },
+      { id: "e2", title: "Other", date: "2026-03-05", kind: "Event" },
+      { id: "e3", title: "Travel", date: "2026-03-10", kind: "Travel" },
+    );
+    D.people.push({ id: "p1", name: "Sam", birthday: "1990-05-20" });
+    A.ics();
+    const sheet = harness.doc.querySelector(".sheet");
+    assert.equal(sheet.dataset.tag, "ics-export");
+    assert.equal(D.settings.icsExport, undefined);
+    assert.ok(sheet.innerHTML.includes("filtered by their start date"));
+    const from = harness.doc.querySelector("#ics-from"), to = harness.doc.querySelector("#ics-to");
+    from.value = "2026-03-01"; from.dispatch("change");
+    assert.equal(sheet.dataset.dirty, undefined);
+    to.value = "2026-03-05"; to.dispatch("change");
+    assert.equal(sheet.dataset.dirty, undefined);
+    const meeting = kindButton(harness.doc, "Meeting");
+    harness.doc.activeElement = meeting;
+    meeting.click();
+    assert.equal(harness.doc.activeElement, meeting);
+    assert.equal(meeting.getAttribute("aria-pressed"), "true");
+    assert.equal(harness.doc.querySelector("#ics-kinds-summary").textContent, "Meeting");
+    const birthdays = harness.doc.querySelector("#ics-birthdays");
+    birthdays.checked = false; birthdays.dispatch("change");
+    assert.equal(sheet.dataset.dirty, undefined);
+    assert.deepEqual(D.settings.icsExport, { dateFrom: "2026-03-01", dateTo: "2026-03-05", kinds: ["Meeting"], includeBirthdays: false });
+    harness.doc.querySelector("#ics-download").click();
+    assert.equal(harness.downloads.length, 1);
+    assert.equal(harness.downloads[0].filename, "perkylate-calendar.ics");
+    const text = downloadedText(harness.downloads[0]);
+    assert.ok(text.includes("UID:e1@perkylate"));
+    assert.ok(!text.includes("UID:e2@perkylate"));
+    assert.ok(!text.includes("UID:e3@perkylate"));
+    assert.ok(!text.includes("UID:birthday-p1@perkylate"));
+    assert.ok(text.endsWith("\r\n"));
+    assert.equal(harness.doc.querySelector(".sheet"), null);
+    A.ics();
+    assert.equal(harness.doc.querySelector("#ics-from").value, "2026-03-01");
+    assert.equal(harness.doc.querySelector("#ics-to").value, "2026-03-05");
+    assert.equal(harness.doc.querySelector("#ics-birthdays").checked, false);
+    assert.equal(harness.doc.querySelector("#ics-kinds-summary").textContent, "Meeting");
+    assert.equal(kindButton(harness.doc, "Meeting").getAttribute("aria-pressed"), "true");
+    kindButton(harness.doc, "").click();
+    assert.deepEqual(D.settings.icsExport.kinds, []);
+    assert.equal(harness.doc.querySelector("#ics-kinds-summary").textContent, "All");
+  });
+});
+
+test("bulk ICS sheet rejects reversed and empty exports without downloading or closing (AUD-009)", () => {
+  withHarness(harness => {
+    D.events.push({ id: "e1", title: "Meeting", date: "2026-03-01", kind: "Meeting" });
+    A.ics();
+    const from = harness.doc.querySelector("#ics-from"), to = harness.doc.querySelector("#ics-to");
+    from.value = "2026-03-10"; to.value = "2026-03-01";
+    harness.doc.querySelector("#ics-download").click();
+    assert.equal(harness.downloads.length, 0);
+    assert.equal(harness.toast.textContent, "From date must be on or before to date");
+    assert.ok(harness.doc.querySelector(".sheet"));
+    from.value = "2027-01-01"; to.value = "2027-12-31";
+    harness.doc.querySelector("#ics-download").click();
+    assert.equal(harness.downloads.length, 0);
+    assert.equal(harness.toast.textContent, "No events match these filters");
+    assert.ok(harness.doc.querySelector(".sheet"));
+    assert.equal(D.events.length, 1);
+  });
+});
+
+test("event detail exports one stable UID and refuses an empty parked export (AUD-009)", () => {
+  withHarness(harness => {
+    D.events.push(
+      { id: "e1", title: "Meeting", date: "2026-03-01", kind: "Meeting", people: [] },
+      { id: "e2", title: "Other", date: "2026-03-02", kind: "Event", people: [] },
+    );
+    D.people.push({ id: "p1", name: "Sam", birthday: "1990-05-20" });
+    openEntity("events", "e1");
+    assert.ok(harness.doc.querySelector(".sheet").innerHTML.includes("Export .ics"));
+    harness.doc.querySelector("#icsone").click();
+    assert.equal(harness.downloads.length, 1);
+    assert.equal(harness.downloads[0].filename, "perkylate-event.ics");
+    const text = downloadedText(harness.downloads[0]);
+    assert.ok(text.includes("UID:e1@perkylate"));
+    assert.ok(!text.includes("UID:e2@perkylate"));
+    assert.ok(!text.includes("UID:birthday-p1@perkylate"));
+    closeSheet();
+    D.events[0].parked = true;
+    openEntity("events", "e1");
+    harness.doc.querySelector("#icsone").click();
+    assert.equal(harness.downloads.length, 1);
+    assert.equal(harness.toast.textContent, "No exportable event was found");
+  });
+});
+
+test("event edit and ICS filter controls retain accessible wiring and target sizes (AUD-009)", () => {
+  const source = readFileSync(new URL("../js/views.js", import.meta.url), "utf8"), css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+  assert.equal((source.match(/if\(\$\("#icsone"\)\)\$\("#icsone"\)\.onclick=\(\)=>exportSingleEventICS\(id\);/g) || []).length, 2);
+  assert.ok(source.includes('extra+=`<div class="row"><button type="button" class="sm" id="icsone">Export .ics</button></div>`'));
+  assert.ok(source.includes("ics:exportCalendarSheet"));
+  assert.ok(source.includes('aria-labelledby="ics-kinds-label"'));
+  const chips = css.match(/\.ics-kinds \.mchip\{([^}]*)\}/);
+  assert.ok(chips);
+  assert.match(chips[1], /min-width:44px/);
+  assert.match(chips[1], /min-height:44px/);
+});

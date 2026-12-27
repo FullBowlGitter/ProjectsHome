@@ -539,7 +539,7 @@ function px7Bar(h){
 }
 
 
-const APP_VERSION="v36";
+const APP_VERSION="v37";
 const WIP=4;
 
 const cnt=x=>["tasks","habits","projects","events","notes","people","areas","groups","places","recipes","workouts","routines"].reduce((s,k)=>s+(Array.isArray(x[k])?x[k].length:0),0);
@@ -781,7 +781,8 @@ const foldICSLine=line=>{
   }
   return out+current;
 };
-function buildICSLines(){
+function buildICSLines(filter={}){
+  const options=filter&&typeof filter==="object"?filter:{},eventIds=Array.isArray(options.eventIds)&&options.eventIds.length?options.eventIds:null,kinds=Array.isArray(options.kinds)&&options.kinds.length?options.kinds:null,dateFrom=typeof options.dateFrom==="string"?options.dateFrom:"",dateTo=typeof options.dateTo==="string"?options.dateTo:"";
   const stamp=new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"");
   const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Perkylate//Personal Calendar//EN","CALSCALE:GREGORIAN"];
   const addEvent=(uid,title,start,extra=[],startTime="",end="",endTime="")=>{
@@ -791,7 +792,14 @@ function buildICSLines(){
     const endLine=end?(startTime?"DTEND:"+dt(end,endTime||"23:59"):"DTEND;VALUE=DATE:"+dt(end,"")):"";
     lines.push("BEGIN:VEVENT","UID:"+uid+"@perkylate","DTSTAMP:"+stamp,startLine,...(endLine?[endLine]:[]),"SUMMARY:"+icsEscape(title),...extra,"END:VEVENT");
   };
-  D.events.filter(e=>!e.parked).forEach(e=>{
+  D.events.filter(e=>{
+    if(e.parked)return false;
+    if(eventIds&&!eventIds.includes(e.id))return false;
+    if(dateFrom&&e.date<dateFrom)return false;
+    if(dateTo&&e.date>dateTo)return false;
+    if(kinds&&!kinds.includes(e.kind||"Event"))return false;
+    return true;
+  }).forEach(e=>{
     const extra=[];
     if(e.repeat&&e.repeat!=="None"){
       const freq=({Daily:"DAILY",Weekly:"WEEKLY",Monthly:"MONTHLY",Yearly:"YEARLY"}[e.repeat]||"DAILY");
@@ -805,10 +813,11 @@ function buildICSLines(){
     const end=e.time?(e.edate||(e.etime?e.date:"")):add(e.edate||e.date,1);
     addEvent(e.id,e.title,e.date,extra,e.time||"",end,e.etime||"");
   });
-  D.people.filter(p=>p.birthday).forEach(p=>addEvent("birthday-"+p.id,(p.nickname||p.name)+" birthday",p.birthday,["RRULE:FREQ=YEARLY"]));
+  if(options.includeBirthdays!==false&&!eventIds)D.people.filter(p=>p.birthday).forEach(p=>addEvent("birthday-"+p.id,(p.nickname||p.name)+" birthday",p.birthday,["RRULE:FREQ=YEARLY"]));
   lines.push("END:VCALENDAR");
   return lines.map(foldICSLine);
 }
+function buildSingleEventICS(eventId){return buildICSLines({eventIds:[eventId],includeBirthdays:false})}
 
 
-export { $, esc, K, DEF, D, normStore, pickStoreEntry, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, ws, weekStart, starts, occurs, eventsOn, eventsForDates, DT, DS, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickCapture, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, RT, RR, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, resetAreas, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setTaskFilt, setD, snapshotCollection, buildICSLines, undoDepth, pushUndo, popUndo, clearUndo, setUndoRestore };
+export { $, esc, K, DEF, D, normStore, pickStoreEntry, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, ws, weekStart, starts, occurs, eventsOn, eventsForDates, DT, DS, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickCapture, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, RT, RR, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, resetAreas, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setTaskFilt, setD, snapshotCollection, buildICSLines, buildSingleEventICS, undoDepth, pushUndo, popUndo, clearUndo, setUndoRestore };

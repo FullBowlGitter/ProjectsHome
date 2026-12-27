@@ -218,6 +218,7 @@ test("focus restoration matches dataset keys for actions, filters, selects, and 
     { lvf: "status", tv: "Active" },
     { set: "taskSort" },
     { t: "cal" },
+    { clAdd: "quick-focus" },
   ];
   for (const dataset of cases) {
     const doc = { activeElement: null };
@@ -355,6 +356,63 @@ test("checklist Convert is a labelled sibling of the checkbox row (AUD-006)", ()
   });
 });
 
+test("expanded checklists keep a labelled quick-add row visible when all items are done (AUD-010)", () => {
+  D.tasks.push({
+    id: "quick-\"<", title: "Quick add", done: false, priority: "Important", people: [], tags: [],
+    checklist: [{ t: "Done", done: true }],
+  });
+  withActionDom(() => {
+    A.tcl({ id: "quick-\"<" });
+    const html = taskCard(D.tasks[0]), rowStart = html.indexOf('<div class="cl-add-row">');
+    const openStart = html.indexOf('<button type="button" class="card-open"');
+    const openEnd = html.indexOf("</button>", openStart);
+    assert.ok(html.includes("All done."));
+    assert.ok(rowStart > openEnd);
+    assert.ok(html.includes('data-cl-add="quick-&quot;&lt;"'));
+    assert.ok(html.includes('data-a="cladd" data-id="quick-&quot;&lt;"'));
+    assert.equal((html.slice(rowStart).match(/aria-label="Add checklist item"/g) || []).length, 2);
+    const inputStart = html.indexOf('<input type="text" class="cl-add-input"', rowStart);
+    const buttonStart = html.indexOf('<button type="button" class="sm cl-add-button"', rowStart);
+    assert.ok(inputStart > rowStart && buttonStart > inputStart);
+    A.tcl({ id: "quick-\"<" });
+    assert.equal(taskCard(D.tasks[0]).includes("cl-add-row"), false);
+  });
+});
+
+test("checklist quick-add validates input, saves, and restores through task undo (AUD-010)", () => {
+  D.tasks.push({
+    id: "quick-action", title: "Quick action", done: false, priority: "Important", people: [], tags: [],
+    checklist: [], updated_at: "2000-01-01T00:00:00.000Z",
+  });
+  withActionDom(({ storage }) => {
+    const input = { value: "  New step  " };
+    const cl = { querySelector: selector => selector === ".cl-add-input" ? input : null };
+    const el = { closest: selector => selector === ".cl" ? cl : null };
+    const before = snapshotCollection("tasks");
+    assert.equal(A.cladd({ id: "quick-action" }, el), true);
+    assert.deepEqual(D.tasks[0].checklist, [{ done: false, t: "New step" }]);
+    assert.notEqual(D.tasks[0].updated_at, "2000-01-01T00:00:00.000Z");
+    assert.ok(storage.writes > 0);
+    pushUndo(before);
+    assert.equal(popUndo(), true);
+    assert.deepEqual(D.tasks[0].checklist, []);
+    const unchanged = JSON.stringify(D.tasks);
+    input.value = "   ";
+    assert.equal(A.cladd({ id: "quick-action" }, el), false);
+    assert.equal(A.cladd({ id: "missing" }, el), false);
+    assert.equal(A.cladd({ id: "quick-action" }, { closest: () => null }), false);
+    assert.equal(JSON.stringify(D.tasks), unchanged);
+    D.tasks[0].checklist = "malformed";
+    const malformed = JSON.stringify(D.tasks);
+    input.value = "Valid";
+    assert.equal(A.cladd({ id: "quick-action" }, el), false);
+    assert.equal(JSON.stringify(D.tasks), malformed);
+  });
+  assert.equal(UNDO.cladd, "Checklist item added");
+  assert.equal(UNDO_COLLECTIONS.cladd, "tasks");
+  assert.equal(UNDO_COLLECTIONS.tchk, "tasks");
+});
+
 test("parent and child task links use current indexes without per-card filtering (AUD-006)", () => {
   const makeTask = (id, title, parentTask = "") => ({
     id, title, parentTask, done: false, priority: "Important", people: [], tags: [], checklist: [],
@@ -470,7 +528,7 @@ test("checklist conversion creates an isolated child and removes only the select
 test("undoable actions map to collection patches except manually snapshotted pact (AUD-020)", () => {
   assert.deepEqual(UNDO_COLLECTIONS, {
     tog: "tasks", tunpark: "tasks", tstale: "tasks", hab: "habits",
-    hrest: "habits", achk: "areas", chk2task: "tasks", tchk: "tasks", groceries: "tasks",
+    hrest: "habits", achk: "areas", chk2task: "tasks", tchk: "tasks", cladd: "tasks", groceries: "tasks",
   });
   assert.equal(UNDO.chk2task, "Checklist item converted to task");
   assert.equal(UNDO.tchk, "Checklist updated");
@@ -652,7 +710,7 @@ test("Backup view stays empty and serializes only on explicit generation (AUD-02
   withGlobal("document", doc, () => withGlobal("setTimeout", () => 1, () => withGlobal("clearTimeout", () => {}, () => {
     A.genbk();
     const parsed = JSON.parse(box.value);
-    assert.equal(parsed.app_version, "v36");
+    assert.equal(parsed.app_version, "v37");
     assert.equal(parsed.schema_version, SCHEMA_VERSION);
     assert.equal(parsed.data.tasks[0].title, "Unique backup marker");
     box.value = "";
@@ -901,4 +959,20 @@ test("linked pills and Convert controls meet focus and actual hit-target rules (
   assert.match(convert[1], /min-height:44px/);
   assert.match(css, /\.chk-convert:focus-visible\{outline:3px solid var\(--acc\);outline-offset:2px\}/);
   assert.match(css, /\.clr-row\{[^}]*display:flex/);
+});
+
+test("checklist quick-add controls meet touch, text, and focus rules (AUD-010)", () => {
+  const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+  const row = css.match(/\.cl-add-row\{([^}]*)\}/);
+  const input = css.match(/\.cl-add-input\{([^}]*)\}/);
+  const button = css.match(/\.cl-add-row button\{([^}]*)\}/);
+  assert.ok(row && input && button);
+  assert.match(row[1], /gap:8px/);
+  assert.match(row[1], /margin-top:8px/);
+  assert.match(input[1], /min-width:0/);
+  assert.match(input[1], /min-height:44px/);
+  assert.match(input[1], /font-size:16px/);
+  assert.match(button[1], /min-width:44px/);
+  assert.match(button[1], /min-height:44px/);
+  assert.match(css, /\.cl-add-input:focus-visible\{outline:3px solid var\(--acc\);outline-offset:2px;border-color:var\(--acc\)\}/);
 });

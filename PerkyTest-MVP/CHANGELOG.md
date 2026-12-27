@@ -1,5 +1,11 @@
 # Perkylate changelog
 
+## v37
+- Audit phase 5 — ICS export and checklist quick-add:
+  - Added stable-UID single-event exports and bulk ICS filters for dates, event types, and birthdays, with persisted settings and recurring start-date guidance
+  - Preserved RFC 5545 folding, CRLF, all-day DTEND, and recurrence UNTIL formatting across filtered exports
+  - Added accessible checklist quick-add controls with Enter submission, focus restoration, and task-collection undo
+
 ## v36
 - Audit phase 4 — merge preview:
   - Added a pure merge diff with accurate added, updated, unchanged, and habit/routine log-union results

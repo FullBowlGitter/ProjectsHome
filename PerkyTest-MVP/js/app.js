@@ -1,64 +1,8 @@
-import { D, resetAreas, deleteEntity, taskFilt, setTaskFilt, parseQuickInput, pushUndo, popUndo, runUndoableAction, snapshotDelete, SCHEMA_VERSION, $, toast } from "./core.js";
+import { D, resetAreas, deleteEntity, taskFilt, setTaskFilt, pushUndo, snapshotDelete, $, toast } from "./core.js";
 import { loadLocalFallback, initialiseStorage, setAfterInit, setSyncHandlers, BAD, save } from "./state.js";
-import { recovery, markSheetDirty, msRow, addIng, contactRow, quoteRow, setLogo, clearLogo, fxResize, initTheme, applyTheme, updateFab, WAKE, wakeOn, ask } from "./ui.js";
-import { render, globalSearch, capture, A, UNDO, UNDO_COLLECTIONS, SW, swMake, swReset, syncGroupOpen, lvState, toggleListFilterTarget, goTab, fabGo, addRecord, currentSub, openEntity } from "./views.js";
-
-function isEditableTarget(el) { return !!el&&(/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)||el.isContentEditable); }
-export function modalSurfaceOpen(sheetEl){return !!(sheetEl||$("#askov")||$("#rec"))}
-export async function runAction(name,data,el){
-  const action=A[name];if(!action)return false;
-  const message=UNDO[name],collection=UNDO_COLLECTIONS[name];
-  if(message&&collection)return runUndoableAction(snapshot=>action(data,el,ask,snapshot),collection,message);
-  return action(data,el);
-}
-export function handleGlobalUndo(e,sheetEl){
-  if(!(e.metaKey||e.ctrlKey)||e.shiftKey||e.altKey||e.key?.toLowerCase()!=="z"||modalSurfaceOpen(sheetEl)||isEditableTarget(e.target)||isEditableTarget(document.activeElement))return false;
-  e.preventDefault();popUndo();return true;
-}
-export function addQuickTask(value){
-  const parsed=parseQuickInput(value);
-  if(!parsed.title)return false;
-  addRecord("tasks",{title:parsed.title,priority:parsed.priority||D.settings.defPrio,due:parsed.date,project:parsed.project,people:[],tags:parsed.tags,done:false});
-  return true;
-}
-
-export function handleCardNavigation(e,navigate){
-  if(e.defaultPrevented)return false;
-  const b=e.target?.closest?.("[data-nav-type]");
-  if(!b||!b.dataset.navType||!b.dataset.navId||typeof navigate!=="function")return false;
-  e.stopPropagation();
-  navigate(b.dataset.navType,b.dataset.navId);
-  return true;
-}
-
-export function handleChecklistAddKey(e){
-  if(e.key!=="Enter"||e.isComposing)return false;
-  const input=e.target?.closest?.(".cl-add-input");
-  if(!input)return false;
-  const button=input.closest(".cl")?.querySelector('[data-a="cladd"]');
-  if(!button)return false;
-  e.preventDefault();
-  button.click();
-  return true;
-}
-
-export function addQuote(button){
-  button.previousElementSibling.insertAdjacentHTML("beforeend",quoteRow({}));
-  markSheetDirty();
-}
-
-export function syncSchemaAllowed(remote){
-  const remoteVersion=Number(remote?.data?.settings?.schemaVersion??1),localVersion=Number(D.settings.schemaVersion??SCHEMA_VERSION);
-  if(!Number.isInteger(remoteVersion)||remoteVersion<1){toast("Another tab saved data with an invalid schema version.");return false}
-  if(remoteVersion===localVersion)return true;
-  toast(remoteVersion>localVersion?"Another tab uses a newer Perkylate version. Reload this tab to sync safely.":"Another tab uses an older Perkylate version. Update or reload that tab before syncing.");
-  return false;
-}
-export function syncSheetAllowed(openSheet){
-  if(openSheet?.dataset.dirty){toast("Another tab saved. Save or close this sheet before reloading.");return false}
-  if(openSheet?.dataset.tag==="merge-preview"){toast("Another tab saved. Close the merge preview before reloading so its diff does not become stale.");return false}
-  return true;
-}
+import { recovery, markSheetDirty, msRow, addIng, contactRow, setLogo, clearLogo, fxResize, initTheme, applyTheme, updateFab, WAKE, wakeOn, ask } from "./ui.js";
+import { render, globalSearch, capture, A, SW, swMake, swReset, syncGroupOpen, lvState, toggleListFilterTarget, goTab, fabGo, currentSub, openEntity } from "./views.js";
+import { isEditableTarget, modalSurfaceOpen, runAction, handleGlobalUndo, addQuickTask, handleCardNavigation, handleChecklistAddKey, addQuote, syncSchemaAllowed, syncSheetAllowed } from "./app-helpers.js";
 
 function init() {
   /* ---------------- Global error recovery ---------------- */

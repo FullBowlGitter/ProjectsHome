@@ -9,7 +9,7 @@ const FILES = [
   "./js/exporters.js", "./js/recurrence.js", "./js/tags.js", "./js/quick-input.js",
   "./js/events.js", "./js/calendar.js", "./js/habits.js", "./js/fitness.js",
   "./js/relationships.js", "./js/cache.js", "./js/areas.js", "./js/tasks.js", "./js/ics.js",
-  "./js/core.js", "./js/state.js", "./js/ui.js", "./js/backup.js", "./js/views.js", "./js/app.js",
+  "./js/core.js", "./js/state.js", "./js/ui.js", "./js/backup.js", "./js/views.js", "./js/app-helpers.js", "./js/app.js",
 ];
 const APP_SHELL = new URL("./index.html", self.location.href).href;
 const PRECACHE_PATHS = new Set(FILES.map(f => new URL(f, self.location.href).pathname));

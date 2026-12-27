@@ -1175,7 +1175,13 @@ const A={
   uljson:()=>$("#impf").click(),
   ulics:()=>$("#icsimpf").click(),
   genbk:()=>{const b=$("#bk");b.value=JSON.stringify(backupPayload());toast("Text backup generated")},
-  copy:()=>{const b=$("#bk");if(!b.value.trim())return toast("Generate or paste a backup first");navigator.clipboard.writeText(b.value).then(()=>toast("Backup copied"),()=>{b.select();toast("Select the text and copy it")})},
+  copy:()=>{
+    const b=$("#bk");
+    if(!b.value.trim())return toast("Generate or paste a backup first");
+    const fallback=()=>{b.select();toast("Select the text and copy it")};
+    if(typeof navigator.clipboard?.writeText!=="function"){fallback();return}
+    navigator.clipboard.writeText(b.value).then(()=>toast("Backup copied"),fallback);
+  },
   restore:async()=>{
     let o;
     try{

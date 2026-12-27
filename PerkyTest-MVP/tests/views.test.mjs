@@ -985,6 +985,25 @@ test("Backup view stays empty and serializes only on explicit generation (AUD-02
   })));
 });
 
+test("Copy backup handles absent, successful, and rejected Clipboard API writes (final audit)", async () => {
+  const run = async writeText => {
+    const writes = [];
+    const box = { value: "backup", selected: 0, select() { this.selected++; } };
+    const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
+    const doc = { querySelector: selector => selector === "#bk" ? box : selector === "#toast" ? toastEl : null };
+    const navigator = writeText ? { clipboard: { writeText: value => { writes.push(value); return writeText(value); } } } : {};
+    await withGlobalAsync("document", doc, () => withGlobalAsync("navigator", navigator, () => withGlobalAsync("setTimeout", () => 1, () => withGlobalAsync("clearTimeout", () => {}, async () => {
+      A.copy();
+      await Promise.resolve();
+      await Promise.resolve();
+    }))));
+    return { selected: box.selected, message: toastEl.textContent, writes };
+  };
+  assert.deepEqual(await run(undefined), { selected: 1, message: "Select the text and copy it", writes: [] });
+  assert.deepEqual(await run(async () => {}), { selected: 0, message: "Backup copied", writes: ["backup"] });
+  assert.deepEqual(await run(() => Promise.reject(new Error("Denied"))), { selected: 1, message: "Select the text and copy it", writes: ["backup"] });
+});
+
 test("Backup view shows linked-file controls only when the browser supports them (AUD-030)", () => {
   const render = () => withGlobal("screen", { width: 375, height: 812 }, () => withGlobal("innerWidth", 375, () => withGlobal("innerHeight", 812, () => dataView())));
   const unsupported = render();

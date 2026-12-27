@@ -1,6 +1,6 @@
 import { D } from "./model.js";
-import { today } from "./dates.js";
-import { occurs } from "./recurrence.js";
+import { add, today } from "./dates.js";
+import { eventSpan, normRepeat, occurs } from "./recurrence.js";
 
 const ageOn = (person, date) => {
   if (!person.birthday || person.byk === "Unknown") return "";
@@ -31,7 +31,10 @@ const birthdayEvent = (person, date) => ({
   sub: ageOn(person, date) ? "Turns " + ageOn(person, date) : "",
 });
 
-const birthdayMaps = new Map();
+const birthdayMaps = new Map(), rangeCache = new Map();
+const repeating = new Set(["daily", "weekly", "monthly", "yearly"]);
+let eventsVersion = 0;
+
 const birthdayMap = year => {
   if (birthdayMaps.has(year)) return birthdayMaps.get(year);
   const map = {};
@@ -43,23 +46,47 @@ const birthdayMap = year => {
   return map;
 };
 
-export const invalidateEvents = () => { birthdayMaps.clear(); };
-
-export const eventsOn = date => [
-  ...D.events.filter(event => !event.parked && occurs(event, date)),
-  ...(birthdayMap(+date.slice(0, 4))[date.slice(5)] || []).map(person => birthdayEvent(person, date)),
-].sort((a, b) => (a.time || "").localeCompare(b.time || ""));
+export const invalidateEvents = () => {
+  eventsVersion++;
+  birthdayMaps.clear();
+  rangeCache.clear();
+};
 
 export const eventsForDates = dates => {
   const output = Object.fromEntries(dates.map(date => [date, []]));
+  if (!dates.length) return output;
+  const key = `${eventsVersion}:${JSON.stringify(dates)}`;
+  if (rangeCache.has(key)) return rangeCache.get(key);
+  const minDate = dates.reduce((minimum, date) => date < minimum ? date : minimum, dates[0]);
+  const maxDate = dates.reduce((maximum, date) => date > maximum ? date : maximum, dates[0]);
   const years = [...new Set(dates.map(date => +date.slice(0, 4)))];
   const birthdays = Object.fromEntries(years.map(year => [year, birthdayMap(year)]));
-  D.events.filter(event => !event.parked).forEach(event => dates.forEach(date => {
-    if (occurs(event, date)) output[date].push(event);
-  }));
+  D.events.forEach(event => {
+    if (event.parked) return;
+    const repeat = normRepeat(event.repeat);
+    if (repeat === "none") {
+      const end = event.edate && event.edate > event.date ? event.edate : event.date;
+      if (end < minDate || event.date > maxDate) return;
+      dates.forEach(date => {
+        if (date >= event.date && date <= end) output[date].push(event);
+      });
+      return;
+    }
+    if (!repeating.has(repeat)) return;
+    const span = eventSpan(event);
+    if (!Number.isFinite(span) || span < 0 || event.date > maxDate) return;
+    if (event.until && event.until < add(minDate, -span)) return;
+    dates.forEach(date => {
+      if (occurs(event, date, span)) output[date].push(event);
+    });
+  });
   dates.forEach(date => {
     (birthdays[+date.slice(0, 4)][date.slice(5)] || []).forEach(person => output[date].push(birthdayEvent(person, date)));
     output[date].sort((a, b) => (a.time || "").localeCompare(b.time || ""));
   });
+  if (rangeCache.size >= 32) rangeCache.delete(rangeCache.keys().next().value);
+  rangeCache.set(key, output);
   return output;
 };
+
+export const eventsOn = date => eventsForDates([date])[date];

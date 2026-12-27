@@ -53,7 +53,7 @@ ESLint enforces `no-undef` and `no-unused-vars` across application, service-work
 
 The contrast script evaluates 330 text, filled-control, gradient, badge, and UI-token pairs across all ten light/dark palette combinations. It requires 4.5:1 for normal text and 3:1 for the checked UI boundary.
 
-The benchmark creates 1,200 tasks and 1,200 workouts (2,400 sets), then measures Tasks and Fitness rendering through the real `render()` path and Backup tab opening. It fails if Backup serializes text into `#bk` during rendering or if a timing exceeds its documented limit. These are Node performance smoke checks, not real-browser frame-rate or mobile-layout measurements.
+The benchmark creates 1,200 tasks and 1,200 workouts (2,400 sets), then measures Tasks and Fitness rendering through the real `render()` path and Backup tab opening. It also compares 4,000 events across 31 days with the original occurrence-scan algorithm, requires identical results, and measures cold and warm versioned-cache queries. It fails on incorrect event results, cache misses, eager Backup serialization, or timings above documented limits. These are Node performance smoke checks, not real-browser frame-rate or mobile-layout measurements.
 
 ## Backup behavior
 

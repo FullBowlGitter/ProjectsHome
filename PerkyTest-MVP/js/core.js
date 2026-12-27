@@ -362,7 +362,7 @@ function diffMerge(L,I){
 
 function mergeData(L,I){
   let added=0,updated=0;
-  const graphChanged=["people","rels","relTypes","relRules"].some(k=>Array.isArray(I[k])&&I[k].length),setsChanged=["workouts","routines"].some(k=>Array.isArray(I[k])&&I[k].length);
+  const graphChanged=["people","events","rels","relTypes","relRules"].some(k=>Array.isArray(I[k])&&I[k].length),setsChanged=["workouts","routines"].some(k=>Array.isArray(I[k])&&I[k].length);
   Object.keys(I).forEach(k=>{
     if(k==="settings")return; // Local device settings are intentionally retained during merge.
     if(k==="days"){L.days=L.days||{};Object.keys(I.days||{}).forEach(d=>{if(!L.days[d]){L.days[d]=I.days[d];added++}});return}

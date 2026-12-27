@@ -280,7 +280,7 @@ function edit(type,id,pre,navigation=null){
       });
     }
     if(r._fromNote){const n=D.notes.find(x=>x.id===r._fromNote);if(n){n.status="Processed";n.updated_at=now}}
-    if(["people","rels","relTypes","relRules"].includes(type))invalidateGraph();
+    if(["people","events","rels","relTypes","relRules"].includes(type))invalidateGraph();
     if(["workouts","routines"].includes(type))invalidateSets();
     save();closeSheet();render();
   };

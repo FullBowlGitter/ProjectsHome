@@ -700,6 +700,76 @@ test("eventsForDates indexes recurring events and birthdays across a range (AUD-
   assert.ok(indexed["2026-01-03"].some(e => e.id === "p1" && e._t === "people"));
 });
 
+test("event range prefilters match the reference algorithm at multi-day boundaries (AUD-024)", () => {
+  D.events.push(
+    { id: "single", title: "Single", date: "2026-01-03", edate: "2026-01-05", repeat: "None" },
+    { id: "tail", title: "Repeat tail", date: "2026-01-01", edate: "2026-01-03", repeat: "Daily", until: "2026-01-02" },
+    { id: "future", title: "Future", date: "2026-02-01", repeat: "Daily" },
+    { id: "unknown", title: "Unknown", date: "2026-01-02", repeat: "Sometimes" },
+    { id: "parked", title: "Parked", date: "2026-01-02", repeat: "None", parked: true },
+  );
+  const dates = ["2026-01-04", "2026-01-01", "2026-01-03", "2026-01-03", "2026-01-05"];
+  const reference = Object.fromEntries(dates.map(date => [date, []]));
+  D.events.filter(event => !event.parked).forEach(event => dates.forEach(date => {
+    if (occurs(event, date)) reference[date].push(event.id);
+  }));
+  const actual = eventsForDates(dates);
+  for (const date of new Set(dates)) {
+    assert.deepEqual(actual[date].map(event => event.id).sort(), reference[date].sort(), date);
+  }
+  assert.deepEqual(actual["2026-01-04"].map(event => event.id).sort(), ["single", "tail"]);
+  assert.deepEqual(actual["2026-01-05"].map(event => event.id), ["single"]);
+});
+
+test("event range cache is reused and invalidated for event and people changes (AUD-024)", () => {
+  D.events.push({ id: "e1", title: "Event", date: "2026-01-01", repeat: "None" });
+  D.people.push({ id: "p1", name: "Sam", birthday: "1990-01-02" });
+  const dates = ["2026-01-01", "2026-01-02"];
+  const first = eventsForDates(dates);
+  assert.strictEqual(eventsForDates([...dates]), first);
+  assert.strictEqual(eventsOn("2026-01-01"), eventsForDates(["2026-01-01"])["2026-01-01"]);
+  D.events[0].date = "2026-01-03";
+  invalidateGraph();
+  const afterEvent = eventsForDates(dates);
+  assert.notStrictEqual(afterEvent, first);
+  assert.equal(afterEvent["2026-01-01"].some(event => event.id === "e1"), false);
+  D.people[0].birthday = "1990-01-01";
+  const beforePeopleInvalidation = eventsForDates(dates);
+  invalidateGraph();
+  const afterPeople = eventsForDates(dates);
+  assert.notStrictEqual(afterPeople, beforePeopleInvalidation);
+  assert.equal(afterPeople["2026-01-01"].some(event => event.id === "p1" && event._t === "people"), true);
+  assert.equal(afterPeople["2026-01-02"].some(event => event.id === "p1" && event._t === "people"), false);
+});
+
+test("event merges invalidate cached date membership (AUD-024)", () => {
+  D.events.push({ id: "e1", title: "Event", date: "2026-01-01", repeat: "None", updated_at: "2026-01-01T00:00:00.000Z" });
+  const dates = ["2026-01-01", "2026-01-02"];
+  const first = eventsForDates(dates);
+  mergeData(D, fresh({ events: [{ id: "e1", title: "Event", date: "2026-01-02", repeat: "None", updated_at: "2999-01-01T00:00:00.000Z" }] }));
+  const second = eventsForDates(dates);
+  assert.notStrictEqual(second, first);
+  assert.equal(second["2026-01-01"].length, 0);
+  assert.deepEqual(second["2026-01-02"].map(event => event.id), ["e1"]);
+});
+
+test("tag cache is reused and invalidated by graph changes and data replacement (AUD-025)", () => {
+  D.tasks.push({ id: "t1", tags: ["beta", "alpha"] });
+  const first = allTags();
+  assert.strictEqual(allTags(), first);
+  assert.deepEqual(first, ["alpha", "beta"]);
+  D.tasks[0].tags.push("gamma");
+  assert.strictEqual(allTags(), first);
+  invalidateGraph();
+  const second = allTags();
+  assert.notStrictEqual(second, first);
+  assert.deepEqual(second, ["alpha", "beta", "gamma"]);
+  setD(fresh({ notes: [{ id: "n1", tags: ["delta"] }] }));
+  const third = allTags();
+  assert.notStrictEqual(third, second);
+  assert.deepEqual(third, ["delta"]);
+});
+
 test("sessionVolume calculates sets times reps times weight (AUD-026)", () => {
   const session = [{ n: "Squat", sets: [{ r: 5, w: 100 }, { r: 3, w: 120 }] }];
   assert.equal(sessionVolume(session), 860);

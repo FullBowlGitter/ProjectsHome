@@ -19,8 +19,11 @@ export function starts(event, date) {
   return false;
 }
 
-export function occurs(event, date) {
-  const span = event.edate && event.edate > event.date ? Math.round((pd(event.edate) - pd(event.date)) / 864e5) : 0;
+export const eventSpan = event => event.edate && event.edate > event.date
+  ? Math.round((pd(event.edate) - pd(event.date)) / 864e5)
+  : 0;
+
+export function occurs(event, date, span = eventSpan(event)) {
   for (let offset = 0; offset <= span; offset++) {
     if (starts(event, add(date, -offset))) return true;
   }

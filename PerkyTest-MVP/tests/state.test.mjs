@@ -1,7 +1,7 @@
 import { test, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
-import { D, setD, fresh, mergeData, K, RT, S } from "../js/core.js";
-import { seed, saveBeforeImport, getBeforeImport, clearBeforeImport } from "../js/state.js";
+import { D, setD, fresh, mergeData, K, RT, S, allTags } from "../js/core.js";
+import { seed, save, saveBeforeImport, getBeforeImport, clearBeforeImport } from "../js/state.js";
 
 const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
 
@@ -46,6 +46,18 @@ test("seed reports real mutations and is idempotent", () => {
   const snapshot = JSON.stringify(D);
   assert.equal(seed(), false);
   assert.equal(JSON.stringify(D), snapshot);
+});
+
+test("save invalidates the reused tag cache after local persistence (AUD-025)", async () => {
+  D.tasks.push({ id: "t1", tags: ["alpha"] });
+  const first = allTags();
+  assert.strictEqual(allTags(), first);
+  D.tasks[0].tags = ["beta"];
+  assert.strictEqual(allTags(), first);
+  assert.equal(await save(), true);
+  const second = allTags();
+  assert.notStrictEqual(second, first);
+  assert.deepEqual(second, ["beta"]);
 });
 
 test("seed migrates legacy recipe ingredients and deletes stale source text (AUD-018)", () => {

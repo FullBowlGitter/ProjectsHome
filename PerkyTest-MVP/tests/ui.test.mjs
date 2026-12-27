@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { markSheetDirty, addIng, WAKE, wakeOn, wakeStop, field, ingRow, contactRow, wireFormHelpers, msRow, setLogo, clearLogo, attachDialogTrap, stackDialog, sheet } from "../js/ui.js";
+import { markSheetDirty, addIng, WAKE, wakeOn, wakeStop, field, ingRow, contactRow, quoteRow, wireFormHelpers, msRow, setLogo, clearLogo, attachDialogTrap, stackDialog, sheet } from "../js/ui.js";
 
 function withDocument(mock, run) {
   const original = Object.getOwnPropertyDescriptor(globalThis, "document");
@@ -96,6 +96,54 @@ test("contact fields render labelled rows, suggestions, IDs, and kind-appropriat
   assert.equal(field({ k: "contacts", l: "Contact methods", t: "contacts" }, {}).includes("contact-row"), false);
   assert.doesNotThrow(() => contactRow(null));
   assert.ok(field({ k: "contacts", l: "Contact methods", t: "contacts" }, [null]).includes("contact-row"));
+});
+
+test("quote fields render escaped identifiable rows and an adjacent Add button", () => {
+  const existing = { id: "q\"<", text: "\"Hello\" <world>", context: "A & B" };
+  const row = quoteRow(existing);
+  assert.ok(row.includes('class="row quote-row"'));
+  assert.ok(row.includes('data-qid="q&quot;&lt;"'));
+  assert.ok(row.includes('data-q="text"'));
+  assert.ok(row.includes('data-q="context"'));
+  assert.ok(row.includes('value="&quot;Hello&quot; &lt;world&gt;"'));
+  assert.ok(row.includes('value="A &amp; B"'));
+  assert.ok(row.includes('class="grip" role="button" tabindex="0" aria-label="Reorder quote">⠿</span>'));
+  assert.ok(row.includes('aria-label="Quote text"'));
+  assert.ok(row.includes('aria-label="Quote context"'));
+  assert.ok(row.includes('aria-label="Remove quote" data-act="remove-row"'));
+  const markup = field({ k: "quotes", l: "Memorable quotes", t: "quotes" }, [existing]);
+  assert.ok(markup.includes('id="f_quotes" role="group" aria-labelledby="f_quotes_lbl"'));
+  assert.ok(markup.includes('</div><button type="button" class="sm" data-act="add-quote">Add quote</button>'));
+  assert.equal(field({ k: "quotes", l: "Memorable quotes", t: "quotes" }, {}).includes("quote-row"), false);
+  assert.ok(field({ k: "quotes", l: "Memorable quotes", t: "quotes" }, [null]).includes("quote-row"));
+  assert.doesNotThrow(() => quoteRow(null));
+});
+
+test("wireFormHelpers keeps quote input events separate from contact synchronization", () => {
+  const handlers = {}, kind = { value: "phone" }, value = { type: "tel" };
+  const contact = {
+    querySelector(selector) {
+      if (selector === '[data-c="kind"]') return kind;
+      if (selector === '[data-c="value"]') return value;
+      return null;
+    },
+  };
+  const container = {
+    querySelectorAll: selector => selector === ".contact-row" ? [contact] : [],
+    querySelector: () => null,
+    addEventListener: (name, handler) => { handlers[name] = handler; },
+  };
+  withDocument({ querySelectorAll: () => [] }, () => wireFormHelpers(container));
+  const quoteInput = { closest: () => null, matches: () => false };
+  assert.doesNotThrow(() => handlers.change({ target: quoteInput }));
+  assert.equal(value.type, "tel");
+  const contactKind = {
+    closest: selector => selector === ".contact-row" ? contact : null,
+    matches: selector => selector === '[data-c="kind"]',
+  };
+  kind.value = "email";
+  handlers.change({ target: contactKind });
+  assert.equal(value.type, "email");
 });
 
 test("contact kind changes update current and newly added row value types", () => {

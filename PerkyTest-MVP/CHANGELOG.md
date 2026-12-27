@@ -1,5 +1,10 @@
 # Perkylate changelog
 
+## v38
+- Audit phase 6 — memorable people quotes:
+  - Added accessible, reorderable quote and context rows with stable identities and responsive 44px controls
+  - Added quote editing, escaped detail display, and global-search indexing while preserving optional schema-v4 data compatibility
+
 ## v37
 - Audit phase 5 — ICS export and checklist quick-add:
   - Added stable-UID single-event exports and bulk ICS filters for dates, event types, and birthdays, with persisted settings and recurring start-date guidance

@@ -361,7 +361,7 @@ const S={
     ti:r=>r.exercise,
     su:r=>j(fmt(r.date),r.kind,r.session?r.session.length+" exercises, "+r.sets+" sets":(r.sets&&r.reps?r.sets+" × "+r.reps:""),r.weight?r.weight+" kg":"",r.duration?r.duration+" min":"",r.distance?r.distance+" km":"",r.rpe)
   },
-  people:{l:"Person",pl:"People",req:["name"],init:()=>({groups:[],contacts:[]}),sort:byText("name"),
+  people:{l:"Person",pl:"People",req:["name"],init:()=>({groups:[],contacts:[],quotes:[]}),sort:byText("name"),
     f:[
       T("name","Name","text"),
       T("nickname","Nickname (optional)","text"),
@@ -369,6 +369,7 @@ const S={
       T("byk","Birth year","select",["Known","Unknown"]),
       T("groups","Groups","mref+","groups"),
       T("contacts","Contact methods","contacts"),
+      T("quotes","Memorable quotes","quotes"),
       T("company","Company / organisation (optional)","text"),
       T("notes","Notes","area")
     ],
@@ -539,7 +540,7 @@ function px7Bar(h){
 }
 
 
-const APP_VERSION="v37";
+const APP_VERSION="v38";
 const WIP=4;
 
 const cnt=x=>["tasks","habits","projects","events","notes","people","areas","groups","places","recipes","workouts","routines"].reduce((s,k)=>s+(Array.isArray(x[k])?x[k].length:0),0);

@@ -153,6 +153,12 @@ const contactFormValue=el=>[...el.querySelectorAll(".contact-row")].map(row=>({
   label:row.querySelector('[data-c="label"]').value.trim(),
   value:row.querySelector('[data-c="value"]').value.trim()
 })).filter(x=>x.value);
+const quoteFormValue=el=>[...el.querySelectorAll(".quote-row")].map(row=>({
+  id:row.dataset.qid||crypto.randomUUID(),
+  text:row.querySelector('[data-q="text"]').value,
+  context:row.querySelector('[data-q="context"]').value
+})).filter(x=>x.text.trim());
+const peopleQuoteItems=r=>(Array.isArray(r?.quotes)?r.quotes:[]).filter(q=>q&&typeof q==="object"&&String(q.text??"").trim()).map(q=>`<div class="quote-display"><div>${esc(q.text)}</div>${String(q.context??"").trim()?`<small class="quote-context">${esc(q.context)}</small>`:""}</div>`);
 
 const DETAIL_TYPES=new Set(["people","projects","areas","events","places"]);
 function openEntity(type,id){if(id&&DETAIL_TYPES.has(type))detailSheet(type,id);else edit(type,id)}
@@ -232,6 +238,7 @@ function edit(type,id,pre){
       const el=$("#f_"+f.k);
       if(f.t==="ingr")o[f.k]=[...el.querySelectorAll(".ing")].map(x=>({t:x.querySelector("[data-i=t]").value.trim(),q:x.querySelector("[data-i=q]").value,u:x.querySelector("[data-i=u]").value})).filter(x=>x.t);
       else if(f.t==="contacts")o[f.k]=contactFormValue(el);
+      else if(f.t==="quotes")o[f.k]=quoteFormValue(el);
       else if(f.t==="checks")o[f.k]=[...el.children].map(x=>({done:x.children[1].checked,t:x.children[2].value.trim()})).filter(x=>x.t);
       else if(f.t==="days")o[f.k]=[...el.querySelectorAll(":checked")].map(c=>+c.value);
       else if(f.t==="toggle")o[f.k]=el.classList.contains("on");
@@ -322,7 +329,7 @@ function detailSheet(type,id){
     const other=D.people.find(p=>p.id===e.b);if(!other)return"";
     return `<button type="button" class="it" data-linked-type="people" data-linked-id="${esc(other.id)}"><span class="tx"><b>${esc(rname(e.t,r))} · ${esc(pn(other.id))}</b><small>${e.s==="you"?"Set by you":"Inherited"}</small></span></button>`;
   }).filter(Boolean);
-  sheet(`<div class="hd"><h2>${detailHeading(type,r,title)}</h2><button type="button" class="sm pri" id="de">Edit</button></div><p class="mute">${esc(sc.su(r))}</p><div class="row">${actions.join("")}</div>${note?`<h3>Notes</h3><p style="white-space:pre-wrap">${esc(note)}</p>`:""}${section("Open tasks",linkedTasks.map(k=>link("tasks",k)))}${section("Linked events",linkedEvents.map(e=>link("events",e)))}${section("Relationships",relationshipLinks)}${section("Projects",relatedProjects.map(p=>link("projects",p)))}${section("Habits",relatedHabits.map(h=>link("habits",h)))}${parent?section(parentType==="areas"?"Area":"Location",[link(parentType,parent)]):""}<div class="row"><button type="button" id="dc">Close</button></div>`,"detail");
+  sheet(`<div class="hd"><h2>${detailHeading(type,r,title)}</h2><button type="button" class="sm pri" id="de">Edit</button></div><p class="mute">${esc(sc.su(r))}</p><div class="row">${actions.join("")}</div>${note?`<h3>Notes</h3><p style="white-space:pre-wrap">${esc(note)}</p>`:""}${type==="people"?section("Memorable quotes",peopleQuoteItems(r)):""}${section("Open tasks",linkedTasks.map(k=>link("tasks",k)))}${section("Linked events",linkedEvents.map(e=>link("events",e)))}${section("Relationships",relationshipLinks)}${section("Projects",relatedProjects.map(p=>link("projects",p)))}${section("Habits",relatedHabits.map(h=>link("habits",h)))}${parent?section(parentType==="areas"?"Area":"Location",[link(parentType,parent)]):""}<div class="row"><button type="button" id="dc">Close</button></div>`,"detail");
   const sh=$(".sheet");
   $("#de").onclick=()=>edit(type,id);
   $("#dc").onclick=closeSheet;
@@ -1079,7 +1086,8 @@ function render(){
 const globalSearchText=(t,r)=>{
   const title=t==="routines"?r.title:S[t].ti(r),summary=t==="routines"?(r.ex||[]).map(x=>x.n).join(" "):S[t].su(r);
   const contacts=(Array.isArray(r.contacts)?r.contacts:[]).map(c=>[c?.label,c?.value].filter(Boolean).join(" ")).join(" ");
-  return [title,summary,r.nickname,r.notes,r.body,r.ingredients,(r.ingr||[]).map(x=>x.t).join(" "),(r.checklist||[]).map(x=>x.t).join(" "),parseTags(r.tags).join(" "),contacts].filter(Boolean).join(" ").toLowerCase();
+  const quotes=t==="people"?(Array.isArray(r.quotes)?r.quotes:[]).map(q=>[q?.text,q?.context].filter(Boolean).join(" ")).join(" "):"";
+  return [title,summary,r.nickname,r.notes,r.body,r.ingredients,(r.ingr||[]).map(x=>x.t).join(" "),(r.checklist||[]).map(x=>x.t).join(" "),parseTags(r.tags).join(" "),contacts,quotes].filter(Boolean).join(" ").toLowerCase();
 };
 function globalSearch(){
   sheet(`<h2>Search Perkylate</h2><div class="sbox"><span class="sic">${PX.search(15)}</span><input id="gsq" type="search" placeholder="Tasks, events, people, nicknames, recipes…"></div><div id="gsr" style="margin-top:12px"><p class="mute">Start typing to search across everything.</p></div><div class="row"><button type="button" id="cn">Close</button></div>`,"search");
@@ -1402,4 +1410,4 @@ const fabGo=async()=>{
 const goTab=t=>{tab=t;sub=null;listQ="";render();const m=document.querySelector("#main");if(m)m.scrollTop=0};
 
 
-export { toggleListFilter, toggleListFilterTarget, msel, lvState, SW, swReset, swMake, fabMenu, setTaskQ, taskCard, groupTasks, groupOpenState, recipeCard, recipeSearchText, dataView, detailHeading, contactActions, contactFormValue, globalSearchText, dayFlow, quickPreview, buildWorkoutForm, reviewTrendData, exerciseTrendData, reviewTrends, exerciseTrends, reviewView, currentTaskExportList, views, captureFocus, restoreFocus, filterCards, syncGroupOpen, render, globalSearch, addRecord, addCapturedRecord, capture, UNDO, UNDO_COLLECTIONS, A, fabGo, goTab, currentSub, openEntity };
+export { toggleListFilter, toggleListFilterTarget, msel, lvState, SW, swReset, swMake, fabMenu, setTaskQ, taskCard, groupTasks, groupOpenState, recipeCard, recipeSearchText, dataView, detailHeading, contactActions, contactFormValue, quoteFormValue, peopleQuoteItems, globalSearchText, dayFlow, quickPreview, buildWorkoutForm, reviewTrendData, exerciseTrendData, reviewTrends, exerciseTrends, reviewView, currentTaskExportList, views, captureFocus, restoreFocus, filterCards, syncGroupOpen, render, globalSearch, addRecord, addCapturedRecord, capture, UNDO, UNDO_COLLECTIONS, A, fabGo, goTab, currentSub, openEntity };

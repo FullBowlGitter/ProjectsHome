@@ -1,6 +1,7 @@
 import { D, parseQuickInput, popUndo, runUndoableAction, SCHEMA_VERSION, $, toast } from "./core.js";
 import { quoteRow, markSheetDirty, ask } from "./ui.js";
-import { A, UNDO, UNDO_COLLECTIONS, addRecord } from "./views.js";
+import { A, UNDO, UNDO_COLLECTIONS } from "./views.js";
+import { addRecord } from "./capture.js";
 
 export const isEditableTarget = element => !!element && (/^(INPUT|TEXTAREA|SELECT)$/.test(element.tagName) || element.isContentEditable);
 

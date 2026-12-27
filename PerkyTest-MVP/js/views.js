@@ -1,7 +1,16 @@
-import { $, esc, K, D, toast, p2, pd, today, fmt, add, diffDays, dname, ws, weekStart, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, pn, rname, graph, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setD, runUndoableAction, snapshotCollection, snapshotDelete, buildICSLines, buildSingleEventICS, pushUndo, clearUndo, setUndoRestore } from "./core.js";
-import { setBAD, save, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport } from "./state.js";
+import { $, esc, K, D, toast, p2, pd, today, fmt, add, diffDays, dname, ws, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, S, SCHEMA_VERSION, cleanAddressForMaps, pn, rname, graph, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, prLine, invalidateGraph, taskFilt, setD, runUndoableAction, snapshotCollection, snapshotDelete, buildICSLines, buildSingleEventICS, pushUndo, clearUndo, setUndoRestore } from "./core.js";
+import { setBAD, save, seed, setRel, delRel, saveBeforeImport, getBeforeImport, clearBeforeImport } from "./state.js";
 import { ask, PX, burstEl, field, markSheetDirty, checkProjectWip, isSheetDirty, confirmSheetDiscard, tryClose, sheet, closeSheet, updateFab, COND, wireFormHelpers, wakeSet, applyTheme, setOnSheetClose } from "./ui.js";
 import { readBackupFile } from "./backup.js";
+import { quickPreview, addCapturedRecord } from "./capture.js";
+import { reviewTrends, exerciseTrends } from "./trends.js";
+import { action, mapHref, contactActions, contactFormValue, quoteFormValue, peopleQuoteItems, detailHeading } from "./entity-view.js";
+import { recipeCard, scaleRecipe } from "./recipe-view.js";
+import { buildWorkoutForm } from "./workout.js";
+import { globalSearchText } from "./search.js";
+import { dataView } from "./data-view.js";
+import { openG, taskQ, setTaskQ } from "./view-state.js";
+import { filterCards, filterRenderedSearch, captureFocus, restoreFocus } from "./view-utils.js";
 
 setUndoRestore(()=>{
   save();render();
@@ -10,8 +19,6 @@ setUndoRestore(()=>{
 });
 
 const selOf=x=>Array.isArray(x)?x:(x?[x]:[]);
-const toggleListFilter=(st,key,value)=>{if(!key)return;st.f=st.f||{};const cur=selOf(st.f[key]);st.f[key]=value===""?[]:cur.includes(value)?cur.filter(x=>x!==value):[...cur,value];return st.f[key]};
-const toggleListFilterTarget=(st,target)=>toggleListFilter(st,target?.dataset?.lvf,target?.dataset?.tv);
 const msel=(f,opts,sel)=>{
   const key="f:"+sub+":"+f.k,labelId="filter_"+f.k+"_lbl";
   return `<div><span class="lbl2" id="${esc(labelId)}">${esc(f.l)}</span><details class="dd multi" data-g="${esc(key)}" ${openG.has(key)?"open":""}><summary aria-labelledby="${esc(labelId)}">${esc(sel.length?sel.map(v=>flab(f,v)).join(", "):"All")}</summary><div class="mchips"><button type="button" class="mchip ${sel.length?"":"on"}" data-lvf="${f.k}" data-tv="">All</button>${opts.map(([v,l])=>`<button type="button" class="mchip ${sel.includes(v)?"on":""}" data-lvf="${f.k}" data-tv="${esc(v)}">${esc(l)}</button>`).join("")}</div></details></div>`;
@@ -137,39 +144,6 @@ function clearValidationError(sh,key){
     el.removeAttribute("aria-invalid");
   });
 }
-const action=(href,label)=>`<a class="sm action-link" href="${esc(href)}">${esc(label)}</a>`;
-const mapHref=query=>"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(query);
-const contactAction=(c,mapHint="")=>{
-  if(!c||typeof c!=="object")return"";
-  const raw=String(c.value??""),label=String(c.label||"").trim();
-  if(c.kind==="phone"){
-    const value=cleanPhoneForDial(raw);if(!value)return"";
-    return action("tel:"+value,`📞 ${label||"Call"}: ${raw}`);
-  }
-  if(c.kind==="email"){
-    const value=cleanEmailForMailto(raw);if(!value)return"";
-    return action("mailto:"+value,`✉️ ${label||"Email"}: ${raw}`);
-  }
-  if(c.kind==="address"){
-    const query=cleanAddressForMaps([cleanAddressForMaps(raw),cleanAddressForMaps(mapHint)].filter(Boolean).join(", "));if(!query)return"";
-    return action(mapHref(query),`📍 ${label||"Maps"}: ${raw}`);
-  }
-  return"";
-};
-const contactActions=(r,mapHint="",kinds=["phone","email","address"])=>(Array.isArray(r.contacts)?r.contacts:[]).filter(c=>c&&kinds.includes(c.kind)).map(c=>contactAction(c,mapHint)).filter(Boolean);
-const contactFormValue=el=>[...el.querySelectorAll(".contact-row")].map(row=>({
-  id:row.dataset.cid||crypto.randomUUID(),
-  kind:row.querySelector('[data-c="kind"]').value,
-  label:row.querySelector('[data-c="label"]').value.trim(),
-  value:row.querySelector('[data-c="value"]').value.trim()
-})).filter(x=>x.value);
-const quoteFormValue=el=>[...el.querySelectorAll(".quote-row")].map(row=>({
-  id:row.dataset.qid||crypto.randomUUID(),
-  text:row.querySelector('[data-q="text"]').value,
-  context:row.querySelector('[data-q="context"]').value
-})).filter(x=>x.text.trim());
-const peopleQuoteItems=r=>(Array.isArray(r?.quotes)?r.quotes:[]).filter(q=>q&&typeof q==="object"&&String(q.text??"").trim()).map(q=>`<div class="quote-display"><div>${esc(q.text)}</div>${String(q.context??"").trim()?`<small class="quote-context">${esc(q.context)}</small>`:""}</div>`);
-
 const DETAIL_TYPES=new Set(["people","projects","areas","events","places"]);
 const entityLink=(t,x)=>`<button type="button" class="it" data-linked-type="${t}" data-linked-id="${esc(x.id)}"><span class="tx"><b>${esc(S[t].ti(x))}</b><small>${esc(S[t].su(x))}</small></span></button>`;
 function openEntity(type,id,options={}){
@@ -325,7 +299,6 @@ function edit(type,id,pre,navigation=null){
 }
 
 
-const detailHeading=(type,r,title)=>`${type==="projects"&&r.img?`<img class="detail-logo" alt="" width="48" height="48" src="${esc(r.img)}">`:""}${esc(title)}`;
 function detailSheet(type,id,navigation=null){
   const r=D[type]?.find(x=>x.id===id);if(!r)return false;
   const sc=S[type],title=sc.ti(r),actions=[],pre=type==="people"?{people:[id]}:type==="projects"?{project:id}:type==="areas"?{area:id}:type==="places"?{places:[id]}:type==="events"?{event:id}:{};
@@ -460,9 +433,7 @@ function relEdit(pid,oid){
 let tab="today",sub=null,sel=today(),cm=today().slice(0,7);
 const currentSub=()=>sub;
 let calOverlay=false;
-let taskQ="",listQ="";
-const setTaskQ=v=>{taskQ=v};
-
+let listQ="";
 const empty=(t)=>`<div class="empty-box">${PX.empty(46)}<p>No ${t.toLowerCase()} yet. Tap Add to create one.</p></div>`;
 const hd=(t,type,extra="")=>`<div class="hd"><h1>${t}</h1><div class="hd-r">${extra}<button type="button" class="pri sm" data-a="new" data-type="${type}">+ Add</button></div></div>`;
 const evIc=r=>{const k=EK[r.kind]||EK.Event;return `<span class="ic" style="--c:${k[1]}">${r.icon||k[0]}</span>`};
@@ -614,13 +585,6 @@ function habitCard(h){
   </div>`;
 }
 
-const openG=new Set();
-const groupOpenState=(key,open)=>{
-  if(open===undefined)return openG.has(key);
-  if(open)openG.add(key);else openG.delete(key);
-  return openG.has(key);
-};
-
 const homeHabits=()=>GR.map(g=>{
   const l=D.habits.filter(h=>(h.group||"Anytime")===g&&onHome(h));
   if(!l.length)return"";
@@ -628,15 +592,6 @@ const homeHabits=()=>GR.map(g=>{
   return `<details class="grp" data-g="${g}" ${openG.has(g)?"open":""}><summary><span>${g} habits</span><span>${m?`<span class="ess">⚑ ${m} </span>`:""}${n}/${l.length}</span></summary>${l.map(habitCard).join("")}</details>`;
 }).join("");
 const habGroups=()=>GR.map(g=>sec(g==="Anytime"?"Habits":g+" habits",D.habits.filter(h=>(h.group||"Anytime")===g).map(habitCard).join(""))).join("");
-
-const recipeScale=new Map();
-const recipeSearchText=r=>[r.title,r.mealType,r.cuisine,r.dietary,(r.ingr||[]).map(x=>[x.t,x.q,x.u].filter(Boolean).join(" ")).join(" "),r.method].filter(Boolean).join(" ").toLowerCase();
-const recipeCard=r=>{
-  const tot=(Number(r.prepTime)||0)+(Number(r.cookTime)||0),scale=recipeScale.get(r.id)||1,items=recipeChecklist(r,scale),open=openG.has("recipe:"+r.id);
-  const pills=[r.mealType&&`<span class="pill">${esc(r.mealType)}</span>`,r.cuisine&&`<span class="pill tag">${esc(r.cuisine)}</span>`,r.serves&&`<span class="pill tag">Serves ${esc(r.serves)}</span>`,tot&&`<span class="pill mono">${tot} min</span>`,r.dietary&&`<span class="pill tag">${esc(r.dietary)}</span>`].filter(Boolean).join("");
-  const isUrl=r.source&&/^https?:\/\//i.test(r.source);
-  return `<details class="it" data-search="${esc(recipeSearchText(r))}" data-g="recipe:${esc(r.id)}" ${open?"open":""}><summary><b>${esc(r.title)}</b>${pills?`<div class="meta">${pills}</div>`:""}</summary>${r.prepTime||r.cookTime?`<p><small>Prep ${r.prepTime||0}m · Cook ${r.cookTime||0}m</small></p>`:""}${r.source?`<p><small>Source: ${isUrl?`<a class="sm action-link" href="${esc(r.source)}" target="_blank" rel="noopener">${esc(r.source)}</a>`:esc(r.source)}</small></p>`:""}${items.length?`<h3>Ingredients</h3><ul>${items.map(x=>`<li>${esc(x.t)}</li>`).join("")}</ul>`:""}${r.method?`<h3>Method</h3><p class="pre-wrap">${esc(r.method)}</p>`:""}<div class="row recipe-tools"><button type="button" class="sm" data-a="rscale" data-id="${esc(r.id)}" data-v="-1" aria-label="Decrease serving multiplier">−</button><span class="pill mono">${scale}×${r.serves?` · ${esc(scaleQuantity(r.serves,scale))} servings`:""}</span><button type="button" class="sm" data-a="rscale" data-id="${esc(r.id)}" data-v="1" aria-label="Increase serving multiplier">+</button><button type="button" class="sm pri" data-a="groceries" data-id="${esc(r.id)}">Add ingredients to Tasks</button><button type="button" class="sm" data-a="edit" data-type="recipes" data-id="${esc(r.id)}">Edit recipe</button></div></details>`;
-};
 
 function perkMeter(t){
   const open=D.tasks.filter(k=>live(k)&&((k.due&&k.due<=t)||(k.showFromStart&&k.start&&k.start<=t)));
@@ -648,8 +603,6 @@ function perkMeter(t){
   let segs="";for(let i=0;i<12;i++)segs+=`<i class="${i<lit?(full?"full":"on"):""}"></i>`;
   return `<div class="perk-bar"><div class="perk-hd"><span>⚡ DAILY PERK</span><span>${done}/${tot} (${pct}%)${full?" ★":""}</span></div><div class="perk-seg">${segs}</div></div>`;
 }
-
-const dataView=()=>`<div class="hd"><button type="button" class="sm" data-a="sub" data-k="">‹ More</button></div><h1>Backup and data</h1><p class="mute">Everything is stored on this device only. Export a JSON file or copy a backup before clearing Safari data.</p><div class="row my-12"><button type="button" class="pri" data-a="dljson">Download .json</button><button type="button" data-a="uljson">Import .json file</button><input type="file" id="impf" accept=".json,application/json"></div><h3>Selective exports</h3><div class="row"><button type="button" data-a="fitnesscsv">Fitness .csv</button><button type="button" data-a="recipesmd">Recipes .md</button><button type="button" data-a="tasksmd">Tasks .md (current filter)</button></div><textarea id="bk" rows="7" spellcheck="false" placeholder="Paste a backup here to restore, or generate a text backup."></textarea><div class="row"><button type="button" data-a="genbk">Generate text backup</button><button type="button" data-a="copy">Copy backup</button><button type="button" data-a="restore">Restore from text</button></div>${hasPrev()?`<button type="button" class="wide" data-a="prev">Restore data from before the last import</button>`:""}<button type="button" class="dng wide" data-a="wipe">Delete all data</button><p id="storage-estimate" class="mute">Checking device storage…</p><p class="mute mt-14">Perkylate ${APP_VERSION} · screen ${screen.width}x${screen.height}, app ${innerWidth}x${innerHeight}</p>`;
 
 const settingsView=()=>{
   const s=D.settings,SETS=[
@@ -693,12 +646,6 @@ function routineSheet(id,run){
     invalidateSets();save();closeSheet();render();toast("Fitness routine saved");
   };
 }
-const buildWorkoutForm=(existing,routine)=>{
-  const x=existing?(routine||{title:existing.exercise,notes:"",ex:existing.session||[]}):routine;
-  if(!x)return null;
-  const model=(existing?(existing.session||[]):x.ex).map(e=>({n:e.n,plan:existing?((routine?.ex||[]).find(rx=>rx.n===e.n)?.note||""):(e.note||""),note:existing?(e.note||""):"",sets:(e.sets||(lastSets(e.n)||Array.from({length:Math.max(1,+e.s||1)},()=>({r:e.r,w:e.w})))).map(s=>({r:s.r,w:s.w}))}));
-  return{x,model,title:existing?existing.exercise:x.title};
-};
 function workoutSheet(rid,sessionId=null){
   const existing=sessionId?D.workouts.find(q=>q.id===sessionId):null;
   const routine=D.routines.find(q=>q.id===rid);
@@ -753,43 +700,6 @@ function workoutSheet(rid,sessionId=null){
   };
   if(existing)$("#wdel").onclick=async()=>{if(await ask("Delete this workout entry?")){const before=snapshotDelete("workouts",existing.id);if(deleteEntity("workouts",existing.id)){pushUndo(before);save();closeSheet();render();toast("Workout deleted",1)}}};
 }
-const trendWeeks=end=>{const current=weekStart(end);return Array.from({length:4},(_,i)=>add(current,-21+i*7))};
-const trendLabel=start=>pd(start).toLocaleDateString("en-AU",{day:"numeric",month:"short"});
-const reviewTrendData=(tasks,habits,weeks)=>weeks.map(start=>{
-  const end=add(start,6),days=Array.from({length:7},(_,i)=>add(start,i));
-  const rates=days.map(day=>{
-    const due=habits.filter(h=>{
-      if((h.rest||[]).includes(day))return false;
-      if(isDaily(h)||habitScheduledOn(h,day))return true;
-      const unscheduled=!(h.days||[]).length&&!String(h.mdays||"").split(/\D+/).map(Number).filter(Boolean).length;
-      return unscheduled;
-    });
-    return due.length?due.filter(h=>(h.log||[]).includes(day)).length/due.length:null;
-  }).filter(x=>x!==null);
-  return{start,label:trendLabel(start),tasks:tasks.filter(k=>k.doneOn&&k.doneOn>=start&&k.doneOn<=end).length,habits:rates.length?Math.round(rates.reduce((sum,x)=>sum+x,0)/rates.length*100):0};
-});
-const exerciseTrendData=(sets,name,weeks)=>weeks.map(start=>{
-  const end=add(start,6),entries=(sets||[]).filter(s=>s.n===name&&s.d>=start&&s.d<=end);
-  const volume=entries.reduce((sum,s)=>(sum+(+s.r||0)*(+s.w||0)),0),e1rm=entries.reduce((best,s)=>Math.max(best,(+s.w||0)*(1+(+s.r||0)/30)),0);
-  return{start,label:trendLabel(start),volume:Math.round(volume*100)/100,e1rm:Math.round(e1rm*10)/10};
-});
-const trendSVG=(label,rows,key,format)=>{
-  const max=Math.max(1,...rows.map(x=>+x[key]||0));
-  const bars=rows.map((r,i)=>{
-    const value=+r[key]||0,height=value?Math.max(2,Math.round(value/max*40)):0,x=8+i*68,y=60-height;
-    return`<rect class="trend-bar" x="${x}" y="${y}" width="44" height="${height}" rx="3"><title>${esc(r.label)}: ${esc(format(value))}</title></rect><text class="trend-value" x="${x+22}" y="${Math.max(9,y-4)}" text-anchor="middle">${esc(format(value))}</text><text class="trend-label" x="${x+22}" y="76" text-anchor="middle">${esc(r.label)}</text>`;
-  }).join("");
-  return`<figure class="trend"><figcaption>${esc(label)}</figcaption><svg viewBox="0 0 280 82" role="img" aria-label="${esc(label)}"><line class="trend-base" x1="4" y1="61" x2="276" y2="61"/>${bars}</svg></figure>`;
-};
-const reviewTrends=t=>{
-  const rows=reviewTrendData(D.tasks,D.habits,trendWeeks(t));
-  return`<div class="trend-grid">${trendSVG("Tasks completed",rows,"tasks",String)}${trendSVG("Average daily habit completion",rows,"habits",x=>x+"%")}</div>`;
-};
-const exerciseTrends=n=>{
-  const rows=exerciseTrendData(allSets(),n,trendWeeks(today()));
-  return`<div class="trend-grid">${trendSVG("Volume",rows,"volume",x=>x+" kg")}${trendSVG("Estimated 1RM",rows,"e1rm",x=>x+" kg")}</div>`;
-};
-
 function exerciseSheet(n){
   const m=prsOf(n),ks=Object.keys(m).map(Number).sort((a,b)=>a-b),by={};
   allSets().filter(s=>s.n===n).forEach(s=>(by[s.d]=by[s.d]||[]).push(s));
@@ -997,7 +907,7 @@ const views={
     const st=lvState(),gOpts=gFields(sc),fOpts=fFields(sc);
     Object.entries(st.f||{}).forEach(([k,v])=>{const f=sc.f.find(x=>x.k===k),s=selOf(v);if(s.length&&f)list=list.filter(r=>fval(r,f).some(x=>s.includes(x)))});
     const g0=st.g===undefined?(gOpts.some(f=>f.k===DEFG[sub])?DEFG[sub]:""):st.g,gk=g0==="none"?"":g0;
-    const row=r=>sub==="recipes"?recipeCard(r):item(sub,r,sub==="projects"||sub==="groups"?`<span class="ic collection-icon" style="--c:${r.color||"var(--acc)"}">${sub==="projects"?"📁":"👥"}</span>`:"");
+    const row=r=>sub==="recipes"?recipeCard(r,openG):item(sub,r,sub==="projects"||sub==="groups"?`<span class="ic collection-icon" style="--c:${r.color||"var(--acc)"}">${sub==="projects"?"📁":"👥"}</span>`:"");
     let body="";
     if(!gk)body=list.map(row).join("");
     else{
@@ -1026,64 +936,7 @@ function renderNav(){
   nav.innerHTML=tabs.map(([t,l,ic])=>`<button type="button" data-t="${t}" class="${t===tab?"on":""}">${ic}${l}</button>`).join("");
 }
 
-const searchGroupOpen=new WeakMap(),searchToggleCounts=new WeakMap();
-const setSearchGroupOpen=(group,open)=>{
-  if(group.open===open)return;
-  searchToggleCounts.set(group,(searchToggleCounts.get(group)||0)+1);
-  group.open=open;
-};
-function syncGroupOpen(target){
-  const pending=searchToggleCounts.get(target)||0;
-  if(pending){if(pending===1)searchToggleCounts.delete(target);else searchToggleCounts.set(target,pending-1);return}
-  const g=target.dataset?.g;if(g)target.open?openG.add(g):openG.delete(g);
-}
-function filterCards(root,q,sel){
-  const cards=[...root.querySelectorAll(sel)];
-  cards.forEach(card=>{card.hidden=!!q&&!((card.dataset.search||card.textContent).toLowerCase().includes(q))});
-  root.querySelectorAll("details.grp").forEach(group=>{
-    const rows=[...group.querySelectorAll(":scope > "+sel)],match=rows.some(row=>!row.hidden);
-    if(rows.length)group.hidden=!!q&&!match;
-    if(q&&match&&!group.hidden){
-      if(!searchGroupOpen.has(group)){
-        const key=group.dataset.g;
-        searchGroupOpen.set(group,{open:group.open,listed:key?openG.has(key):false});
-      }
-      setSearchGroupOpen(group,true);
-    }else if(!q&&searchGroupOpen.has(group)){
-      const state=searchGroupOpen.get(group),key=group.dataset.g;
-      setSearchGroupOpen(group,state.open);searchGroupOpen.delete(group);
-      if(key){if(state.listed)openG.add(key);else openG.delete(key)}
-    }
-  });
-  const visible=cards.filter(card=>!card.hidden&&!card.closest("details.grp[hidden]")).length,empty=root.querySelector("[data-search-empty]");
-  if(empty)empty.hidden=!q||visible>0;
-  return visible;
-}
-function filterRenderedSearch(input,selector){
-  const q=(input.value||"").trim().toLowerCase(),root=$(selector);if(!root)return;
-  filterCards(root,q,'.it[data-search]');
-  const completed=root.querySelector('#task-completed');
-  if(completed){const rows=[...completed.querySelectorAll('.it[data-search]')],shown=rows.filter(x=>!x.hidden).length;completed.hidden=!!q&&!shown;const count=completed.querySelector('summary span:last-child');if(count)count.textContent=shown;}
-}
 let renderTab=null,renderSub=null;
-const focusKeys=["a","id","i","n","type","k","v","d","t","set","tfv","lvf","tv","clAdd"];
-const FOCUSABLE='button,input,select,textarea,summary,a[href],[role="checkbox"],[tabindex="0"]';
-function captureFocus(m){
-  const el=document.activeElement;if(!el||!m.contains(el))return null;
-  const keys=focusKeys.filter(k=>el.dataset[k]!=null).map(k=>[k,el.dataset[k]]),card=el.closest(".it[data-id]");
-  if(!keys.length&&!card)return null;
-  return{keys,cardId:card?.dataset.id||null,cardType:card?.dataset.type||null,cardIndex:card?[...m.querySelectorAll(".it")].indexOf(card):-1};
-}
-function restoreFocus(m,state){
-  if(!state)return;
-  let el=state.keys.length?[...m.querySelectorAll(FOCUSABLE)].find(x=>state.keys.every(([k,v])=>x.dataset[k]===v)):null;
-  if(!el&&state.cardId){
-    const card=[...m.querySelectorAll(".it[data-id]")].find(x=>x.dataset.id===state.cardId&&(!state.cardType||x.dataset.type===state.cardType));
-    el=card?.querySelector("button,[role='checkbox'],[tabindex='0']")||card;
-  }
-  if(!el&&state.cardIndex>=0){const cards=[...m.querySelectorAll(".it")],card=cards[Math.min(state.cardIndex,cards.length-1)];el=card?.querySelector("button,[role='checkbox'],[tabindex='0']")||card}
-  if(el){if(!el.matches("button,input,select,textarea,[tabindex='0']"))el.tabIndex=0;el.focus({preventScroll:true})}
-}
 function render(){
   const m=$("#main"),nav=$("#nav"),st=m.scrollTop,same=renderTab===tab&&renderSub===sub,focus=captureFocus(m),navFocus=captureFocus(nav);
   renderNav();restoreFocus(nav,navFocus);
@@ -1099,7 +952,7 @@ function render(){
   }
   if(same){m.scrollTop=st;restoreFocus(m,focus)}
   const tq=$("#tq");
-  if(tq){tq.addEventListener("input",e=>{setTaskQ(e.target.value);filterRenderedSearch(e.target,"#task-results")});filterRenderedSearch(tq,"#task-results")}
+  if(tq){tq.addEventListener("input",e=>{setTaskQ(e.target.value);filterRenderedSearch(e.target,$("#task-results"))});filterRenderedSearch(tq,$("#task-results"))}
   const qa=$("#qa");
   if(qa){const preview=()=>{$("#qapreview").innerHTML=quickPreview(qa.value)};qa.addEventListener("input",preview);preview()}
   const lq=$("#lq");
@@ -1113,12 +966,6 @@ function render(){
 
 
 /* ---------------- GLOBAL SEARCH ---------------- */
-const globalSearchText=(t,r)=>{
-  const title=t==="routines"?r.title:S[t].ti(r),summary=t==="routines"?(r.ex||[]).map(x=>x.n).join(" "):S[t].su(r);
-  const contacts=(Array.isArray(r.contacts)?r.contacts:[]).map(c=>[c?.label,c?.value].filter(Boolean).join(" ")).join(" ");
-  const quotes=t==="people"?(Array.isArray(r.quotes)?r.quotes:[]).map(q=>[q?.text,q?.context].filter(Boolean).join(" ")).join(" "):"";
-  return [title,summary,r.nickname,r.notes,r.body,(r.ingr||[]).map(x=>x.t).join(" "),(r.checklist||[]).map(x=>x.t).join(" "),parseTags(r.tags).join(" "),contacts,quotes].filter(Boolean).join(" ").toLowerCase();
-};
 function globalSearch(){
   sheet(`<h2>Search Perkylate</h2><div class="sbox"><span class="sic">${PX.search(15)}</span><input id="gsq" type="search" placeholder="Tasks, events, people, nicknames, recipes…"></div><div id="gsr"><p class="mute">Start typing to search across everything.</p></div><div class="row"><button type="button" id="cn">Close</button></div>`,"search");
   $("#cn").onclick=closeSheet;
@@ -1139,27 +986,6 @@ function globalSearch(){
 
 /* ---------------- QUICK CAPTURE & ACTIONS ---------------- */
 let qk="Note",qp="Important";
-const addRecord=(type,o)=>{const n=new Date().toISOString();D[type].push({id:crypto.randomUUID(),created_at:n,updated_at:n,...o});save()};
-const quickPreview=(value,kind="Task")=>{
-  const options=kind==="Event"?{tokens:["tags","date"]}:kind==="Note"?{tokens:["tags"]}:{};
-  const parsed=parseQuickInput(value,D.projects,today(),options),pills=[
-    ...parsed.tags.map(x=>"#"+x),
-    ...(parsed.priority?["!"+parsed.priority.toLowerCase()]:[]),
-    ...(parsed.date?["@"+parsed.date]:[]),
-    ...(parsed.project?["+"+parsed.projectTitle]:[]),
-  ],hint=kind==="Note"?"Try #tag":kind==="Event"?"Try #tag @tomorrow":"Try #tag !important @tomorrow +Project";
-  return pills.length?`<div class="mchips">${pills.map(x=>`<span class="pill tag">${esc(x)}</span>`).join("")}</div>`:`<span class="mute">${hint}</span>`;
-};
-const addCapturedRecord=(kind,value,priority)=>{
-  const text=String(value??"").trim();if(!text)return false;
-  const options=kind==="Event"?{tokens:["tags","date"]}:kind==="Note"?{tokens:["tags"]}:{};
-  const parsed=parseQuickInput(text,D.projects,today(),options);
-  if(kind==="Note"){addRecord("notes",{body:text,status:"Unprocessed",pinned:"No",tags:parsed.tags});return true}
-  if(!parsed.title)return false;
-  if(kind==="Task")addRecord("tasks",{title:parsed.title,done:false,priority:parsed.priority||priority,due:parsed.date,project:parsed.project,tags:parsed.tags,people:[],showFromStart:false});
-  else addRecord("events",{title:parsed.title,kind:"Event",date:parsed.date||today(),repeat:"None",people:[],tags:parsed.tags});
-  return true;
-};
 function capture(){qk="Note";qp=D.settings.defPrio||"Important";
   sheet(`<h2>⚡ Quick capture</h2>
     <div class="row" role="group" aria-label="Capture type"><button type="button" class="sm pri" data-q="Note">Note</button><button type="button" class="sm" data-q="Task">Task</button><button type="button" class="sm" data-q="Event">Event</button></div>
@@ -1378,10 +1204,10 @@ const A={
     save();render();return true;
   },
   exh:d=>exerciseSheet(d.n),
-  rscale:d=>{const current=recipeScale.get(d.id)||1,next=Math.max(.25,Math.min(8,Math.round((current+Number(d.v)*.25)*100)/100));recipeScale.set(d.id,next);render()},
+  rscale:d=>{scaleRecipe(d.id,d.v);render()},
   groceries:d=>{
     const r=D.recipes.find(x=>x.id===d.id);if(!r)return false;
-    const items=recipeChecklist(r,recipeScale.get(r.id)||1);if(!items.length){toast("Add ingredients first");return false}
+    const items=recipeChecklist(r,scaleRecipe(r.id));if(!items.length){toast("Add ingredients first");return false}
     const title="Groceries: "+r.title,now=new Date().toISOString();
     const task=D.tasks.find(k=>!k.done&&["groceries",title.toLowerCase()].includes(String(k.title||"").trim().toLowerCase()));
     if(task){
@@ -1452,4 +1278,4 @@ const fabGo=async()=>{
 const goTab=t=>{tab=t;sub=null;listQ="";render();const m=document.querySelector("#main");if(m)m.scrollTop=0};
 
 
-export { toggleListFilter, toggleListFilterTarget, msel, lvState, SW, swReset, swMake, fabMenu, setTaskQ, taskCard, groupTasks, groupOpenState, recipeCard, recipeSearchText, dataView, detailHeading, contactActions, contactFormValue, quoteFormValue, peopleQuoteItems, globalSearchText, dayFlow, quickPreview, buildWorkoutForm, reviewTrendData, exerciseTrendData, reviewTrends, exerciseTrends, reviewView, currentTaskExportList, views, captureFocus, restoreFocus, filterCards, syncGroupOpen, render, globalSearch, addRecord, addCapturedRecord, capture, UNDO, UNDO_COLLECTIONS, A, fabGo, goTab, currentSub, openEntity };
+export { msel, lvState, SW, swReset, swMake, fabMenu, taskCard, groupTasks, dayFlow, reviewView, currentTaskExportList, views, render, globalSearch, capture, UNDO, UNDO_COLLECTIONS, A, fabGo, goTab, currentSub, openEntity };

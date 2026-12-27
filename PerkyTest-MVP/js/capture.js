@@ -1,0 +1,43 @@
+import { D, esc, parseQuickInput, today } from "./core.js";
+import { save } from "./state.js";
+import { invalidateGraph } from "./cache.js";
+
+export const addRecord = (type, record) => {
+  const now = new Date().toISOString();
+  D[type].push({ id: crypto.randomUUID(), created_at: now, updated_at: now, ...record });
+  if (type === "events" || type === "people") invalidateGraph();
+  save();
+};
+
+export const quickPreview = (value, kind = "Task") => {
+  const options = kind === "Event" ? { tokens: ["tags", "date"] } : kind === "Note" ? { tokens: ["tags"] } : {};
+  const parsed = parseQuickInput(value, D.projects, today(), options);
+  const pills = [
+    ...parsed.tags.map(tag => "#" + tag),
+    ...(parsed.priority ? ["!" + parsed.priority.toLowerCase()] : []),
+    ...(parsed.date ? ["@" + parsed.date] : []),
+    ...(parsed.project ? ["+" + parsed.projectTitle] : []),
+  ];
+  const hint = kind === "Note" ? "Try #tag" : kind === "Event" ? "Try #tag @tomorrow" : "Try #tag !important @tomorrow +Project";
+  return pills.length
+    ? `<div class="mchips">${pills.map(pill => `<span class="pill tag">${esc(pill)}</span>`).join("")}</div>`
+    : `<span class="mute">${hint}</span>`;
+};
+
+export const addCapturedRecord = (kind, value, priority) => {
+  const text = String(value ?? "").trim();
+  if (!text) return false;
+  const options = kind === "Event" ? { tokens: ["tags", "date"] } : kind === "Note" ? { tokens: ["tags"] } : {};
+  const parsed = parseQuickInput(text, D.projects, today(), options);
+  if (kind === "Note") {
+    addRecord("notes", { body: text, status: "Unprocessed", pinned: "No", tags: parsed.tags });
+    return true;
+  }
+  if (!parsed.title) return false;
+  if (kind === "Task") {
+    addRecord("tasks", { title: parsed.title, done: false, priority: parsed.priority || priority, due: parsed.date, project: parsed.project, tags: parsed.tags, people: [], showFromStart: false });
+  } else {
+    addRecord("events", { title: parsed.title, kind: "Event", date: parsed.date || today(), repeat: "None", people: [], tags: parsed.tags });
+  }
+  return true;
+};

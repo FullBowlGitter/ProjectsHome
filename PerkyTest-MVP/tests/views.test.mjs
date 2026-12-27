@@ -3,12 +3,19 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { D, setD, fresh, today, add, clearUndo, setTaskFilt, S, SCHEMA_VERSION, APP_VERSION, undoDepth, pushUndo, popUndo, snapshotCollection } from "../js/core.js";
 import {
-  recipeCard, recipeSearchText, buildWorkoutForm, views, filterCards, syncGroupOpen,
-  toggleListFilter, toggleListFilterTarget, groupOpenState, setTaskQ, captureFocus, restoreFocus,
-  taskCard, groupTasks, reviewView, dataView, detailHeading, dayFlow, quickPreview, addCapturedRecord,
-  reviewTrendData, exerciseTrendData, reviewTrends, exerciseTrends, currentTaskExportList,
-  A, UNDO, UNDO_COLLECTIONS, msel, contactActions, contactFormValue, quoteFormValue, peopleQuoteItems, globalSearchText, goTab,
+  views, taskCard, groupTasks, reviewView, dayFlow, currentTaskExportList,
+  A, UNDO, UNDO_COLLECTIONS, msel, goTab,
 } from "../js/views.js";
+import { recipeCard, recipeSearchText, scaleRecipe } from "../js/recipe-view.js";
+import { buildWorkoutForm } from "../js/workout.js";
+import { filterCards, filterRenderedSearch, syncGroupOpen, groupOpenState, captureFocus, restoreFocus } from "../js/view-utils.js";
+import { toggleListFilter, toggleListFilterTarget } from "../js/filters.js";
+import { setTaskQ } from "../js/view-state.js";
+import { dataView } from "../js/data-view.js";
+import { detailHeading, contactActions, contactFormValue, quoteFormValue, peopleQuoteItems } from "../js/entity-view.js";
+import { quickPreview, addCapturedRecord } from "../js/capture.js";
+import { reviewTrendData, exerciseTrendData, reviewTrends, exerciseTrends } from "../js/trends.js";
+import { globalSearchText } from "../js/search.js";
 
 function withGlobal(name, value, run) {
   const original = Object.getOwnPropertyDescriptor(globalThis, name);
@@ -89,8 +96,46 @@ test("recipe search indexes every required field and renders it on the card (AUD
   for (const term of ["chickpea curry", "dinner", "indian", "vegan", "chickpeas", "2 cups", "simmer slowly"]) {
     assert.ok(search.includes(term), term);
   }
-  assert.ok(recipeCard(recipe).includes(`data-search="${search}"`));
+  assert.ok(recipeCard(recipe, new Set()).includes(`data-search="${search}"`));
   assert.equal(search.includes("deleted legacy"), false);
+});
+
+test("recipe scaling is shared by cards and grocery actions and honors explicit group state (AUD-017)", () => {
+  const recipe = { id: "scale-recipe", title: "Soup", serves: "4", ingr: [{ t: "Carrots", q: 2, u: "cups" }] };
+  const openGroups = new Set(["recipe:scale-recipe"]);
+  assert.ok(recipeCard(recipe, openGroups).includes("1× · 4 servings"));
+  assert.ok(recipeCard(recipe, openGroups).includes(" open"));
+  assert.equal(scaleRecipe(recipe.id, 1), 1.25);
+  assert.equal(scaleRecipe(recipe.id), 1.25);
+  assert.ok(recipeCard(recipe, new Set()).includes("1.25× · 5 servings"));
+  assert.equal(scaleRecipe(recipe.id, 100), 8);
+  assert.equal(scaleRecipe(recipe.id, -100), .25);
+});
+
+test("rendered task search updates completed visibility and counts (AUD-017)", () => {
+  const makeRow = (search, hidden = false) => ({ dataset: { search }, textContent: search, hidden, closest: () => null });
+  const alpha = makeRow("alpha"), beta = makeRow("beta"), completedRow = makeRow("alpha completed");
+  const empty = { hidden: true }, count = { textContent: "1" };
+  const completed = {
+    hidden: false,
+    querySelectorAll: selector => selector === ".it[data-search]" ? [completedRow] : [],
+    querySelector: selector => selector === "summary span:last-child" ? count : null,
+  };
+  const root = {
+    querySelectorAll: selector => selector === ".it[data-search]" ? [alpha, beta, completedRow] : [],
+    querySelector: selector => selector === "[data-search-empty]" ? empty : selector === "#task-completed" ? completed : null,
+  };
+  filterRenderedSearch({ value: " alpha " }, root);
+  assert.equal(alpha.hidden, false);
+  assert.equal(beta.hidden, true);
+  assert.equal(completedRow.hidden, false);
+  assert.equal(completed.hidden, false);
+  assert.equal(count.textContent, 1);
+  assert.equal(empty.hidden, true);
+  filterRenderedSearch({ value: "missing" }, root);
+  assert.equal(completed.hidden, true);
+  assert.equal(count.textContent, 0);
+  assert.equal(empty.hidden, false);
 });
 
 test("live search preserves group state across toggle events and renders (AUD-007)", () => {

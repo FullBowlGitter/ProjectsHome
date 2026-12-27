@@ -114,7 +114,10 @@ function seed(){
     D.settings.seeded=1;
   }
   resetAreas();
-  D.recipes.forEach(r=>{if(!r.ingr&&r.ingredients)r.ingr=r.ingredients.split(/\n+/).map(s=>s.trim()).filter(Boolean).map(t=>({t,q:"",u:""}))});
+  D.recipes.forEach(r=>{
+    if(!Array.isArray(r.ingr)&&typeof r.ingredients==="string")r.ingr=r.ingredients.split(/\n+/).map(s=>s.trim()).filter(Boolean).map(t=>({t,q:"",u:""}));
+    if(Object.hasOwn(r,"ingredients"))delete r.ingredients;
+  });
   D.projects.forEach(x=>{if(x.status==="On hold")x.status="Parking lot"});
   if(!D.people.some(q=>q.id==="me"))D.people.unshift({id:"me",name:"Me",me:true,groups:[]});
   D.tasks.forEach(k=>{

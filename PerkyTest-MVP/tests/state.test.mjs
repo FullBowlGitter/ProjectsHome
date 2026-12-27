@@ -48,6 +48,20 @@ test("seed reports real mutations and is idempotent", () => {
   assert.equal(JSON.stringify(D), snapshot);
 });
 
+test("seed migrates legacy recipe ingredients and deletes stale source text (AUD-018)", () => {
+  D.recipes.push(
+    { id: "legacy", title: "Legacy", ingredients: " Flour\n\n Sugar " },
+    { id: "current", title: "Current", ingr: [{ t: "Fresh", q: 1, u: "cup" }], ingredients: "Deleted stale text" },
+  );
+  seed();
+  assert.deepEqual(D.recipes.find(r => r.id === "legacy").ingr, [{ t: "Flour", q: "", u: "" }, { t: "Sugar", q: "", u: "" }]);
+  assert.deepEqual(D.recipes.find(r => r.id === "current").ingr, [{ t: "Fresh", q: 1, u: "cup" }]);
+  for (const recipe of D.recipes) assert.equal(Object.hasOwn(recipe, "ingredients"), false);
+  const snapshot = JSON.stringify(D);
+  assert.equal(seed(), false);
+  assert.equal(JSON.stringify(D), snapshot);
+});
+
 test("seed removes legacy undefined list filters and preserves valid filters (AUD-005)", () => {
   D.settings.lv = {
     recipes: { f: { undefined: ["legacy"], mealType: ["Dinner"] } },

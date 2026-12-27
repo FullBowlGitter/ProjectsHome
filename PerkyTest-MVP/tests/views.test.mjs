@@ -81,6 +81,7 @@ test("recipe search indexes every required field and renders it on the card (AUD
     mealType: "Dinner",
     cuisine: "Indian",
     dietary: "Vegan",
+    ingredients: "Deleted legacy text",
     ingr: [{ t: "Chickpeas", q: 2, u: "cups" }],
     method: "Simmer slowly",
   };
@@ -89,6 +90,7 @@ test("recipe search indexes every required field and renders it on the card (AUD
     assert.ok(search.includes(term), term);
   }
   assert.ok(recipeCard(recipe).includes(`data-search="${search}"`));
+  assert.equal(search.includes("deleted legacy"), false);
 });
 
 test("live search preserves group state across toggle events and renders (AUD-007)", () => {

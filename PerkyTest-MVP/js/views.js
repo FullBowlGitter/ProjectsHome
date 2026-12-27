@@ -482,7 +482,7 @@ const navPill=(type,id,cls,body,color="")=>`<button type="button" class="pill pi
 const upRow=({e,s,i})=>`<div class="it" data-card="edit" data-type="${e._t||"events"}" data-id="${e.id}">${editButton(e._t||"events",e.id,`${evIc(e)}<span class="tx"><b>${esc(e.title)}</b><small>${i===1?"Tomorrow":pd(s).toLocaleDateString("en-AU",{weekday:"short",day:"numeric",month:"short"})+", in "+i+" days"}${e.time?", "+e.time:""}${e.sub?", "+e.sub:""}</small></span>`)}</div>`;
 const dots=(s,list=eventsOn(s))=>{const k=[...new Set(list.map(e=>e.kind||"Event"))].slice(0,3);return k.length?`<em>${k.map(x=>`<s style="--c:${(EK[x]||EK.Event)[1]}"></s>`).join("")}</em>`:""};
 const item=(type,r,pre="",cls="")=>{
-  const search=[S[type].ti(r),S[type].su(r),r.notes||"",r.body||"",r.ingredients||"",(r.ingr||[]).map(x=>x.t).join(" ")].filter(Boolean).join(" ").toLowerCase();
+  const search=[S[type].ti(r),S[type].su(r),r.notes||"",r.body||"",(r.ingr||[]).map(x=>x.t).join(" ")].filter(Boolean).join(" ").toLowerCase();
   const icon=pre||(type==="events"?evIc(r):r.img?`<img alt="" width="36" height="36" src="${esc(r.img)}">`:"");
   return `<div class="it ${cls}" data-search="${esc(search)}" data-card="edit" ${r._t?"data-derived=\"1\" ":""}data-type="${r._t||type}" data-id="${r.id}">${editButton(r._t||type,r.id,`${icon}<span class="tx"><b>${esc(S[type].ti(r))}</b><small>${esc(S[type].su(r))}</small></span>`,!!r._t)}</div>`;
 }
@@ -625,7 +625,7 @@ const homeHabits=()=>GR.map(g=>{
 const habGroups=()=>GR.map(g=>sec(g==="Anytime"?"Habits":g+" habits",D.habits.filter(h=>(h.group||"Anytime")===g).map(habitCard).join(""))).join("");
 
 const recipeScale=new Map();
-const recipeSearchText=r=>[r.title,r.mealType,r.cuisine,r.dietary,r.ingredients,(r.ingr||[]).map(x=>[x.t,x.q,x.u].filter(Boolean).join(" ")).join(" "),r.method].filter(Boolean).join(" ").toLowerCase();
+const recipeSearchText=r=>[r.title,r.mealType,r.cuisine,r.dietary,(r.ingr||[]).map(x=>[x.t,x.q,x.u].filter(Boolean).join(" ")).join(" "),r.method].filter(Boolean).join(" ").toLowerCase();
 const recipeCard=r=>{
   const tot=(Number(r.prepTime)||0)+(Number(r.cookTime)||0),scale=recipeScale.get(r.id)||1,items=recipeChecklist(r,scale),open=openG.has("recipe:"+r.id);
   const pills=[r.mealType&&`<span class="pill">${esc(r.mealType)}</span>`,r.cuisine&&`<span class="pill tag">${esc(r.cuisine)}</span>`,r.serves&&`<span class="pill tag">Serves ${esc(r.serves)}</span>`,tot&&`<span class="pill mono">${tot} min</span>`,r.dietary&&`<span class="pill tag">${esc(r.dietary)}</span>`].filter(Boolean).join("");
@@ -1114,7 +1114,7 @@ const globalSearchText=(t,r)=>{
   const title=t==="routines"?r.title:S[t].ti(r),summary=t==="routines"?(r.ex||[]).map(x=>x.n).join(" "):S[t].su(r);
   const contacts=(Array.isArray(r.contacts)?r.contacts:[]).map(c=>[c?.label,c?.value].filter(Boolean).join(" ")).join(" ");
   const quotes=t==="people"?(Array.isArray(r.quotes)?r.quotes:[]).map(q=>[q?.text,q?.context].filter(Boolean).join(" ")).join(" "):"";
-  return [title,summary,r.nickname,r.notes,r.body,r.ingredients,(r.ingr||[]).map(x=>x.t).join(" "),(r.checklist||[]).map(x=>x.t).join(" "),parseTags(r.tags).join(" "),contacts,quotes].filter(Boolean).join(" ").toLowerCase();
+  return [title,summary,r.nickname,r.notes,r.body,(r.ingr||[]).map(x=>x.t).join(" "),(r.checklist||[]).map(x=>x.t).join(" "),parseTags(r.tags).join(" "),contacts,quotes].filter(Boolean).join(" ").toLowerCase();
 };
 function globalSearch(){
   sheet(`<h2>Search Perkylate</h2><div class="sbox"><span class="sic">${PX.search(15)}</span><input id="gsq" type="search" placeholder="Tasks, events, people, nicknames, recipes…"></div><div id="gsr"><p class="mute">Start typing to search across everything.</p></div><div class="row"><button type="button" id="cn">Close</button></div>`,"search");

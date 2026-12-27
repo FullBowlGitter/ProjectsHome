@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import {
   D, setD, fresh, today, add, diffDays, ymd, pd, weekStart,
   starts, occurs, eventsOn, eventsForDates, nextDue, taskProjectsOn, habFreq, habStreak, habDue, habitScheduledOn, isDaily, onHome,
-  pubHol, dayType, graph, invalidateGraph, mergeData, diffMerge, buildICSLines, buildSingleEventICS, parseQuickCapture, parseQuickInput, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, APP_VERSION,
+  pubHol, dayType, graph, invalidateGraph, mergeData, diffMerge, buildICSLines, buildSingleEventICS, parseQuickInput, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, APP_VERSION,
   normStore, pickStoreEntry, deleteEntity, cnt, normPrio, taskFilt, setTaskFilt, isLiveTask, snapshotCollection,
   undoDepth, pushUndo, popUndo, clearUndo,
   allSets, invalidateSets, sessionVolume, scaleQuantity, recipeChecklist, prsOf, exNames, lastSets, rname,
@@ -724,13 +724,17 @@ test("recipeChecklist scales quantities and preserves freeform amounts (AUD-031)
   ]);
 });
 
-test("Quick Capture strips tags without creating empty Task or Event titles (AUD-008)", () => {
-  assert.deepEqual(parseQuickCapture("Buy milk #groceries #weekend"), { title: "Buy milk", tags: ["groceries", "weekend"] });
-  assert.deepEqual(parseQuickCapture("Buy #milk now"), { title: "Buy now", tags: ["milk"] });
-  assert.deepEqual(parseQuickCapture("Préparer #café_2"), { title: "Préparer", tags: ["café_2"] });
-  assert.deepEqual(parseQuickCapture("#groceries"), { title: "", tags: ["groceries"] });
-  assert.deepEqual(parseQuickCapture("#one #two"), { title: "", tags: ["one", "two"] });
-  assert.deepEqual(parseQuickCapture("Task#tag"), { title: "Task#tag", tags: [] });
+test("Quick Capture strips tags without creating empty Task or Event titles (AUD-008/AUD-018)", () => {
+  const parse = value => {
+    const { title, tags } = parseQuickInput(value);
+    return { title, tags };
+  };
+  assert.deepEqual(parse("Buy milk #groceries #weekend"), { title: "Buy milk", tags: ["groceries", "weekend"] });
+  assert.deepEqual(parse("Buy #milk now"), { title: "Buy now", tags: ["milk"] });
+  assert.deepEqual(parse("Préparer #café_2"), { title: "Préparer", tags: ["café_2"] });
+  assert.deepEqual(parse("#groceries"), { title: "", tags: ["groceries"] });
+  assert.deepEqual(parse("#one #two"), { title: "", tags: ["one", "two"] });
+  assert.deepEqual(parse("Task#tag"), { title: "Task#tag", tags: [] });
 });
 
 test("Event tags are editable and shared with the tag picker (AUD-008)", () => {

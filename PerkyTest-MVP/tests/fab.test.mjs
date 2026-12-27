@@ -133,7 +133,8 @@ test("Quick Menu preserves keyboard infrastructure and adds schema-aware create 
     assert.equal(escape.defaultPrevented, true);
     assert.equal(menu, null);
     assert.equal(doc.activeElement, fab);
-    assert.equal(fab.attributes["aria-expanded"], "false");
+    assert.equal(fab.attributes["aria-expanded"], undefined);
+    assert.equal(fab.attributes["aria-controls"], undefined);
     assert.equal(listeners.size, 0);
     fabMenu();
     const outside = new Element("button");

@@ -26,7 +26,7 @@ python3 -m http.server 8000 --bind 127.0.0.1
 - `js/views.js`: views, rendering, actions, and per-render entity indexes
 - `js/app.js`: application startup and event wiring
 - `tests/`: Node tests and lightweight DOM/service-worker mocks
-- `scripts/`: module-API lint and performance benchmark
+- `scripts/`: module-API lint, ten-theme contrast checks, and performance benchmark
 - `eslint.config.mjs`: parser-backed undefined/unused variable checks
 
 Module imports and exports are intentionally limited to consumed APIs. Private caches and mutable implementation state stay inside their modules.
@@ -39,12 +39,15 @@ Run all commands from this directory with Node.js 22 or newer. The first ESLint 
 node --test
 npx --yes eslint@10.17.0 js sw.js tests scripts eslint.config.mjs
 node scripts/lint-modules.mjs
+node scripts/check-contrast.mjs
 for f in js/*.js sw.js tests/*.mjs scripts/*.mjs eslint.config.mjs; do node --check "$f" || exit; done
 node -e 'import("./js/app.js").then(() => console.log("App import passed"))'
 node scripts/benchmark.mjs
 ```
 
 ESLint enforces `no-undef` and `no-unused-vars` across application, service-worker, test, and script modules, with browser, worker, and Node/test globals scoped separately. The zero-dependency module linter separately checks unconsumed exports, missing export bindings, and application-module loading. The test suite uses Node's built-in test runner and does not require browser packages.
+
+The contrast script evaluates 290 text, filled-control, gradient, badge, and UI-token pairs across all ten light/dark palette combinations. It requires 4.5:1 for normal text and 3:1 for the checked UI boundary.
 
 The benchmark creates 1,200 tasks and 1,200 workouts (2,400 sets), then measures Tasks and Fitness rendering through the real `render()` path and Backup tab opening. It fails if Backup serializes text into `#bk` during rendering or if a timing exceeds its documented limit. These are Node performance smoke checks, not real-browser frame-rate or mobile-layout measurements.
 

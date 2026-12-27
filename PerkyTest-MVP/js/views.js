@@ -329,7 +329,7 @@ function detailSheet(type,id){
     const other=D.people.find(p=>p.id===e.b);if(!other)return"";
     return `<button type="button" class="it" data-linked-type="people" data-linked-id="${esc(other.id)}"><span class="tx"><b>${esc(rname(e.t,r))} · ${esc(pn(other.id))}</b><small>${e.s==="you"?"Set by you":"Inherited"}</small></span></button>`;
   }).filter(Boolean);
-  sheet(`<div class="hd"><h2>${detailHeading(type,r,title)}</h2><button type="button" class="sm pri" id="de">Edit</button></div><p class="mute">${esc(sc.su(r))}</p><div class="row">${actions.join("")}</div>${note?`<h3>Notes</h3><p style="white-space:pre-wrap">${esc(note)}</p>`:""}${type==="people"?section("Memorable quotes",peopleQuoteItems(r)):""}${section("Open tasks",linkedTasks.map(k=>link("tasks",k)))}${section("Linked events",linkedEvents.map(e=>link("events",e)))}${section("Relationships",relationshipLinks)}${section("Projects",relatedProjects.map(p=>link("projects",p)))}${section("Habits",relatedHabits.map(h=>link("habits",h)))}${parent?section(parentType==="areas"?"Area":"Location",[link(parentType,parent)]):""}<div class="row"><button type="button" id="dc">Close</button></div>`,"detail");
+  sheet(`<div class="hd"><h2>${detailHeading(type,r,title)}</h2><button type="button" class="sm pri" id="de">Edit</button></div><p class="mute">${esc(sc.su(r))}</p><div class="row">${actions.join("")}</div>${note?`<h3>Notes</h3><p class="pre-wrap">${esc(note)}</p>`:""}${type==="people"?section("Memorable quotes",peopleQuoteItems(r)):""}${section("Open tasks",linkedTasks.map(k=>link("tasks",k)))}${section("Linked events",linkedEvents.map(e=>link("events",e)))}${section("Relationships",relationshipLinks)}${section("Projects",relatedProjects.map(p=>link("projects",p)))}${section("Habits",relatedHabits.map(h=>link("habits",h)))}${parent?section(parentType==="areas"?"Area":"Location",[link(parentType,parent)]):""}<div class="row"><button type="button" id="dc">Close</button></div>`,"detail");
   const sh=$(".sheet");
   $("#de").onclick=()=>edit(type,id);
   $("#dc").onclick=closeSheet;
@@ -357,13 +357,13 @@ function habHistSheet(id,ym,inPlace=false){
   });
   sheet(`
     <h2>${esc(h.title)}</h2>
-    <p class="mute" style="margin:0">Tap any past or present day to toggle completion.</p>
+    <p class="mute margin-0">Tap any past or present day to toggle completion.</p>
     <div class="stat3">
       <div class="stat"><b>${st.cur}${st.unit}</b><small>Streak</small></div>
       <div class="stat"><b>${st.best}${st.unit}</b><small>Best</small></div>
       <div class="stat"><b>${st.total}</b><small>Total</small></div>
     </div>
-    <div class="hd" style="margin-bottom:8px">
+    <div class="hd mb-8">
       <button type="button" class="sm" id="hprev">‹</button>
       <b>${first.toLocaleDateString("en-AU",{month:"long",year:"numeric"})}</b>
       <button type="button" class="sm" id="hnext">›</button>
@@ -451,9 +451,9 @@ function upcoming(){
   return out;
 }
 const editButton=(type,id,body,derived=false)=>`<button type="button" class="card-open" data-a="edit" data-type="${esc(type)}" data-id="${esc(id)}"${derived?' data-derived="1"':""}>${body}</button>`;
-const navPill=(type,id,cls,body,style="")=>`<button type="button" class="pill pill-link ${cls}" data-nav-type="${esc(type)}" data-nav-id="${esc(id)}"${style?` style="${esc(style)}"`:""}>${body}</button>`;
+const navPill=(type,id,cls,body,color="")=>`<button type="button" class="pill pill-link ${cls}" data-nav-type="${esc(type)}" data-nav-id="${esc(id)}"${color?` style="--c:${esc(color)}"`:""}>${body}</button>`;
 const upRow=({e,s,i})=>`<div class="it" data-card="edit" data-type="${e._t||"events"}" data-id="${e.id}">${editButton(e._t||"events",e.id,`${evIc(e)}<span class="tx"><b>${esc(e.title)}</b><small>${i===1?"Tomorrow":pd(s).toLocaleDateString("en-AU",{weekday:"short",day:"numeric",month:"short"})+", in "+i+" days"}${e.time?", "+e.time:""}${e.sub?", "+e.sub:""}</small></span>`)}</div>`;
-const dots=(s,list=eventsOn(s))=>{const k=[...new Set(list.map(e=>e.kind||"Event"))].slice(0,3);return k.length?`<em>${k.map(x=>`<s style="background:${(EK[x]||EK.Event)[1]}"></s>`).join("")}</em>`:""};
+const dots=(s,list=eventsOn(s))=>{const k=[...new Set(list.map(e=>e.kind||"Event"))].slice(0,3);return k.length?`<em>${k.map(x=>`<s style="--c:${(EK[x]||EK.Event)[1]}"></s>`).join("")}</em>`:""};
 const item=(type,r,pre="",cls="")=>{
   const search=[S[type].ti(r),S[type].su(r),r.notes||"",r.body||"",r.ingredients||"",(r.ingr||[]).map(x=>x.t).join(" ")].filter(Boolean).join(" ").toLowerCase();
   const icon=pre||(type==="events"?evIc(r):r.img?`<img alt="" width="36" height="36" src="${esc(r.img)}">`:"");
@@ -477,7 +477,7 @@ function taskCard(k,compact){
   const pills=[];
   if(ov)pills.push(`<span class="pill ov">${PX.flag(11)} OVERDUE · ${diffDays(k.due,t)}d</span>`);
   pills.push(`<span class="pill p-${p}">${p}</span>`);
-  if(proj)pills.push(navPill("projects",proj.id,"proj",esc(proj.title),`--c:${proj.color||"var(--acc)"}`));
+  if(proj)pills.push(navPill("projects",proj.id,"proj",esc(proj.title),proj.color||"var(--acc)"));
   if(k.due&&!ov)pills.push(`<span class="pill mono">Due ${fmt(k.due)}</span>`);
   if(k.start)pills.push(`<span class="pill tag">Start ${fmt(k.start)}${k.showFromStart?" · Home":""}</span>`);
   if(ev)pills.push(navPill("events",ev.id,"tag",`📅 ${esc(ev.title)}`));
@@ -570,14 +570,14 @@ function habitCard(h){
   return `<div class="it" data-card="edit" data-type="habits" data-id="${h.id}">
     <button type="button" class="ck ${on?"on":""}" data-a="hab" data-id="${h.id}" aria-label="${on?"Unlog":"Log"} ${esc(h.title)} today"></button>
     <div class="card-body">
-      ${editButton("habits",h.id,`<span class="tx"><b>${esc(h.title)}</b>${!on&&habDue(h).late?`<small style="color:var(--p-ess)">⚑ Missed, still to do</small>`:""}<small>${s.txt}, ${s.n}${h.cue?" · "+esc(h.cue):""}</small></span>`)}
+      ${editButton("habits",h.id,`<span class="tx"><b>${esc(h.title)}</b>${!on&&habDue(h).late?`<small class="ess">⚑ Missed, still to do</small>`:""}<small>${s.txt}, ${s.n}${h.cue?" · "+esc(h.cue):""}</small></span>`)}
       ${isDaily(h)?px7Bar(h):""}
     </div>
     <div class="h-end">
       ${st.cur>0?`<span class="pill streak ${hot?"hot":""}" title="Current streak: ${st.cur}${st.unit}">${PX.flame(12,hot)} ${st.cur}${st.unit}</span>`:""}
       <button type="button" class="h-btn" data-a="hhist" data-id="${h.id}" aria-label="Edit history">${PX.hist(15)}</button>
       <button type="button" class="h-btn" data-a="hrest" data-id="${h.id}" aria-label="Rest day" title="Rest day: keeps the streak">${(h.rest||[]).includes(today())?"😴✓":"😴"}</button>
-      <span class="dot" style="background:${s.c}" title="${s.n}"></span>
+      <span class="dot ${s.n==="on track"?"on-track":s.n==="behind"?"behind":"not-started"}" title="${s.n}"></span>
     </div>
   </div>`;
 }
@@ -593,7 +593,7 @@ const homeHabits=()=>GR.map(g=>{
   const l=D.habits.filter(h=>(h.group||"Anytime")===g&&onHome(h));
   if(!l.length)return"";
   const n=l.filter(h=>(h.log||[]).includes(today())).length,m=l.filter(h=>!(h.log||[]).includes(today())&&habDue(h).late).length;
-  return `<details class="grp" data-g="${g}" ${openG.has(g)?"open":""}><summary><span>${g} habits</span><span>${m?`<span style="color:var(--p-ess)">⚑ ${m} </span>`:""}${n}/${l.length}</span></summary>${l.map(habitCard).join("")}</details>`;
+  return `<details class="grp" data-g="${g}" ${openG.has(g)?"open":""}><summary><span>${g} habits</span><span>${m?`<span class="ess">⚑ ${m} </span>`:""}${n}/${l.length}</span></summary>${l.map(habitCard).join("")}</details>`;
 }).join("");
 const habGroups=()=>GR.map(g=>sec(g==="Anytime"?"Habits":g+" habits",D.habits.filter(h=>(h.group||"Anytime")===g).map(habitCard).join(""))).join("");
 
@@ -603,7 +603,7 @@ const recipeCard=r=>{
   const tot=(Number(r.prepTime)||0)+(Number(r.cookTime)||0),scale=recipeScale.get(r.id)||1,items=recipeChecklist(r,scale),open=openG.has("recipe:"+r.id);
   const pills=[r.mealType&&`<span class="pill">${esc(r.mealType)}</span>`,r.cuisine&&`<span class="pill tag">${esc(r.cuisine)}</span>`,r.serves&&`<span class="pill tag">Serves ${esc(r.serves)}</span>`,tot&&`<span class="pill mono">${tot} min</span>`,r.dietary&&`<span class="pill tag">${esc(r.dietary)}</span>`].filter(Boolean).join("");
   const isUrl=r.source&&/^https?:\/\//i.test(r.source);
-  return `<details class="it" data-search="${esc(recipeSearchText(r))}" data-g="recipe:${esc(r.id)}" ${open?"open":""}><summary><b>${esc(r.title)}</b>${pills?`<div class="meta">${pills}</div>`:""}</summary>${r.prepTime||r.cookTime?`<p><small>Prep ${r.prepTime||0}m · Cook ${r.cookTime||0}m</small></p>`:""}${r.source?`<p><small>Source: ${isUrl?`<a href="${esc(r.source)}" target="_blank" rel="noopener">${esc(r.source)}</a>`:esc(r.source)}</small></p>`:""}${items.length?`<h3>Ingredients</h3><ul>${items.map(x=>`<li>${esc(x.t)}</li>`).join("")}</ul>`:""}${r.method?`<h3>Method</h3><p style="white-space:pre-wrap">${esc(r.method)}</p>`:""}<div class="row recipe-tools"><button type="button" class="sm" data-a="rscale" data-id="${esc(r.id)}" data-v="-1" aria-label="Decrease serving multiplier">−</button><span class="pill mono">${scale}×${r.serves?` · ${esc(scaleQuantity(r.serves,scale))} servings`:""}</span><button type="button" class="sm" data-a="rscale" data-id="${esc(r.id)}" data-v="1" aria-label="Increase serving multiplier">+</button><button type="button" class="sm pri" data-a="groceries" data-id="${esc(r.id)}">Add ingredients to Tasks</button><button type="button" class="sm" data-a="edit" data-type="recipes" data-id="${esc(r.id)}">Edit recipe</button></div></details>`;
+  return `<details class="it" data-search="${esc(recipeSearchText(r))}" data-g="recipe:${esc(r.id)}" ${open?"open":""}><summary><b>${esc(r.title)}</b>${pills?`<div class="meta">${pills}</div>`:""}</summary>${r.prepTime||r.cookTime?`<p><small>Prep ${r.prepTime||0}m · Cook ${r.cookTime||0}m</small></p>`:""}${r.source?`<p><small>Source: ${isUrl?`<a href="${esc(r.source)}" target="_blank" rel="noopener">${esc(r.source)}</a>`:esc(r.source)}</small></p>`:""}${items.length?`<h3>Ingredients</h3><ul>${items.map(x=>`<li>${esc(x.t)}</li>`).join("")}</ul>`:""}${r.method?`<h3>Method</h3><p class="pre-wrap">${esc(r.method)}</p>`:""}<div class="row recipe-tools"><button type="button" class="sm" data-a="rscale" data-id="${esc(r.id)}" data-v="-1" aria-label="Decrease serving multiplier">−</button><span class="pill mono">${scale}×${r.serves?` · ${esc(scaleQuantity(r.serves,scale))} servings`:""}</span><button type="button" class="sm" data-a="rscale" data-id="${esc(r.id)}" data-v="1" aria-label="Increase serving multiplier">+</button><button type="button" class="sm pri" data-a="groceries" data-id="${esc(r.id)}">Add ingredients to Tasks</button><button type="button" class="sm" data-a="edit" data-type="recipes" data-id="${esc(r.id)}">Edit recipe</button></div></details>`;
 };
 
 function perkMeter(t){
@@ -617,7 +617,7 @@ function perkMeter(t){
   return `<div class="perk-bar"><div class="perk-hd"><span>⚡ DAILY PERK</span><span>${done}/${tot} (${pct}%)${full?" ★":""}</span></div><div class="perk-seg">${segs}</div></div>`;
 }
 
-const dataView=()=>`<div class="hd"><button type="button" class="sm" data-a="sub" data-k="">‹ More</button></div><h1>Backup and data</h1><p class="mute">Everything is stored on this device only. Export a JSON file or copy a backup before clearing Safari data.</p><div class="row" style="margin:12px 0"><button type="button" class="pri" data-a="dljson">Download .json</button><button type="button" data-a="uljson">Import .json file</button><input type="file" id="impf" accept=".json,application/json" style="display:none"></div><h3>Selective exports</h3><div class="row"><button type="button" data-a="fitnesscsv">Fitness .csv</button><button type="button" data-a="recipesmd">Recipes .md</button><button type="button" data-a="tasksmd">Tasks .md (current filter)</button></div><textarea id="bk" rows="7" spellcheck="false" placeholder="Paste a backup here to restore, or generate a text backup."></textarea><div class="row"><button type="button" data-a="genbk">Generate text backup</button><button type="button" data-a="copy">Copy backup</button><button type="button" data-a="restore">Restore from text</button></div>${hasPrev()?`<button type="button" class="wide" data-a="prev">Restore data from before the last import</button>`:""}<button type="button" class="dng wide" data-a="wipe">Delete all data</button><p id="storage-estimate" class="mute">Checking device storage…</p><p class="mute" style="margin-top:14px">Perkylate ${APP_VERSION} · screen ${screen.width}x${screen.height}, app ${innerWidth}x${innerHeight}</p>`;
+const dataView=()=>`<div class="hd"><button type="button" class="sm" data-a="sub" data-k="">‹ More</button></div><h1>Backup and data</h1><p class="mute">Everything is stored on this device only. Export a JSON file or copy a backup before clearing Safari data.</p><div class="row my-12"><button type="button" class="pri" data-a="dljson">Download .json</button><button type="button" data-a="uljson">Import .json file</button><input type="file" id="impf" accept=".json,application/json"></div><h3>Selective exports</h3><div class="row"><button type="button" data-a="fitnesscsv">Fitness .csv</button><button type="button" data-a="recipesmd">Recipes .md</button><button type="button" data-a="tasksmd">Tasks .md (current filter)</button></div><textarea id="bk" rows="7" spellcheck="false" placeholder="Paste a backup here to restore, or generate a text backup."></textarea><div class="row"><button type="button" data-a="genbk">Generate text backup</button><button type="button" data-a="copy">Copy backup</button><button type="button" data-a="restore">Restore from text</button></div>${hasPrev()?`<button type="button" class="wide" data-a="prev">Restore data from before the last import</button>`:""}<button type="button" class="dng wide" data-a="wipe">Delete all data</button><p id="storage-estimate" class="mute">Checking device storage…</p><p class="mute mt-14">Perkylate ${APP_VERSION} · screen ${screen.width}x${screen.height}, app ${innerWidth}x${innerHeight}</p>`;
 
 const settingsView=()=>{
   const s=D.settings,SETS=[
@@ -631,7 +631,7 @@ const settingsView=()=>{
     ["look","Coming up looks ahead",[["7","1 week"],["14","2 weeks"],["30","1 month"],["60","2 months"]]],
     ["qa1","Quick add shortcut 1",DEST],["qa2","Quick add shortcut 2",DEST],["qa3","Quick add shortcut 3",DEST]
   ];
-  return `<div class="hd"><button type="button" class="sm" data-a="sub" data-k="">‹ More</button></div><h1>Settings</h1>`+SETS.map(([k,l,o])=>`<label>${l}<select data-set="${k}">${o.map(x=>{const[v,t]=Array.isArray(x)?x:[x,x];return `<option value="${esc(v)}" ${String(s[k])===v?"selected":""}>${esc(t)}</option>`}).join("")}</select></label>`).join("")+`<p class="mute" style="margin-top:14px">System follows your phone. Public holidays use the selected Australian state or territory calendar, including common state observances. Regional show days and local holidays can be added as events of type Holiday.</p>`;
+  return `<div class="hd"><button type="button" class="sm" data-a="sub" data-k="">‹ More</button></div><h1>Settings</h1>`+SETS.map(([k,l,o])=>`<label>${l}<select data-set="${k}">${o.map(x=>{const[v,t]=Array.isArray(x)?x:[x,x];return `<option value="${esc(v)}" ${String(s[k])===v?"selected":""}>${esc(t)}</option>`}).join("")}</select></label>`).join("")+`<p class="mute mt-14">System follows your phone. Public holidays use the selected Australian state or territory calendar, including common state observances. Regional show days and local holidays can be added as events of type Holiday.</p>`;
 };
 
 
@@ -640,7 +640,7 @@ function routineSheet(id,run){
   if(run)return workoutSheet(id);
   D.routines=D.routines||[];
   const x=D.routines.find(q=>q.id===id)||{title:"",notes:"",ex:[]};
-  const row=e=>`<div class="rx grp" style="padding:10px"><label>Exercise<input data-k="n" list="exl" value="${esc(e.n)}"></label><div class="bar-row">${[["s","Sets"],["r","Reps"],["w","kg"]].map(([k,l])=>`<label style="flex:1;min-width:0">${l}<input data-k="${k}" type="number" inputmode="decimal" step="any" style="width:100%" value="${esc(e[k]??"")}"></label>`).join("")}</div><label>Note<input data-k="note" placeholder="Seat height, tempo, cues" value="${esc(e.note||"")}"></label><button type="button" class="sm" data-act="remove-row">Remove</button></div>`;
+  const row=e=>`<div class="rx grp"><label>Exercise<input data-k="n" list="exl" value="${esc(e.n)}"></label><div class="bar-row">${[["s","Sets"],["r","Reps"],["w","kg"]].map(([k,l])=>`<label>${l}<input data-k="${k}" type="number" inputmode="decimal" step="any" value="${esc(e[k]??"")}"></label>`).join("")}</div><label>Note<input data-k="note" placeholder="Seat height, tempo, cues" value="${esc(e.note||"")}"></label><button type="button" class="sm" data-act="remove-row">Remove</button></div>`;
   sheet(`<h2>${id?"Edit fitness routine":"New fitness routine"}</h2>
     <label>Name<input id="rn" value="${esc(x.title)}"></label>
     ${id?"":`<label>Start from<select id="rp">${Object.keys(PLANS).map(k=>`<option>${k}</option>`).join("")}</select></label>`}
@@ -691,7 +691,7 @@ function workoutSheet(rid,sessionId=null){
     const bests=prLine(e.n,4);
     return `<div class="grp" data-i="${i}"><label>Exercise<input data-f="n" list="exl" value="${esc(e.n)}"></label>
     ${e.plan?`<p class="mute">Routine note: ${esc(e.plan)}</p>`:""}${bests?`<p class="mute">Bests: ${bests}</p>`:""}
-    ${e.sets.map((s,j)=>`<div class="bar-row"><span style="align-self:center;min-width:48px">Set ${j+1}</span><label style="flex:1"><input data-f="r" data-j="${j}" aria-label="Set ${j+1} reps" type="number" inputmode="decimal" placeholder="reps" value="${esc(s.r??"")}"></label><label style="flex:1"><input data-f="w" data-j="${j}" aria-label="Set ${j+1} weight in kg" type="number" inputmode="decimal" step="any" placeholder="kg" value="${esc(s.w??"")}"></label><button type="button" class="sm" data-rs="${i}:${j}" aria-label="Remove set ${j+1}">✕</button></div>`).join("")}
+    ${e.sets.map((s,j)=>`<div class="bar-row"><span class="set-label">Set ${j+1}</span><label class="set-field"><input data-f="r" data-j="${j}" aria-label="Set ${j+1} reps" type="number" inputmode="decimal" placeholder="reps" value="${esc(s.r??"")}"></label><label class="set-field"><input data-f="w" data-j="${j}" aria-label="Set ${j+1} weight in kg" type="number" inputmode="decimal" step="any" placeholder="kg" value="${esc(s.w??"")}"></label><button type="button" class="sm" data-rs="${i}:${j}" aria-label="Remove set ${j+1}">✕</button></div>`).join("")}
     <label>Note for today<input data-f="note" value="${esc(e.note)}"></label>
     <div class="row"><button type="button" class="sm" data-as="${i}">Add set</button><button type="button" class="sm" data-rx="${i}">Remove exercise</button></div></div>`;
   }).join("")+`<div class="row"><button type="button" id="wx">Add exercise</button></div>`;
@@ -785,8 +785,8 @@ const routinesView=()=>{
   const sets=allSets(),prByName=new Map();sets.forEach(s=>{const m=prByName.get(s.n)||{};if(!m[s.r]||s.w>m[s.r].w)m[s.r]={w:s.w,d:s.d};prByName.set(s.n,m)});
   const names=[...prByName.keys()].sort();
   return `<div class="hd"><button type="button" class="sm" data-a="sub" data-k="">Back</button><h1>Fitness routines</h1><button type="button" class="sm" data-a="rt">New</button></div>`+
-    ((D.routines||[]).map(x=>{const l=D.workouts.filter(w=>w.routine===x.id).sort((a,b)=>b.date.localeCompare(a.date))[0];return `<section class="grp"><h3>${esc(x.title)}</h3><p class="mute">${x.ex.length} exercises${l?", last done "+fmt(l.date):""}</p><div class="row" style="margin-bottom:8px"><button type="button" class="pri" data-a="rt" data-id="${x.id}" data-run="1">Start</button><button type="button" data-a="rt" data-id="${x.id}">Edit</button></div></section>`}).join("")||`<div class="empty-box"><p>No fitness routines yet. Tap New to build one.</p></div>`)+
-    `<div class="row" style="margin:10px 0"><button type="button" data-a="sub" data-k="workouts">Open fitness log</button></div>`+
+    ((D.routines||[]).map(x=>{const l=D.workouts.filter(w=>w.routine===x.id).sort((a,b)=>b.date.localeCompare(a.date))[0];return `<section class="grp"><h3>${esc(x.title)}</h3><p class="mute">${x.ex.length} exercises${l?", last done "+fmt(l.date):""}</p><div class="row mb-8"><button type="button" class="pri" data-a="rt" data-id="${x.id}" data-run="1">Start</button><button type="button" data-a="rt" data-id="${x.id}">Edit</button></div></section>`}).join("")||`<div class="empty-box"><p>No fitness routines yet. Tap New to build one.</p></div>`)+
+    `<div class="row my-10"><button type="button" data-a="sub" data-k="workouts">Open fitness log</button></div>`+
     sec("Personal bests",names.map(n=>{const m=prByName.get(n)||{},ks=Object.keys(m).map(Number).sort((a,b)=>a-b);return `<button type="button" class="it" data-a="exh" data-n="${esc(n)}"><span class="tx"><b>${esc(n)}</b><small>${esc(ks.slice(0,3).map(q=>q+" × "+m[q].w+" kg").join(" · "))}</small></span></button>`}).join(""));
 };
 
@@ -886,19 +886,19 @@ const views={
     return `<div class="hd">
       <button type="button" class="sm" data-a="ics">Export .ics</button>
       <button type="button" class="sm" data-a="mo" data-n="-1" aria-label="Previous month">‹</button>
-      <div style="text-align:center"><h1 style="font-size:20px">${first.toLocaleDateString("en-AU",{month:"long",year:"numeric"})}</h1>${!isNow?`<button type="button" class="chip" style="margin-top:4px;font-size:11px;padding:2px 10px" data-a="gotoday">Jump to today</button>`:""}</div>
+      <div class="calendar-title"><h1>${first.toLocaleDateString("en-AU",{month:"long",year:"numeric"})}</h1>${!isNow?`<button type="button" class="chip calendar-today" data-a="gotoday">Jump to today</button>`:""}</div>
       <button type="button" class="sm" data-a="mo" data-n="1" aria-label="Next month">›</button>
     </div>
-    <div class="row" style="margin:0 0 10px"><button type="button" class="chip ${calOverlay?"pri":""}" data-a="caloverlay" aria-pressed="${calOverlay}">Show scheduled habits &amp; future repeats</button></div>
+    <div class="row calendar-overlay-row"><button type="button" class="chip ${calOverlay?"pri":""}" data-a="caloverlay" aria-pressed="${calOverlay}">Show scheduled habits &amp; future repeats</button></div>
     <div class="grid">${g}</div>
     <h3>${dname(sel)}</h3>
-    <p style="margin:0 0 8px"><button type="button" class="chip" data-a="dtype" data-d="${sel}">${selectedDay.t}${selectedDay.why?", "+esc(selectedDay.why):""}</button></p>
+    <p class="calendar-day-type"><button type="button" class="chip" data-a="dtype" data-d="${sel}">${selectedDay.t}${selectedDay.why?", "+esc(selectedDay.why):""}</button></p>
     ${ev.map(e=>item("events",e)).join("")||'<p class="mute">No events on this day.</p>'}
     ${parkedEvents.length?sec("Parked events",parkedEvents.map(e=>item("events",e)).join("")):""}
     ${dueTasks.length?sec("Tasks due on this day",dueTasks.map(taskCard).join("")):""}
     ${calOverlay&&(projectedTasks[sel]||[]).length?sec("Projected recurring tasks",projectedTasks[sel].map(k=>item("tasks",k)).join("")):""}
     ${calOverlay&&(projectedHabits[sel]||[]).length?sec("Scheduled habits",projectedHabits[sel].map(h=>item("habits",h)).join("")):""}
-    <div class="row"><button type="button" class="pri" style="flex:1" data-a="new" data-type="events" data-date="${sel}">+ Event on day</button><button type="button" style="flex:1" data-a="new" data-type="tasks" data-due="${sel}">+ Task due</button></div>`;
+    <div class="row"><button type="button" class="pri flex-1" data-a="new" data-type="events" data-date="${sel}">+ Event on day</button><button type="button" class="flex-1" data-a="new" data-type="tasks" data-due="${sel}">+ Task due</button></div>`;
   },
   tasks(){
     const t=today(),{allOpen,list}=taskViewTasks(),ovCnt=allOpen.filter(k=>k.due&&k.due<t).length;
@@ -918,12 +918,12 @@ const views={
         return `<details class="grp" data-g="${esc(key)}" ${taskFilt.length||openG.has(key)?"open":""}><summary><span>${g.t}</span><span>${g.items.length}</span></summary>${g.items.map(taskCard).join("")}</details>`;
       }).join("");
     return hd("Tasks","tasks")+
-      `<input id="qa" placeholder="Add a task: #tag !priority @date +Project" enterkeyhint="done" style="width:100%;box-sizing:border-box">`+
+      `<input id="qa" class="full-width" placeholder="Add a task: #tag !priority @date +Project" enterkeyhint="done">`+
       `<div id="qapreview" class="quick-preview" aria-live="polite">${quickPreview("")}</div>`+
-      `<div class="row" style="margin:10px 0">${["Any","Quick win","Low energy","Deep focus"].map(v=>`<button type="button" class="sm ${v===en?"pri":""}" data-a="ten" data-v="${v}">${v}</button>`).join("")}</div>`+
+      `<div class="row my-10">${["Any","Quick win","Low energy","Deep focus"].map(v=>`<button type="button" class="sm ${v===en?"pri":""}" data-a="ten" data-v="${v}">${v}</button>`).join("")}</div>`+
       (calm?sec("Now (up to 3)",next.map(taskCard).join("")||`<p class="mute">Nothing flagged for this energy. Switch "Do next" on for a task, or check the Inbox.</p>`):"")+
       (stale.length?sec("Untouched for 14 days",stale.map(k=>`<div class="it"><div class="tx"><b>${esc(k.title)}</b></div>${[["do","Do"],["park","Park"],["drop","Drop"]].map(([v,l])=>`<button type="button" class="sm" data-a="tstale" data-id="${k.id}" data-v="${v}">${l}</button>`).join("")}</div>`).join("")):"")+
-      `<div class="bar" style="margin-top:14px">
+      `<div class="bar mt-14">
         <div class="sbox"><span class="sic">${PX.search(15)}</span><input id="tq" type="search" placeholder="Search tasks" value="${esc(taskQ)}"></div>
         <div class="lvbar">
           ${tShow}
@@ -934,7 +934,7 @@ const views={
       (dn.length?`<details class="grp" id="task-completed"><summary><span>Completed</span><span>${dn.length}</span></summary>${dn.map(taskCard).join("")}</details>`:"")+`</div>`;
   },
   habits(){
-    return hd("Habits","habits")+(D.habits.length?'<p class="mute" style="margin-top:0">Tap the calendar icon on any habit to edit historical days. Flame shows your current streak.</p>'+habGroups():empty("habits"));
+    return hd("Habits","habits")+(D.habits.length?'<p class="mute mt-0">Tap the calendar icon on any habit to edit historical days. Flame shows your current streak.</p>'+habGroups():empty("habits"));
   },
   more(){
     if(sub==="review")return reviewView();
@@ -958,14 +958,14 @@ const views={
         ["settings","Settings","⚙️",D.settings.palette+" · "+D.settings.theme],
         ["data","Backup and data","💾","Export & restore"]
       ];
-      return `<div class="hd"><h1>More</h1></div>`+items.map(([k,l,ic,st])=>`<button type="button" class="it lnk" data-a="sub" data-k="${k}"><span style="display:flex;align-items:center;gap:12px"><span class="ic" style="--c:var(--acc);width:36px;height:36px;font-size:18px">${ic}</span><span class="tx"><b>${l}</b><small>${esc(st)}</small></span></span><span>›</span></button>`).join("");
+      return `<div class="hd"><h1>More</h1></div>`+items.map(([k,l,ic,st])=>`<button type="button" class="it lnk" data-a="sub" data-k="${k}"><span class="more-link"><span class="ic more-icon">${ic}</span><span class="tx"><b>${l}</b><small>${esc(st)}</small></span></span><span>›</span></button>`).join("");
     }
     const sc=S[sub];
     let list=[...D[sub]].sort(sc.sort||byText("title"));
     const st=lvState(),gOpts=gFields(sc),fOpts=fFields(sc);
     Object.entries(st.f||{}).forEach(([k,v])=>{const f=sc.f.find(x=>x.k===k),s=selOf(v);if(s.length&&f)list=list.filter(r=>fval(r,f).some(x=>s.includes(x)))});
     const g0=st.g===undefined?(gOpts.some(f=>f.k===DEFG[sub])?DEFG[sub]:""):st.g,gk=g0==="none"?"":g0;
-    const row=r=>sub==="recipes"?recipeCard(r):item(sub,r,sub==="projects"||sub==="groups"?`<span class="ic" style="--c:${r.color||"var(--acc)"};width:36px;height:36px;font-size:16px">${sub==="projects"?"📁":"👥"}</span>`:"");
+    const row=r=>sub==="recipes"?recipeCard(r):item(sub,r,sub==="projects"||sub==="groups"?`<span class="ic collection-icon" style="--c:${r.color||"var(--acc)"}">${sub==="projects"?"📁":"👥"}</span>`:"");
     let body="";
     if(!gk)body=list.map(row).join("");
     else{
@@ -981,8 +981,8 @@ const views={
     }
     const toolbar=(gOpts.length||fOpts.length)&&D[sub].length>1?`<div class="lvbar">${gOpts.length?`<label>Group<select data-lv="g">${[["none","None"],...gOpts.map(f=>[f.k,f.l])].map(([k,l])=>`<option value="${k}" ${(gk||"none")===k?"selected":""}>${esc(l)}</option>`).join("")}</select></label>`:""}${fOpts.map(f=>msel(f,filterOpts(f),selOf(st.f&&st.f[f.k]))).join("")}</div>`:"";
     return `<div class="hd"><button type="button" class="sm" data-a="sub" data-k="">‹ More</button><button type="button" class="pri sm" data-a="new" data-type="${sub}">+ Add</button></div>
-    <h1 style="margin-bottom:10px">${sc.pl}</h1>
-    ${D[sub].length>3?`<div class="sbox" style="margin-bottom:10px"><span class="sic">${PX.search(15)}</span><input id="lq" type="search" placeholder="Filter ${sc.pl.toLowerCase()}…" value="${esc(listQ)}"></div>`:""}
+    <h1 class="mb-10">${sc.pl}</h1>
+    ${D[sub].length>3?`<div class="sbox mb-10"><span class="sic">${PX.search(15)}</span><input id="lq" type="search" placeholder="Filter ${sc.pl.toLowerCase()}…" value="${esc(listQ)}"></div>`:""}
     ${toolbar}`+
     (body||(D[sub].length?`<div class="empty-box"><p>No matching ${sc.pl.toLowerCase()}.</p></div>`:empty(sc.pl)));
   }
@@ -1090,7 +1090,7 @@ const globalSearchText=(t,r)=>{
   return [title,summary,r.nickname,r.notes,r.body,r.ingredients,(r.ingr||[]).map(x=>x.t).join(" "),(r.checklist||[]).map(x=>x.t).join(" "),parseTags(r.tags).join(" "),contacts,quotes].filter(Boolean).join(" ").toLowerCase();
 };
 function globalSearch(){
-  sheet(`<h2>Search Perkylate</h2><div class="sbox"><span class="sic">${PX.search(15)}</span><input id="gsq" type="search" placeholder="Tasks, events, people, nicknames, recipes…"></div><div id="gsr" style="margin-top:12px"><p class="mute">Start typing to search across everything.</p></div><div class="row"><button type="button" id="cn">Close</button></div>`,"search");
+  sheet(`<h2>Search Perkylate</h2><div class="sbox"><span class="sic">${PX.search(15)}</span><input id="gsq" type="search" placeholder="Tasks, events, people, nicknames, recipes…"></div><div id="gsr"><p class="mute">Start typing to search across everything.</p></div><div class="row"><button type="button" id="cn">Close</button></div>`,"search");
   $("#cn").onclick=closeSheet;
   const run=()=>{
     const q=$("#gsq").value.trim().toLowerCase(),out=$("#gsr");
@@ -1135,14 +1135,14 @@ function capture(){qk="Note";qp=D.settings.defPrio||"Important";
     <div class="row" role="group" aria-label="Capture type"><button type="button" class="sm pri" data-q="Note">Note</button><button type="button" class="sm" data-q="Task">Task</button><button type="button" class="sm" data-q="Event">Event</button></div>
     <textarea id="qx" rows="3" placeholder="What is on your mind?"></textarea>
     <div id="qxpreview" class="quick-preview" aria-live="polite">${quickPreview("",qk)}</div>
-    <div id="qpbox" style="display:${qk==="Task"?"block":"none"};margin-top:8px">
+    <div id="qpbox" ${qk==="Task"?"":"hidden"}>
       <div class="pgrid" role="group" aria-label="Task priority">${PRIO_LIST.map(p=>`<button type="button" class="pbtn ${qp===p?"on":""}" data-pv="${p}" aria-pressed="${qp===p}">${p}</button>`).join("")}</div>
     </div>
-    <p class="mute" id="qh" style="margin-top:8px"></p>
+    <p class="mute" id="qh"></p>
     <div class="row"><button type="button" class="pri" id="qs">Save</button><button type="button" id="cn">Cancel</button></div>`,"cap");
   const hint=()=>{
     $("#qh").textContent={Note:"Saved as an unprocessed note.",Task:"Saved to your Inbox. Add details later, or not at all.",Event:"Saved as an all-day event today."}[qk];
-    $("#qpbox").style.display=qk==="Task"?"block":"none";
+    $("#qpbox").hidden=qk!=="Task";
   };
   hint();
   const preview=()=>{$("#qxpreview").innerHTML=quickPreview($("#qx").value,qk)};

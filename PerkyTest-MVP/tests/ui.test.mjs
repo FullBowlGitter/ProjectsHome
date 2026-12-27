@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { markSheetDirty, addIng, WAKE, wakeOn, wakeStop, field, ingRow, contactRow, quoteRow, wireFormHelpers, msRow, setLogo, clearLogo, attachDialogTrap, stackDialog, sheet } from "../js/ui.js";
+import { markSheetDirty, addIng, WAKE, wakeOn, wakeStop, field, ingRow, contactRow, quoteRow, wireFormHelpers, msRow, setLogo, clearLogo, attachDialogTrap, stackDialog, sheet, updateFab } from "../js/ui.js";
 
 function withDocument(mock, run) {
   const original = Object.getOwnPropertyDescriptor(globalThis, "document");
@@ -67,6 +67,51 @@ test("custom form controls and repeaters have explicit accessible labels (AUD-00
   const checklist = msRow({ done: false, t: "Rinse" });
   assert.ok(checklist.includes('aria-label="Checklist item completed"'));
   assert.ok(checklist.includes('aria-label="Checklist item text"'));
+
+  for (const [html, id] of [
+    [field({ k: "ingr", l: "Ingredients", t: "ingr" }, []), "f_ingr"],
+    [field({ k: "checklist", l: "Checklist", t: "checks" }, []), "f_checklist"],
+  ]) {
+    assert.ok(html.includes(`id="${id}_lbl"`));
+    assert.ok(html.includes(`role="group" aria-labelledby="${id}_lbl"`));
+  }
+  const logo = field({ k: "img", l: "Logo image", t: "img" }, "");
+  assert.ok(logo.includes('<label for="f_img_file">Logo image</label>'));
+  assert.ok(logo.includes('type="file" id="f_img_file"'));
+});
+
+test("FAB ARIA state tracks menu existence and modal visibility", () => {
+  let modal = false, menu = null;
+  const attributes = new Map();
+  const fab = {
+    innerHTML: "", tabIndex: 0,
+    setAttribute(name, value) { attributes.set(name, String(value)); },
+    removeAttribute(name) { attributes.delete(name); },
+  };
+  const doc = {
+    body: { classList: { contains: name => name === "sh" && modal } },
+    querySelector: selector => selector === "#fab" ? fab : selector === "#fabmenu" ? menu : null,
+  };
+  withDocument(doc, () => {
+    updateFab();
+    assert.equal(attributes.get("aria-hidden"), "false");
+    assert.equal(attributes.has("aria-controls"), false);
+    assert.equal(attributes.has("aria-expanded"), false);
+    assert.equal(fab.tabIndex, 0);
+
+    menu = {};
+    updateFab();
+    assert.equal(attributes.get("aria-controls"), "fabmenu");
+    assert.equal(attributes.get("aria-expanded"), "true");
+
+    modal = true; menu = null;
+    updateFab();
+    assert.equal(attributes.get("aria-hidden"), "true");
+    assert.equal(attributes.has("aria-controls"), false);
+    assert.equal(attributes.has("aria-expanded"), false);
+    assert.equal(attributes.has("aria-haspopup"), false);
+    assert.equal(fab.tabIndex, -1);
+  });
 });
 
 test("contact fields render labelled rows, suggestions, IDs, and kind-appropriate inputs", () => {

@@ -1005,11 +1005,11 @@ test("interactive rows use buttons, workout sets are labelled, and core touch ru
     assert.match(rule[1], /height:44px/);
   }
   assert.match(css, /\.ck::before\{[^}]*inset:8px/);
-  const grip = css.match(/\.contact-row \.grip\{([^}]*)\}/);
+  const grip = css.match(/\.grip\{([^}]*)\}/);
   assert.ok(grip);
   assert.match(grip[1], /min-width:44px/);
   assert.match(grip[1], /min-height:44px/);
-  assert.match(css, /\.contact-row \.grip:focus-visible\{outline:3px solid var\(--acc\);outline-offset:2px\}/);
+  assert.match(css, /\.grip:focus-visible\{outline:3px solid var\(--acc\);outline-offset:2px\}/);
   assert.match(css, /\.contact-row button\{[^}]*min-width:44px;min-height:44px/);
 });
 
@@ -1055,7 +1055,7 @@ test("checklist quick-add controls meet touch, text, and focus rules (AUD-010)",
 test("quote controls and detail display meet responsive touch, text, and focus rules", () => {
   const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
   const row = css.match(/\.quote-row\{([^}]*)\}/);
-  const grip = css.match(/\.quote-row \.grip\{([^}]*)\}/);
+  const grip = css.match(/\.grip\{([^}]*)\}/);
   const inputs = css.match(/\.quote-row \[data-q="text"\],\.quote-row \[data-q="context"\]\{([^}]*)\}/);
   const buttons = css.match(/\.quote-row button,\[data-act="add-quote"\]\{([^}]*)\}/);
   const display = css.match(/\.quote-display\{([^}]*)\}/);
@@ -1070,7 +1070,7 @@ test("quote controls and detail display meet responsive touch, text, and focus r
   assert.match(inputs[1], /font-size:16px/);
   assert.match(buttons[1], /min-width:44px/);
   assert.match(buttons[1], /min-height:44px/);
-  assert.match(css, /\.quote-row \.grip:focus-visible\{outline:3px solid var\(--acc\);outline-offset:2px\}/);
+  assert.match(css, /\.grip:focus-visible\{outline:3px solid var\(--acc\);outline-offset:2px\}/);
   assert.match(display[1], /border-left:3px solid var\(--acc\)/);
   assert.match(display[1], /font-style:italic/);
   assert.match(display[1], /white-space:pre-wrap/);

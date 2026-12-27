@@ -2,8 +2,9 @@ import { $, esc, K, D, toast, today, fmt, PRIO_LIST, PRIO_INFO, normPrio, byText
 import { perkDB, BAD, setBAD, save, initialiseStorage } from "./state.js";
 
 const DIALOG_FOCUSABLE='input:not([type="hidden"]):not([disabled]),textarea:not([disabled]),select:not([disabled]),button:not([disabled]),summary,a[href],[tabindex="0"]';
+const LAYER={sheet:5,recovery:99,modal:100};
 const dialogFocusable=d=>[...d.querySelectorAll(DIALOG_FOCUSABLE)].filter(x=>!x.hidden&&x.offsetParent!==null);
-const dialogZ=d=>Number(d.style?.zIndex)||(d.classList?.contains("sheet")?5:0);
+const dialogZ=d=>Number(d.style?.zIndex)||(d.classList?.contains("sheet")?LAYER.sheet:0);
 const stackDialog=(d,base)=>{
   const z=Math.max(base,...[...document.querySelectorAll("#askov,#rec,.sheet")].filter(x=>x!==d).map(x=>dialogZ(x)+1));
   d.style.zIndex=String(z);
@@ -29,9 +30,9 @@ function attachDialogTrap(dialogEl,onEscape){
 function ask(msg,o={}){
   return new Promise(res=>{
     const d=document.createElement("div");
-    d.id="askov";d.setAttribute("role","alertdialog");d.setAttribute("aria-modal","true");d.setAttribute("aria-label","Confirmation");d.tabIndex=-1;d.style.cssText="position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px";
-    d.innerHTML=`<div class="grp" style="background:var(--card);max-width:420px;width:100%;margin:0"><p style="margin:0 0 12px">${esc(msg)}</p>${o.input?`<input id="aq" style="width:100%;box-sizing:border-box;margin-bottom:12px">`:""}<div class="row"><button type="button" class="pri" id="ay">${o.ok||(/^(Delete|Replace)/.test(msg)?msg.split(" ")[0]:"OK")}</button>${o.alt?`<button type="button" id="aa">${o.alt}</button>`:""}<button type="button" id="an">Cancel</button></div></div>`;
-    document.body.append(d);stackDialog(d,100);
+    d.id="askov";d.className="dialog-layer";d.setAttribute("role","alertdialog");d.setAttribute("aria-modal","true");d.setAttribute("aria-label","Confirmation");d.tabIndex=-1;
+    d.innerHTML=`<div class="grp ask-card"><p class="ask-message">${esc(msg)}</p>${o.input?`<input id="aq" class="ask-input">`:""}<div class="row"><button type="button" class="pri" id="ay">${o.ok||(/^(Delete|Replace)/.test(msg)?msg.split(" ")[0]:"OK")}</button>${o.alt?`<button type="button" id="aa">${o.alt}</button>`:""}<button type="button" id="an">Cancel</button></div></div>`;
+    document.body.append(d);stackDialog(d,LAYER.modal);
     const q=d.querySelector("#aq"),previous=document.activeElement;
     let detach=()=>{};
     const end=v=>{detach();d.remove();if(previous&&previous.isConnected)previous.focus({preventScroll:true});res(v)};
@@ -45,11 +46,11 @@ function ask(msg,o={}){
 function recovery(msg,raw){
   if(document.getElementById("rec"))return;
   const corrupt=BAD!==null;
-  const b=document.createElement("div"),btn="padding:12px 16px;font-size:16px;margin:4px 8px 4px 0",previous=document.activeElement;
-  b.id="rec";b.tabIndex=-1;b.style.cssText="position:fixed;inset:0;z-index:99;background:var(--bg);color:var(--ink);padding:max(24px,env(safe-area-inset-top)) 20px;overflow:auto;font:16px system-ui";
+  const b=document.createElement("div"),previous=document.activeElement;
+  b.id="rec";b.className="dialog-layer";b.tabIndex=-1;
   b.setAttribute("role","alertdialog");b.setAttribute("aria-modal","true");b.setAttribute("aria-labelledby","rec-title");b.setAttribute("aria-describedby","rec-message");
-  b.innerHTML=`<h2 id="rec-title">Something went wrong</h2><p id="rec-message">${esc(msg)}</p><p>Your data is still on this device. Save a copy before doing anything else.</p><button type="button" id="rx" style="${btn}">Save a backup file</button>${corrupt?`<button type="button" id="rk" style="${btn}">Discard corrupt data and start fresh</button>`:""}<button type="button" id="rr" style="${btn}">Reload</button><button type="button" id="rd" style="${btn}">Dismiss</button>`;
-  document.body.append(b);stackDialog(b,99);
+  b.innerHTML=`<h2 id="rec-title">Something went wrong</h2><p id="rec-message">${esc(msg)}</p><p>Your data is still on this device. Save a copy before doing anything else.</p><button type="button" class="recovery-action" id="rx">Save a backup file</button>${corrupt?`<button type="button" class="recovery-action" id="rk">Discard corrupt data and start fresh</button>`:""}<button type="button" class="recovery-action" id="rr">Reload</button><button type="button" class="recovery-action" id="rd">Dismiss</button>`;
+  document.body.append(b);stackDialog(b,LAYER.recovery);
   let detach=()=>{};
   const close=()=>{detach();b.remove();if(previous&&previous.isConnected)previous.focus({preventScroll:true})};
   detach=attachDialogTrap(b,close);
@@ -125,13 +126,13 @@ function field(f,v,isRequired=false){
   const id="f_"+f.k,label=f.l+(isRequired?' <span class="req" aria-hidden="true">*</span>':"");let val=v!=null?v:(typeof f.d==="function"?f.d():f.d);
   if(f.t==="prio"){
     const cur=normPrio(val);
-    return `<div class="lab"><input type="hidden" id="${id}" value="${cur}"><fieldset class="pgrid" data-pgrid="${id}"><legend>${label}</legend>${PRIO_LIST.map(p=>`<button type="button" class="pbtn ${cur===p?"on":""}" data-pv="${p}" aria-pressed="${cur===p}"><span class="pdot" style="background:${PRIO_INFO[p].col}"></span>${p}</button>`).join("")}</fieldset><div class="pdesc" id="${id}_d" style="border-color:${PRIO_INFO[cur].col}">${esc(PRIO_INFO[cur].desc)}</div></div>`;
+    return `<div class="lab"><input type="hidden" id="${id}" value="${cur}"><fieldset class="pgrid" data-pgrid="${id}"><legend>${label}</legend>${PRIO_LIST.map(p=>`<button type="button" class="pbtn ${cur===p?"on":""}" data-pv="${p}" aria-pressed="${cur===p}"><span class="pdot"></span>${p}</button>`).join("")}</fieldset><div class="pdesc" id="${id}_d" data-p="${cur}">${esc(PRIO_INFO[cur].desc)}</div></div>`;
   }
-  if(f.t==="ingr"){const du=val&&val.length?(val[val.length-1].u||""):"";return `<div class="lab">${label}<label>Default unit for new ingredients<select id="iu">${UNITS.map(u=>`<option value="${u}" ${u===du?"selected":""}>${u||"(count, e.g. 3 cans)"}</option>`).join("")}</select></label><div id="${id}">${(val||[]).map(m=>ingRow(m,du)).join("")}</div><button type="button" class="sm" data-act="add-ing">Add ingredient</button></div>`}
-  if(f.t==="checks")return `<div class="lab">${label}<div id="${id}" data-cl="1">${(val||[]).map(msRow).join("")}</div><button type="button" class="sm" data-act="add-check">Add item</button></div>`;
+  if(f.t==="ingr"){const du=val&&val.length?(val[val.length-1].u||""):"";return `<div class="lab"><span class="lbl" id="${id}_lbl">${label}</span><label>Default unit for new ingredients<select id="iu">${UNITS.map(u=>`<option value="${u}" ${u===du?"selected":""}>${u||"(count, e.g. 3 cans)"}</option>`).join("")}</select></label><div id="${id}" role="group" aria-labelledby="${id}_lbl">${(val||[]).map(m=>ingRow(m,du)).join("")}</div><button type="button" class="sm" data-act="add-ing">Add ingredient</button></div>`}
+  if(f.t==="checks")return `<div class="lab"><span class="lbl" id="${id}_lbl">${label}</span><div id="${id}" data-cl="1" role="group" aria-labelledby="${id}_lbl">${(val||[]).map(msRow).join("")}</div><button type="button" class="sm" data-act="add-check">Add item</button></div>`;
   if(f.t==="contacts")return `<div class="lab"><span class="lbl" id="${id}_lbl">${label}</span><datalist id="contact-label-options">${["Personal","Work","Home","Mobile","City Office","Other"].map(x=>`<option value="${x}"></option>`).join("")}</datalist><div id="${id}" role="group" aria-labelledby="${id}_lbl">${(Array.isArray(val)?val:[]).map(m=>contactRow(m)).join("")}</div><button type="button" class="sm" data-act="add-contact">Add contact method</button></div>`;
   if(f.t==="quotes")return `<div class="lab"><span class="lbl" id="${id}_lbl">${label}</span><div id="${id}" role="group" aria-labelledby="${id}_lbl">${(Array.isArray(val)?val:[]).map(m=>quoteRow(m)).join("")}</div><button type="button" class="sm" data-act="add-quote">Add quote</button></div>`;
-  if(f.t==="img")return `<div class="lab">${label}<input type="hidden" id="${id}" value="${esc(val||"")}"><img class="logo-preview" alt="" width="48" height="48" ${val?`src="${esc(val)}"`:"hidden"}><div class="row"><input type="file" accept="image/*" data-act="logo-file"><button type="button" class="sm" data-act="clear-logo" ${val?"":"hidden"}>Clear image</button></div></div>`;
+  if(f.t==="img")return `<div class="lab"><label for="${id}_file">${label}</label><input type="hidden" id="${id}" value="${esc(val||"")}"><img class="logo-preview" alt="" width="48" height="48" ${val?`src="${esc(val)}"`:"hidden"}><div class="row"><input type="file" id="${id}_file" accept="image/*" data-act="logo-file"><button type="button" class="sm" data-act="clear-logo" ${val?"":"hidden"}>Clear image</button></div></div>`;
   if(f.t==="days")return `<fieldset class="lab"><legend>${label}</legend><div id="${id}" class="row">${[1,2,3,4,5,6,0].map(n=>`<label><input type="checkbox" value="${n}" ${(val||[]).includes(n)?"checked":""}> ${"Sun Mon Tue Wed Thu Fri Sat".split(" ")[n]}</label>`).join("")}</div></fieldset>`;
   if(f.t==="toggle"){
     const on=!!val;
@@ -204,7 +205,7 @@ function sheet(h,tag="",inPlace=false){
   s.onclick=e=>{if(e.target===s)tryClose()};
   s.addEventListener("input",e=>{if(e.target.type!=="search")s.dataset.dirty="1"});
   s.addEventListener("change",()=>{s.dataset.dirty="1"});
-  document.body.append(s);stackDialog(s,5);
+  document.body.append(s);stackDialog(s,LAYER.sheet);
   document.body.classList.add("sh");
   updateFab();
   sheetTrapCleanup=attachDialogTrap(s,tryClose);
@@ -224,8 +225,9 @@ function updateFab(){
   const f=$("#fab"),sh=document.body.classList.contains("sh"),menu=$("#fabmenu");
   f.innerHTML=sh?PX.bolt(26):PX.plus(24);
   f.setAttribute("aria-label",sh?"Quick capture":"Quick menu");
-  f.setAttribute("aria-controls","fabmenu");
-  f.setAttribute("aria-expanded",String(!sh&&!!menu));
+  f.setAttribute("aria-hidden",String(sh));f.tabIndex=sh?-1:0;
+  if(!sh&&menu){f.setAttribute("aria-controls","fabmenu");f.setAttribute("aria-expanded","true")}
+  else{f.removeAttribute("aria-controls");f.removeAttribute("aria-expanded")}
   if(sh)f.removeAttribute("aria-haspopup");else f.setAttribute("aria-haspopup","menu");
 }
 
@@ -236,17 +238,17 @@ const contactValueType=kind=>({phone:"tel",email:"email",address:"text"}[kind]||
 const contactRow=(m={})=>{
   m=m&&typeof m==="object"?m:{};
   const kind=CONTACT_KINDS.some(([k])=>k===m.kind)?m.kind:"phone";
-  return `<div class="row contact-row" data-cid="${esc(m.id||"")}" style="margin-top:8px"><span class="grip" role="button" tabindex="0" aria-label="Reorder contact method">⠿</span><select data-c="kind" aria-label="Contact method kind">${CONTACT_KINDS.map(([value,label])=>`<option value="${value}" ${kind===value?"selected":""}>${label}</option>`).join("")}</select><input data-c="label" list="contact-label-options" aria-label="Contact label" placeholder="Label" value="${esc(m.label||"")}"><input data-c="value" type="${contactValueType(kind)}" aria-label="Contact method value" placeholder="Value" value="${esc(m.value??"")}"><button type="button" class="sm" aria-label="Remove contact method" data-act="remove-row">✕</button></div>`;
+  return `<div class="row contact-row" data-cid="${esc(m.id||"")}"><span class="grip" role="button" tabindex="0" aria-label="Reorder contact method">⠿</span><select data-c="kind" aria-label="Contact method kind">${CONTACT_KINDS.map(([value,label])=>`<option value="${value}" ${kind===value?"selected":""}>${label}</option>`).join("")}</select><input data-c="label" list="contact-label-options" aria-label="Contact label" placeholder="Label" value="${esc(m.label||"")}"><input data-c="value" type="${contactValueType(kind)}" aria-label="Contact method value" placeholder="Value" value="${esc(m.value??"")}"><button type="button" class="sm" aria-label="Remove contact method" data-act="remove-row">✕</button></div>`;
 };
 const quoteRow=(m={})=>{
   m=m&&typeof m==="object"?m:{};
-  return `<div class="row quote-row" data-qid="${esc(m.id||"")}" style="margin-top:8px"><span class="grip" role="button" tabindex="0" aria-label="Reorder quote">⠿</span><input data-q="text" aria-label="Quote text" placeholder="Quote" value="${esc(m.text||"")}"><input data-q="context" aria-label="Quote context" placeholder="Context (optional)" value="${esc(m.context||"")}"><button type="button" class="sm" aria-label="Remove quote" data-act="remove-row">✕</button></div>`;
+  return `<div class="row quote-row" data-qid="${esc(m.id||"")}"><span class="grip" role="button" tabindex="0" aria-label="Reorder quote">⠿</span><input data-q="text" aria-label="Quote text" placeholder="Quote" value="${esc(m.text||"")}"><input data-q="context" aria-label="Quote context" placeholder="Context (optional)" value="${esc(m.context||"")}"><button type="button" class="sm" aria-label="Remove quote" data-act="remove-row">✕</button></div>`;
 };
 const syncContactRow=row=>{
   const kind=row.querySelector('[data-c="kind"]'),value=row.querySelector('[data-c="value"]');
   if(kind&&value)value.type=contactValueType(kind.value);
 };
-const ingRow=(m,du)=>`<div class="row ing" style="flex-wrap:nowrap;gap:6px;margin-top:8px"><input data-i="t" aria-label="Ingredient name" placeholder="Ingredient" style="flex:2;min-width:0" value="${esc(m.t||"")}"><input data-i="q" aria-label="Quantity" type="number" inputmode="decimal" step="any" placeholder="Qty" style="flex:1;min-width:60px" value="${esc(m.q??"")}"><select data-i="u" aria-label="Unit" style="flex:1;min-width:84px">${UNITS.map(u=>`<option value="${u}" ${(m.u??du)===u?"selected":""}>${u||"(count)"}</option>`).join("")}</select><button type="button" class="sm" aria-label="Remove ingredient" data-act="remove-row">✕</button></div>`;
+const ingRow=(m,du)=>`<div class="row ing"><input data-i="t" aria-label="Ingredient name" placeholder="Ingredient" value="${esc(m.t||"")}"><input data-i="q" aria-label="Quantity" type="number" inputmode="decimal" step="any" placeholder="Qty" value="${esc(m.q??"")}"><select data-i="u" aria-label="Unit">${UNITS.map(u=>`<option value="${u}" ${(m.u??du)===u?"selected":""}>${u||"(count)"}</option>`).join("")}</select><button type="button" class="sm" aria-label="Remove ingredient" data-act="remove-row">✕</button></div>`;
 function addIng(b){b.previousElementSibling.insertAdjacentHTML("beforeend",ingRow({},b.parentNode.querySelector("#iu").value));markSheetDirty()}
 
 const HELP={showFromStart:"Shows on Home once the start date is reached.",next:"Puts it on your Now list so you see it first.",parked:"Hides it from Home, Calendar, and calendar export until you bring it back."};
@@ -288,7 +290,7 @@ function dropdowns(c){
   });
 }
 
-const msRow=m=>`<div class="row" style="flex-wrap:nowrap;margin-top:8px"><span class="grip" role="button" tabindex="0" aria-label="Drag to reorder">⠿</span><input type="checkbox" aria-label="Checklist item completed" ${m.done?"checked":""}><input style="flex:1" aria-label="Checklist item text" placeholder="Item" value="${esc(m.t||"")}"><button type="button" class="sm" aria-label="Remove item" data-act="remove-row">✕</button></div>`;
+const msRow=m=>`<div class="row check-row"><span class="grip" role="button" tabindex="0" aria-label="Drag to reorder">⠿</span><input type="checkbox" aria-label="Checklist item completed" ${m.done?"checked":""}><input type="text" class="check-text" aria-label="Checklist item text" placeholder="Item" value="${esc(m.t||"")}"><button type="button" class="sm" aria-label="Remove item" data-act="remove-row">✕</button></div>`;
 function clearLogo(button){
   const box=button.closest(".lab")||button.parentNode,hidden=box.querySelector("[type=hidden]"),img=box.querySelector("img"),file=box.querySelector("[type=file]");
   if(hidden)hidden.value="";if(img){img.removeAttribute("src");img.hidden=true}if(file)file.value="";button.hidden=true;markSheetDirty();
@@ -320,7 +322,7 @@ function wireFormHelpers(container){
     g.querySelectorAll(".pbtn").forEach(b=>b.onclick=()=>{
       const pv=b.dataset.pv;inp.value=pv;
       g.querySelectorAll(".pbtn").forEach(x=>{const on=x.dataset.pv===pv;x.classList.toggle("on",on);x.setAttribute("aria-pressed",String(on))});
-      desc.textContent=PRIO_INFO[pv].desc;desc.style.borderColor=PRIO_INFO[pv].col;
+      desc.textContent=PRIO_INFO[pv].desc;desc.dataset.p=pv;
       markSheetDirty();
     });
   });

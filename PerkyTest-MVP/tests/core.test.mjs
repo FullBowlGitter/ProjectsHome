@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import {
   D, setD, fresh, today, add, diffDays, ymd, pd, weekStart,
   starts, occurs, eventsOn, eventsForDates, nextDue, taskProjectsOn, habFreq, habStreak, habDue, habitScheduledOn, isDaily, onHome,
-  pubHol, dayType, graph, invalidateGraph, mergeData, diffMerge, buildICSLines, parseQuickCapture, parseQuickInput, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, APP_VERSION,
+  pubHol, dayType, graph, invalidateGraph, mergeData, diffMerge, buildICSLines, buildSingleEventICS, parseQuickCapture, parseQuickInput, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, APP_VERSION,
   normStore, pickStoreEntry, deleteEntity, cnt, normPrio, taskFilt, setTaskFilt, isLiveTask, snapshotCollection,
   undoDepth, pushUndo, popUndo, clearUndo,
   allSets, invalidateSets, sessionVolume, scaleQuantity, recipeChecklist, prsOf, exNames, lastSets, rname,
@@ -284,6 +284,61 @@ test("buildICSLines exports events and birthdays", () => {
   assert.ok(lines.some(l => l.startsWith("DTSTART:20260301T100000")));
   assert.ok(lines.some(l => l.includes("UID:birthday-p1@perkylate")));
   assert.ok(lines.some(l => l.includes("RRULE:FREQ=YEARLY")));
+});
+
+test("buildICSLines filters inclusively by start date and kind without mutating inputs (AUD-009)", () => {
+  D.events.push(
+    { id: "e1", title: "Boundary start", date: "2026-03-01", edate: "2026-03-02", kind: "Meeting", repeat: "Weekly", until: "2026-06-01" },
+    { id: "e2", title: "Boundary end", date: "2026-03-05" },
+    { id: "e3", title: "Wrong kind", date: "2026-03-05", kind: "Travel" },
+    { id: "e4", title: "Too early", date: "2026-02-28", kind: "Meeting" },
+    { id: "e5", title: "Too late", date: "2026-03-06", kind: "Meeting" },
+    { id: "e6", title: "Parked", date: "2026-03-03", kind: "Meeting", parked: true },
+  );
+  const filter = { dateFrom: "2026-03-01", dateTo: "2026-03-05", kinds: ["Meeting", "Event"], includeBirthdays: false };
+  const beforeD = structuredClone(D), beforeFilter = structuredClone(filter), lines = buildICSLines(filter);
+  assert.deepEqual(D, beforeD);
+  assert.deepEqual(filter, beforeFilter);
+  const uid = id => lines.some(line => line.includes(`UID:${id}@perkylate`));
+  assert.equal(uid("e1"), true);
+  assert.equal(uid("e2"), true);
+  for (const id of ["e3", "e4", "e5", "e6"]) assert.equal(uid(id), false, id);
+  assert.ok(lines.includes("DTSTART;VALUE=DATE:20260301"));
+  assert.ok(lines.includes("DTEND;VALUE=DATE:20260303"));
+  assert.ok(lines.includes("RRULE:FREQ=WEEKLY;UNTIL=20260601"));
+});
+
+test("buildICSLines filters recurring events by start date rather than occurrences (AUD-009)", () => {
+  D.events.push(
+    { id: "old", title: "Earlier weekly", date: "2026-01-01", kind: "Meeting", repeat: "Weekly" },
+    { id: "inside", title: "March weekly", date: "2026-03-10", kind: "Meeting", repeat: "Weekly" },
+  );
+  const lines = buildICSLines({ dateFrom: "2026-03-01", dateTo: "2026-03-31", includeBirthdays: false });
+  assert.equal(lines.some(line => line.includes("UID:old@perkylate")), false);
+  assert.equal(lines.some(line => line.includes("UID:inside@perkylate")), true);
+});
+
+test("single-event ICS keeps UID, suppresses birthdays, and preserves filtered folding (AUD-009)", () => {
+  D.events.push(
+    { id: "e1", title: "🎉".repeat(40) + " ,;", date: "2026-03-01", kind: "Meeting" },
+    { id: "e2", title: "Other", date: "2026-03-02", kind: "Event" },
+  );
+  D.people.push({ id: "p1", name: "Sam", birthday: "1990-05-20" });
+  const single = buildSingleEventICS("e1");
+  assert.equal(single.some(line => line.includes("UID:e1@perkylate")), true);
+  assert.equal(single.some(line => line.includes("UID:e2@perkylate")), false);
+  assert.equal(single.some(line => line.includes("UID:birthday-p1@perkylate")), false);
+  const physical = single.join("\r\n").split("\r\n"), encoder = new TextEncoder();
+  assert.ok(physical.every(line => encoder.encode(line).length <= 75));
+  assert.ok(single.join("\r\n").includes("\r\n "));
+  const forced = buildICSLines({ eventIds: ["e1"], includeBirthdays: true });
+  assert.equal(forced.some(line => line.includes("UID:birthday-p1@perkylate")), false);
+  const emptyFilters = buildICSLines({ eventIds: [], kinds: [], includeBirthdays: true });
+  for (const id of ["e1", "e2", "birthday-p1"]) assert.equal(emptyFilters.some(line => line.includes(`UID:${id}@perkylate`)), true, id);
+  const independentBirthdays = buildICSLines({ dateFrom: "2026-01-01", dateTo: "2026-01-31", kinds: ["Meeting"], includeBirthdays: true });
+  assert.equal(independentBirthdays.some(line => line.includes("UID:e1@perkylate")), false);
+  assert.equal(independentBirthdays.some(line => line.includes("UID:birthday-p1@perkylate")), true);
+  assert.equal(buildICSLines({ includeBirthdays: false }).some(line => line.includes("UID:birthday-p1@perkylate")), false);
 });
 
 test("storage entry normalization and newest-wins", () => {
@@ -891,6 +946,6 @@ test("relationship names stay neutral without discarding legacy data (AUD-003)",
 
 test("APP_VERSION and the service-worker cache stay in lockstep", () => {
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.equal(APP_VERSION, "v36");
+  assert.equal(APP_VERSION, "v37");
   assert.ok(sw.includes(`const V = "perkylate-${APP_VERSION}"`));
 });

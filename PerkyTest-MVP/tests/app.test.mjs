@@ -1,6 +1,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { handleGlobalUndo, modalSurfaceOpen, addQuickTask, syncSchemaAllowed, syncSheetAllowed, handleCardNavigation } from "../js/app.js";
+import { readFileSync } from "node:fs";
+import { handleGlobalUndo, modalSurfaceOpen, addQuickTask, syncSchemaAllowed, syncSheetAllowed, handleCardNavigation, handleChecklistAddKey } from "../js/app.js";
 import { D, setD, fresh, today, add, pushUndo, clearUndo, setUndoRestore, undoDepth, SCHEMA_VERSION } from "../js/core.js";
 
 beforeEach(() => {
@@ -118,6 +119,30 @@ test("cross-tab sync preserves clean and dirty sheet behavior and guards merge p
     assert.match(toastEl.textContent, /merge preview.*stale/);
     assert.equal(syncSheetAllowed({ dataset: { tag: "edit" } }), true);
   })));
+});
+
+test("checklist quick-add Enter uses the delegated button before form-row handling (AUD-010)", () => {
+  let clicks = 0;
+  const button = { click() { clicks++; } };
+  const input = { closest: selector => selector === ".cl" ? { querySelector: query => query === '[data-a="cladd"]' ? button : null } : null };
+  const target = { closest: selector => selector === ".cl-add-input" ? input : null };
+  const event = keyboardEvent(target, { key: "Enter", ctrlKey: false, metaKey: false });
+  assert.equal(handleChecklistAddKey(event), true);
+  assert.equal(clicks, 1);
+  assert.equal(event.defaultPrevented, true);
+  assert.equal(handleChecklistAddKey(keyboardEvent(target, { key: "Enter", isComposing: true })), false);
+  assert.equal(handleChecklistAddKey(keyboardEvent(target, { key: " ", ctrlKey: false, metaKey: false })), false);
+  assert.equal(handleChecklistAddKey(keyboardEvent({ closest: () => null }, { key: "Enter" })), false);
+  const missingButton = { closest: selector => selector === ".cl-add-input" ? { closest: () => ({ querySelector: () => null }) } : null };
+  const missingEvent = keyboardEvent(missingButton, { key: "Enter" });
+  assert.equal(handleChecklistAddKey(missingEvent), false);
+  assert.equal(missingEvent.defaultPrevented, false);
+  assert.equal(clicks, 1);
+  const source = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const quickAddHandler = source.indexOf("if (handleChecklistAddKey(e)) return;");
+  const formRowHandler = source.indexOf('const row = e.target.closest("[data-cl]>.row")');
+  assert.ok(quickAddHandler >= 0 && formRowHandler >= 0);
+  assert.ok(quickAddHandler < formRowHandler);
 });
 
 test("modal surface detection blocks sheets, Confirmation, and Recovery (AUD-002/AUD-023)", () => {

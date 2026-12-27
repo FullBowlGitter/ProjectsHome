@@ -248,6 +248,7 @@ fieldset.lab{border:0;padding:0;min-width:0}fieldset.lab>legend{padding:0;color:
 .dd input[type=search]{width:100%;box-sizing:border-box;margin:6px 0}
 .dd .mchips{display:block;max-height:220px;overflow:auto}
 .dd .mchip{display:block;width:100%;text-align:left;margin:0 0 4px}
+.ics-kinds .mchip{min-width:44px;min-height:44px}
 .dd .mchip[data-mid]::before,.dd .mchip[data-tv]::before{content:"☐ "}
 .dd .mchip.on[data-mid]::before,.dd .mchip.on[data-tv]::before{content:"☑ "}
 .dd [hidden]{display:none!important}
@@ -305,6 +306,10 @@ input[type=number]{font-variant-numeric:tabular-nums}
 .chk-convert:hover{background:var(--acc);color:var(--accink)}
 .chk-convert:active{transform:translateY(1px)}
 .chk-convert:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.cl-add-row{display:flex;gap:8px;margin-top:8px;align-items:center}
+.cl-add-input{flex:1;min-width:0;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;min-height:44px}
+.cl-add-input:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-color:var(--acc)}
+.cl-add-row button{min-width:44px;min-height:44px;flex:none}
 .cb{width:22px;height:22px;flex:none;border:2px solid var(--acc);border-radius:6px;position:relative;box-sizing:border-box}
 .cb.on{background:var(--acc)}
 .cb.on::after{content:"✓";position:absolute;inset:0;color:#fff;text-align:center;line-height:18px;font-size:15px;font-weight:800}

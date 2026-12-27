@@ -1,7 +1,7 @@
 import { D, resetAreas, deleteEntity, taskFilt, setTaskFilt, snapshotCollection, parseQuickInput, pushUndo, popUndo, SCHEMA_VERSION, $, toast } from "./core.js";
 import { loadLocalFallback, initialiseStorage, setAfterInit, setSyncHandlers, BAD, save } from "./state.js";
 import { recovery, markSheetDirty, msRow, addIng, contactRow, setLogo, clearLogo, fxResize, initTheme, applyTheme, updateFab, WAKE, wakeOn, ask } from "./ui.js";
-import { render, globalSearch, capture, A, UNDO, UNDO_COLLECTIONS, SW, swMake, swReset, syncGroupOpen, lvState, toggleListFilterTarget, goTab, fabGo, addRecord, currentSub } from "./views.js";
+import { render, globalSearch, capture, A, UNDO, UNDO_COLLECTIONS, SW, swMake, swReset, syncGroupOpen, lvState, toggleListFilterTarget, goTab, fabGo, addRecord, currentSub, openEntity } from "./views.js";
 
 function isEditableTarget(el) { return !!el&&(/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)||el.isContentEditable); }
 export function modalSurfaceOpen(sheetEl){return !!(sheetEl||$("#askov")||$("#rec"))}
@@ -13,6 +13,15 @@ export function addQuickTask(value){
   const parsed=parseQuickInput(value);
   if(!parsed.title)return false;
   addRecord("tasks",{title:parsed.title,priority:parsed.priority||D.settings.defPrio,due:parsed.date,project:parsed.project,people:[],tags:parsed.tags,done:false});
+  return true;
+}
+
+export function handleCardNavigation(e,navigate){
+  if(e.defaultPrevented)return false;
+  const b=e.target?.closest?.("[data-nav-type]");
+  if(!b||!b.dataset.navType||!b.dataset.navId||typeof navigate!=="function")return false;
+  e.stopPropagation();
+  navigate(b.dataset.navType,b.dataset.navId);
   return true;
 }
 
@@ -140,6 +149,7 @@ function init() {
   document.addEventListener("change", e => { const i = e.target.closest("[data-act='logo-file']"); if (i) setLogo(i); });
 
   /* ---------------- Main / nav / fab wiring ---------------- */
+  document.addEventListener("click", e => handleCardNavigation(e,openEntity), true);
   $("#main").addEventListener("change", e => {
     const t = e.target; if (!t.dataset) return;
     if (t.dataset.lv && currentSub()) { const st = lvState(); if (t.dataset.lv === "g") st.g = t.value; else { st.f = st.f || {}; st.f[t.dataset.lv.slice(2)] = t.value } save(); render(); return; }

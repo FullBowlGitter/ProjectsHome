@@ -1,13 +1,13 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { D, setD, fresh, today, add, clearUndo, setTaskFilt, S, SCHEMA_VERSION, undoDepth } from "../js/core.js";
+import { D, setD, fresh, today, add, clearUndo, setTaskFilt, S, SCHEMA_VERSION, undoDepth, pushUndo, popUndo, snapshotCollection } from "../js/core.js";
 import {
   recipeCard, recipeSearchText, buildWorkoutForm, views, filterCards, syncGroupOpen,
   toggleListFilter, toggleListFilterTarget, groupOpenState, setTaskQ, captureFocus, restoreFocus,
   taskCard, groupTasks, reviewView, dataView, detailHeading, dayFlow, quickPreview, addCapturedRecord,
   reviewTrendData, exerciseTrendData, reviewTrends, exerciseTrends, currentTaskExportList,
-  A, UNDO, UNDO_COLLECTIONS, msel, contactActions, contactFormValue, globalSearchText,
+  A, UNDO, UNDO_COLLECTIONS, msel, contactActions, contactFormValue, globalSearchText, goTab,
 } from "../js/views.js";
 
 function withGlobal(name, value, run) {
@@ -26,6 +26,17 @@ async function withGlobalAsync(name, value, run) {
     if (original) Object.defineProperty(globalThis, name, original);
     else delete globalThis[name];
   }
+}
+
+function withActionDom(run) {
+  const main = { scrollTop: 0, dataset: {}, children: [], innerHTML: "", contains: () => false, querySelectorAll: () => [] };
+  const nav = { innerHTML: "", querySelectorAll: () => [] };
+  const doc = { activeElement: null, title: "", querySelector: selector => selector === "#main" ? main : selector === "#nav" ? nav : null };
+  const storage = { writes: 0, setItem() { this.writes++; } };
+  return withGlobal("document", doc, () => withGlobal("localStorage", storage, () => {
+    goTab("tasks");
+    return run({ main, nav, doc, storage });
+  }));
 }
 
 beforeEach(() => {
@@ -292,12 +303,253 @@ test("task cards and groups use current first-ID-wins entity indexes (AUD-019)",
   assert.equal(groupTasks([task], "Project")[0].t, "Updated project");
 });
 
+test("task card linked pills are sibling buttons and metadata stays non-interactive (AUD-005)", () => {
+  D.projects.push({ id: "project", title: "Project <One>", color: "#123456", status: "Active" });
+  D.events.push({ id: "event", title: "Linked event", kind: "Event" });
+  D.people.push({ id: "person", name: "Linked person" });
+  D.places.push({ id: "place", name: "Linked place" });
+  const html = taskCard({
+    id: "task", title: "Task", done: false, priority: "Important", project: "project", event: "event",
+    people: ["person"], places: ["place"], tags: ["home"], checklist: [], due: today(), start: today(),
+  });
+  for (const [type, id] of [["projects", "project"], ["events", "event"], ["places", "place"], ["people", "person"]]) {
+    assert.ok(html.includes(`data-nav-type="${type}" data-nav-id="${id}"`), `${type} link`);
+  }
+  assert.equal((html.match(/<button type="button" class="pill pill-link /g) || []).length, 4);
+  assert.ok(html.includes("Project &lt;One&gt;"));
+  assert.ok(!html.includes("Project <One>"));
+  assert.ok(html.includes('<span class="pill p-Important">Important</span>'));
+  assert.ok(html.includes('<span class="pill mono">Due '));
+  assert.ok(html.includes('<span class="pill tag">Start '));
+  assert.ok(html.includes('<span class="pill tag">#home</span>'));
+
+  const openStart = html.indexOf('<button type="button" class="card-open"');
+  const openEnd = html.indexOf("</button>", openStart);
+  const openHtml = html.slice(openStart, openEnd);
+  assert.ok(openStart >= 0 && openEnd > openStart);
+  assert.equal((openHtml.match(/<button\b/g) || []).length, 1);
+  assert.ok(!openHtml.includes("data-nav-type"));
+  assert.ok(html.indexOf('<div class="card-pills">') > openEnd);
+});
+
+test("checklist Convert is a labelled sibling of the checkbox row (AUD-006)", () => {
+  D.tasks.push({
+    id: "convert-view", title: "Checklist task", done: false, priority: "Important", people: [], tags: [],
+    checklist: [{ t: "Step <1>", done: false }],
+  });
+  withActionDom(() => {
+    A.tcl({ id: "convert-view" });
+    const html = taskCard(D.tasks[0]);
+    const rowStart = html.indexOf('<div class="clr-row">');
+    const checkboxStart = html.indexOf('<div class="clr"', rowStart);
+    const checkboxEnd = html.indexOf("</div>", checkboxStart);
+    const checkbox = html.slice(checkboxStart, checkboxEnd);
+    const convertStart = html.indexOf('<button type="button" class="chk-convert"', checkboxEnd);
+    assert.ok(rowStart >= 0 && checkboxStart > rowStart && checkboxEnd > checkboxStart);
+    assert.ok(!checkbox.includes("<button"));
+    assert.ok(!checkbox.includes("chk2task"));
+    assert.ok(convertStart > checkboxEnd);
+    assert.ok(html.slice(convertStart).includes('data-a="chk2task" data-id="convert-view" data-i="0"'));
+    assert.ok(html.slice(convertStart).includes('aria-label="Convert Step &lt;1&gt; to task"'));
+    assert.ok(html.slice(convertStart).includes(">Convert</button>"));
+  });
+});
+
+test("parent and child task links use current indexes without per-card filtering (AUD-006)", () => {
+  const makeTask = (id, title, parentTask = "") => ({
+    id, title, parentTask, done: false, priority: "Important", people: [], tags: [], checklist: [],
+  });
+  const parent = makeTask("parent", "Parent");
+  const child = makeTask("child", "Child", "parent");
+  D.tasks.push(parent, child, makeTask("missing", "Missing parent", "unknown"), makeTask("parent", "Duplicate parent"));
+  const parentHtml = taskCard(parent);
+  assert.ok(parentHtml.includes("Child tasks:"));
+  assert.ok(parentHtml.includes('data-nav-type="tasks" data-nav-id="child"'));
+  const childHtml = taskCard(child);
+  assert.ok(childHtml.includes("Parent task:"));
+  assert.ok(childHtml.includes('data-nav-type="tasks" data-nav-id="parent"'));
+  assert.ok(childHtml.includes("Parent"));
+  assert.ok(!childHtml.includes("Duplicate parent"));
+  assert.ok(!taskCard(D.tasks[2]).includes("task-parent"));
+
+  const originalFilter = D.tasks.filter;
+  D.tasks.filter = () => { throw new Error("Unexpected per-card task filter"); };
+  try {
+    assert.doesNotThrow(() => taskCard(parent));
+    assert.doesNotThrow(() => taskCard(child));
+  } finally {
+    D.tasks.filter = originalFilter;
+  }
+  child.title = "Updated child";
+  assert.ok(taskCard(parent).includes("Updated child"));
+});
+
+test("task export shares hierarchy indexes instead of rebuilding them per task (AUD-006)", () => {
+  D.projects.push({ id: "p1", title: "Project", status: "Active" });
+  for (let i = 0; i < 3; i++) {
+    D.tasks.push({
+      id: `t${i}`, title: `Task ${i}`, done: false, priority: "Important", project: "p1",
+      people: [], places: [], tags: [], checklist: [], parentTask: i ? `t${i - 1}` : "",
+    });
+  }
+  const originalForEach = D.tasks.forEach;
+  let calls = 0;
+  D.tasks.forEach = function (...args) { calls++; return originalForEach.apply(this, args); };
+  try {
+    setTaskQ("task");
+    assert.equal(currentTaskExportList().length, 3);
+    assert.ok(calls <= 2, `Filtered export rebuilt task indexes ${calls} times`);
+    calls = 0;
+    setTaskQ("");
+    assert.equal(currentTaskExportList().length, 3);
+    assert.equal(calls, 0, "Unfiltered export rebuilt hierarchy indexes");
+  } finally {
+    D.tasks.forEach = originalForEach;
+    setTaskQ("");
+  }
+});
+
+test("task editor passes the edited ID into hierarchy validation (AUD-006)", () => {
+  const source = readFileSync(new URL("../js/views.js", import.meta.url), "utf8");
+  assert.ok(source.includes("const er=sc.chk&&sc.chk(o,id);if(er)return toast(er);"));
+});
+
+test("checklist conversion creates an isolated child and removes only the selected item (AUD-006)", () => {
+  const old = "2000-01-01T00:00:00.000Z";
+  const project = { id: "p1", title: "Project", status: "Active" };
+  const parent = {
+    id: "convert-parent", title: "Parent", done: false, priority: "Essential", project: "p1", area: "a1",
+    people: ["person"], places: ["place"], tags: ["one", "two"],
+    checklist: [{ t: "First", done: false }, { t: "  Convert me  ", done: false }, { t: "Last", done: false }],
+    due: today(), start: today(), repeat: "Weekly", event: "e1", notes: "Parent notes", description: "Parent description",
+    created_at: old, updated_at: old,
+  };
+  D.projects.push(project);
+  D.tasks.push(parent);
+  withActionDom(({ main, storage }) => {
+    assert.equal(A.chk2task({ id: parent.id, i: "1" }), true);
+    assert.equal(D.tasks.length, 2);
+    const child = D.tasks[1];
+    assert.ok(child.id && child.id !== parent.id);
+    assert.equal(child.title, "Convert me");
+    assert.equal(child.parentTask, parent.id);
+    assert.equal(child.project, "p1");
+    assert.equal(child.area, "a1");
+    assert.deepEqual(child.people, ["person"]);
+    assert.deepEqual(child.places, ["place"]);
+    assert.deepEqual(child.tags, ["one", "two"]);
+    assert.notStrictEqual(child.people, parent.people);
+    assert.notStrictEqual(child.places, parent.places);
+    assert.notStrictEqual(child.tags, parent.tags);
+    assert.deepEqual(parent.checklist.map(item => item.t), ["First", "Last"]);
+    assert.notEqual(parent.updated_at, old);
+    assert.equal(child.done, false);
+    assert.equal(child.priority, D.settings.defPrio);
+    assert.equal(child.showFromStart, false);
+    assert.deepEqual(child.checklist, []);
+    assert.equal(child.due, undefined);
+    assert.equal(child.start, undefined);
+    assert.equal(child.repeat, undefined);
+    assert.equal(child.event, undefined);
+    assert.equal(child.notes, undefined);
+    assert.equal(child.description, undefined);
+    assert.ok(child.created_at && child.updated_at);
+    assert.ok(main.innerHTML.includes("Child tasks:"));
+    assert.ok(main.innerHTML.includes("Convert me"));
+    assert.ok(S.projects.su(project).includes("2 open tasks"));
+    assert.ok(storage.writes > 0);
+    child.people.push("other");
+    child.places.push("other");
+    child.tags.push("other");
+    assert.deepEqual(parent.people, ["person"]);
+    assert.deepEqual(parent.places, ["place"]);
+    assert.deepEqual(parent.tags, ["one", "two"]);
+  });
+});
+
 test("undoable actions map to collection patches except manually snapshotted pact (AUD-020)", () => {
   assert.deepEqual(UNDO_COLLECTIONS, {
     tog: "tasks", tunpark: "tasks", tstale: "tasks", hab: "habits",
-    hrest: "habits", achk: "areas", groceries: "tasks",
+    hrest: "habits", achk: "areas", chk2task: "tasks", tchk: "tasks", groceries: "tasks",
   });
+  assert.equal(UNDO.chk2task, "Checklist item converted to task");
+  assert.equal(UNDO.tchk, "Checklist updated");
   assert.equal(UNDO_COLLECTIONS.pact, undefined);
+});
+
+test("checklist conversion rejects invalid parents, indices, and titles without mutation (AUD-006)", () => {
+  const parent = {
+    id: "invalid-parent", title: "Parent", done: false, priority: "Important", people: [], tags: [],
+    checklist: [{ t: "  ", done: false }, { t: "Valid", done: false }], updated_at: "2000-01-01T00:00:00.000Z",
+  };
+  D.tasks.push(parent, { id: "broken", title: "Broken", checklist: null });
+  withActionDom(({ storage }) => {
+    D.tasks.push({ id: "null-item", title: "Null item", checklist: [null] });
+    const before = structuredClone(D.tasks);
+    for (const data of [
+      { id: "missing", i: "0" }, { id: parent.id }, { id: parent.id, i: "" },
+      { id: parent.id, i: "-1" }, { id: parent.id, i: "1.5" },
+      { id: parent.id, i: "1e0" }, { id: parent.id, i: "01" },
+      { id: parent.id, i: "99" }, { id: parent.id, i: "0" },
+      { id: "null-item", i: "0" }, { id: "broken", i: "0" },
+    ]) {
+      assert.equal(A.chk2task(data), false, JSON.stringify(data));
+    }
+    assert.deepEqual(D.tasks, before);
+    assert.equal(storage.writes, 0);
+  });
+});
+
+test("conversion and checklist toggles restore through tasks collection undo (AUD-006)", () => {
+  D.tasks.push({
+    id: "undo-parent", title: "Parent", done: false, priority: "Important", people: [], tags: [],
+    checklist: [{ t: "One", done: false }, { t: "Two", done: false }],
+  });
+  withActionDom(() => {
+    const original = structuredClone(D.tasks);
+    let before = snapshotCollection("tasks");
+    assert.equal(A.chk2task({ id: "undo-parent", i: "0" }), true);
+    assert.equal(D.tasks.length, 2);
+    pushUndo(before);
+    assert.equal(popUndo(), true);
+    assert.deepEqual(D.tasks, original);
+
+    before = snapshotCollection("tasks");
+    assert.equal(A.tchk({ id: "undo-parent", i: "0" }), true);
+    assert.equal(D.tasks[0].checklist[0].done, true);
+    pushUndo(before);
+    assert.equal(popUndo(), true);
+    assert.deepEqual(D.tasks, original);
+    assert.equal(A.tchk({ id: "undo-parent", i: "1e0" }), false);
+    assert.equal(A.tchk({ id: "undo-parent", i: "99" }), false);
+    assert.deepEqual(D.tasks, original);
+  });
+});
+
+test("repeat spawning clears parentTask and does not clone existing children (AUD-006)", () => {
+  const makeTask = (id, title, parentTask = "") => ({
+    id, title, parentTask, done: false, priority: "Important", people: [], tags: [], checklist: [],
+  });
+  const parent = {
+    ...makeTask("repeat-parent", "Repeat parent", "outer"), due: today(), repeat: "Daily",
+    checklist: [{ t: "Step", done: true }], spawned: false,
+  };
+  D.tasks.push(makeTask("outer", "Outer"), parent, makeTask("existing-child", "Existing child", parent.id));
+  withActionDom(() => {
+    assert.match(A.tog({ id: parent.id }, null), /^Repeats: next due /);
+    assert.equal(D.tasks.length, 4);
+    const clone = D.tasks[3];
+    assert.ok(clone.id && ![parent.id, "existing-child"].includes(clone.id));
+    assert.equal(clone.parentTask, "");
+    assert.equal(clone.done, false);
+    assert.equal(clone.due, add(today(), 1));
+    assert.equal(clone.checklist[0].done, false);
+    assert.equal(parent.parentTask, "outer");
+    assert.equal(parent.spawned, true);
+    assert.equal(D.tasks.find(task => task.id === "existing-child").parentTask, parent.id);
+    assert.equal(D.tasks.filter(task => task.parentTask === parent.id).length, 1);
+    assert.equal(D.tasks.filter(task => task.parentTask === clone.id).length, 0);
+  });
 });
 
 test("cancelled async project activation does not clone or push undo (AUD-020)", async () => {
@@ -400,7 +652,7 @@ test("Backup view stays empty and serializes only on explicit generation (AUD-02
   withGlobal("document", doc, () => withGlobal("setTimeout", () => 1, () => withGlobal("clearTimeout", () => {}, () => {
     A.genbk();
     const parsed = JSON.parse(box.value);
-    assert.equal(parsed.app_version, "v34");
+    assert.equal(parsed.app_version, "v35");
     assert.equal(parsed.schema_version, SCHEMA_VERSION);
     assert.equal(parsed.data.tasks[0].title, "Unique backup marker");
     box.value = "";
@@ -626,4 +878,27 @@ test("interactive rows use buttons, workout sets are labelled, and core touch ru
   assert.match(grip[1], /min-height:44px/);
   assert.match(css, /\.contact-row \.grip:focus-visible\{outline:3px solid var\(--acc\);outline-offset:2px\}/);
   assert.match(css, /\.contact-row button\{[^}]*min-width:44px;min-height:44px/);
+});
+
+test("linked pills and Convert controls meet focus and actual hit-target rules (AUD-005/AUD-006)", () => {
+  const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+  const cardPills = css.match(/\.card-pills\{([^}]*)\}/);
+  const pill = css.match(/\.pill-link\{([^}]*)\}/);
+  const hitArea = css.match(/\.pill-link::after\{([^}]*)\}/);
+  const convert = css.match(/\.chk-convert\{([^}]*)\}/);
+  assert.ok(cardPills && pill && hitArea && convert);
+  assert.match(cardPills[1], /gap:12px/);
+  assert.match(pill[1], /min-width:32px/);
+  assert.match(pill[1], /min-height:32px/);
+  assert.match(pill[1], /position:relative/);
+  assert.match(hitArea[1], /inset:-6px/);
+  assert.equal(32 + 2 * 6, 44);
+  assert.match(css, /\.pill-link:hover\{[^}]*background:var\(--acc\)/);
+  assert.match(css, /\.pill-link:active\{[^}]*transform:/);
+  assert.match(css, /\.pill-link:focus-visible\{outline:3px solid var\(--acc\);outline-offset:2px\}/);
+  assert.match(css, /\.pill\.proj\{[^}]*border-left:3px solid var\(--c,var\(--acc\)\)/);
+  assert.match(convert[1], /min-width:44px/);
+  assert.match(convert[1], /min-height:44px/);
+  assert.match(css, /\.chk-convert:focus-visible\{outline:3px solid var\(--acc\);outline-offset:2px\}/);
+  assert.match(css, /\.clr-row\{[^}]*display:flex/);
 });

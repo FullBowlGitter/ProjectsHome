@@ -1,6 +1,6 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { handleGlobalUndo, modalSurfaceOpen, addQuickTask, syncSchemaAllowed } from "../js/app.js";
+import { handleGlobalUndo, modalSurfaceOpen, addQuickTask, syncSchemaAllowed, handleCardNavigation } from "../js/app.js";
 import { D, setD, fresh, today, add, pushUndo, clearUndo, setUndoRestore, undoDepth, SCHEMA_VERSION } from "../js/core.js";
 
 beforeEach(() => {
@@ -55,7 +55,40 @@ test("Tasks quick-add stores parsed title, tags, priority, date, and project (AU
   }
 });
 
-test("cross-tab sync accepts only the current contact schema and explains mismatches", () => {
+test("card navigation handles data-nav targets once and ignores detail-linked controls (AUD-005)", () => {
+  const calls = [];
+  const navigate = (type, id) => calls.push([type, id]);
+  const eventFor = dataset => {
+    const button = { dataset };
+    return {
+      target: { closest: selector => selector === "[data-nav-type]" && button.dataset.navType ? button : null },
+      stopped: 0,
+      stopPropagation() { this.stopped++; },
+    };
+  };
+  const task = eventFor({ navType: "tasks", navId: "t1" });
+  assert.equal(handleCardNavigation(task, navigate), true);
+  assert.equal(task.stopped, 1);
+  assert.deepEqual(calls, [["tasks", "t1"]]);
+
+  const linked = eventFor({ linkedType: "people", linkedId: "p1" });
+  assert.equal(handleCardNavigation(linked, navigate), false);
+  assert.equal(linked.stopped, 0);
+  const missingId = eventFor({ navType: "people", navId: "" });
+  assert.equal(handleCardNavigation(missingId, navigate), false);
+  assert.equal(missingId.stopped, 0);
+  const missingHandler = eventFor({ navType: "people", navId: "p1" });
+  assert.equal(handleCardNavigation(missingHandler, null), false);
+  assert.equal(missingHandler.stopped, 0);
+  assert.equal(handleCardNavigation({}, navigate), false);
+  const prevented = eventFor({ navType: "tasks", navId: "t2" });
+  prevented.defaultPrevented = true;
+  assert.equal(handleCardNavigation(prevented, navigate), false);
+  assert.equal(prevented.stopped, 0);
+  assert.deepEqual(calls, [["tasks", "t1"]]);
+});
+
+test("cross-tab sync accepts only the current schema and explains mismatches", () => {
   D.settings.schemaVersion = SCHEMA_VERSION;
   const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
   const doc = { querySelector: selector => selector === "#toast" ? toastEl : null };

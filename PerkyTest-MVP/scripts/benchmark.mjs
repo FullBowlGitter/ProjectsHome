@@ -12,8 +12,9 @@ const tasks = Array.from({ length: count }, (_, i) => ({
   id: `t${i}`, title: `Task ${i}`, done: false, parked: false, dropped: false,
   priority: "Important", project: `p${i % projects.length}`, event: `e${i % events.length}`,
   people: [`person${i % people.length}`], places: [`place${i % places.length}`],
-  tags: [], checklist: [], due: i % 10 === 0 ? today() : "", created_at: now, updated_at: now,
+  tags: [], checklist: [], parentTask: i > 0 && i % 5 === 0 ? `t${i - 1}` : "", due: i % 10 === 0 ? today() : "", created_at: now, updated_at: now,
 }));
+const childTasks = tasks.filter(task => task.parentTask).length;
 const workouts = Array.from({ length: count }, (_, i) => ({
   id: `w${i}`, exercise: `Exercise ${i % 40}`, kind: "Strength", date: today(), sets: 2,
   session: [{ n: `Exercise ${i % 40}`, sets: [{ r: 5, w: 50 + i % 20 }, { r: 3, w: 60 + i % 20 }] }],
@@ -54,14 +55,14 @@ const backupMs = measure(() => A.sub({ k: "data" }));
 const backupBytes = main.innerHTML.length;
 const backupEmpty = /<textarea id="bk"[^>]*><\/textarea>/.test(main.innerHTML);
 const results = {
-  records: { tasks: count, workouts: count, sets: sets.length },
+  records: { tasks: count, childTasks, workouts: count, sets: sets.length },
   milliseconds: { sets: rounded(setsMs), tasks: rounded(tasksMs), fitness: rounded(fitnessMs), backup: rounded(backupMs) },
   htmlBytes: { tasks: tasksBytes, fitness: fitnessBytes, backup: backupBytes },
   backupEmpty,
   limitsMs: { sets: 2000, tasks: 2000, fitness: 2000, backup: 100 },
 };
 console.log(JSON.stringify(results, null, 2));
-if (sets.length !== count * 2 || !backupEmpty || setsMs > 2000 || tasksMs > 2000 || fitnessMs > 2000 || backupMs > 100) {
+if (sets.length !== count * 2 || childTasks !== Math.floor((count - 1) / 5) || !backupEmpty || setsMs > 2000 || tasksMs > 2000 || fitnessMs > 2000 || backupMs > 100) {
   console.error("Benchmark failed its correctness or timing gate.");
   process.exitCode = 1;
 } else {

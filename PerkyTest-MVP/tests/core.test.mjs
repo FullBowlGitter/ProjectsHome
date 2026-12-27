@@ -572,6 +572,23 @@ test("collection undo patches restore only their target and remain isolated (AUD
   assert.equal(Array.isArray(D.tasks), true);
 });
 
+test("object collection undo restores day overrides without replacing unrelated state (AUD-007)", () => {
+  const date = today();
+  D.days[date] = "Focus";
+  D.tasks.push({ id: "keep", title: "Unrelated" });
+  const patch = snapshotCollection("days");
+  D.days[date] = "Admin";
+  D.tasks[0].title = "Newer unrelated change";
+  pushUndo(patch);
+  assert.equal(popUndo(), true);
+  assert.equal(D.days[date], "Focus");
+  assert.equal(D.tasks[0].title, "Newer unrelated change");
+  pushUndo({ key: "days", snapshot: [] });
+  assert.equal(popUndo(), false);
+  assert.equal(Array.isArray(D.days), false);
+  assert.equal(D.days[date], "Focus");
+});
+
 test("fresh defaults and the shared live-task predicate support indexed projects (AUD-016/AUD-019)", () => {
   const data = fresh({});
   assert.equal(data.settings.energy, "Any");

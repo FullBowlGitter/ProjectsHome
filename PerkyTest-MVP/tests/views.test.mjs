@@ -525,14 +525,15 @@ test("checklist conversion creates an isolated child and removes only the select
   });
 });
 
-test("undoable actions map to collection patches except manually snapshotted pact (AUD-020)", () => {
+test("undoable actions all map to collection patches (AUD-007/AUD-020)", () => {
   assert.deepEqual(UNDO_COLLECTIONS, {
     tog: "tasks", tunpark: "tasks", tstale: "tasks", hab: "habits",
-    hrest: "habits", achk: "areas", chk2task: "tasks", tchk: "tasks", cladd: "tasks", groceries: "tasks",
+    hrest: "habits", achk: "areas", chk2task: "tasks", tchk: "tasks", cladd: "tasks",
+    pact: "projects", snooze: "tasks", groceries: "tasks",
   });
   assert.equal(UNDO.chk2task, "Checklist item converted to task");
   assert.equal(UNDO.tchk, "Checklist updated");
-  assert.equal(UNDO_COLLECTIONS.pact, undefined);
+  assert.equal(UNDO.snooze, "Task snoozed");
 });
 
 test("checklist conversion rejects invalid parents, indices, and titles without mutation (AUD-006)", () => {
@@ -637,7 +638,7 @@ test("cancelled async project activation does not clone or push undo (AUD-020)",
   assert.equal(D.projects.find(p => p.id === "target").status, "Parking lot");
 });
 
-test("project activation honors the shared Parking lot decision (AUD-006)", async () => {
+test("project activation retains its explicit activate-anyway decision (AUD-006)", async () => {
   for (let i = 0; i < 4; i++) D.projects.push({ id: "active" + i, status: "Active" });
   D.projects.push({ id: "target", title: "Target", status: "Parking lot" });
   const main = { scrollTop: 0, dataset: {}, children: [], innerHTML: "", contains: () => false, querySelectorAll: () => [] };
@@ -645,9 +646,10 @@ test("project activation honors the shared Parking lot decision (AUD-006)", asyn
   const doc = { activeElement: null, title: "", querySelector: selector => selector === "#main" ? main : selector === "#nav" ? nav : null };
   await withGlobalAsync("document", doc, () => withGlobalAsync("localStorage", { setItem() {} }, async () => {
     goTab("tasks");
-    assert.equal(await A.pact({ id: "target" }, null, async () => true), "Project moved to Parking lot");
+    assert.equal(await A.pact({ id: "target" }, null, async () => true), true);
   }));
-  assert.equal(D.projects.find(p => p.id === "target").status, "Parking lot");
+  assert.equal(D.projects.find(p => p.id === "target").status, "Active");
+  assert.equal(undoDepth(), 0, "the action dispatcher owns the undo snapshot");
 });
 
 test("contact form saving preserves IDs, trims values, and filters empty rows", () => {

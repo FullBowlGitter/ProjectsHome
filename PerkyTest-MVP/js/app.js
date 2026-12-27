@@ -1,10 +1,16 @@
-import { D, resetAreas, deleteEntity, taskFilt, setTaskFilt, snapshotCollection, parseQuickInput, pushUndo, popUndo, SCHEMA_VERSION, $, toast } from "./core.js";
+import { D, resetAreas, deleteEntity, taskFilt, setTaskFilt, parseQuickInput, pushUndo, popUndo, runUndoableAction, SCHEMA_VERSION, $, toast } from "./core.js";
 import { loadLocalFallback, initialiseStorage, setAfterInit, setSyncHandlers, BAD, save } from "./state.js";
 import { recovery, markSheetDirty, msRow, addIng, contactRow, quoteRow, setLogo, clearLogo, fxResize, initTheme, applyTheme, updateFab, WAKE, wakeOn, ask } from "./ui.js";
 import { render, globalSearch, capture, A, UNDO, UNDO_COLLECTIONS, SW, swMake, swReset, syncGroupOpen, lvState, toggleListFilterTarget, goTab, fabGo, addRecord, currentSub, openEntity } from "./views.js";
 
 function isEditableTarget(el) { return !!el&&(/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)||el.isContentEditable); }
 export function modalSurfaceOpen(sheetEl){return !!(sheetEl||$("#askov")||$("#rec"))}
+export async function runAction(name,data,el){
+  const action=A[name];if(!action)return false;
+  const message=UNDO[name],collection=UNDO_COLLECTIONS[name];
+  if(message&&collection)return runUndoableAction(()=>action(data,el),collection,message);
+  return action(data,el);
+}
 export function handleGlobalUndo(e,sheetEl){
   if(!(e.metaKey||e.ctrlKey)||e.shiftKey||e.altKey||e.key?.toLowerCase()!=="z"||modalSurfaceOpen(sheetEl)||isEditableTarget(e.target)||isEditableTarget(document.activeElement))return false;
   e.preventDefault();popUndo();return true;
@@ -186,10 +192,7 @@ function init() {
     const t = e.target.closest("[data-a]");
     if (t && A[t.dataset.a]) {
       e.stopPropagation();
-      const action = A[t.dataset.a], u = UNDO[t.dataset.a], collection = UNDO_COLLECTIONS[t.dataset.a];
-      const before = collection ? snapshotCollection(collection) : null;
-      const result = await action(t.dataset, t);
-      if (u && result) { if (before) pushUndo(before); toast(typeof result === "string" ? result : u, 1); }
+      await runAction(t.dataset.a,t.dataset,t);
     }
   });
   $("#nav").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; goTab(b.dataset.t); });

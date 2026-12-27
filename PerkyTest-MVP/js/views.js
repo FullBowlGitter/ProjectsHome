@@ -1,8 +1,12 @@
-import { $, esc, K, D, toast, p2, pd, today, fmt, add, diffDays, dname, ws, weekStart, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, pn, rname, graph, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setD, snapshotCollection, buildICSLines, buildSingleEventICS, pushUndo, clearUndo, setUndoRestore } from "./core.js";
+import { $, esc, K, D, toast, p2, pd, today, fmt, add, diffDays, dname, ws, weekStart, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, pn, rname, graph, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setD, runUndoableAction, buildICSLines, buildSingleEventICS, pushUndo, clearUndo, setUndoRestore } from "./core.js";
 import { setBAD, save, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport } from "./state.js";
 import { ask, PX, burstEl, field, markSheetDirty, checkProjectWip, tryClose, sheet, closeSheet, updateFab, COND, wireFormHelpers, wakeSet, applyTheme, setOnSheetClose } from "./ui.js";
 
-setUndoRestore(()=>{save();render()});
+setUndoRestore(()=>{
+  save();render();
+  const sh=$(".sheet");
+  if(sh?.dataset.tag==="hist"&&sh.dataset.histId&&sh.dataset.histYm)habHistSheet(sh.dataset.histId,sh.dataset.histYm,true);
+});
 
 const selOf=x=>Array.isArray(x)?x:(x?[x]:[]);
 const toggleListFilter=(st,key,value)=>{if(!key)return;st.f=st.f||{};const cur=selOf(st.f[key]);st.f[key]=value===""?[]:cur.includes(value)?cur.filter(x=>x!==value):[...cur,value];return st.f[key]};
@@ -380,15 +384,18 @@ function habHistSheet(id,ym,inPlace=false){
     </div>
   `,"hist",inPlace);
   const sh=$(".sheet");
-  sh.querySelectorAll("[data-hd]").forEach(b=>b.onclick=()=>{
+  sh.dataset.histId=id;sh.dataset.histYm=ym;
+  sh.querySelectorAll("[data-hd]").forEach(b=>b.onclick=()=>runUndoableAction(()=>{
+    const habit=D.habits.find(x=>x.id===id);if(!habit)return false;
     const d=b.dataset.hd;
-    h.log=h.log||[];
-    const i=h.log.indexOf(d);
-    if(i<0){h.log.push(d);burstEl(b,["#1fa463","#5ef2a4","#ffe57f"],12)}
-    else h.log.splice(i,1);
-    h.updated_at=new Date().toISOString();
+    if(!Array.isArray(habit.log))habit.log=[];
+    const i=habit.log.indexOf(d),added=i<0;
+    if(added){habit.log.push(d);burstEl(b,["#1fa463","#5ef2a4","#ffe57f"],12)}
+    else habit.log.splice(i,1);
+    habit.updated_at=new Date().toISOString();
     save();render();habHistSheet(id,ym,true);
-  });
+    return added?"Habit day completed":"Habit day reopened";
+  },"habits","Habit history updated"));
   $("#hprev").onclick=()=>{const n=new Date(y,m-2,1);habHistSheet(id,n.getFullYear()+"-"+p2(n.getMonth()+1),true)};
   $("#hnext").onclick=()=>{const n=new Date(y,m,1);habHistSheet(id,n.getFullYear()+"-"+p2(n.getMonth()+1),true)};
   $("#hdn").onclick=closeSheet;
@@ -1175,12 +1182,21 @@ function capture(){qk="Note";qp=D.settings.defPrio||"Important";
 function dayEdit(s){
   const t=dayType(s);
   sheet(`<h2>${dname(s)}</h2><p class="mute">Currently ${t.t.toLowerCase()}${t.why?" ("+esc(t.why)+")":""}.</p><label>Day type<select id="dt"><option value="">Automatic</option>${DT.map(o=>`<option ${D.days[s]===o?"selected":""}>${o}</option>`).join("")}</select></label><div class="row"><button type="button" class="pri" id="sv">Save</button><button type="button" id="cn">Cancel</button></div>`,"day");
-  $("#cn").onclick=closeSheet;
-  $("#sv").onclick=()=>{const v=$("#dt").value;if(v)D.days[s]=v;else delete D.days[s];save();closeSheet();render()};
+  $("#cn").onclick=tryClose;
+  $("#sv").onclick=()=>{
+    const v=$("#dt").value;
+    if(v&&!DT.includes(v))return toast("Choose a valid day type");
+    if(v===(D.days[s]||"")){closeSheet();return}
+    return runUndoableAction(()=>{
+      if(v)D.days[s]=v;else delete D.days[s];
+      save();closeSheet();render();
+      return v?"Day type updated":"Day override cleared";
+    },"days","Day type updated");
+  };
 }
 
-const UNDO={tog:"Task updated",tunpark:"Task restored",hab:"Habit updated",hrest:"Rest day updated",tstale:"Task moved",achk:"Checklist updated",chk2task:"Checklist item converted to task",tchk:"Checklist updated",cladd:"Checklist item added",pact:"Project activated",groceries:"Ingredients added to Tasks"};
-const UNDO_COLLECTIONS={tog:"tasks",tunpark:"tasks",tstale:"tasks",hab:"habits",hrest:"habits",achk:"areas",chk2task:"tasks",tchk:"tasks",cladd:"tasks",groceries:"tasks"};
+const UNDO={tog:"Task updated",tunpark:"Task restored",hab:"Habit updated",hrest:"Rest day updated",tstale:"Task moved",achk:"Checklist updated",chk2task:"Checklist item converted to task",tchk:"Checklist updated",cladd:"Checklist item added",pact:"Project activated",snooze:"Task snoozed",groceries:"Ingredients added to Tasks"};
+const UNDO_COLLECTIONS={tog:"tasks",tunpark:"tasks",tstale:"tasks",hab:"habits",hrest:"habits",achk:"areas",chk2task:"tasks",tchk:"tasks",cladd:"tasks",pact:"projects",snooze:"tasks",groceries:"tasks"};
 const checklistIndex=value=>{
   if(!["string","number"].includes(typeof value))return-1;
   const index=Number(value);
@@ -1283,7 +1299,7 @@ const A={
     save();render();return true;
   },
   hrest:d=>{const h=D.habits.find(x=>x.id===d.id),t=today();if(!h)return false;h.rest=h.rest||[];const i=h.rest.indexOf(t);i<0?h.rest.push(t):h.rest.splice(i,1);save();render();return true},
-  pact:async(d,el,confirm=ask)=>{const x=D.projects.find(q=>q.id===d.id);if(!x)return false;const status=await checkProjectWip("Active",x.id,confirm);if(status===null)return false;pushUndo(snapshotCollection("projects"));x.status=status;x.updated_at=new Date().toISOString();save();render();return status==="Active"?true:"Project moved to Parking lot"},
+  pact:async(d,el,confirm=ask)=>{const x=D.projects.find(q=>q.id===d.id);if(!x)return false;const status=await checkProjectWip("Active",x.id,confirm,x.status);if(status===null||x.status===status)return false;x.status=status;x.updated_at=new Date().toISOString();save();render();return status==="Active"?true:"Project moved to Parking lot"},
   hab:(d,el)=>{
     const h=D.habits.find(x=>x.id===d.id),t=today();if(!h)return false;
     let message=true;
@@ -1359,7 +1375,7 @@ const A={
     save();render();return true;
   },
   ten:d=>{D.settings.energy=d.v;save();render()},
-  snooze:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return;k.due=add(k.due||today(),7);k.updated_at=new Date().toISOString();save();render()},
+  snooze:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;const base=k.due||today();if(typeof base!=="string"||add(base,0)!==base){toast("Set a valid due date before snoozing");return false}k.due=add(base,7);k.updated_at=new Date().toISOString();save();render();return "Snoozed 1 week"},
   tstale:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;if(d.v==="do")k.next=true;else if(d.v==="park")k.parked=true;else k.dropped=true;k.updated_at=new Date().toISOString();save();render();return true},
   tunpark:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k||(!k.parked&&!k.dropped))return false;k.parked=false;k.dropped=false;k.updated_at=new Date().toISOString();save();render();return true},
   fitnesscsv:()=>{const sets=allSets();if(!sets.length)return toast("No fitness sets to export");downloadText(fitnessCSV(sets),"text/csv;charset=utf-8","perkylate-fitness-"+today()+".csv");toast("Fitness CSV downloaded")},

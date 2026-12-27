@@ -18,8 +18,9 @@ const UNDO_STACK=[];
 let undoRestore=()=>{};
 const setUndoRestore=fn=>{undoRestore=fn};
 const pushUndo=(snapshot=structuredClone(D))=>{UNDO_STACK.push(snapshot);if(UNDO_STACK.length>10)UNDO_STACK.shift()};
+const collectionKind=value=>Array.isArray(value)?"array":value&&typeof value==="object"?"object":"";
 const snapshotCollection=key=>{
-  if(!Array.isArray(D[key]))throw new TypeError("Unknown collection: "+key);
+  if(!collectionKind(D[key]))throw new TypeError("Unknown collection: "+key);
   return{key,snapshot:structuredClone(D[key])};
 };
 const clearUndo=()=>{UNDO_STACK.length=0};
@@ -27,10 +28,16 @@ const undoDepth=()=>UNDO_STACK.length;
 const popUndo=()=>{
   const s=UNDO_STACK.pop();if(!s)return false;
   if(s&&typeof s.key==="string"&&Object.keys(s).length===2){
-    if(!Array.isArray(s.snapshot)||!Array.isArray(D[s.key]))return false;
+    const kind=collectionKind(D[s.key]);
+    if(!kind||collectionKind(s.snapshot)!==kind)return false;
     D[s.key]=structuredClone(s.snapshot);invalidateGraph();invalidateSets();
   }else setD(structuredClone(s));
   undoRestore();return true;
+};
+const runUndoableAction=async(action,collection,message)=>{
+  const before=snapshotCollection(collection),result=await action();
+  if(result){pushUndo(before);toast(typeof result==="string"?result:message,1)}
+  return result;
 };
 
 const normStore=e=>e&&typeof e==="object"?(e.data&&typeof e.data==="object"?e:{savedAt:0,data:e}):null;
@@ -836,4 +843,4 @@ function buildICSLines(filter={}){
 function buildSingleEventICS(eventId){return buildICSLines({eventIds:[eventId],includeBirthdays:false})}
 
 
-export { $, esc, K, DEF, D, normStore, pickStoreEntry, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, ws, weekStart, starts, occurs, eventsOn, eventsForDates, DT, DS, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickCapture, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, RT, RR, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, resetAreas, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setTaskFilt, setD, snapshotCollection, buildICSLines, buildSingleEventICS, undoDepth, pushUndo, popUndo, clearUndo, setUndoRestore };
+export { $, esc, K, DEF, D, normStore, pickStoreEntry, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, ws, weekStart, starts, occurs, eventsOn, eventsForDates, DT, DS, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickCapture, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, RT, RR, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, resetAreas, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setTaskFilt, setD, snapshotCollection, buildICSLines, buildSingleEventICS, undoDepth, pushUndo, popUndo, runUndoableAction, clearUndo, setUndoRestore };

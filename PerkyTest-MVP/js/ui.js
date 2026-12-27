@@ -171,8 +171,9 @@ function field(f,v,isRequired=false){
   return `<label>${label}${i}</label>`;
 }
 
-async function checkProjectWip(status,id="",confirm=ask){
+async function checkProjectWip(status,id="",confirm=ask,currentStatus=""){
   if(status!=="Active"||D.projects.filter(x=>x.status==="Active"&&x.id!==id).length<WIP)return status;
+  if(currentStatus==="Parking lot")return await confirm("You already have "+WIP+" active projects. Activate this one anyway?",{ok:"Activate"})?"Active":null;
   const choice=await confirm("You already have "+WIP+" active projects. Move this one to the parking lot so your focus stays small?",{ok:"Parking lot",alt:"Keep active"});
   return choice==="alt"?"Active":choice?"Parking lot":null;
 }

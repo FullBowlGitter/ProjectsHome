@@ -1,8 +1,8 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { handleGlobalUndo, modalSurfaceOpen, addQuickTask, addQuote, syncSchemaAllowed, syncSheetAllowed, handleCardNavigation, handleChecklistAddKey } from "../js/app.js";
-import { D, setD, fresh, today, add, pushUndo, clearUndo, setUndoRestore, undoDepth, SCHEMA_VERSION } from "../js/core.js";
+import { handleGlobalUndo, modalSurfaceOpen, runAction, addQuickTask, addQuote, syncSchemaAllowed, syncSheetAllowed, handleCardNavigation, handleChecklistAddKey } from "../js/app.js";
+import { D, setD, fresh, today, add, pushUndo, popUndo, clearUndo, setUndoRestore, undoDepth, SCHEMA_VERSION } from "../js/core.js";
 
 beforeEach(() => {
   setD(fresh({}));
@@ -26,6 +26,36 @@ function withGlobal(name, value, run) {
     if (original) Object.defineProperty(globalThis, name, original);
     else delete globalThis[name];
   }
+}
+
+async function withGlobalAsync(name, value, run) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, name);
+  Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+  try { return await run(); } finally {
+    if (original) Object.defineProperty(globalThis, name, original);
+    else delete globalThis[name];
+  }
+}
+
+async function withDocumentAsync(mock, run) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "document");
+  Object.defineProperty(globalThis, "document", { configurable: true, writable: true, value: mock });
+  try { return await run(); } finally {
+    if (original) Object.defineProperty(globalThis, "document", original);
+    else delete globalThis.document;
+  }
+}
+
+async function withActionDomAsync(run) {
+  const main = { scrollTop: 0, dataset: {}, children: [], innerHTML: "", contains: () => false, querySelectorAll: () => [] };
+  const nav = { innerHTML: "", querySelectorAll: () => [] };
+  const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} }, append() {} };
+  const doc = {
+    activeElement: null, title: "",
+    querySelector: selector => selector === "#main" ? main : selector === "#nav" ? nav : selector === "#toast" ? toastEl : null,
+    createElement: () => ({ style: {} }),
+  };
+  return withDocumentAsync(doc, () => withGlobalAsync("localStorage", { setItem() {} }, () => withGlobalAsync("setTimeout", () => 1, () => withGlobalAsync("clearTimeout", () => {}, () => run({ main, nav, toastEl })))));
 }
 
 const keyboardEvent = (target, overrides = {}) => ({
@@ -54,6 +84,39 @@ test("Tasks quick-add stores parsed title, tags, priority, date, and project (AU
     if (original) Object.defineProperty(globalThis, "localStorage", original);
     else delete globalThis.localStorage;
   }
+});
+
+test("dispatcher snooze actions save one task patch, show feedback, and restore (AUD-007)", async () => {
+  D.tasks.push({ id: "t1", title: "Snooze me", done: false, priority: "Important", people: [], tags: [], checklist: [], due: today() });
+  const originalDue = D.tasks[0].due;
+  await withActionDomAsync(async ({ toastEl }) => {
+    assert.equal(await runAction("snooze", { id: "t1" }, null), "Snoozed 1 week");
+    assert.equal(D.tasks[0].due, add(originalDue, 7));
+    assert.equal(undoDepth(), 1);
+    assert.equal(toastEl.textContent, "Snoozed 1 week");
+    assert.equal(popUndo(), true);
+    assert.equal(D.tasks[0].due, originalDue);
+    assert.equal(undoDepth(), 0);
+    assert.equal(await runAction("snooze", { id: "missing" }, null), false);
+    assert.equal(undoDepth(), 0);
+    assert.equal(await runAction("missing", {}, null), false);
+  });
+});
+
+test("dispatcher rejects invalid snooze dates and does not double-snapshot project activation (AUD-007)", async () => {
+  D.tasks.push({ id: "bad", title: "Bad date", done: false, priority: "Important", people: [], tags: [], checklist: [], due: "2026-02-30" });
+  D.projects.push({ id: "p1", title: "Project", status: "Parking lot" });
+  await withActionDomAsync(async ({ toastEl }) => {
+    assert.equal(await runAction("snooze", { id: "bad" }, null), false);
+    assert.equal(D.tasks[0].due, "2026-02-30");
+    assert.equal(undoDepth(), 0);
+    assert.equal(toastEl.textContent, "Set a valid due date before snoozing");
+    assert.equal(await runAction("pact", { id: "p1" }, null), true);
+    assert.equal(D.projects[0].status, "Active");
+    assert.equal(undoDepth(), 1);
+    assert.equal(popUndo(), true);
+    assert.equal(D.projects[0].status, "Parking lot");
+  });
 });
 
 test("card navigation handles data-nav targets once and ignores detail-linked controls (AUD-005)", () => {

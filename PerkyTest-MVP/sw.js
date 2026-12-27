@@ -1,7 +1,7 @@
 /* Perkylate service worker: caches the app shell and serves it offline.
    Navigation and precached files come from the active version so HTML and modules
    cannot mix versions. Change V whenever the cached files change. */
-const V = "perkylate-v42";
+const V = "perkylate-v43";
 const FILES = [
   "./", "./index.html", "./styles.css", "./manifest.webmanifest",
   "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png",

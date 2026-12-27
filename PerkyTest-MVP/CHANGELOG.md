@@ -1,5 +1,11 @@
 # Perkylate changelog
 
+## v43
+- Audit implementation phase 5 — existing feature polish:
+  - Added quoted-project and event-time Quick Capture tokens with consistent Note tag stripping
+  - Added workout rest chimes, vibration, Stop/+30s controls, stale-callback protection, and linked exercise history
+  - Added direct Home backup actions and RFC 5545 calendar import through the existing safety-copy merge preview
+
 ## v42
 - Audit implementation phase 4 — modularization, hygiene, and performance:
   - Decomposed core, task views, Day Flow, data replacement, undo, and toast into focused modules and reduced entry-point test APIs

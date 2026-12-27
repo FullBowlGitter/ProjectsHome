@@ -4,13 +4,14 @@ Perkylate is a local-first, zero-dependency personal organization PWA. The appli
 
 ## Included workflows
 
-- Home Day Flow opens events and edits tasks/habits, with working completion buttons and all-day/due items first.
-- Quick Capture and Tasks quick-add support `#tag`, `!priority`, `@date`, and `+Project` tokens with live previews.
+- Home Day Flow opens events and edits tasks/habits, with working completion buttons and all-day/due items first. The opt-in **☕ Plan my day** Morning Brew guides overdue triage, energy and up to three Do next priorities, and today's agenda through three keyboard-accessible steps.
+- Quick Capture and Tasks quick-add support `#tag`, `!priority`, `@date`, and `+Project` tokens with live previews. Quick Capture also accepts quoted multi-word projects such as `+"Home Renovation"` and Event times such as `@14:30`.
 - Project logos use WebP compression with PNG fallback, error cleanup, and a Clear image control.
 - Cross-tab saves synchronize through `BroadcastChannel` when available; open dirty sheets are protected from remote replacement.
 - Linked entity sheets offer dirty-safe Back breadcrumbs, while search and read-only sheets close without false discard prompts.
 - Snooze, project activation, habit-history toggles, and day overrides provide collection-scoped Undo feedback.
 - Weekly Review and exercise details include four-week SVG trends. More → Backup and data offers Fitness CSV, Recipes Markdown, and current-filter Tasks Markdown exports.
+- Calendar and Backup views import supported RFC 5545 `.ics` events through the same safety-copy preview used for JSON merges. Supported browsers can also link a local JSON backup file for one-tap saves.
 
 ## Run locally
 
@@ -57,7 +58,9 @@ The benchmark creates 1,200 tasks and 1,200 workouts (2,400 sets), then measures
 
 ## Backup behavior
 
-Download `.json` remains the primary backup path. The Backup text area is empty on opening and accepts pasted restore data. **Generate text backup** serializes the current database only when explicitly requested; **Copy backup** requires generated or pasted text.
+Download `.json` remains the primary backup path and is always available. The Backup text area is empty on opening and accepts pasted restore data. **Generate text backup** serializes the current database only when explicitly requested; **Copy backup** requires generated or pasted text.
+
+On browsers with the File System Access API, **Link local backup file** stores only the selected file handle in IndexedDB under `perkylate-storage`; application data and localStorage never contain the handle. **Save to linked file** rechecks `readwrite` permission and writes a complete JSON backup through a closable writable stream. **Unlink** forgets the handle without deleting the file. Unsupported browsers, denied permission, and storage failures retain the Download/Import fallback.
 
 ## Release checklist
 

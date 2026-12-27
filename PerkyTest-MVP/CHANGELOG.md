@@ -1,5 +1,11 @@
 # Perkylate changelog
 
+## v44
+- Audit implementation phase 6 — new product capabilities:
+  - Added optional File System Access backup linking with IndexedDB handle storage, readwrite permission checks, safe writes, and Download/Import fallbacks
+  - Added the opt-in three-step Morning Brew for overdue triage, energy and Do next priorities, and today's agenda
+  - Preserved undo, keyboard operation, reduced-motion behavior, daily dismissal state, and offline precache coverage
+
 ## v43
 - Audit implementation phase 5 — existing feature polish:
   - Added quoted-project and event-time Quick Capture tokens with consistent Note tag stripping

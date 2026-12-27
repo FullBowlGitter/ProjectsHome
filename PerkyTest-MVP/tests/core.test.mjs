@@ -1219,6 +1219,6 @@ test("relationship names stay neutral without discarding legacy data (AUD-003)",
 
 test("APP_VERSION and the service-worker cache stay in lockstep", () => {
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.equal(APP_VERSION, "v43");
+  assert.equal(APP_VERSION, "v44");
   assert.ok(sw.includes(`const V = "perkylate-${APP_VERSION}"`));
 });

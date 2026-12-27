@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setD, fresh } from "../js/core.js";
+import { D, setD, fresh } from "../js/core.js";
 import { A, fabGo, goTab, views } from "../js/views.js";
 
 test("Quick Menu preserves keyboard infrastructure and adds schema-aware create actions (AUD-004/AUD-023)", () => {
@@ -225,6 +225,17 @@ test("Quick Menu preserves keyboard infrastructure and adds schema-aware create 
     assert.equal(main.dataset.sub, "areas");
     assert.equal(menu, null);
     assert.equal(listeners.size, 0);
+
+    D.settings.qa1 = "unknown";
+    openContext("today", null);
+    const invalidQuickGoButton = menu.items.find(item => item.dataset.go === "unknown");
+    assert.ok(invalidQuickGoButton);
+    menu.onclick({ target: invalidQuickGoButton, stopPropagation() {} });
+    assert.equal(main.dataset.tab, "more");
+    assert.equal(main.dataset.sub, "settings");
+    assert.equal(menu, null);
+    assert.equal(listeners.size, 0);
+    D.settings.qa1 = "areas";
 
     openContext("tasks", null);
     const originalNew = A.new, created = [];

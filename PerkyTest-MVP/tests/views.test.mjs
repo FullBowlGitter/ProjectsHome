@@ -976,6 +976,17 @@ test("Home backup download immediately clears the nudge (Phase 5 audit)", () => 
   }, "today");
 });
 
+test("Home lookahead falls back to a documented range for invalid imported settings (final audit)", () => {
+  const t = today();
+  D.events.push({ id: "future", title: "Future event", date: add(t, 10), lead: 30, people: [] });
+  for (const look of [-1, Infinity, "invalid"]) {
+    D.settings.look = look;
+    assert.doesNotThrow(() => views.today());
+  }
+  D.settings.look = "3";
+  assert.ok(views.today().includes("Future event"));
+});
+
 test("Home perk totals evaluate scheduled habits on the rendered date (Phase 6 final audit)", () => {
   const t = today();
   D.habits.push({ id: "weekly", title: "Weekly habit", freq: "Weekly", target: 1, days: [pd(t).getDay()], log: [], rest: [] });

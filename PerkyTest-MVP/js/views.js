@@ -68,6 +68,7 @@ function swMake(row){
 
 const DEST=[["today","Home"],["cal","Calendar"],["tasks","Tasks"],["habits","Habits"],["more","More"],["areas","Areas"],["projects","Projects"],["people","People"],["notes","Notes"],["routines","Fitness routines"],["workouts","Fitness log"],["review","Weekly review"],["recipes","Recipes"],["groups","Groups"],["places","Places"],["settings","Settings"]];
 function quickGo(d){
+  if(!DEST.some(x=>x[0]===d))d="settings";
   if(["today","cal","tasks","habits","more"].includes(d)){tab=d;sub=null}else{tab="more";sub=d}
   listQ="";render();$("#main").scrollTop=0;
 }
@@ -89,7 +90,7 @@ function fabMenu(){
   const close=restoreFocus=>{const open=m.isConnected;m.remove();fabMenuAbort?.abort();fabMenuAbort=null;updateFab();if(restoreFocus&&open)$("#fab")?.focus({preventScroll:true})};
   const type=currentEntityType(),create=type?`<button type="button" role="menuitem" data-new="${type}">${esc(createLabel(type))}</button>`:"";
   m.id="fabmenu";m.setAttribute("role","menu");m.setAttribute("aria-label","Quick actions");
-  m.innerHTML=create+`<button type="button" role="menuitem" data-note="1">⚡ Quick note</button>`+[s.qa1,s.qa2,s.qa3].map(d=>`<button type="button" role="menuitem" data-go="${d}">${esc(lab(d))}</button>`).join("");
+  m.innerHTML=create+`<button type="button" role="menuitem" data-note="1">⚡ Quick note</button>`+[s.qa1,s.qa2,s.qa3].map(d=>`<button type="button" role="menuitem" data-go="${esc(d)}">${esc(lab(d))}</button>`).join("");
   m.onclick=e=>{const b=e.target.closest("button");if(!b)return;e.stopPropagation();close(true);if(b.dataset.new)A.new({type:b.dataset.new});else b.dataset.note?capture():quickGo(b.dataset.go)};
   document.body.append(m);updateFab();
   fabMenuAbort=new AbortController();const signal=fabMenuAbort.signal;
@@ -432,7 +433,7 @@ const hd=(t,type,extra="")=>`<div class="hd"><h1>${t}</h1><div class="hd-r">${ex
 const greet=()=>{const h=new Date().getHours();return h<12?"Good morning":h<18?"Good afternoon":"Good evening"};
 
 function upcoming(){
-  const t=today(),out=[],look=+D.settings.look||30,dates=Array.from({length:look},(_,i)=>add(t,i+1)),indexed=eventsForDates(dates);
+  const t=today(),out=[],look=[7,14,30,60].includes(+D.settings.look)?+D.settings.look:30,dates=Array.from({length:look},(_,i)=>add(t,i+1)),indexed=eventsForDates(dates);
   dates.forEach((s,idx)=>{
     const i=idx+1;
     indexed[s].forEach(e=>{

@@ -136,38 +136,40 @@ const validSettings = settings => {
   for (const key of ["lastBackup", "lastTriage"]) {
     if (settings[key] !== undefined && settings[key] !== null && settings[key] !== "" && !isDate(settings[key])) return false;
   }
-  if (settings.lv === undefined) return true;
+  if (settings.lv == null) return true;
   if (!isRecord(settings.lv)) return false;
   return Object.values(settings.lv).every(state => {
+    if (state == null) return true;
     if (!isRecord(state) || state.g !== undefined && typeof state.g !== "string") return false;
-    if (state.f === undefined) return true;
+    if (state.f == null) return true;
     return isRecord(state.f) && Object.values(state.f).every(value => typeof value === "string" || isArray(value, item => typeof item === "string"));
   });
 };
 
 export const isValidBackup = data => {
   if (!isRecord(data) || !Array.isArray(data.events)) return false;
-  if (data.days !== undefined && (!isRecord(data.days) || !Object.entries(data.days).every(([date, value]) => isDate(date) && DT.includes(value)))) return false;
-  if (data.settings !== undefined && (!isRecord(data.settings) || !validSettings(data.settings))) return false;
+  if (data.days != null && (!isRecord(data.days) || !Object.entries(data.days).every(([date, value]) => isDate(date) && DT.includes(value)))) return false;
+  if (data.settings != null && (!isRecord(data.settings) || !validSettings(data.settings))) return false;
   for (const collection of Object.keys(data)) {
     if (collection === "days" || collection === "settings") continue;
     const records = data[collection], known = collection === "routines" || collection === "rels" || !!S[collection];
+    if (records == null) continue;
     if (!Array.isArray(records)) {
       if (known) return false;
       continue;
     }
     if (!known) continue;
     for (const record of records) {
-      if (!isRecord(record) || ["created_at", "updated_at"].some(key => record[key] !== undefined && typeof record[key] !== "string")) return false;
-      if (collection === "habits" && (record.log !== undefined && !isArray(record.log, item => typeof item === "string") || record.rest !== undefined && !isArray(record.rest, item => typeof item === "string"))) return false;
+      if (!isRecord(record) || ["created_at", "updated_at"].some(key => record[key] != null && typeof record[key] !== "string")) return false;
+      if (collection === "habits" && (record.log != null && !isArray(record.log, item => typeof item === "string") || record.rest != null && !isArray(record.rest, item => typeof item === "string"))) return false;
       if (collection === "routines") {
         if (!isText(record.title, false) || !isArray(record.ex, isExercise)) return false;
-        if (record.log !== undefined && !isArray(record.log, log => isRecord(log) && (!log.d || isDate(log.d)) && isArray(log.ex, isExercise))) return false;
-        if (record.rest !== undefined && !isArray(record.rest, item => typeof item === "string")) return false;
+        if (record.log != null && !isArray(record.log, log => isRecord(log) && (!log.d || isDate(log.d)) && isArray(log.ex, isExercise))) return false;
+        if (record.rest != null && !isArray(record.rest, item => typeof item === "string")) return false;
       } else if (collection === "rels") {
-        if (typeof record.a !== "string" || record.grp && typeof record.grp !== "string" || !record.grp && typeof record.b !== "string" || record.type !== undefined && typeof record.type !== "string") return false;
+        if (typeof record.a !== "string" || record.grp && typeof record.grp !== "string" || !record.grp && typeof record.b !== "string" || record.type != null && typeof record.type !== "string") return false;
       } else if (!validSchemaRecord(collection, record)) return false;
-      if (collection === "workouts" && record.session !== undefined && !isArray(record.session, isExercise)) return false;
+      if (collection === "workouts" && record.session != null && !isArray(record.session, isExercise)) return false;
     }
   }
   return true;

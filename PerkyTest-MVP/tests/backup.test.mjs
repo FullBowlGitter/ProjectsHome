@@ -30,6 +30,15 @@ test("backup validation accepts current data and supported legacy shapes (final 
   assert.equal(isValidBackup(legacy), true);
   const withSettings = fresh({ settings: { lastBackup: today(), lastTriage: today(), lv: { tasks: { g: "Project", f: { project: ["p1"] } } } } });
   assert.equal(isValidBackup(withSettings), true);
+  const nullOptionalValues = [
+    { events: [], settings: null, days: null, tasks: null },
+    { events: [], workouts: [{ exercise: "Legacy", session: null }] },
+    { events: [], habits: [{ title: "Habit", log: null, rest: null }] },
+    { events: [], routines: [{ title: "Routine", ex: [], log: null, rest: null }] },
+    { events: [], tasks: [{ title: "Task", checklist: null, created_at: null }] },
+    { events: [], settings: { lv: { tasks: null } } },
+  ];
+  for (const data of nullOptionalValues) assert.equal(isValidBackup(data), true);
 });
 
 test("backup validation rejects malformed records and nested fields before restore (final audit)", () => {

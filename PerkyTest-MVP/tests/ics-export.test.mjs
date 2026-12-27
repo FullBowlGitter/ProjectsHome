@@ -4,6 +4,7 @@ import { test, beforeEach } from "node:test";
 import { D, setD, fresh, clearUndo } from "../js/core.js";
 import { A, openEntity } from "../js/views.js";
 import { closeSheet } from "../js/ui.js";
+import { buildICSLines, parseICS } from "../js/ics.js";
 
 const decode = value => String(value ?? "").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 
@@ -278,6 +279,31 @@ test("event detail exports one stable UID and refuses an empty parked export (AU
     assert.equal(harness.downloads.length, 1);
     assert.equal(harness.toast.textContent, "No exportable event was found");
   });
+});
+
+test("ICS export escapes own UIDs and preserves their exact IDs on reimport (final audit)", () => {
+  const id = "local\\,one\nX-INJECTED:yes";
+  D.events.push({ id, title: "Safe", date: "2026-03-01" });
+  const exported = buildICSLines({ eventIds: [id], includeBirthdays: false }).join("\r\n") + "\r\n";
+  assert.equal(exported.includes("\r\nX-INJECTED:yes"), false);
+  const parsed = parseICS(exported);
+  assert.equal(parsed.skipped, 0);
+  assert.equal(parsed.events.length, 1);
+  assert.equal(parsed.events[0].id, id);
+});
+
+test("ICS export omits malformed temporal fields instead of emitting injected lines (final audit)", () => {
+  D.events.push(
+    { id: "good", title: "Good", date: "2026-03-01" },
+    { id: "bad-date", title: "Bad", date: "2026-02-30" },
+    { id: "bad-time", title: "Bad", date: "2026-03-01", time: "09:00\r\nX-INJECTED:yes" },
+    { id: "bad-until", title: "Bad", date: "2026-03-01", repeat: "Daily", until: "2026-03-02\r\nX-INJECTED:yes" },
+    { id: "bad-end", title: "Bad", date: "2026-03-01", edate: "2026-03-02\r\nX-INJECTED:yes" },
+  );
+  D.people.push({ id: "bad-birthday", name: "Bad", birthday: "2026-02-30" });
+  const lines = buildICSLines({ includeBirthdays: true });
+  assert.deepEqual(lines.filter(line => line.startsWith("UID:")), ["UID:good@perkylate"]);
+  assert.equal(lines.some(line => line.includes("X-INJECTED")), false);
 });
 
 test("event edit and ICS filter controls retain accessible wiring and target sizes (AUD-009)", () => {

@@ -4,6 +4,16 @@ import { normRepeat } from "./recurrence.js";
 
 const icsEscape = value => String(value || "").replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
 
+const validExportDate = value => {
+  if (typeof value !== "string" || !/^(\d{4})-(\d{2})-(\d{2})$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number), date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  date.setUTCHours(0, 0, 0, 0);
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+};
+
+const validExportTime = value => value === undefined || value === null || value === "" || (typeof value === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value));
+
 const foldICSLine = line => {
   const encoder = new TextEncoder();
   let output = "", current = "", octets = 0, limit = 75;
@@ -36,11 +46,11 @@ export function buildICSLines(filter = {}) {
   const stamp = icsStamp(new Date());
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Perkylate//Personal Calendar//EN", "CALSCALE:GREGORIAN"];
   const addEvent = (uid, title, start, extra = [], startTime = "", end = "", endTime = "") => {
-    if (!start) return;
+    if (!String(uid ?? "") || !validExportDate(start) || !validExportTime(startTime) || (end && !validExportDate(end)) || !validExportTime(endTime)) return;
     const dateTime = (date, time) => date.replace(/-/g, "") + (time ? "T" + time.replace(/:/g, "") + "00" : "");
     const startLine = startTime ? "DTSTART:" + dateTime(start, startTime) : "DTSTART;VALUE=DATE:" + dateTime(start, "");
     const endLine = end ? (startTime ? "DTEND:" + dateTime(end, endTime || "23:59") : "DTEND;VALUE=DATE:" + dateTime(end, "")) : "";
-    lines.push("BEGIN:VEVENT", "UID:" + uid + "@perkylate", "DTSTAMP:" + stamp, startLine, ...(endLine ? [endLine] : []), "SUMMARY:" + icsEscape(title), ...extra, "END:VEVENT");
+    lines.push("BEGIN:VEVENT", "UID:" + icsEscape(uid) + "@perkylate", "DTSTAMP:" + stamp, startLine, ...(endLine ? [endLine] : []), "SUMMARY:" + icsEscape(title), ...extra, "END:VEVENT");
   };
   D.events.filter(event => {
     if (event.parked) return false;
@@ -50,6 +60,7 @@ export function buildICSLines(filter = {}) {
     if (kinds && !kinds.includes(event.kind || "Event")) return false;
     return true;
   }).forEach(event => {
+    if (!validExportDate(event.date) || !validExportTime(event.time) || (event.edate && !validExportDate(event.edate)) || !validExportTime(event.etime) || (event.until && !validExportDate(event.until))) return;
     const extra = [], repeat = normRepeat(event.repeat), modified = icsStamp(event.updated_at);
     if (modified) extra.push("LAST-MODIFIED:" + modified);
     if (repeat !== "none") {
@@ -234,7 +245,7 @@ const recurrence = line => {
 
 const importEvent = properties => {
   const first = name => properties.find(property => property.name === name);
-  const uid = first("UID")?.value.trim() || "";
+  const uid = unescapeICS(first("UID")?.value || "").trim() || "";
   if (!uid || first("RECURRENCE-ID") || first("STATUS")?.value.toUpperCase() === "CANCELLED") return null;
   const start = temporal(first("DTSTART"));
   if (!start) return null;

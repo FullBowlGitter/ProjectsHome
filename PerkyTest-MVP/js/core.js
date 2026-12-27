@@ -14,6 +14,7 @@ import { RT, RR, tn, pn, rname, graph, clr } from "./relationships.js";
 import { buildICSLines, buildSingleEventICS } from "./ics.js";
 import { resetAreas } from "./areas.js";
 import { invalidateGraph, invalidateSets, invalidateAll } from "./cache.js";
+import { cnt, isLiveTask, taskFilt, setTaskFilt, deleteEntity, sortTasks } from "./tasks.js";
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -66,10 +67,6 @@ function toast(m,undo){
 const T=(k,l,t,o,d)=>({k,l,t,o,d});
 const byText=k=>(a,b)=>String(a[k]||"").localeCompare(String(b[k]||""));
 const refName=(t,id,pre="")=>{const r=(D[t]||[]).find(x=>x.id===id);return r?(pre?pre+" ":"")+S[t].ti(r):""};
-const isLiveTask=(k,projectsById)=>{
-  const project=projectsById?projectsById.get(k.project):D.projects.find(x=>x.id===k.project);
-  return!k.done&&!k.parked&&!k.dropped&&(project||{status:"Active"}).status==="Active";
-};
 
 const S={
   events:{l:"Event",pl:"Events",req:["title","date"],init:()=>({people:[]}),
@@ -305,53 +302,6 @@ const S={
     }
   }
 };
-
-
-const cnt=x=>["tasks","habits","projects","events","notes","people","areas","groups","places","recipes","workouts","routines"].reduce((s,k)=>s+(Array.isArray(x[k])?x[k].length:0),0);
-
-function deleteEntity(type,id){
-  if(id==="me"||!Array.isArray(D[type]))return false;
-  if(["people","rels","relTypes","relRules"].includes(type))invalidateGraph();
-  if(["workouts","routines"].includes(type))invalidateSets();
-  D[type]=D[type].filter(x=>x.id!==id);
-  const now=new Date().toISOString();
-  const clearRef=(arr,key)=>(arr||[]).forEach(x=>{
-    let changed=false;
-    if(Array.isArray(x[key])){
-      const filtered=x[key].filter(v=>v!==id);
-      if(filtered.length!==x[key].length){x[key]=filtered;changed=true}
-    }else if(x[key]===id){x[key]="";changed=true}
-    if(changed)x.updated_at=now;
-  });
-  const pruneSavedFilters=()=>Object.values(D.settings?.lv||{}).forEach(st=>{
-    if(!st||!st.f||typeof st.f!=="object")return;
-    Object.keys(st.f).forEach(key=>{
-      const value=st.f[key];
-      if(Array.isArray(value)&&value.includes(id))st.f[key]=value.filter(v=>v!==id);
-      else if(value===id)st.f[key]="";
-    });
-  });
-  if(type==="tasks")clearRef(D.tasks,"parentTask");
-  else if(type==="people"){
-    D.rels=D.rels.filter(x=>x.a!==id&&x.b!==id);
-    ["tasks","events","projects","areas"].forEach(k=>clearRef(D[k],"people"));
-  }else if(type==="projects"){
-    clearRef(D.tasks,"project");taskFilt=taskFilt.filter(x=>x!=="p:"+id);
-  }else if(type==="events")clearRef(D.tasks,"event");
-  else if(type==="groups"){clearRef(D.people,"groups");clearRef(D.projects,"groups")}
-  else if(type==="areas")["tasks","projects","habits"].forEach(k=>clearRef(D[k],"area"));
-  else if(type==="places"){
-    clearRef(D.tasks,"places");clearRef(D.events,"place");taskFilt=taskFilt.filter(x=>x!=="l:"+id);
-  }else if(type==="routines")clearRef(D.workouts,"routine");
-  else if(type==="relTypes"){
-    D.rels=D.rels.filter(r=>r.type!==id);
-    D.relRules=D.relRules.filter(u=>u.a!==id&&u.b!==id&&u.c!==id);
-    D.relTypes.forEach(t=>{if(t.inverse===id){t.inverse="";t.updated_at=now}});
-  }
-  pruneSavedFilters();
-  return true;
-}
-
 const dedupeMergeValues=a=>[...new Map(a.map(x=>[JSON.stringify(x),x])).values()].sort((x,y)=>String(x.d||x).localeCompare(String(y.d||y)));
 const setMergeValue=(target,field,value)=>{
   if(field==="__proto__")Object.defineProperty(target,field,{value,writable:true,enumerable:true,configurable:true});
@@ -431,26 +381,6 @@ function mergeData(L,I){
   return{added,updated};
 }
 
-function sortTasks(list,by){
-  return [...list].sort((a,b)=>{
-    if(by==="Priority"){
-      const d=PRIO_INFO[normPrio(a.priority)].ord-PRIO_INFO[normPrio(b.priority)].ord;
-      return d||((a.due||"9")<(b.due||"9")?-1:(a.due||"9")>(b.due||"9")?1:a.title.localeCompare(b.title));
-    }
-    if(by==="Due date")return (a.due||"9").localeCompare(b.due||"9")||(PRIO_INFO[normPrio(a.priority)].ord-PRIO_INFO[normPrio(b.priority)].ord);
-    if(by==="Start date")return (a.start||"9").localeCompare(b.start||"9")||(PRIO_INFO[normPrio(a.priority)].ord-PRIO_INFO[normPrio(b.priority)].ord);
-    if(by==="Title")return a.title.localeCompare(b.title);
-    if(by==="Project"){
-      const pa=D.projects.find(x=>x.id===a.project)?.title||"zzz",pb=D.projects.find(x=>x.id===b.project)?.title||"zzz";
-      return pa.localeCompare(pb)||(PRIO_INFO[normPrio(a.priority)].ord-PRIO_INFO[normPrio(b.priority)].ord);
-    }
-    return (b.created_at||"").localeCompare(a.created_at||"");
-  });
-}
-
-
-let taskFilt=[];
-const setTaskFilt=v=>{taskFilt=v};
 const setD=v=>{replaceD(v);invalidateAll()};
 
 export { $, esc, K, DEF, D, normStore, pickStoreEntry, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, ws, weekStart, starts, occurs, eventsOn, eventsForDates, DT, DS, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, RT, RR, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, resetAreas, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setTaskFilt, setD, snapshotCollection, snapshotDelete, buildICSLines, buildSingleEventICS, undoDepth, pushUndo, popUndo, runUndoableAction, clearUndo, setUndoRestore };

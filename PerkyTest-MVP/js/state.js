@@ -1,4 +1,5 @@
 import { K, DEF, D, normStore, pickStoreEntry, toast, normPrio, parseTags, SCHEMA_VERSION, RT, RR, clr, resetAreas, invalidateSets, invalidateGraph, setD, fresh, clearUndo } from "./core.js";
+import { invalidateTags } from "./tags.js";
 
 let lsDirty=false;
 function loadLocalFallback(){
@@ -66,6 +67,7 @@ const clearLocalFallback=()=>{
   try{localStorage.removeItem(K);lsDirty=false}catch(e){console.warn("Could not remove the recovered local backup.",e)}
 };
 const save=(options={})=>{
+  invalidateTags();
   saveVersion++;
   if(BAD!==null){toast("Saving is paused until you restore or wipe the corrupt data.");return Promise.resolve(false)}
   const entry={savedAt:Date.now(),data:structuredClone(D)},notify=()=>{if(!options.silent)postSaved(entry.savedAt)};

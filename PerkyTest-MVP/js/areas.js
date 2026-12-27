@@ -1,0 +1,15 @@
+import { D } from "./model.js";
+import { today, weekStart } from "./dates.js";
+
+export function resetAreas() {
+  const current = today(), week = weekStart(current);
+  let changed = false;
+  D.areas.forEach(area => {
+    const key = { Daily: current, Weekly: week, Monthly: current.slice(0, 7) }[area.reset];
+    if (!key || area.rk === key) return;
+    if (area.rk) (area.checklist || []).forEach(item => { item.done = false; });
+    area.rk = key;
+    changed = true;
+  });
+  return changed;
+}

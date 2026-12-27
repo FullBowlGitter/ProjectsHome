@@ -2,7 +2,15 @@
    Navigation and precached files come from the active version so HTML and modules
    cannot mix versions. Change V whenever the cached files change. */
 const V = "perkylate-v41";
-const FILES = ["./", "./index.html", "./styles.css", "./manifest.webmanifest", "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png", "./js/core.js", "./js/state.js", "./js/ui.js", "./js/backup.js", "./js/views.js", "./js/app.js"];
+const FILES = [
+  "./", "./index.html", "./styles.css", "./manifest.webmanifest",
+  "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png",
+  "./js/model.js", "./js/constants.js", "./js/dates.js", "./js/contact-utils.js",
+  "./js/exporters.js", "./js/recurrence.js", "./js/tags.js", "./js/quick-input.js",
+  "./js/events.js", "./js/calendar.js", "./js/habits.js", "./js/fitness.js",
+  "./js/relationships.js", "./js/cache.js", "./js/areas.js", "./js/ics.js",
+  "./js/core.js", "./js/state.js", "./js/ui.js", "./js/backup.js", "./js/views.js", "./js/app.js",
+];
 const APP_SHELL = new URL("./index.html", self.location.href).href;
 const PRECACHE_PATHS = new Set(FILES.map(f => new URL(f, self.location.href).pathname));
 

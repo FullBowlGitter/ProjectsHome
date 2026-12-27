@@ -29,6 +29,7 @@ test("audited controls have 44px targets and modal FAB is unreachable", () => {
   assert.match(modalFab, /visibility:hidden/);
   assert.match(modalFab, /pointer-events:none/);
   assert.match(modalFab, /z-index:var\(--z-nav\)/);
+  assert.match(css, /\.clr:focus-visible\{outline:3px solid var\(--acc\);outline-offset:2px\}/);
 });
 
 test("semantic foreground tokens replace hardcoded filled-control text", () => {
@@ -44,6 +45,7 @@ test("semantic foreground tokens replace hardcoded filled-control text", () => {
 test("static inline layouts and magic layers are removed", () => {
   assert.doesNotMatch(ui, /style="/);
   assert.doesNotMatch(ui, /desc\.style\.borderColor/);
+  assert.equal([...ui.matchAll(/modalOpened\(\);document\.body\.append/g)].length, 3);
   for (const line of views.split("\n").filter(line => line.includes('style="'))) {
     assert.ok(line.includes('style="--'), line);
   }
@@ -57,4 +59,5 @@ test("static inline layouts and magic layers are removed", () => {
   assert.equal(importantLines.length, 1);
   assert.ok(importantLines[0].includes("prefers-reduced-motion:reduce"));
   assert.doesNotMatch(views, /class="chip" style=/);
+  assert.doesNotMatch(views, /<a(?![^>]*class="[^"]*action-link)[^>]*href=/);
 });

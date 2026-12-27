@@ -85,8 +85,10 @@ for (const palette of palettes) {
     const card = value("--card"), bg = value("--bg"), soft = value("--soft");
     check("body text on card", value("--ink"), card);
     check("body text on background", value("--ink"), bg);
+    check("body text on soft", value("--ink"), soft);
     check("muted text on card", value("--mute"), card);
     check("muted text on background", value("--mute"), bg);
+    check("muted text on soft", value("--mute"), soft);
     check("accent on card", value("--acc"), card);
     check("accent on background", value("--acc"), bg);
     check("accent on soft", value("--acc"), soft);
@@ -105,9 +107,11 @@ for (const palette of palettes) {
     check("done foreground", value("--done-ink"), mix(color("#2f9e5a", variables), card, 0.16));
     check("streak foreground", value("--streak-ink"), mix(color("#f97316", variables), card, 0.18));
     check("hot streak foreground", value("--streak-hot-ink"), mix(color("#eab308", variables), card, 0.22));
-    const heroShade = color("rgba(0,0,0,.28)", variables);
+    const heroShade = color("rgba(0,0,0,.28)", variables), gradientMid = mix(value("--h1"), value("--h2"), 0.5);
     check("hero chip on h1", value("--gradink"), composite(heroShade, value("--h1")));
     check("hero chip on h2", value("--gradink"), composite(heroShade, value("--h2")));
+    check("gradient foreground on midpoint", value("--gradink"), gradientMid);
+    check("hero chip on gradient midpoint", value("--gradink"), composite(heroShade, gradientMid));
     check("switch track boundary", value("--grey"), card, 3);
     check("switch knob boundary", value("--accink"), value("--grey"), 3);
   }

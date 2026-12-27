@@ -47,7 +47,7 @@ node scripts/benchmark.mjs
 
 ESLint enforces `no-undef` and `no-unused-vars` across application, service-worker, test, and script modules, with browser, worker, and Node/test globals scoped separately. The zero-dependency module linter separately checks unconsumed exports, missing export bindings, and application-module loading. The test suite uses Node's built-in test runner and does not require browser packages.
 
-The contrast script evaluates 290 text, filled-control, gradient, badge, and UI-token pairs across all ten light/dark palette combinations. It requires 4.5:1 for normal text and 3:1 for the checked UI boundary.
+The contrast script evaluates 330 text, filled-control, gradient, badge, and UI-token pairs across all ten light/dark palette combinations. It requires 4.5:1 for normal text and 3:1 for the checked UI boundary.
 
 The benchmark creates 1,200 tasks and 1,200 workouts (2,400 sets), then measures Tasks and Fitness rendering through the real `render()` path and Backup tab opening. It fails if Backup serializes text into `#bk` during rendering or if a timing exceeds its documented limit. These are Node performance smoke checks, not real-browser frame-rate or mobile-layout measurements.
 

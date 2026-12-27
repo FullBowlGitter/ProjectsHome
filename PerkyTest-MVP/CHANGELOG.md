@@ -2,7 +2,7 @@
 
 ## v40
 - Audit implementation phase 2 — accessibility and design compliance:
-  - Added semantic contrast tokens and a 290-check verification script across all ten light/dark palettes
+  - Added semantic contrast tokens and a 330-check verification script across all ten light/dark palettes
   - Standardized 44px targets, explicit form labels/groups, accurate FAB ARIA state, and modal-safe FAB behavior
   - Replaced audited inline layouts and magic layering with shared classes and semantic z-index tokens
 

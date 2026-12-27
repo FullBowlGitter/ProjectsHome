@@ -144,7 +144,12 @@ test("Quick Menu preserves keyboard infrastructure and adds schema-aware create 
     assert.equal(doc.activeElement, outside);
     assert.equal(listeners.size, 0);
     fabMenu();
-    assert.equal(listeners.size, 2);
+    assert.equal(listeners.size, 3);
+    dispatch("perkylate:modalopen", {});
+    assert.equal(menu, null, "modal opening closes the visible menu");
+    assert.equal(listeners.size, 0, "modal opening aborts menu listeners");
+    fabMenu();
+    assert.equal(listeners.size, 3);
     fabMenu();
     assert.equal(menu, null);
     assert.equal(doc.activeElement, fab);

@@ -7,6 +7,7 @@ import { views, A, UNDO, UNDO_COLLECTIONS, goTab } from "../js/views.js";
 import { taskCard } from "../js/task-card.js";
 import { groupTasks, currentTaskExportList } from "../js/task-view.js";
 import { dayFlow } from "../js/day-flow.js";
+import { evIc } from "../js/card-utils.js";
 import { recipeCard, recipeSearchText, scaleRecipe } from "../js/recipe-view.js";
 import { buildWorkoutForm } from "../js/workout.js";
 import { filterCards, filterRenderedSearch, syncGroupOpen, groupOpenState, captureFocus, restoreFocus } from "../js/view-utils.js";
@@ -229,6 +230,24 @@ test("task groups keep their keys and saved open state when rendered during sear
   groupOpenState(key, false);
   setTaskFilt(["inbox"]);
   assert.ok(groupTag(views.tasks()).includes(" open"));
+});
+
+test("imported icons, task IDs, and group titles cannot inject HTML (Phase 4 audit)", () => {
+  const icon = evIc({ kind: "Event", icon: '<img src=x onerror="alert(1)">' });
+  assert.ok(icon.includes("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;"));
+  assert.equal(icon.includes("<img"), false);
+  const task = {
+    id: 'bad"><img src=x onerror="alert(1)">', title: "Imported", done: false, parked: true,
+    priority: "Important", people: [], tags: [], checklist: [{ t: "Step", done: false }],
+  };
+  const card = taskCard(task);
+  assert.equal(card.includes("<img"), false);
+  assert.ok(card.includes("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;"));
+  D.projects.push({ id: "p1", title: '<img src=x onerror="alert(1)">', status: "Active" });
+  D.tasks.push({ ...task, id: "t1", project: "p1", parked: false });
+  const html = withActionDom(({ main }) => main.innerHTML);
+  assert.equal(html.includes('<img src=x onerror="alert(1)">'), false);
+  assert.ok(html.includes("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;"));
 });
 
 test("workout editing separates routine and session notes and preserves historical titles (AUD-010)", () => {

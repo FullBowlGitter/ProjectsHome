@@ -694,7 +694,7 @@ const views={
       :groups.map(g=>{
         if(!g.t)return g.items.map(taskCard).join("");
         const key="t:"+gb+g.t;
-        return `<details class="grp" data-g="${esc(key)}" ${taskFilt.length||openG.has(key)?"open":""}><summary><span>${g.t}</span><span>${g.items.length}</span></summary>${g.items.map(taskCard).join("")}</details>`;
+        return `<details class="grp" data-g="${esc(key)}" ${taskFilt.length||openG.has(key)?"open":""}><summary><span>${esc(g.t)}</span><span>${g.items.length}</span></summary>${g.items.map(taskCard).join("")}</details>`;
       }).join("");
     return hd("Tasks","tasks")+
       `<input id="qa" class="full-width" placeholder="Add a task: #tag !priority @date +Project" enterkeyhint="done">`+

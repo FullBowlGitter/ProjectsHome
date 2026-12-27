@@ -25,15 +25,15 @@ export function taskCard(task, compact) {
   const mini = task.due ? [`<span class="pill ${overdue ? "ov" : "mono"}">${overdue ? PX.flag(11) + " " : ""}Due ${fmt(task.due)}</span>`] : [], shown = compact === true ? mini : pills;
   const checklist = task.checklist || [], completed = checklist.filter(item => item.done).length, open = openC.has(task.id);
   const searchText = taskSearchText(task, indexes);
-  return `<div class="it ${task.done ? "done" : ""} ${overdue ? "overdue" : ""}" data-search="${esc(searchText)}" data-card="edit" data-type="tasks" data-id="${task.id}">
-    <button type="button" class="ck ${task.done ? "on" : ""}" data-p="${priority}" data-a="tog" data-id="${task.id}" aria-label="Mark ${esc(task.title)} ${task.done ? "not done" : "done"}"></button>
+  return `<div class="it ${task.done ? "done" : ""} ${overdue ? "overdue" : ""}" data-search="${esc(searchText)}" data-card="edit" data-type="tasks" data-id="${esc(task.id)}">
+    <button type="button" class="ck ${task.done ? "on" : ""}" data-p="${priority}" data-a="tog" data-id="${esc(task.id)}" aria-label="Mark ${esc(task.title)} ${task.done ? "not done" : "done"}"></button>
     <div class="card-body">
       ${editButton("tasks", task.id, `<span class="tx"><b>${esc(task.title)}</b></span>`)}
       ${shown.length ? `<div class="card-pills">${shown.join("")}</div>` : ""}
       ${parent ? `<div class="card-pills task-parent"><span class="mute">Parent task:</span>${navPill("tasks", parent.id, "tag", esc(parent.title))}</div>` : ""}
       ${children.length ? `<div class="card-pills task-children"><span class="mute">Child tasks:</span>${children.map(child => navPill("tasks", child.id, "tag", esc(child.title))).join("")}</div>` : ""}
-      ${task.parked || task.dropped ? `<div class="clrow"><button type="button" class="sm" data-a="tunpark" data-id="${task.id}">Restore</button></div>` : ""}
-      ${checklist.length ? `<div class="clrow"><span class="pill ${completed === checklist.length ? "done" : "tag"}">☑ ${completed}/${checklist.length}</span><button type="button" class="sm cltog" data-a="tcl" data-id="${task.id}" aria-expanded="${open}">${open ? "Hide" : "Show"} checklist ${open ? "▴" : "▾"}</button></div>` : ""}
+      ${task.parked || task.dropped ? `<div class="clrow"><button type="button" class="sm" data-a="tunpark" data-id="${esc(task.id)}">Restore</button></div>` : ""}
+      ${checklist.length ? `<div class="clrow"><span class="pill ${completed === checklist.length ? "done" : "tag"}">☑ ${completed}/${checklist.length}</span><button type="button" class="sm cltog" data-a="tcl" data-id="${esc(task.id)}" aria-expanded="${open}">${open ? "Hide" : "Show"} checklist ${open ? "▴" : "▾"}</button></div>` : ""}
       ${checklist.length && open ? `<div class="cl">${completed === checklist.length ? `<p class="mute">All done.</p>` : checklist.map((item, index) => item.done ? "" : `<div class="clr-row"><div class="clr" data-a="tchk" data-id="${esc(task.id)}" data-i="${index}" role="checkbox" tabindex="0" aria-checked="${!!item.done}"><span class="cb ${item.done ? "on" : ""}"></span><span class="clr-text">${esc(item.t)}</span></div><button type="button" class="chk-convert" data-a="chk2task" data-id="${esc(task.id)}" data-i="${index}" aria-label="Convert ${esc(item.t)} to task" title="Convert to task">Convert</button></div>`).join("")}<div class="cl-add-row"><input type="text" class="cl-add-input" data-cl-add="${esc(task.id)}" aria-label="Add checklist item" placeholder="Add checklist item"><button type="button" class="sm cl-add-button" data-a="cladd" data-id="${esc(task.id)}" aria-label="Add checklist item">+</button></div></div>` : ""}
     </div>
   </div>`;

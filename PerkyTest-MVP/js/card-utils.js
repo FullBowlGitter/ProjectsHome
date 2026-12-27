@@ -2,7 +2,7 @@ import { esc, EK } from "./core.js";
 
 export const evIc = record => {
   const kind = EK[record.kind] || EK.Event;
-  return `<span class="ic" style="--c:${kind[1]}">${record.icon || kind[0]}</span>`;
+  return `<span class="ic" style="--c:${esc(kind[1])}">${esc(record.icon || kind[0])}</span>`;
 };
 
 export const sec = (title, html, color = "") => html ? `<section class="grp"${color ? ` style="--gc:${color}"` : ""}><h3>${title}</h3>${html}</section>` : "";

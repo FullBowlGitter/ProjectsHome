@@ -750,6 +750,18 @@ test("event range prefilters match the reference algorithm at multi-day boundari
   assert.deepEqual(actual["2026-01-05"].map(event => event.id), ["single"]);
 });
 
+test("event range optimization preserves impossible-date reference behavior (Phase 4 audit)", () => {
+  D.events.push({ id: "invalid", title: "Invalid", date: "2026-02-30", edate: "2026-03-02", repeat: "None" });
+  const dates = ["2026-02-28", "2026-03-01", "2026-03-02"];
+  const reference = Object.fromEntries(dates.map(date => [date, []]));
+  D.events.forEach(event => dates.forEach(date => {
+    if (occurs(event, date)) reference[date].push(event.id);
+  }));
+  const actual = eventsForDates(dates);
+  for (const date of dates) assert.deepEqual(actual[date].map(event => event.id), reference[date], date);
+  assert.deepEqual(actual["2026-03-01"], []);
+});
+
 test("event range cache is reused and invalidated for event and people changes (AUD-024)", () => {
   D.events.push({ id: "e1", title: "Event", date: "2026-01-01", repeat: "None" });
   D.people.push({ id: "p1", name: "Sam", birthday: "1990-01-02" });

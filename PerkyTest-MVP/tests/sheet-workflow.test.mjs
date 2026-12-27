@@ -158,7 +158,8 @@ test("entity drill-down restores each parent through 44px Back breadcrumbs (AUD-
   D.tasks.push({ id: "t1", title: "Linked Task", done: false, priority: "Important", project: "p1", people: ["person"], places: [], tags: [], checklist: [] });
   await withSheetHarness(async harness => {
     const taskLink = { dataset: { linkedType: "tasks", linkedId: "t1" } };
-    harness.linkedButtons.push(taskLink);
+    const personLink = { dataset: { linkedType: "people", linkedId: "person" } };
+    harness.linkedButtons.push(taskLink, personLink);
     assert.equal(openEntity("projects", "p1"), true);
     assert.equal(sheetHistoryDepth(), 0);
     assert.equal(harness.current.innerHTML.includes("data-sheet-back"), false);
@@ -167,8 +168,9 @@ test("entity drill-down restores each parent through 44px Back breadcrumbs (AUD-
     assert.equal(harness.current.sheetContext.type, "tasks");
     assert.equal(sheetHistoryDepth(), 1);
     assert.ok(harness.current.innerHTML.includes("Back to Project &lt;One&gt;"));
+    assert.ok(harness.current.innerHTML.includes('data-linked-type="people" data-linked-id="person"'));
 
-    assert.equal(openEntity("people", "person"), true);
+    await personLink.onclick();
     assert.equal(harness.current.sheetContext.type, "people");
     assert.equal(sheetHistoryDepth(), 2);
     assert.ok(harness.current.innerHTML.includes("Back to Linked Task"));

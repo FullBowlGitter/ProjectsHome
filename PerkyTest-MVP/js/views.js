@@ -166,6 +166,7 @@ const quoteFormValue=el=>[...el.querySelectorAll(".quote-row")].map(row=>({
 const peopleQuoteItems=r=>(Array.isArray(r?.quotes)?r.quotes:[]).filter(q=>q&&typeof q==="object"&&String(q.text??"").trim()).map(q=>`<div class="quote-display"><div>${esc(q.text)}</div>${String(q.context??"").trim()?`<small class="quote-context">${esc(q.context)}</small>`:""}</div>`);
 
 const DETAIL_TYPES=new Set(["people","projects","areas","events","places"]);
+const entityLink=(t,x)=>`<button type="button" class="it" data-linked-type="${t}" data-linked-id="${esc(x.id)}"><span class="tx"><b>${esc(S[t].ti(x))}</b><small>${esc(S[t].su(x))}</small></span></button>`;
 function openEntity(type,id,options={}){
   if(id&&(!Array.isArray(D[type])||!D[type].some(x=>x.id===id)))return false;
   const{mode="",pre=null,confirmed=false}=options;let navigation=options.navigation||null;
@@ -184,6 +185,10 @@ function edit(type,id,pre,navigation=null){
   }
   const sc=S[type],r=id?D[type].find(x=>x.id===id):{...(pre||{})};
   let extra="";
+  if(type==="tasks"&&id){
+    const linked=D.people.filter(p=>Array.isArray(r.people)&&r.people.includes(p.id));
+    if(linked.length)extra+=`<h3>Linked people</h3>`+linked.map(p=>entityLink("people",p)).join("");
+  }
   if(type==="people"){
     extra+=relFields(id);
     const links=id?contactActions(r,"",["phone","email"]):[];
@@ -244,6 +249,7 @@ function edit(type,id,pre,navigation=null){
     if(valid)clearValidationError(sh,key);
   };
   sh.addEventListener("input",clearOnEdit);sh.addEventListener("change",clearOnEdit);
+  sh.querySelectorAll("[data-linked-type]").forEach(b=>b.onclick=()=>openEntity(b.dataset.linkedType,b.dataset.linkedId));
   sh.querySelectorAll("[data-jt]").forEach(x=>x.onclick=()=>openEntity("tasks",x.dataset.jt));
   if($("#grp_mem"))$("#grp_mem").addEventListener("click",e=>{const b=e.target.closest(".mchip[data-mid]");if(b){b.classList.toggle("on");markSheetDirty()}});
   $("#cn").onclick=tryClose;
@@ -318,7 +324,7 @@ const detailHeading=(type,r,title)=>`${type==="projects"&&r.img?`<img class="det
 function detailSheet(type,id,navigation=null){
   const r=D[type]?.find(x=>x.id===id);if(!r)return false;
   const sc=S[type],title=sc.ti(r),actions=[],pre=type==="people"?{people:[id]}:type==="projects"?{project:id}:type==="areas"?{area:id}:type==="places"?{places:[id]}:type==="events"?{event:id}:{};
-  const link=(t,x)=>`<button type="button" class="it" data-linked-type="${t}" data-linked-id="${esc(x.id)}"><span class="tx"><b>${esc(S[t].ti(x))}</b><small>${esc(S[t].su(x))}</small></span></button>`;
+  const link=entityLink;
   const section=(title,items)=>items.length?`<h3>${title}</h3>${items.join("")}`:"";
   if(type==="people"){
     actions.push(...contactActions(r));
@@ -1308,7 +1314,7 @@ const A={
     save();render();return true;
   },
   hrest:d=>{const h=D.habits.find(x=>x.id===d.id),t=today();if(!h)return false;h.rest=h.rest||[];const i=h.rest.indexOf(t);i<0?h.rest.push(t):h.rest.splice(i,1);save();render();return true},
-  pact:async(d,el,confirm=ask)=>{const x=D.projects.find(q=>q.id===d.id);if(!x)return false;const status=await checkProjectWip("Active",x.id,confirm,x.status);if(status===null||x.status===status)return false;x.status=status;x.updated_at=new Date().toISOString();save();render();return status==="Active"?true:"Project moved to Parking lot"},
+  pact:async(d,el,confirm=ask,snapshot=()=>{})=>{let x=D.projects.find(q=>q.id===d.id);if(!x)return false;const status=await checkProjectWip("Active",x.id,confirm,x.status);if(status===null)return false;x=D.projects.find(q=>q.id===d.id);if(!x||x.status===status)return false;snapshot();x.status=status;x.updated_at=new Date().toISOString();save();render();return status==="Active"?true:"Project moved to Parking lot"},
   hab:(d,el)=>{
     const h=D.habits.find(x=>x.id===d.id),t=today();if(!h)return false;
     let message=true;

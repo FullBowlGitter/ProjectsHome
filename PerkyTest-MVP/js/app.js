@@ -8,7 +8,7 @@ export function modalSurfaceOpen(sheetEl){return !!(sheetEl||$("#askov")||$("#re
 export async function runAction(name,data,el){
   const action=A[name];if(!action)return false;
   const message=UNDO[name],collection=UNDO_COLLECTIONS[name];
-  if(message&&collection)return runUndoableAction(()=>action(data,el),collection,message);
+  if(message&&collection)return runUndoableAction(snapshot=>action(data,el,ask,snapshot),collection,message);
   return action(data,el);
 }
 export function handleGlobalUndo(e,sheetEl){

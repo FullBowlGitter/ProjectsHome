@@ -2,7 +2,8 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { handleGlobalUndo, modalSurfaceOpen, runAction, addQuickTask, addQuote, syncSchemaAllowed, syncSheetAllowed, handleCardNavigation, handleChecklistAddKey } from "../js/app.js";
-import { D, setD, fresh, today, add, pushUndo, popUndo, clearUndo, setUndoRestore, undoDepth, SCHEMA_VERSION } from "../js/core.js";
+import { D, setD, fresh, today, add, pushUndo, popUndo, runUndoableAction, clearUndo, setUndoRestore, undoDepth, SCHEMA_VERSION } from "../js/core.js";
+import { A } from "../js/views.js";
 
 beforeEach(() => {
   setD(fresh({}));
@@ -116,6 +117,31 @@ test("dispatcher rejects invalid snooze dates and does not double-snapshot proje
     assert.equal(undoDepth(), 1);
     assert.equal(popUndo(), true);
     assert.equal(D.projects[0].status, "Parking lot");
+  });
+});
+
+test("project activation re-resolves state and refreshes undo after an async confirmation (AUD-007)", async () => {
+  for (let i = 0; i < 4; i++) D.projects.push({ id: "local" + i, title: "Local " + i, status: "Active" });
+  D.projects.push({ id: "target", title: "Local title", status: "Parking lot" });
+  await withActionDomAsync(async () => {
+    let approve;
+    const confirmation = new Promise(resolve => { approve = resolve; });
+    const pending = runUndoableAction(snapshot => A.pact({ id: "target" }, null, () => confirmation, snapshot), "projects", "Project activated");
+    D.projects = [
+      ...Array.from({ length: 4 }, (_, i) => ({ id: "remote" + i, title: "Remote " + i, status: "Active" })),
+      { id: "target", title: "Remote title", status: "Parking lot" },
+    ];
+    clearUndo();
+    approve(true);
+    assert.equal(await pending, true);
+    assert.equal(D.projects.find(p => p.id === "target").title, "Remote title");
+    assert.equal(D.projects.find(p => p.id === "target").status, "Active");
+    assert.equal(undoDepth(), 1);
+    assert.equal(popUndo(), true);
+    assert.equal(D.projects.find(p => p.id === "target").title, "Remote title");
+    assert.equal(D.projects.find(p => p.id === "target").status, "Parking lot");
+    assert.equal(D.projects.some(p => p.id === "remote0"), true);
+    assert.equal(D.projects.some(p => p.id === "local0"), false);
   });
 });
 

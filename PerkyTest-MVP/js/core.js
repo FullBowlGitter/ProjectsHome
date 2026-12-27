@@ -35,7 +35,8 @@ const popUndo=()=>{
   undoRestore();return true;
 };
 const runUndoableAction=async(action,collection,message)=>{
-  const before=snapshotCollection(collection),result=await action();
+  let before=snapshotCollection(collection);
+  const result=await action(()=>{before=snapshotCollection(collection)});
   if(result){pushUndo(before);toast(typeof result==="string"?result:message,1)}
   return result;
 };

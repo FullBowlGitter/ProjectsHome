@@ -8,7 +8,7 @@ const BASE = "https://example.test/";
 const keyOf = key => typeof key === "string" ? new URL(key, BASE).href : key.url;
 
 function createHarness() {
-  const listeners = {}, entries = new Map();
+  const listeners = {}, entries = new Map(), cacheNames = [], deletedCaches = [];
   let fetchImpl = async () => new Response("network"), putImpl = async (key, response) => entries.set(keyOf(key), response);
   const cache = {
     addAll: async () => {},
@@ -23,13 +23,18 @@ function createHarness() {
       clients: { claim: async () => {} },
     },
     location: new URL(BASE),
-    caches: { open: async () => cache, keys: async () => [], delete: async () => true },
+    caches: { open: async () => cache, keys: async () => [...cacheNames], delete: async key => { deletedCaches.push(key); return true; } },
     fetch: (...args) => fetchImpl(...args),
     Request, Response, URL, Set, Promise, console, setTimeout, clearTimeout,
   };
   vm.runInNewContext(source, context, { filename: "sw.js" });
   return {
-    entries,
+    entries, cacheNames, deletedCaches,
+    async activate() {
+      const waits = [];
+      listeners.activate({ waitUntil(promise) { waits.push(Promise.resolve(promise)); } });
+      await Promise.all(waits);
+    },
     setFetch(handler) { fetchImpl = handler; },
     setPut(handler) { putImpl = handler; },
     start(request) {
@@ -45,6 +50,13 @@ function createHarness() {
     },
   };
 }
+
+test("activation removes only outdated Perkylate caches and preserves other origin projects (final audit)", async () => {
+  const harness = createHarness(), active = source.match(/\bconst V = "([^"]+)"/)[1];
+  harness.cacheNames.push(active, "perkylate-previous", "other-app-v1", "unrelated");
+  await harness.activate();
+  assert.deepEqual(harness.deletedCaches, ["perkylate-previous"]);
+});
 
 test("precached modules and navigation are served from the active cache without network (AUD-013)", async () => {
   const harness = createHarness();

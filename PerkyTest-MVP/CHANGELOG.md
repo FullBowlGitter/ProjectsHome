@@ -1,5 +1,12 @@
 # Perkylate changelog
 
+## v50
+- Final full-codebase audit fixes:
+  - Stamped routine, checklist, rest-day, group-membership, and area-reset mutations so timestamp-based merges retain edits
+  - Rejected non-finite numeric backup values and guarded legacy routine set-count fallbacks
+  - Enabled service-worker registration on documented IPv4/IPv6 loopback origins
+  - Removed delayed sheet-focus races and added a manual Copy backup fallback when Clipboard API access is unavailable
+
 ## v49
 - Preserved null-as-missing values in nested legacy exercises, ingredients, contacts, and quotes without relaxing required-field validation
 

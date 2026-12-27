@@ -44,4 +44,12 @@ export const peopleQuoteItems = record => (Array.isArray(record?.quotes) ? recor
   .filter(quote => quote && typeof quote === "object" && String(quote.text ?? "").trim())
   .map(quote => `<div class="quote-display"><div>${esc(quote.text)}</div>${String(quote.context ?? "").trim() ? `<small class="quote-context">${esc(quote.context)}</small>` : ""}</div>`);
 
-export const detailHeading = (type, record, title) => `${type === "projects" && record.img ? `<img class="detail-logo" alt="" width="48" height="48" src="${esc(record.img)}">` : ""}${esc(title)}`;
+export const safeImageSrc = value => {
+  const source = String(value ?? "");
+  return /^data:image\/(?:png|jpe?g|webp|gif);base64,[a-z\d+/=]*$/i.test(source) ? source : "";
+};
+
+export const detailHeading = (type, record, title) => {
+  const image = safeImageSrc(record.img);
+  return `${type === "projects" && image ? `<img class="detail-logo" alt="" width="48" height="48" src="${esc(image)}">` : ""}${esc(title)}`;
+};

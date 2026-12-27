@@ -4,7 +4,7 @@ import { ask, PX, burstEl, field, markSheetDirty, checkProjectWip, isSheetDirty,
 import { readBackupFile, backupLinkStatus, linkBackupFile, saveLinkedBackup, unlinkBackupFile } from "./backup.js";
 import { quickPreview, addCapturedRecord } from "./capture.js";
 import { reviewTrends, exerciseTrends } from "./trends.js";
-import { action, mapHref, contactActions, contactFormValue, quoteFormValue, peopleQuoteItems, detailHeading } from "./entity-view.js";
+import { action, mapHref, contactActions, contactFormValue, quoteFormValue, peopleQuoteItems, detailHeading, safeImageSrc } from "./entity-view.js";
 import { recipeCard, scaleRecipe } from "./recipe-view.js";
 import { buildWorkoutForm, exerciseHistory } from "./workout.js";
 import { createRestTimer, prepareRestCue } from "./rest-timer.js";
@@ -449,7 +449,7 @@ const upRow=({e,s,i})=>`<div class="it" data-card="edit" data-type="${esc(e._t||
 const dots=(s,list=eventsOn(s))=>{const k=[...new Set(list.map(e=>e.kind||"Event"))].slice(0,3);return k.length?`<em>${k.map(x=>`<s style="--c:${(EK[x]||EK.Event)[1]}"></s>`).join("")}</em>`:""};
 const item=(type,r,pre="",cls="")=>{
   const search=[S[type].ti(r),S[type].su(r),r.notes||"",r.body||"",(r.ingr||[]).map(x=>x.t).join(" ")].filter(Boolean).join(" ").toLowerCase();
-  const icon=pre||(type==="events"?evIc(r):r.img?`<img alt="" width="36" height="36" src="${esc(r.img)}">`:"");
+  const image=safeImageSrc(r.img),icon=pre||(type==="events"?evIc(r):image?`<img alt="" width="36" height="36" src="${esc(image)}">`:"");
   return `<div class="it ${esc(cls)}" data-search="${esc(search)}" data-card="edit" ${r._t?"data-derived=\"1\" ":""}data-type="${esc(r._t||type)}" data-id="${esc(r.id)}">${editButton(r._t||type,r.id,`${icon}<span class="tx"><b>${esc(S[type].ti(r))}</b><small>${esc(S[type].su(r))}</small></span>`,!!r._t)}</div>`;
 }
 

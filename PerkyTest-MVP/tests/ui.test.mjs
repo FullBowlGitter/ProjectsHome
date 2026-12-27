@@ -449,6 +449,10 @@ test("logo fields include clear controls and uploads use WebP with PNG fallback 
   assert.ok(markup.includes("Clear image"));
   assert.ok(markup.includes('value="data:image/png;base64,old"'));
   assert.ok(field({ k: "img", l: "Logo", t: "img" }, "").includes("hidden>Clear image"));
+  const remote = field({ k: "img", l: "Logo", t: "img" }, "https://example.test/tracker.png");
+  assert.equal(remote.includes("https://example.test"), false);
+  assert.ok(remote.includes('value=""'));
+  assert.ok(remote.includes("hidden>Clear image"));
   for (const supported of [true, false]) {
     const { box, hidden, img, clear } = makeLogoBox(), images = [], revoked = [], formats = [], sheet = { dataset: {} };
     class ImageMock { constructor() { this.width = 200; this.height = 100; images.push(this); } }

@@ -1225,6 +1225,18 @@ test("Project detail headings render an existing logo beside the escaped title (
   assert.equal(detailHeading("projects", {}, "Plain"), "Plain");
 });
 
+test("project cards and detail headings omit remote image URLs (final audit)", () => {
+  const url = "https://example.test/tracker.png";
+  assert.equal(detailHeading("projects", { img: url }, "Project"), "Project");
+  D.projects.push({ id: "project", title: "Project", status: "Active", img: url });
+  const html = withActionDom(({ main }) => {
+    A.sub({ k: "projects" });
+    return main.innerHTML;
+  }, "more");
+  assert.equal(html.includes(url), false);
+  assert.equal(html.includes("<img"), false);
+});
+
 test("selective export actions download CSV and Markdown content (AUD-026)", () => {
   D.recipes.push({ title: "Soup", ingr: [{ t: "Water", q: 1, u: "cup" }], method: "Heat" });
   D.workouts.push({ date: today(), session: [{ n: "Squat", sets: [{ r: 5, w: 100 }] }] });

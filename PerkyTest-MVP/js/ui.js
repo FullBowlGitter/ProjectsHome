@@ -1,5 +1,6 @@
 import { $, esc, K, D, toast, today, fmt, PRIO_LIST, PRIO_INFO, normPrio, byText, parseTags, allTags, S, fresh, setD, WIP } from "./core.js";
 import { perkDB, BAD, setBAD, save, initialiseStorage } from "./state.js";
+import { safeImageSrc } from "./entity-view.js";
 
 const DIALOG_FOCUSABLE='input:not([type="hidden"]):not([disabled]),textarea:not([disabled]),select:not([disabled]),button:not([disabled]),summary,a[href],[tabindex="0"]';
 const LAYER={sheet:5,recovery:99,modal:100};
@@ -135,7 +136,10 @@ function field(f,v,isRequired=false){
   if(f.t==="checks")return `<div class="lab"><span class="lbl" id="${id}_lbl">${label}</span><div id="${id}" data-cl="1" role="group" aria-labelledby="${id}_lbl">${(val||[]).map(msRow).join("")}</div><button type="button" class="sm" data-act="add-check">Add item</button></div>`;
   if(f.t==="contacts")return `<div class="lab"><span class="lbl" id="${id}_lbl">${label}</span><datalist id="contact-label-options">${["Personal","Work","Home","Mobile","City Office","Other"].map(x=>`<option value="${x}"></option>`).join("")}</datalist><div id="${id}" role="group" aria-labelledby="${id}_lbl">${(Array.isArray(val)?val:[]).map(m=>contactRow(m)).join("")}</div><button type="button" class="sm" data-act="add-contact">Add contact method</button></div>`;
   if(f.t==="quotes")return `<div class="lab"><span class="lbl" id="${id}_lbl">${label}</span><div id="${id}" role="group" aria-labelledby="${id}_lbl">${(Array.isArray(val)?val:[]).map(m=>quoteRow(m)).join("")}</div><button type="button" class="sm" data-act="add-quote">Add quote</button></div>`;
-  if(f.t==="img")return `<div class="lab"><label for="${id}_file">${label}</label><input type="hidden" id="${id}" value="${esc(val||"")}"><img class="logo-preview" alt="" width="48" height="48" ${val?`src="${esc(val)}"`:"hidden"}><div class="row"><input type="file" id="${id}_file" accept="image/*" data-act="logo-file"><button type="button" class="sm" data-act="clear-logo" ${val?"":"hidden"}>Clear image</button></div></div>`;
+  if(f.t==="img"){
+    const image=safeImageSrc(val);
+    return `<div class="lab"><label for="${id}_file">${label}</label><input type="hidden" id="${id}" value="${esc(image)}"><img class="logo-preview" alt="" width="48" height="48" ${image?`src="${esc(image)}"`:"hidden"}><div class="row"><input type="file" id="${id}_file" accept="image/*" data-act="logo-file"><button type="button" class="sm" data-act="clear-logo" ${image?"":"hidden"}>Clear image</button></div></div>`;
+  }
   if(f.t==="days")return `<fieldset class="lab"><legend>${label}</legend><div id="${id}" class="row">${[1,2,3,4,5,6,0].map(n=>`<label><input type="checkbox" value="${n}" ${(val||[]).includes(n)?"checked":""}> ${"Sun Mon Tue Wed Thu Fri Sat".split(" ")[n]}</label>`).join("")}</div></fieldset>`;
   if(f.t==="toggle"){
     const on=!!val;

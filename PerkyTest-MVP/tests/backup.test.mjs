@@ -59,6 +59,7 @@ test("backup validation rejects malformed records and nested fields before resto
     data => { data.tasks = [{ title: "Task", checklist: {} }]; },
     data => { data.tasks = [{ title: "Task", checklist: [null] }]; },
     data => { data.events = [{ title: "Event", date: "2026-02-30" }]; },
+    data => { data.events = [{ title: "Event", date: "NaN-NaN-NaN" }]; },
     data => { data.routines = [{ title: "Routine" }]; },
     data => { data.workouts = [{ exercise: "Workout", session: {} }]; },
     data => { data.days = { "2026-01-01": "Invalid" }; },

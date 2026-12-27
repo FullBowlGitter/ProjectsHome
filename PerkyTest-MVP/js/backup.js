@@ -96,7 +96,7 @@ const isRecord = value => !!value && typeof value === "object" && !Array.isArray
 const isText = (value, allowEmpty = true) => typeof value === "string" && (allowEmpty || !!value.trim());
 const isNumberValue = value => typeof value === "number" ? Number.isFinite(value) : typeof value === "string";
 const isFiniteNumberValue = value => isNumberValue(value) && (value === "" || Number.isFinite(Number(value)));
-const isDate = value => typeof value === "string" && add(value, 0) === value;
+const isDate = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && add(value, 0) === value;
 const isArray = (value, predicate) => Array.isArray(value) && value.every(predicate);
 const isExercise = exercise => isRecord(exercise) && typeof exercise.n === "string" &&
   ["note", "plan"].every(key => exercise[key] == null || typeof exercise[key] === "string") &&

@@ -58,6 +58,16 @@ test("Morning Brew markup escapes records and exposes live status and toggle sem
   assert.ok(!agenda.includes("Read <Daily>"));
 });
 
+test("Morning Brew evaluates habits on the captured agenda date (Phase 6 audit)", () => {
+  const date = add(today(), -1);
+  D.habits.push({ id: "rest", title: "Resting habit", freq: "Daily", log: [], rest: [date] });
+  const html = morningStepModel(3, date).html;
+  assert.ok(!html.includes("Resting habit"));
+  assert.ok(html.includes("No habits scheduled."));
+  D.habits[0].log = [date];
+  assert.ok(morningStepModel(3, date).html.includes("Resting habit"));
+});
+
 test("Morning Brew agenda and candidate empty states remain usable (AUD-031)", () => {
   const date = today();
   assert.ok(morningStepModel(1, date).html.includes("No overdue tasks. You are clear."));

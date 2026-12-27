@@ -74,8 +74,7 @@ export function px7Bar(habit) {
 
 export const isDaily = habit => habFreq(habit) === "Daily";
 
-export function habDue(habit) {
-  const current = today();
+export function habDue(habit, current = today()) {
   if (isDaily(habit)) return { show: true };
   const monthly = habit.freq === "Monthly", gap = Number(habit.gap) || 0, log = [...new Set(habit.log || [])].sort();
   const last = log.filter(date => date < current).pop(), ready = last ? add(last, gap + 1) : "";
@@ -112,4 +111,4 @@ export const habitScheduledOn = (habit, date) => {
   return false;
 };
 
-export const onHome = habit => (habit.log || []).includes(today()) || (!(habit.rest || []).includes(today()) && habDue(habit).show);
+export const onHome = (habit, date = today()) => (habit.log || []).includes(date) || (!(habit.rest || []).includes(date) && habDue(habit, date).show);

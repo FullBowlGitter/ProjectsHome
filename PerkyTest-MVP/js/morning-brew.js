@@ -16,7 +16,7 @@ const candidateMarkup = tasks => tasks.length ? tasks.map((task, index) => `<div
 
 const agendaMarkup = date => {
   const events = eventsOn(date).filter(event => event.home !== "No");
-  const habits = D.habits.filter(habit => onHome(habit));
+  const habits = D.habits.filter(habit => onHome(habit, date));
   return `<section class="grp triage-agenda"><h3>Today's events</h3>${events.length ? events.map(event => `<div class="it"><span class="tx"><b>${esc(event.time || "All day")} · ${esc(event.title)}</b><small>${esc(event.kind || "Event")}</small></span></div>`).join("") : '<p class="mute">No events scheduled.</p>'}</section><section class="grp triage-agenda"><h3>Today's habits</h3>${habits.length ? habits.map(habit => `<div class="it"><span class="tx"><b>${esc(habit.title)}</b><small>${(habit.log || []).includes(date) ? "Done" : esc(habit.group || "Anytime")}</small></span></div>`).join("") : '<p class="mute">No habits scheduled.</p>'}</section>`;
 };
 

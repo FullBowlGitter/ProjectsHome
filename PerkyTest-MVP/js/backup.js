@@ -119,7 +119,7 @@ const validField = (collection, field, value) => {
   if (field.t === "tags") return typeof value === "string" || isArray(value, item => typeof item === "string");
   if (["text", "area", "select", "ref", "ref+", "prio", "img"].includes(field.t)) return typeof value === "string";
   if (field.t === "number") return isFiniteNumberValue(value);
-  if (field.t === "toggle") return ["boolean", "string", "number"].includes(typeof value);
+  if (field.t === "toggle") return ["boolean", "string"].includes(typeof value) || typeof value === "number" && Number.isFinite(value);
   return true;
 };
 

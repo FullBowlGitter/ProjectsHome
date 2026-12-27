@@ -28,6 +28,7 @@ test("backup validation accepts current data and supported legacy shapes (final 
     rels: [{ id: "rel", a: "person", b: "me", grp: "Family", type: "familygroup" }],
   });
   assert.equal(isValidBackup(legacy), true);
+  for (const parked of [true, false, 0, 1, "0"]) assert.equal(isValidBackup(fresh({ events: [{ title: "Event", date: "2026-01-01", parked }] })), true);
   const withSettings = fresh({ settings: { lastBackup: today(), lastTriage: today(), lv: { tasks: { g: "Project", f: { project: ["p1"] } } } } });
   assert.equal(isValidBackup(withSettings), true);
   const nullOptionalValues = [
@@ -74,6 +75,7 @@ test("backup validation rejects malformed records and nested fields before resto
     data => { data.recipes = [{ title: "Recipe", serves: 1e309 }]; },
     data => { data.events = {}; },
     data => { data.events = [null]; },
+    data => { data.events = [{ title: "Event", date: "2026-01-01", parked: 1e309 }]; },
   ];
   for (const mutate of mutations) {
     const data = fresh({});
@@ -86,6 +88,8 @@ test("backup validation rejects malformed records and nested fields before resto
   const missingEvents = fresh({});
   delete missingEvents.events;
   assert.equal(isValidBackup(missingEvents), false);
+  const parsedToggle = JSON.parse('{"events":[{"title":"Event","date":"2026-01-01","parked":1e309}]}');
+  assert.equal(isValidBackup(parsedToggle), false);
 });
 
 test("backup file reads reset the input before restore and allow the same file again (AUD-025)", () => {

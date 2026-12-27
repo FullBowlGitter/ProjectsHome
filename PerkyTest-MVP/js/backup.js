@@ -152,7 +152,7 @@ export const isValidBackup = data => {
   if (data.settings != null && (!isRecord(data.settings) || !validSettings(data.settings))) return false;
   for (const collection of Object.keys(data)) {
     if (collection === "days" || collection === "settings") continue;
-    const records = data[collection], known = collection === "routines" || collection === "rels" || !!S[collection];
+    const records = data[collection], known = collection === "routines" || collection === "rels" || Object.hasOwn(S, collection);
     if (records == null) continue;
     if (!Array.isArray(records)) {
       if (known) return false;

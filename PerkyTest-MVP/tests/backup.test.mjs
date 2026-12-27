@@ -39,6 +39,10 @@ test("backup validation accepts current data and supported legacy shapes (final 
     { events: [], settings: { lv: { tasks: null } } },
   ];
   for (const data of nullOptionalValues) assert.equal(isValidBackup(data), true);
+  for (const key of ["__proto__", "constructor", "toString"]) {
+    const data = JSON.parse(`{"events":[],"${key}":[{"id":"x","title":"X"}]}`);
+    assert.equal(isValidBackup(data), true, key);
+  }
 });
 
 test("backup validation rejects malformed records and nested fields before restore (final audit)", () => {

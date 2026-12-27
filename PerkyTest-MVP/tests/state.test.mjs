@@ -57,6 +57,73 @@ test("seed retains the one-time legacy group migration without relation-type bac
   assert.equal(D.rels.length, 0);
 });
 
+test("seed migrates full and partial legacy contacts for people and places exactly once", () => {
+  D.settings.schemaVersion = 2;
+  D.people.push({
+    id: "p1", name: "Person", groups: [], phone: "+61 400 000 000",
+    email: "person@example.com", address: "1 Main St",
+  });
+  D.places.push({ id: "l1", name: "Place", phone: "02 1234 5678", address: "2 Second St" });
+  seed();
+  const person = D.people.find(p => p.id === "p1"), place = D.places.find(p => p.id === "l1");
+  assert.equal(D.settings.schemaVersion, 3);
+  assert.deepEqual(person.contacts.map(c => [c.kind, c.label, c.value]), [
+    ["phone", "Phone", "+61 400 000 000"],
+    ["email", "Email", "person@example.com"],
+    ["address", "Address", "1 Main St"],
+  ]);
+  assert.deepEqual(place.contacts.map(c => [c.kind, c.label, c.value]), [
+    ["phone", "Phone", "02 1234 5678"],
+    ["address", "Address", "2 Second St"],
+  ]);
+  assert.equal(new Set([...person.contacts, ...place.contacts].map(c => c.id)).size, 5);
+  for (const record of [person, place]) {
+    for (const key of ["phone", "email", "address"]) assert.equal(key in record, false);
+  }
+  const migrated = JSON.stringify([person.contacts, place.contacts]);
+  seed();
+  assert.equal(JSON.stringify([person.contacts, place.contacts]), migrated);
+});
+
+test("seed handles empty, partial, and coexisting legacy contact data without inventing rows", () => {
+  const existing = [{ id: "existing", kind: "email", label: "Work", value: "new@example.com" }];
+  D.people.push(
+    { id: "partial", name: "Partial", groups: [], phone: " 123 ", email: "" },
+    { id: "empty", name: "Empty", groups: [], phone: "   ", email: "\n\t", address: "" },
+    { id: "both", name: "Both", groups: [], contacts: existing, phone: "legacy", email: "old@example.com" },
+  );
+  seed();
+  const partial = D.people.find(p => p.id === "partial"), empty = D.people.find(p => p.id === "empty"), both = D.people.find(p => p.id === "both");
+  assert.deepEqual(partial.contacts.map(c => [c.kind, c.value]), [["phone", " 123 "]]);
+  assert.equal("email" in partial, false);
+  assert.equal(empty.contacts, undefined);
+  assert.equal(empty.phone, "   ");
+  assert.deepEqual(both.contacts, existing);
+  assert.equal(both.phone, "legacy");
+  assert.equal(both.email, "old@example.com");
+  const snapshot = JSON.stringify(both);
+  seed();
+  assert.equal(JSON.stringify(both), snapshot);
+});
+
+test("seed migrates legacy values merged into empty current contact arrays", () => {
+  D.people.push({ id: "p1", name: "Person", groups: [], contacts: [] });
+  D.places.push({ id: "l1", name: "Place", contacts: [] });
+  mergeData(D, fresh({
+    people: [{ id: "p1", name: "Person", groups: [], phone: "123", updated_at: "2999-01-01T00:00:00.000Z" }],
+    places: [{ id: "l1", name: "Place", address: "1 Main St", updated_at: "2999-01-01T00:00:00.000Z" }],
+  }));
+  seed();
+  const person = D.people.find(p => p.id === "p1"), place = D.places.find(p => p.id === "l1");
+  assert.deepEqual(person.contacts.map(c => [c.kind, c.value]), [["phone", "123"]]);
+  assert.deepEqual(place.contacts.map(c => [c.kind, c.value]), [["address", "1 Main St"]]);
+  assert.equal("phone" in person, false);
+  assert.equal("address" in place, false);
+  const migrated = JSON.stringify([person.contacts, place.contacts]);
+  seed();
+  assert.equal(JSON.stringify([person.contacts, place.contacts]), migrated);
+});
+
 test("Merge cannot mutate the pre-import snapshot and restores are isolated (AUD-009)", async () => {
   D.tasks.push({ id: "t1", title: "Before", updated_at: "2026-01-01T00:00:00.000Z" });
   await saveBeforeImport();

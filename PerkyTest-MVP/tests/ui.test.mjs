@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { markSheetDirty, addIng, WAKE, wakeOn, wakeStop, field, ingRow, msRow, setLogo, clearLogo, attachDialogTrap, stackDialog, sheet } from "../js/ui.js";
+import { markSheetDirty, addIng, WAKE, wakeOn, wakeStop, field, ingRow, contactRow, wireFormHelpers, msRow, setLogo, clearLogo, attachDialogTrap, stackDialog, sheet } from "../js/ui.js";
 
 function withDocument(mock, run) {
   const original = Object.getOwnPropertyDescriptor(globalThis, "document");
@@ -67,6 +67,63 @@ test("custom form controls and repeaters have explicit accessible labels (AUD-00
   const checklist = msRow({ done: false, t: "Rinse" });
   assert.ok(checklist.includes('aria-label="Checklist item completed"'));
   assert.ok(checklist.includes('aria-label="Checklist item text"'));
+});
+
+test("contact fields render labelled rows, suggestions, IDs, and kind-appropriate inputs", () => {
+  const existing = { id: "c\"<", kind: "email", label: "Work \"Main\"", value: "person @example.com" };
+  const row = contactRow(existing);
+  assert.ok(row.includes('class="row contact-row"'));
+  assert.ok(row.includes('data-cid="c&quot;&lt;"'));
+  assert.ok(row.includes('data-c="kind"'));
+  assert.ok(row.includes('<option value="email" selected>Email</option>'));
+  assert.ok(row.includes('data-c="label" list="contact-label-options"'));
+  assert.ok(row.includes('value="Work &quot;Main&quot;"'));
+  assert.ok(row.includes('data-c="value" type="email"'));
+  assert.ok(row.includes('value="person @example.com"'));
+  assert.ok(row.includes('aria-label="Reorder contact method"'));
+  assert.ok(row.includes('aria-label="Remove contact method"'));
+  assert.ok(row.includes('data-act="remove-row"'));
+  for (const [kind, type] of [["phone", "tel"], ["email", "email"], ["address", "text"]]) {
+    assert.ok(contactRow({ kind }).includes(`data-c="value" type="${type}"`));
+  }
+  const markup = field({ k: "contacts", l: "Contact methods", t: "contacts" }, [existing]);
+  assert.ok(markup.includes('id="f_contacts" role="group" aria-labelledby="f_contacts_lbl"'));
+  assert.ok(markup.includes('data-act="add-contact"'));
+  for (const label of ["Personal", "Work", "Home", "Mobile", "City Office", "Other"]) {
+    assert.ok(markup.includes(`<option value="${label}"></option>`));
+  }
+  assert.ok(markup.includes('</div><button type="button" class="sm" data-act="add-contact">'));
+  assert.equal(field({ k: "contacts", l: "Contact methods", t: "contacts" }, {}).includes("contact-row"), false);
+  assert.doesNotThrow(() => contactRow(null));
+  assert.ok(field({ k: "contacts", l: "Contact methods", t: "contacts" }, [null]).includes("contact-row"));
+});
+
+test("contact kind changes update current and newly added row value types", () => {
+  const handlers = {}, kind = { value: "phone" }, value = { type: "tel" };
+  const row = {
+    querySelector(selector) {
+      if (selector === '[data-c="kind"]') return kind;
+      if (selector === '[data-c="value"]') return value;
+      return null;
+    },
+  };
+  const target = {
+    closest: selector => selector === ".contact-row" ? row : null,
+    matches: selector => selector === '[data-c="kind"]',
+  };
+  const container = {
+    querySelectorAll: selector => selector === ".contact-row" ? [row] : [],
+    querySelector: () => null,
+    addEventListener: (name, handler) => { handlers[name] = handler; },
+  };
+  withDocument({ querySelectorAll: () => [] }, () => wireFormHelpers(container));
+  assert.equal(value.type, "tel");
+  kind.value = "email";
+  handlers.change({ target });
+  assert.equal(value.type, "email");
+  kind.value = "address";
+  handlers.change({ target });
+  assert.equal(value.type, "text");
 });
 
 const makeLogoBox = () => {

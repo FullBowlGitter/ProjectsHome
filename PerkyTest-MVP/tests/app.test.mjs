@@ -1,7 +1,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { handleGlobalUndo, modalSurfaceOpen, addQuickTask } from "../js/app.js";
-import { D, setD, fresh, today, add, pushUndo, clearUndo, setUndoRestore, undoDepth } from "../js/core.js";
+import { handleGlobalUndo, modalSurfaceOpen, addQuickTask, syncSchemaAllowed } from "../js/app.js";
+import { D, setD, fresh, today, add, pushUndo, clearUndo, setUndoRestore, undoDepth, SCHEMA_VERSION } from "../js/core.js";
 
 beforeEach(() => {
   setD(fresh({}));
@@ -15,6 +15,15 @@ function withDocument(mock, run) {
   try { return run(); } finally {
     if (original) Object.defineProperty(globalThis, "document", original);
     else delete globalThis.document;
+  }
+}
+
+function withGlobal(name, value, run) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, name);
+  Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+  try { return run(); } finally {
+    if (original) Object.defineProperty(globalThis, name, original);
+    else delete globalThis[name];
   }
 }
 
@@ -44,6 +53,24 @@ test("Tasks quick-add stores parsed title, tags, priority, date, and project (AU
     if (original) Object.defineProperty(globalThis, "localStorage", original);
     else delete globalThis.localStorage;
   }
+});
+
+test("cross-tab sync accepts only the current contact schema and explains mismatches", () => {
+  D.settings.schemaVersion = SCHEMA_VERSION;
+  const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
+  const doc = { querySelector: selector => selector === "#toast" ? toastEl : null };
+  withGlobal("setTimeout", () => 1, () => withGlobal("clearTimeout", () => {}, () => withDocument(doc, () => {
+    assert.equal(syncSchemaAllowed({ data: { settings: { schemaVersion: SCHEMA_VERSION } } }), true);
+    assert.equal(syncSchemaAllowed({ data: { settings: { schemaVersion: String(SCHEMA_VERSION) } } }), true);
+    assert.equal(syncSchemaAllowed({ data: { settings: { schemaVersion: SCHEMA_VERSION + 1 } } }), false);
+    assert.match(toastEl.textContent, /newer.*Reload/);
+    assert.equal(syncSchemaAllowed({ data: { settings: { schemaVersion: SCHEMA_VERSION - 1 } } }), false);
+    assert.match(toastEl.textContent, /older/);
+    assert.equal(syncSchemaAllowed({ data: { settings: {} } }), false);
+    assert.match(toastEl.textContent, /older/);
+    assert.equal(syncSchemaAllowed({ data: { settings: { schemaVersion: "invalid" } } }), false);
+    assert.match(toastEl.textContent, /invalid schema version/);
+  })));
 });
 
 test("modal surface detection blocks sheets, Confirmation, and Recovery (AUD-002/AUD-023)", () => {

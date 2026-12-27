@@ -129,6 +129,7 @@ function field(f,v,isRequired=false){
   }
   if(f.t==="ingr"){const du=val&&val.length?(val[val.length-1].u||""):"";return `<div class="lab">${label}<label>Default unit for new ingredients<select id="iu">${UNITS.map(u=>`<option value="${u}" ${u===du?"selected":""}>${u||"(count, e.g. 3 cans)"}</option>`).join("")}</select></label><div id="${id}">${(val||[]).map(m=>ingRow(m,du)).join("")}</div><button type="button" class="sm" data-act="add-ing">Add ingredient</button></div>`}
   if(f.t==="checks")return `<div class="lab">${label}<div id="${id}" data-cl="1">${(val||[]).map(msRow).join("")}</div><button type="button" class="sm" data-act="add-check">Add item</button></div>`;
+  if(f.t==="contacts")return `<div class="lab"><span class="lbl" id="${id}_lbl">${label}</span><datalist id="contact-label-options">${["Personal","Work","Home","Mobile","City Office","Other"].map(x=>`<option value="${x}"></option>`).join("")}</datalist><div id="${id}" role="group" aria-labelledby="${id}_lbl">${(Array.isArray(val)?val:[]).map(m=>contactRow(m)).join("")}</div><button type="button" class="sm" data-act="add-contact">Add contact method</button></div>`;
   if(f.t==="img")return `<div class="lab">${label}<input type="hidden" id="${id}" value="${esc(val||"")}"><img class="logo-preview" alt="" width="48" height="48" ${val?`src="${esc(val)}"`:"hidden"}><div class="row"><input type="file" accept="image/*" data-act="logo-file"><button type="button" class="sm" data-act="clear-logo" ${val?"":"hidden"}>Clear image</button></div></div>`;
   if(f.t==="days")return `<fieldset class="lab"><legend>${label}</legend><div id="${id}" class="row">${[1,2,3,4,5,6,0].map(n=>`<label><input type="checkbox" value="${n}" ${(val||[]).includes(n)?"checked":""}> ${"Sun Mon Tue Wed Thu Fri Sat".split(" ")[n]}</label>`).join("")}</div></fieldset>`;
   if(f.t==="toggle"){
@@ -229,6 +230,17 @@ function updateFab(){
 
 
 const UNITS=["","mL","L","g","kg","tsp","tbsp","cups"];
+const CONTACT_KINDS=[["phone","Phone"],["email","Email"],["address","Address"]];
+const contactValueType=kind=>({phone:"tel",email:"email",address:"text"}[kind]||"text");
+const contactRow=(m={})=>{
+  m=m&&typeof m==="object"?m:{};
+  const kind=CONTACT_KINDS.some(([k])=>k===m.kind)?m.kind:"phone";
+  return `<div class="row contact-row" data-cid="${esc(m.id||"")}" style="margin-top:8px"><span class="grip" role="button" tabindex="0" aria-label="Reorder contact method">⠿</span><select data-c="kind" aria-label="Contact method kind">${CONTACT_KINDS.map(([value,label])=>`<option value="${value}" ${kind===value?"selected":""}>${label}</option>`).join("")}</select><input data-c="label" list="contact-label-options" aria-label="Contact label" placeholder="Label" value="${esc(m.label||"")}"><input data-c="value" type="${contactValueType(kind)}" aria-label="Contact method value" placeholder="Value" value="${esc(m.value??"")}"><button type="button" class="sm" aria-label="Remove contact method" data-act="remove-row">✕</button></div>`;
+};
+const syncContactRow=row=>{
+  const kind=row.querySelector('[data-c="kind"]'),value=row.querySelector('[data-c="value"]');
+  if(kind&&value)value.type=contactValueType(kind.value);
+};
 const ingRow=(m,du)=>`<div class="row ing" style="flex-wrap:nowrap;gap:6px;margin-top:8px"><input data-i="t" aria-label="Ingredient name" placeholder="Ingredient" style="flex:2;min-width:0" value="${esc(m.t||"")}"><input data-i="q" aria-label="Quantity" type="number" inputmode="decimal" step="any" placeholder="Qty" style="flex:1;min-width:60px" value="${esc(m.q??"")}"><select data-i="u" aria-label="Unit" style="flex:1;min-width:84px">${UNITS.map(u=>`<option value="${u}" ${(m.u??du)===u?"selected":""}>${u||"(count)"}</option>`).join("")}</select><button type="button" class="sm" aria-label="Remove ingredient" data-act="remove-row">✕</button></div>`;
 function addIng(b){b.previousElementSibling.insertAdjacentHTML("beforeend",ingRow({},b.parentNode.querySelector("#iu").value));markSheetDirty()}
 
@@ -293,6 +305,11 @@ function setLogo(inp){
 
 function wireFormHelpers(container){
   dropdowns(container);ap();
+  container.querySelectorAll(".contact-row").forEach(syncContactRow);
+  container.addEventListener("change",e=>{
+    const row=e.target.closest?.(".contact-row");
+    if(row&&e.target.matches?.('[data-c="kind"]'))syncContactRow(row);
+  });
   container.querySelectorAll("[data-pgrid]").forEach(g=>{
     const id=g.dataset.pgrid,inp=$("#"+id),desc=$("#"+id+"_d");
     g.querySelectorAll(".pbtn").forEach(b=>b.onclick=()=>{
@@ -391,4 +408,4 @@ const setOnSheetClose=fn=>{onSheetClose=fn};
 const initTheme=()=>{if(!mq)mq=matchMedia("(prefers-color-scheme: dark)");mq.addEventListener("change",applyTheme);applyTheme()};
 
 
-export { ask, recovery, attachDialogTrap, stackDialog, PX, fxResize, burstEl, field, markSheetDirty, tryClose, sheet, closeSheet, updateFab, ingRow, addIng, COND, msRow, setLogo, clearLogo, wireFormHelpers, WAKE, wakeOn, wakeSet, wakeStop, applyTheme, setOnSheetClose, initTheme };
+export { ask, recovery, attachDialogTrap, stackDialog, PX, fxResize, burstEl, field, markSheetDirty, tryClose, sheet, closeSheet, updateFab, ingRow, addIng, contactRow, COND, msRow, setLogo, clearLogo, wireFormHelpers, WAKE, wakeOn, wakeSet, wakeStop, applyTheme, setOnSheetClose, initTheme };

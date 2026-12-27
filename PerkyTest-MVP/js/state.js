@@ -1,4 +1,4 @@
-import { K, DEF, D, normStore, pickStoreEntry, toast, normPrio, parseTags, RT, RR, clr, resetAreas, invalidateSets, invalidateGraph, setD } from "./core.js";
+import { K, DEF, D, normStore, pickStoreEntry, toast, normPrio, parseTags, SCHEMA_VERSION, RT, RR, clr, resetAreas, invalidateSets, invalidateGraph, setD } from "./core.js";
 
 function loadLocalFallback(){
   try{const s=localStorage.getItem(K);if(s)try{const p=JSON.parse(s);Object.assign(D,p&&p.data&&typeof p.data==="object"?p.data:p)}catch(e){BAD=s;console.warn("Saved application data could not be parsed.",e);try{localStorage.setItem(K+"-corrupt",s)}catch(err){console.warn("Could not preserve corrupt data marker.",err)}}}catch(e){console.warn("Local storage could not be read.",e)}
@@ -119,6 +119,19 @@ function seed(){
     });
     D.rels=D.rels.filter(r=>!r.grp);
   }
+  [...D.people,...D.places].forEach(record=>{
+    if(record.contacts&&(!Array.isArray(record.contacts)||record.contacts.length))return;
+    const fields=[["phone","phone","Phone"],["email","email","Email"],["address","address","Address"]];
+    const hasValue=([key])=>!!String(record[key]??"").trim();
+    const expected=fields.filter(hasValue).length;
+    const contacts=fields.filter(hasValue).map(([key,kind,label])=>({id:crypto.randomUUID(),kind,label,value:record[key]}));
+    if(contacts.length){
+      if(contacts.length!==expected)throw new Error("Contact migration integrity check failed");
+      record.contacts=contacts;
+      fields.forEach(([key])=>delete record[key]);
+    }
+  });
+  D.settings.schemaVersion=SCHEMA_VERSION;
   invalidateGraph();invalidateSets();save();
 }
 

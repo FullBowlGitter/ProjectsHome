@@ -1081,6 +1081,34 @@ test("parseQuickInput preserves invalid, unmatched, and disallowed tokens (AUD-0
   assert.equal(parseQuickInput("___ +___", projects, "2026-01-05").project, "");
 });
 
+test("parseQuickInput supports quoted projects and Event-only times (AUD-026)", () => {
+  const projects = [{ id: "p1", title: "Home Renovation", status: "Active" }];
+  const options = { tokens: ["tags", "date", "time"] };
+  const quoted = parseQuickInput('Plan +"Home Renovation" #home', projects, "2026-01-05");
+  assert.equal(quoted.title, "Plan");
+  assert.equal(quoted.project, "p1");
+  assert.equal(quoted.projectTitle, "Home Renovation");
+  const event = parseQuickInput("Party @tomorrow 14:30 #fun", projects, "2026-01-05", options);
+  assert.equal(event.title, "Party");
+  assert.equal(event.date, "2026-01-06");
+  assert.equal(event.time, "14:30");
+  assert.deepEqual(event.tags, ["fun"]);
+  const atTime = parseQuickInput("Party @09:05", projects, "2026-01-05", options);
+  assert.equal(atTime.title, "Party");
+  assert.equal(atTime.date, "");
+  assert.equal(atTime.time, "09:05");
+  const task = parseQuickInput("Task 14:30 @14:30", projects, "2026-01-05");
+  assert.equal(task.title, "Task 14:30 @14:30");
+  assert.equal(task.time, "");
+  for (const value of ["Party 25:00", "Party 12:60", "Party 12:30:45", "Party @25:00"]) {
+    const invalid = parseQuickInput(value, projects, "2026-01-05", options);
+    assert.equal(invalid.title, value);
+    assert.equal(invalid.time, "");
+  }
+  assert.equal(parseQuickInput('Plan +"Missing Project"', projects, "2026-01-05").title, 'Plan +"Missing Project"');
+  assert.equal(parseQuickInput('Plan +"Home Renovation', projects, "2026-01-05").title, 'Plan +"Home Renovation');
+});
+
 test("selective exporters escape content and handle empty inputs (AUD-026)", () => {
   const csv = fitnessCSV([{ d: "2026-01-01", n: "Bench, \"Deep\"", r: 5, w: 100 }, { d: "2026-01-02", n: "Squat", r: 3, w: 50 }]);
   assert.ok(csv.startsWith("date,exercise,reps,weight_kg,volume_kg\r\n"));

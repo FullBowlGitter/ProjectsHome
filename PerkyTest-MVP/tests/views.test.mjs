@@ -911,7 +911,7 @@ test("Day Flow renders interactive all-day, due, timed, and habit cards in order
   assert.ok(dayFlow(t, [], []).includes("No events, tasks, or habits for today."));
 });
 
-test("Quick Capture stores parsed Task and Event fields while Notes keep their original body (AUD-025)", () => {
+test("Quick Capture stores parsed Task and Event fields and strips Note tags (AUD-026)", () => {
   const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: { setItem() {} } });
   try {
@@ -922,13 +922,16 @@ test("Quick Capture stores parsed Task and Event fields while Notes keep their o
     assert.equal(D.tasks[0].due, add(today(), 1));
     assert.equal(D.tasks[0].project, "p1");
     assert.deepEqual(D.tasks[0].tags, ["home"]);
-    assert.equal(addCapturedRecord("Event", "Party !important @tomorrow +Home #fun", "Important"), true);
+    assert.equal(addCapturedRecord("Event", "Party !important @tomorrow 14:30 +Home #fun", "Important"), true);
     assert.equal(D.events[0].title, "Party !important +Home");
     assert.equal(D.events[0].date, add(today(), 1));
+    assert.equal(D.events[0].time, "14:30");
     assert.deepEqual(D.events[0].tags, ["fun"]);
     assert.equal(addCapturedRecord("Note", "Note #home @today", "Important"), true);
-    assert.equal(D.notes[0].body, "Note #home @today");
+    assert.equal(D.notes[0].body, "Note @today");
     assert.deepEqual(D.notes[0].tags, ["home"]);
+    assert.equal(addCapturedRecord("Note", "#only", "Important"), false);
+    assert.equal(D.notes.length, 1);
     assert.equal(addCapturedRecord("Task", "#only", "Important"), false);
     assert.equal(D.tasks.length, 1);
   } finally {
@@ -944,8 +947,9 @@ test("quick-input previews show extracted pills and preserve Event-specific beha
   assert.ok(task.includes("!important"));
   assert.ok(task.includes("@"));
   assert.ok(task.includes("+Home"));
-  const event = quickPreview("Party !important @tomorrow +Home", "Event");
+  const event = quickPreview("Party !important @tomorrow 14:30 +Home", "Event");
   assert.ok(event.includes("@"));
+  assert.ok(event.includes("@14:30"));
   assert.ok(!event.includes("!important"));
   assert.ok(!event.includes("+Home"));
   const note = quickPreview("Note #home !important @tomorrow +Home", "Note");

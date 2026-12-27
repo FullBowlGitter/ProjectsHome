@@ -277,6 +277,8 @@ const setMergeValue=(target,field,value)=>{
   if(field==="__proto__")Object.defineProperty(target,field,{value,writable:true,enumerable:true,configurable:true});
   else target[field]=value;
 };
+const ownArray=(object,key)=>Object.hasOwn(object,key)&&Array.isArray(object[key])?object[key]:[];
+const ownRecord=(object,key)=>Object.hasOwn(object,key)&&object[key]&&typeof object[key]==="object"&&!Array.isArray(object[key])?object[key]:{};
 const displayName=(collection,item)=>{
   if(collection==="days")return String(item);
   if(collection==="rels")return`Relationship: ${item?.a||"?"}→${item?.b||"?"}`;
@@ -288,16 +290,16 @@ function diffMerge(L,I){
   Object.keys(I).forEach(k=>{
     if(k==="settings")return;
     if(k==="days"){
-      const localDays=L.days||{};
+      const localDays=ownRecord(L,"days");
       Object.keys(I.days||{}).forEach(d=>{
-        const display=d+": "+displayName(k,I.days[d]);
-        if(!localDays[d])result.added.push({collection:k,key:d,item:I.days[d],display});
-        else result.unchanged.push({collection:k,key:d,item:I.days[d],existing:localDays[d],conflict:localDays[d]!==I.days[d],skipped:true,display});
+        const display=d+": "+displayName(k,I.days[d]),existing=Object.hasOwn(localDays,d)?localDays[d]:undefined;
+        if(!existing)result.added.push({collection:k,key:d,item:I.days[d],display});
+        else result.unchanged.push({collection:k,key:d,item:I.days[d],existing,conflict:existing!==I.days[d],skipped:true,display});
       });
       return;
     }
     if(!Array.isArray(I[k]))return;
-    const localArray=L[k]||[];
+    const localArray=ownArray(L,k);
     I[k].forEach(it=>{
       const mine=it&&it.id?localArray.find(x=>x.id===it.id):localArray.find(x=>JSON.stringify(x)===JSON.stringify(it));
       if(!mine){result.added.push({collection:k,item:it,display:displayName(k,it)});return}
@@ -335,12 +337,17 @@ function mergeData(L,I){
   const graphChanged=["people","events","rels","relTypes","relRules"].some(k=>Array.isArray(I[k])&&I[k].length),setsChanged=["workouts","routines"].some(k=>Array.isArray(I[k])&&I[k].length);
   Object.keys(I).forEach(k=>{
     if(k==="settings")return; // Local device settings are intentionally retained during merge.
-    if(k==="days"){L.days=L.days||{};Object.keys(I.days||{}).forEach(d=>{if(!L.days[d]){L.days[d]=I.days[d];added++}});return}
+    if(k==="days"){
+      if(!Object.hasOwn(L,"days")||!L.days||typeof L.days!=="object"||Array.isArray(L.days))setMergeValue(L,"days",{});
+      Object.keys(I.days||{}).forEach(d=>{if(!Object.hasOwn(L.days,d)||!L.days[d]){setMergeValue(L.days,d,I.days[d]);added++}});
+      return;
+    }
     if(!Array.isArray(I[k]))return;
-    L[k]=L[k]||[];
+    if(!Object.hasOwn(L,k)||!Array.isArray(L[k]))setMergeValue(L,k,[]);
+    const localArray=L[k];
     I[k].forEach(it=>{
-      const mine=it&&it.id?L[k].find(x=>x.id===it.id):L[k].find(x=>JSON.stringify(x)===JSON.stringify(it));
-      if(!mine){L[k].push(it);added++;return}
+      const mine=it&&it.id?localArray.find(x=>x.id===it.id):localArray.find(x=>JSON.stringify(x)===JSON.stringify(it));
+      if(!mine){localArray.push(it);added++;return}
       if(!it.id)return;
       const keep=(k==="habits"||k==="routines")?["log","rest"].map(f=>[f,Array.isArray(mine[f])?mine[f]:[]]):[];
       if((it.updated_at||"")>(mine.updated_at||"")){Object.keys(it).forEach(field=>setMergeValue(mine,field,it[field]));updated++}

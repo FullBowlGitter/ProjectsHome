@@ -329,6 +329,33 @@ test("merge diff and updates treat __proto__ as own data without changing protot
   assert.equal({}.admin, undefined);
 });
 
+test("merge handles prototype-named top-level collections and day keys as own data (final audit)", () => {
+  for (const key of ["__proto__", "constructor", "toString"]) {
+    const incoming = JSON.parse(`{"events":[],"${key}":[{"id":"x","title":"X"}]}`);
+    const diff = diffMerge(fresh({}), incoming);
+    assert.equal(diff.added.length, 1, key);
+    assert.equal(diff.added[0].collection, key);
+    const local = fresh({});
+    assert.deepEqual(mergeData(local, incoming), { added: 1, updated: 0 });
+    assert.equal(Object.getPrototypeOf(local), Object.prototype);
+    assert.equal(Object.hasOwn(local, key), true);
+    assert.ok(Array.isArray(local[key]));
+    assert.equal(local[key][0].id, "x");
+  }
+  const incoming = JSON.parse('{"days":{"__proto__":"Holiday","constructor":"Weekend","toString":"Day off"}}');
+  const diff = diffMerge(fresh({}), incoming);
+  assert.equal(diff.added.length, 3);
+  const local = fresh({});
+  assert.deepEqual(mergeData(local, incoming), { added: 3, updated: 0 });
+  assert.equal(Object.getPrototypeOf(local), Object.prototype);
+  assert.equal(Object.getPrototypeOf(local.days), Object.prototype);
+  for (const [key, value] of [["__proto__", "Holiday"], ["constructor", "Weekend"], ["toString", "Day off"]]) {
+    assert.equal(Object.hasOwn(local.days, key), true);
+    assert.equal(local.days[key], value);
+  }
+  assert.equal({}.admin, undefined);
+});
+
 test("diffMerge displays days relationships standard and fallback names (AUD-008)", () => {
   const L = fresh({}), I = fresh({});
   I.days["2026-01-01"] = "Holiday";

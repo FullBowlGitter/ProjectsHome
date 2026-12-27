@@ -1,5 +1,11 @@
 # Perkylate changelog
 
+## v51
+- Final full-codebase audit fixes:
+  - Preserved null-as-missing legacy event collections while retaining required-shape validation
+  - Validated parsed calendar candidates before merge and rejected non-finite toggle numbers
+  - Guaranteed 44px minimum hit targets for all disclosure summaries
+
 ## v50
 - Final full-codebase audit fixes:
   - Stamped routine, checklist, rest-day, group-membership, and area-reset mutations so timestamp-based merges retain edits

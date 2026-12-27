@@ -1,5 +1,11 @@
 # Perkylate changelog
 
+## v34
+- Audit phase 2 — neutral relationships and contextual creation:
+  - Removed the People gender field so relationship labels no longer assume gender; names and options throughout the app now use neutral relation-type names
+  - Preserved existing hidden `sex` values and the seven-element RT tuple layout for backward compatibility
+  - Added schema-aware Create actions to the Quick Menu for supported entity views and More subviews
+
 ## v33
 - Audit phase 1 — contact methods and action formatting:
   - Added labelled multi-method phone, email, and address contacts for People and Locations, with idempotent legacy migration

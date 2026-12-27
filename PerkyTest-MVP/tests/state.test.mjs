@@ -1,6 +1,6 @@
 import { test, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
-import { D, setD, fresh, mergeData, K } from "../js/core.js";
+import { D, setD, fresh, mergeData, K, RT } from "../js/core.js";
 import { seed, saveBeforeImport, getBeforeImport, clearBeforeImport } from "../js/state.js";
 
 const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
@@ -23,6 +23,22 @@ beforeEach(() => {
 after(() => {
   if (originalStorage) Object.defineProperty(globalThis, "localStorage", originalStorage);
   else delete globalThis.localStorage;
+});
+
+test("seed preserves hidden gender data and the seven-position relation-type layout (AUD-003)", () => {
+  D.people.push({ id: "p1", name: "Person", sex: "Female", groups: [] });
+  seed();
+  assert.equal(D.people.find(p => p.id === "p1").sex, "Female");
+  assert.ok(D.relTypes.length > 0);
+  for (const type of D.relTypes) {
+    const tuple = RT.find(row => row[0] === type.id);
+    assert.ok(tuple, `Missing RT tuple for ${type.id}`);
+    assert.equal(tuple.length, 7);
+    assert.deepEqual(
+      [type.id, type.name, type.fn, type.mn, type.inverse, type.mode, type.desc],
+      tuple,
+    );
+  }
 });
 
 test("seed removes legacy undefined list filters and preserves valid filters (AUD-005)", () => {

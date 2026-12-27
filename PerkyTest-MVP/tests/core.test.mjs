@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import {
   D, setD, fresh, today, add, diffDays, ymd, pd, weekStart,
   starts, occurs, eventsOn, eventsForDates, nextDue, taskProjectsOn, habFreq, habStreak, habDue, habitScheduledOn, isDaily, onHome,
-  pubHol, dayType, graph, invalidateGraph, mergeData, buildICSLines, parseQuickCapture, parseQuickInput, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, APP_VERSION,
+  pubHol, dayType, graph, invalidateGraph, mergeData, diffMerge, buildICSLines, parseQuickCapture, parseQuickInput, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, APP_VERSION,
   normStore, pickStoreEntry, deleteEntity, cnt, normPrio, taskFilt, setTaskFilt, isLiveTask, snapshotCollection,
   undoDepth, pushUndo, popUndo, clearUndo,
   allSets, invalidateSets, sessionVolume, scaleQuantity, recipeChecklist, prsOf, exNames, lastSets, rname,
@@ -127,6 +127,152 @@ test("mergeData merges collections and scopes log/rest to habits", () => {
   assert.deepEqual(L.habits[0].log.sort(), ["2026-01-01", "2026-01-02"]);
   assert.deepEqual(L.tasks[0].log, ["keep-local"]);
   assert.equal(L.notes.length, 1);
+});
+
+test("diffMerge is pure and matches additions updates unchanged and days (AUD-008)", () => {
+  const L = fresh({}), I = fresh({});
+  L.settings.theme = "Dark";
+  I.settings.theme = "Light";
+  L.days = { "2026-01-01": "Holiday", "2026-01-02": "" };
+  I.days = { "2026-01-01": "Incoming", "2026-01-02": "Filled", "2026-01-03": "New" };
+  L.tasks.push(
+    { id: "t1", title: "Old", updated_at: "2026-01-01" },
+    { id: "same", title: "Same", updated_at: "2026-01-01" },
+    { title: "No id", value: 1 },
+  );
+  I.tasks.push(
+    { id: "t1", title: "New", updated_at: "2026-02-01" },
+    { id: "same", title: "Same", updated_at: "2026-01-01" },
+    { id: "new", title: "Added" },
+    { title: "No id", value: 1 },
+  );
+  const beforeL = structuredClone(L), beforeI = structuredClone(I), diff = diffMerge(L, I);
+  assert.deepEqual(L, beforeL);
+  assert.deepEqual(I, beforeI);
+  assert.deepEqual(diff.added.filter(entry => entry.collection === "days").map(entry => entry.key), ["2026-01-02", "2026-01-03"]);
+  assert.equal(diff.added.filter(entry => entry.collection === "tasks").length, 1);
+  assert.equal(diff.updated.length, 1);
+  assert.equal(diff.updated[0].changes.title.to, "New");
+  assert.equal(diff.unchanged.length, 2);
+  assert.ok(Object.values(diff).every(entries => entries.every(entry => entry.collection !== "settings")));
+
+  const actualL = structuredClone(L), actualI = structuredClone(I);
+  mergeData(actualL, actualI);
+  assert.equal(actualL.days["2026-01-01"], "Holiday");
+  assert.equal(actualL.days["2026-01-02"], "Filled");
+  assert.equal(actualL.days["2026-01-03"], "New");
+  assert.equal(actualL.settings.theme, "Dark");
+  for (const entry of diff.added.filter(entry => entry.collection === "days")) {
+    assert.equal(actualL.days[entry.key], entry.item);
+  }
+});
+
+test("diffMerge does not create missing local collections or days (AUD-008)", () => {
+  const L = {}, I = { tasks: [{ id: "t1", title: "Task" }], days: { "2026-01-01": "Holiday" } };
+  const beforeI = structuredClone(I), result = diffMerge(L, I);
+  assert.deepEqual(L, {});
+  assert.deepEqual(I, beforeI);
+  assert.equal(result.added.length, 2);
+});
+
+test("diffMerge reports actual habit and routine union results (AUD-008)", () => {
+  const L = fresh({}), I = fresh({});
+  L.habits.push(
+    { id: "h1", title: "Old", log: ["2026-01-01"], rest: ["2026-01-03"], updated_at: "2026-01-01" },
+    { id: "h2", title: "Same", log: ["a"], rest: [], updated_at: "2026-01-01" },
+  );
+  I.habits.push(
+    { id: "h1", title: "New", log: ["2026-01-02"], rest: ["2026-01-03"], updated_at: "2999-01-01" },
+    { id: "h2", title: "Same", log: ["a"], rest: [], updated_at: "2026-01-01" },
+  );
+  L.routines.push(
+    { id: "r1", title: "Local routine", log: ["b", "a"], rest: [], updated_at: "2026-02-01" },
+    { id: "r2", title: "Missing incoming arrays", log: ["b", "a"], rest: ["y"], updated_at: "2026-02-01" },
+  );
+  I.routines.push(
+    { id: "r1", title: "Incoming older", log: ["a"], rest: ["x"], updated_at: "2026-01-01" },
+    { id: "r2", title: "Incoming without arrays", updated_at: "2026-01-01" },
+  );
+  L.tasks.push({ id: "t1", title: "Task", log: ["local"], updated_at: "2026-01-01" });
+  I.tasks.push({ id: "t1", title: "Task", log: ["incoming"], updated_at: "2999-01-01" });
+  const beforeL = structuredClone(L), beforeI = structuredClone(I), diff = diffMerge(L, I);
+  assert.deepEqual(L, beforeL);
+  assert.deepEqual(I, beforeI);
+
+  const habitUpdate = diff.updated.find(entry => entry.collection === "habits" && entry.item.id === "h1");
+  const habitLog = diff.logMerged.find(entry => entry.collection === "habits" && entry.item.id === "h1");
+  assert.ok(habitUpdate && habitLog);
+  assert.deepEqual(habitLog.fields, ["log"]);
+  assert.deepEqual(habitUpdate.changes.log.to, ["2026-01-01", "2026-01-02"]);
+  assert.deepEqual(habitLog.changes.log.to, ["2026-01-01", "2026-01-02"]);
+  assert.equal(habitLog.display, "New");
+
+  const routineLog = diff.logMerged.find(entry => entry.collection === "routines" && entry.item.id === "r1");
+  assert.ok(routineLog);
+  assert.deepEqual(routineLog.fields, ["log", "rest"]);
+  assert.deepEqual(routineLog.changes.log.to, ["a", "b"]);
+  assert.deepEqual(routineLog.changes.rest.to, ["x"]);
+  assert.equal(routineLog.display, "Local routine");
+  const missingArrays = diff.logMerged.find(entry => entry.collection === "routines" && entry.item.id === "r2");
+  assert.ok(missingArrays);
+  assert.deepEqual(missingArrays.fields, ["log"]);
+  assert.deepEqual(missingArrays.changes.log.to, ["a", "b"]);
+  assert.equal(Object.hasOwn(missingArrays.changes, "rest"), false);
+  assert.equal(diff.updated.some(entry => entry.collection === "routines"), false);
+  assert.equal(diff.unchanged.some(entry => entry.item?.id === "h2"), true);
+  assert.equal(diff.logMerged.some(entry => entry.item?.id === "h2"), false);
+  const taskUpdate = diff.updated.find(entry => entry.collection === "tasks");
+  assert.deepEqual(taskUpdate.changes.log.to, ["incoming"]);
+  assert.equal(diff.logMerged.some(entry => entry.collection === "tasks"), false);
+
+  const actualL = structuredClone(L), actualI = structuredClone(I);
+  mergeData(actualL, actualI);
+  assert.deepEqual(actualL.habits.find(entry => entry.id === "h1").log, habitUpdate.changes.log.to);
+  assert.equal(actualL.habits.find(entry => entry.id === "h1").title, "New");
+  assert.deepEqual(actualL.routines[0].log, routineLog.changes.log.to);
+  assert.deepEqual(actualL.routines[0].rest, routineLog.changes.rest.to);
+  assert.equal(actualL.routines[0].title, "Local routine");
+  assert.deepEqual(actualL.routines.find(entry => entry.id === "r2").log, missingArrays.changes.log.to);
+  assert.deepEqual(actualL.routines.find(entry => entry.id === "r2").rest, ["y"]);
+  assert.equal(actualL.routines.find(entry => entry.id === "r2").title, "Missing incoming arrays");
+  assert.deepEqual(actualL.tasks[0].log, ["incoming"]);
+});
+
+test("merge diff and updates treat __proto__ as own data without changing prototypes (AUD-008)", () => {
+  const L = fresh({ tasks: [{ id: "t1", title: "Local", updated_at: "2026-01-01" }] });
+  const incoming = JSON.parse('{"id":"t1","title":"Incoming","updated_at":"2026-02-01","__proto__":{"admin":true}}');
+  const I = fresh({ tasks: [incoming] }), diff = diffMerge(L, I), changes = diff.updated[0].changes;
+  assert.equal(Object.getPrototypeOf(changes), Object.prototype);
+  assert.equal(Object.hasOwn(changes, "__proto__"), true);
+  const change = Object.getOwnPropertyDescriptor(changes, "__proto__").value;
+  assert.equal(change.from, Object.prototype);
+  assert.deepEqual(change.to, { admin: true });
+  const actualL = structuredClone(L), actualI = structuredClone(I);
+  mergeData(actualL, actualI);
+  const merged = actualL.tasks[0];
+  assert.equal(Object.getPrototypeOf(merged), Object.prototype);
+  assert.equal(Object.hasOwn(merged, "__proto__"), true);
+  assert.deepEqual(Object.getOwnPropertyDescriptor(merged, "__proto__").value, { admin: true });
+  assert.equal(merged.admin, undefined);
+  assert.equal({}.admin, undefined);
+});
+
+test("diffMerge displays days relationships standard and fallback names (AUD-008)", () => {
+  const L = fresh({}), I = fresh({});
+  I.days["2026-01-01"] = "Holiday";
+  I.rels.push({ id: "r1", a: "p1", b: "me", type: "parent" });
+  I.people.push({ id: "p1", name: "Person", nickname: "Nick", groups: [] });
+  I.tasks.push({ id: "t1", title: "Task" });
+  I.notes.push({ id: "n1", body: "Note body", pinned: "No" });
+  I.custom = [{ id: "x1", name: "Custom" }];
+  const added = diffMerge(L, I).added;
+  const display = collection => added.find(entry => entry.collection === collection)?.display;
+  assert.equal(display("days"), "2026-01-01: Holiday");
+  assert.equal(display("rels"), "Relationship: p1→me");
+  assert.equal(display("people"), "Person “Nick”");
+  assert.equal(display("tasks"), "Task");
+  assert.equal(display("notes"), "Note body");
+  assert.equal(display("custom"), "Custom");
 });
 
 test("buildICSLines exports events and birthdays", () => {
@@ -745,6 +891,6 @@ test("relationship names stay neutral without discarding legacy data (AUD-003)",
 
 test("APP_VERSION and the service-worker cache stay in lockstep", () => {
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.equal(APP_VERSION, "v35");
+  assert.equal(APP_VERSION, "v36");
   assert.ok(sw.includes(`const V = "perkylate-${APP_VERSION}"`));
 });

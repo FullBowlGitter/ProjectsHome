@@ -1,6 +1,6 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { handleGlobalUndo, modalSurfaceOpen, addQuickTask, syncSchemaAllowed, handleCardNavigation } from "../js/app.js";
+import { handleGlobalUndo, modalSurfaceOpen, addQuickTask, syncSchemaAllowed, syncSheetAllowed, handleCardNavigation } from "../js/app.js";
 import { D, setD, fresh, today, add, pushUndo, clearUndo, setUndoRestore, undoDepth, SCHEMA_VERSION } from "../js/core.js";
 
 beforeEach(() => {
@@ -103,6 +103,20 @@ test("cross-tab sync accepts only the current schema and explains mismatches", (
     assert.match(toastEl.textContent, /older/);
     assert.equal(syncSchemaAllowed({ data: { settings: { schemaVersion: "invalid" } } }), false);
     assert.match(toastEl.textContent, /invalid schema version/);
+  })));
+});
+
+test("cross-tab sync preserves clean and dirty sheet behavior and guards merge previews (AUD-008)", () => {
+  const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
+  const doc = { querySelector: selector => selector === "#toast" ? toastEl : null };
+  withGlobal("setTimeout", () => 1, () => withGlobal("clearTimeout", () => {}, () => withDocument(doc, () => {
+    assert.equal(syncSheetAllowed(null), true);
+    assert.equal(syncSheetAllowed({ dataset: {} }), true);
+    assert.equal(syncSheetAllowed({ dataset: { dirty: "1" } }), false);
+    assert.match(toastEl.textContent, /Save or close this sheet/);
+    assert.equal(syncSheetAllowed({ dataset: { tag: "merge-preview" } }), false);
+    assert.match(toastEl.textContent, /merge preview.*stale/);
+    assert.equal(syncSheetAllowed({ dataset: { tag: "edit" } }), true);
   })));
 });
 

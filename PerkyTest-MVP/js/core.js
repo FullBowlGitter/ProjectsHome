@@ -539,7 +539,7 @@ function px7Bar(h){
 }
 
 
-const APP_VERSION="v35";
+const APP_VERSION="v36";
 const WIP=4;
 
 const cnt=x=>["tasks","habits","projects","events","notes","people","areas","groups","places","recipes","workouts","routines"].reduce((s,k)=>s+(Array.isArray(x[k])?x[k].length:0),0);
@@ -602,10 +602,65 @@ function deleteEntity(type,id){
 
 const fresh=o=>{const d={areas:[],events:[],habits:[],tasks:[],projects:[],workouts:[],routines:[],people:[],groups:[],places:[],recipes:[],notes:[],days:{},rels:[],relTypes:[],relRules:[],settings:{...DEF},...o};d.settings={...DEF,...d.settings};return d};
 
+const dedupeMergeValues=a=>[...new Map(a.map(x=>[JSON.stringify(x),x])).values()].sort((x,y)=>String(x.d||x).localeCompare(String(y.d||y)));
+const setMergeValue=(target,field,value)=>{
+  if(field==="__proto__")Object.defineProperty(target,field,{value,writable:true,enumerable:true,configurable:true});
+  else target[field]=value;
+};
+const displayName=(collection,item)=>{
+  if(collection==="days")return String(item);
+  if(collection==="rels")return`Relationship: ${item?.a||"?"}→${item?.b||"?"}`;
+  if(item&&S[collection]?.ti)return S[collection].ti(item);
+  return item?.title||item?.name||item?.id||"Item";
+};
+function diffMerge(L,I){
+  const result={added:[],updated:[],unchanged:[],logMerged:[]};
+  Object.keys(I).forEach(k=>{
+    if(k==="settings")return;
+    if(k==="days"){
+      const localDays=L.days||{};
+      Object.keys(I.days||{}).forEach(d=>{
+        if(!localDays[d])result.added.push({collection:k,key:d,item:I.days[d],display:d+": "+displayName(k,I.days[d])});
+      });
+      return;
+    }
+    if(!Array.isArray(I[k]))return;
+    const localArray=L[k]||[];
+    I[k].forEach(it=>{
+      const mine=it&&it.id?localArray.find(x=>x.id===it.id):localArray.find(x=>JSON.stringify(x)===JSON.stringify(it));
+      if(!mine){result.added.push({collection:k,item:it,display:displayName(k,it)});return}
+      if(!it.id){result.unchanged.push({collection:k,item:it});return}
+      const newer=(it.updated_at||"")>(mine.updated_at||""),union=k==="habits"||k==="routines",logChanges={};
+      if(union){
+        for(const field of ["log","rest"]){
+          const existing=Array.isArray(mine[field])?mine[field]:[],incoming=Array.isArray(it[field])?it[field]:[];
+          let to;
+          if(existing.length||incoming.length)to=dedupeMergeValues([...existing,...incoming]);
+          else to=newer&&Object.hasOwn(it,field)?it[field]:mine[field];
+          if(JSON.stringify(to)!==JSON.stringify(mine[field]))setMergeValue(logChanges,field,{from:mine[field],to});
+        }
+      }
+      if(newer){
+        const changes={...logChanges};
+        Object.keys(it).forEach(field=>{
+          if(union&&(field==="log"||field==="rest"))return;
+          if(JSON.stringify(it[field])!==JSON.stringify(mine[field]))setMergeValue(changes,field,{from:mine[field],to:it[field]});
+        });
+        result.updated.push({collection:k,item:it,existing:mine,changes,display:displayName(k,it)});
+      }
+      const fields=Object.keys(logChanges);
+      if(fields.length){
+        const item=newer?it:mine;
+        result.logMerged.push({collection:k,item,existing:mine,fields,changes:logChanges,display:displayName(k,item)});
+      }else if(!newer)result.unchanged.push({collection:k,item:it});
+    });
+  });
+  return result;
+}
+
 function mergeData(L,I){
   let added=0,updated=0;
   const graphChanged=["people","rels","relTypes","relRules"].some(k=>Array.isArray(I[k])&&I[k].length),setsChanged=["workouts","routines"].some(k=>Array.isArray(I[k])&&I[k].length);
-  const dedupe=a=>[...new Map(a.map(x=>[JSON.stringify(x),x])).values()].sort((x,y)=>String(x.d||x).localeCompare(String(y.d||y)));
   Object.keys(I).forEach(k=>{
     if(k==="settings")return; // Local device settings are intentionally retained during merge.
     if(k==="days"){L.days=L.days||{};Object.keys(I.days||{}).forEach(d=>{if(!L.days[d]){L.days[d]=I.days[d];added++}});return}
@@ -616,8 +671,8 @@ function mergeData(L,I){
       if(!mine){L[k].push(it);added++;return}
       if(!it.id)return;
       const keep=(k==="habits"||k==="routines")?["log","rest"].map(f=>[f,Array.isArray(mine[f])?mine[f]:[]]):[];
-      if((it.updated_at||"")>(mine.updated_at||"")){Object.assign(mine,it);updated++}
-      keep.forEach(([f,v])=>{const incoming=Array.isArray(it[f])?it[f]:[];if(v.length||incoming.length)mine[f]=dedupe([...v,...incoming])});
+      if((it.updated_at||"")>(mine.updated_at||"")){Object.keys(it).forEach(field=>setMergeValue(mine,field,it[field]));updated++}
+      keep.forEach(([f,v])=>{const incoming=Array.isArray(it[f])?it[f]:[];if(v.length||incoming.length)mine[f]=dedupeMergeValues([...v,...incoming])});
     });
   });
   if(graphChanged)invalidateGraph();if(setsChanged)invalidateSets();
@@ -756,4 +811,4 @@ function buildICSLines(){
 }
 
 
-export { $, esc, K, DEF, D, normStore, pickStoreEntry, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, ws, weekStart, starts, occurs, eventsOn, eventsForDates, DT, DS, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickCapture, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, RT, RR, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, resetAreas, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setTaskFilt, setD, snapshotCollection, buildICSLines, undoDepth, pushUndo, popUndo, clearUndo, setUndoRestore };
+export { $, esc, K, DEF, D, normStore, pickStoreEntry, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, ws, weekStart, starts, occurs, eventsOn, eventsForDates, DT, DS, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickCapture, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, RT, RR, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, resetAreas, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setTaskFilt, setD, snapshotCollection, buildICSLines, undoDepth, pushUndo, popUndo, clearUndo, setUndoRestore };

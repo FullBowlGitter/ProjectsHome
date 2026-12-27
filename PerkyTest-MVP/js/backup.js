@@ -148,7 +148,7 @@ const validSettings = settings => {
 };
 
 export const isValidBackup = data => {
-  if (!isRecord(data) || !Array.isArray(data.events)) return false;
+  if (!isRecord(data) || !Object.hasOwn(data, "events") || (data.events != null && !Array.isArray(data.events))) return false;
   if (data.days != null && (!isRecord(data.days) || !Object.entries(data.days).every(([date, value]) => isDate(date) && DT.includes(value)))) return false;
   if (data.settings != null && (!isRecord(data.settings) || !validSettings(data.settings))) return false;
   for (const collection of Object.keys(data)) {

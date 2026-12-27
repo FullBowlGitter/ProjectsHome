@@ -32,6 +32,7 @@ test("backup validation accepts current data and supported legacy shapes (final 
   assert.equal(isValidBackup(withSettings), true);
   const nullOptionalValues = [
     { events: [], settings: null, days: null, tasks: null },
+    { events: null, tasks: null },
     { events: [], workouts: [{ exercise: "Legacy", session: null }] },
     { events: [], habits: [{ title: "Habit", log: null, rest: null }] },
     { events: [], routines: [{ title: "Routine", ex: [], log: null, rest: null }] },
@@ -71,6 +72,8 @@ test("backup validation rejects malformed records and nested fields before resto
     data => { data.routines = [{ title: "Routine", ex: [{ n: "Squat", s: 1e309 }] }]; },
     data => { data.routines = [{ title: "Routine", ex: [{ n: "Squat", r: "not-a-number" }] }]; },
     data => { data.recipes = [{ title: "Recipe", serves: 1e309 }]; },
+    data => { data.events = {}; },
+    data => { data.events = [null]; },
   ];
   for (const mutate of mutations) {
     const data = fresh({});
@@ -80,6 +83,9 @@ test("backup validation rejects malformed records and nested fields before resto
   const parsedInfinity = JSON.parse('{"events":[],"routines":[{"title":"Routine","ex":[{"n":"Squat","s":1e309}]}]}');
   assert.equal(Number.isFinite(parsedInfinity.routines[0].ex[0].s), false);
   assert.equal(isValidBackup(parsedInfinity), false);
+  const missingEvents = fresh({});
+  delete missingEvents.events;
+  assert.equal(isValidBackup(missingEvents), false);
 });
 
 test("backup file reads reset the input before restore and allow the same file again (AUD-025)", () => {

@@ -1,5 +1,10 @@
 # Perkylate changelog
 
+## v46
+- Final audit import and merge hardening:
+  - Protected merge previews and updates from prototype-named collections and day keys
+  - Added schema-aware backup validation with explicit legacy-shape compatibility and safe routine sorting for undated workouts
+
 ## v45
 - Final full-codebase audit fixes:
   - Corrected captured-date habit rendering and enforced the three-priority Do next limit across every action

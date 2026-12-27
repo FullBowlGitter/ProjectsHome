@@ -1,6 +1,6 @@
 export const SCHEMA_VERSION = 4;
 export const K = "perkylate-mvp-v1";
-export const APP_VERSION = "v46";
+export const APP_VERSION = "v47";
 export const WIP = 4;
 
 export const DEF = {

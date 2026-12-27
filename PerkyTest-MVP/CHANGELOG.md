@@ -1,5 +1,8 @@
 # Perkylate changelog
 
+## v47
+- Preserved supported null-as-missing legacy backup values while retaining schema-aware malformed-record rejection
+
 ## v46
 - Final audit import and merge hardening:
   - Protected merge previews and updates from prototype-named collections and day keys

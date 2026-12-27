@@ -1,5 +1,12 @@
 # Perkylate changelog
 
+## v42
+- Audit implementation phase 4 — modularization, hygiene, and performance:
+  - Decomposed core, task views, Day Flow, data replacement, undo, and toast into focused modules and reduced entry-point test APIs
+  - Removed the dead quick-capture parser and legacy ingredient residue; added version and precache integrity verification
+  - Scoped delete snapshots, made backup file reading reusable, cached tags, and restored task filters with full-database undo
+  - Added safe event-range prefilters and versioned memoization with mutation invalidation and a 4,000-event benchmark
+
 ## v41
 - Audit implementation phase 3 — workflow ergonomics and undo consistency:
   - Prevented search fields and read-only sheets from triggering false discard prompts

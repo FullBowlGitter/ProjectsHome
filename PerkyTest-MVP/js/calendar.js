@@ -31,7 +31,7 @@ export function pubHol(year) {
   fixed(at(11, 26), region === "SA" ? "Proclamation Day" : "Boxing Day", at(11, 28));
   const lastMonday = month => { const date = new Date(year, month + 1, 0); while (date.getDay() !== 1) date.setDate(date.getDate() - 1); return date; };
   const kings = region === "QLD" ? monday(at(9, 1)) : region === "WA" ? lastMonday(8) : monday(at(5, 1), 7);
-  const labour = ({ NSW: monday(at(9, 1)), VIC: monday(at(2, 1), 7), QLD: monday(at(4, 1)), WA: monday(at(2, 1)), SA: monday(at(9, 1)), TAS: monday(at(2, 1), 7), ACT: monday(at(9, 1)), NT: monday(at(4, 1)) })[region] || monday(at(9, 1));
+  const labourDays = { NSW: monday(at(9, 1)), VIC: monday(at(2, 1), 7), QLD: monday(at(4, 1)), WA: monday(at(2, 1)), SA: monday(at(9, 1)), TAS: monday(at(2, 1), 7), ACT: monday(at(9, 1)), NT: monday(at(4, 1)) }, labour = Object.hasOwn(labourDays, region) ? labourDays[region] : monday(at(9, 1));
   put(kings, "King’s Birthday");
   put(labour, region === "TAS" ? "Eight Hours Day" : region === "NT" ? "May Day" : "Labour Day");
   if (region === "VIC") { const cup = at(10, 1); while (cup.getDay() !== 2) cup.setDate(cup.getDate() + 1); put(cup, "Melbourne Cup Day"); }

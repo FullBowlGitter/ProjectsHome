@@ -1135,6 +1135,19 @@ test("Day Flow evaluates habits on its captured date (final audit)", () => {
   assert.ok(dayFlow(date, [], []).includes("Captured date habit"));
 });
 
+test("Day Flow uses Anytime for unknown and prototype-named habit groups (final audit)", () => {
+  for (const group of ["constructor", "__proto__", "toString", "Unknown"]) {
+    setD(fresh({ habits: [
+      { id: "h1", title: "First", freq: "Daily", group: "Anytime", log: [] },
+      { id: "h2", title: "Second", freq: "Daily", group, log: [] },
+    ] }));
+    const html = dayFlow("2026-01-05", [], []);
+    assert.ok(html.includes("First") && html.includes("Second"));
+    assert.equal(html.match(/12:00/g).length, 2);
+    assert.doesNotMatch(html, /native code|function Object/);
+  }
+});
+
 test("Quick Capture stores parsed Task and Event fields and strips Note tags (AUD-026)", () => {
   const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: { setItem() {} } });

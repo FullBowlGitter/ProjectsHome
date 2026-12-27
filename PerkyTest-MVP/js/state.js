@@ -136,7 +136,7 @@ function seed(){
       let g=D.groups.find(x=>x.name.toLowerCase()===r.grp.toLowerCase());
       if(!g){
         const now=new Date().toISOString();
-        g={id:crypto.randomUUID(),name:r.grp,kind:kindMap[r.type]||"Other",color:"#5b4bdb",notes:"",created_at:now,updated_at:now};
+        g={id:crypto.randomUUID(),name:r.grp,kind:Object.hasOwn(kindMap,r.type)?kindMap[r.type]:"Other",color:"#5b4bdb",notes:"",created_at:now,updated_at:now};
         D.groups.push(g);
       }
       const p=D.people.find(x=>x.id===r.a);

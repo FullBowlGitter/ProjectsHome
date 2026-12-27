@@ -5,7 +5,7 @@ export function resetAreas() {
   const current = today(), week = weekStart(current);
   let changed = false;
   D.areas.forEach(area => {
-    const key = { Daily: current, Weekly: week, Monthly: current.slice(0, 7) }[area.reset];
+    const resets = { Daily: current, Weekly: week, Monthly: current.slice(0, 7) }, key = Object.hasOwn(resets, area.reset) ? resets[area.reset] : null;
     if (!key || area.rk === key) return;
     if (area.rk) (area.checklist || []).forEach(item => { item.done = false; });
     area.rk = key;

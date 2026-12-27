@@ -21,6 +21,7 @@ import { resetAreas } from "../js/areas.js";
 import { syncGroupMembership } from "../js/relationships.js";
 import { buildWorkoutForm } from "../js/workout.js";
 import { exerciseTrends } from "../js/trends.js";
+import { EK, eventKind } from "../js/constants.js";
 
 beforeEach(() => {
   setD(fresh({}));
@@ -185,6 +186,32 @@ test("relationship graph infers transitive links", () => {
   const g = graph();
   assert.equal(g["p2|me"].t, "grandparent");
   assert.equal(g["me|p2"].t, "grandchild");
+});
+
+test("prototype-named enum values use safe metadata, holiday, recurrence, and quick-input fallbacks (final audit)", () => {
+  const values = ["constructor", "__proto__", "toString"];
+  for (const value of values) {
+    assert.equal(normPrio(value), "Important");
+    assert.equal(eventKind(value), EK.Event);
+    const parsed = parseQuickInput(`Task !${value}`, [], "2026-01-01");
+    assert.equal(parsed.title, `Task !${value}`);
+    assert.equal(parsed.priority, "");
+  }
+  assert.equal(normPrio("High"), "Essential");
+  assert.equal(normPrio("Low"), "Optional");
+  assert.equal(eventKind("Meeting"), EK.Meeting);
+  assert.equal(parseQuickInput("Task !essential", [], "2026-01-01").priority, "Essential");
+
+  D.settings.holidayRegion = "NSW";
+  const expectedHolidays = pubHol(2026);
+  for (const value of values) {
+    D.settings.holidayRegion = value;
+    assert.deepEqual(pubHol(2026), expectedHolidays);
+    D.events = [{ id: "e1", title: "Event", date: "2026-01-01", repeat: value }];
+    assert.equal(buildICSLines({ includeBirthdays: false }).some(line => line.startsWith("RRULE:")), false);
+  }
+  D.events = [{ id: "e1", title: "Event", date: "2026-01-01", repeat: "Weekly" }];
+  assert.ok(buildICSLines({ includeBirthdays: false }).includes("RRULE:FREQ=WEEKLY"));
 });
 
 test("mergeData merges collections and scopes log/rest to habits", () => {

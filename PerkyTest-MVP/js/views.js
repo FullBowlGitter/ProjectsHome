@@ -1,4 +1,4 @@
-import { $, esc, K, D, toast, p2, pd, today, fmt, add, diffDays, dname, ws, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, S, SCHEMA_VERSION, cleanAddressForMaps, pn, rname, graph, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, sortTasks, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, prLine, invalidateGraph, taskFilt, setD, runUndoableAction, snapshotCollection, snapshotDelete, buildICSLines, buildSingleEventICS, pushUndo, clearUndo, setUndoRestore } from "./core.js";
+import { $, esc, K, D, toast, p2, pd, today, fmt, add, diffDays, dname, ws, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, eventKind, GR, byText, parseTags, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, S, SCHEMA_VERSION, cleanAddressForMaps, pn, rname, graph, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, sortTasks, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, prLine, invalidateGraph, taskFilt, setD, runUndoableAction, snapshotCollection, snapshotDelete, buildICSLines, buildSingleEventICS, pushUndo, clearUndo, setUndoRestore } from "./core.js";
 import { setBAD, save, seed, setRel, delRel, saveBeforeImport, getBeforeImport, clearBeforeImport, perkDB } from "./state.js";
 import { ask, PX, burstEl, field, markSheetDirty, checkProjectWip, isSheetDirty, confirmSheetDiscard, tryClose, sheet, closeSheet, updateFab, COND, wireFormHelpers, wakeSet, applyTheme, setOnSheetClose } from "./ui.js";
 import { readBackupFile, backupLinkStatus, linkBackupFile, saveLinkedBackup, unlinkBackupFile, isValidBackup } from "./backup.js";
@@ -433,7 +433,7 @@ function upcoming(){
   dates.forEach((s,idx)=>{
     const i=idx+1;
     indexed[s].forEach(e=>{
-      const k=EK[e.kind||"Event"]||EK.Event;
+      const k=eventKind(e.kind);
       const lead=(e.lead!==undefined&&e.lead!=="")?Number(e.lead):k[2];
       if(lead<=0)return;
       if((e._t||starts(e,s))&&lead>=i)out.push({e,s,i});
@@ -442,7 +442,7 @@ function upcoming(){
   return out;
 }
 const upRow=({e,s,i})=>`<div class="it" data-card="edit" data-type="${esc(e._t||"events")}" data-id="${esc(e.id)}">${editButton(e._t||"events",e.id,`${evIc(e)}<span class="tx"><b>${esc(e.title)}</b><small>${i===1?"Tomorrow":pd(s).toLocaleDateString("en-AU",{weekday:"short",day:"numeric",month:"short"})+", in "+i+" days"}${e.time?", "+esc(e.time):""}${e.sub?", "+esc(e.sub):""}</small></span>`)}</div>`;
-const dots=(s,list=eventsOn(s))=>{const k=[...new Set(list.map(e=>e.kind||"Event"))].slice(0,3);return k.length?`<em>${k.map(x=>`<s style="--c:${(EK[x]||EK.Event)[1]}"></s>`).join("")}</em>`:""};
+const dots=(s,list=eventsOn(s))=>{const k=[...new Set(list.map(e=>e.kind||"Event"))].slice(0,3);return k.length?`<em>${k.map(x=>`<s style="--c:${eventKind(x)[1]}"></s>`).join("")}</em>`:""};
 const item=(type,r,pre="",cls="")=>{
   const search=[S[type].ti(r),S[type].su(r),r.notes||"",r.body||"",(r.ingr||[]).map(x=>x.t).join(" ")].filter(Boolean).join(" ").toLowerCase();
   const image=safeImageSrc(r.img),icon=pre||(type==="events"?evIc(r):image?`<img alt="" width="36" height="36" src="${esc(image)}">`:"");

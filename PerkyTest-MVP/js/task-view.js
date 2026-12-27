@@ -1,6 +1,6 @@
 import { D } from "./model.js";
 import { S } from "./core.js";
-import { PRIO_LIST, PRIO_INFO, EK, normPrio } from "./constants.js";
+import { PRIO_LIST, PRIO_INFO, eventKind, normPrio } from "./constants.js";
 import { add, today } from "./dates.js";
 import { parseTags } from "./tags.js";
 import { taskFilt, sortTasks } from "./tasks.js";
@@ -76,7 +76,7 @@ export function groupTasks(list, by) {
   if (by === "Event") {
     list.forEach(task => {
       const event = indexes.events.get(task.event);
-      put(event ? event.title : "No linked event", event ? (EK[event.kind] || EK.Event)[1] : "var(--grey)", task);
+      put(event ? event.title : "No linked event", event ? eventKind(event.kind)[1] : "var(--grey)", task);
     });
     return [...map.values()].sort((a, b) => a.t === "No linked event" ? 1 : b.t === "No linked event" ? -1 : a.t.localeCompare(b.t));
   }

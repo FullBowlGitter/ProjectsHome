@@ -48,6 +48,21 @@ test("seed reports real mutations and is idempotent", () => {
   assert.equal(JSON.stringify(D), snapshot);
 });
 
+test("seed keeps prototype-named legacy enums cloneable and idempotent (final audit)", () => {
+  for (const value of ["constructor", "__proto__", "toString"]) {
+    setD(fresh({
+      areas: [{ id: "a1", title: "Area", reset: value, checklist: [] }],
+      rels: [{ id: "r1", a: "p1", b: "me", grp: "Legacy group", type: value }],
+      people: [{ id: "p1", name: "Person", groups: [] }],
+    }));
+    assert.equal(seed(), true);
+    assert.equal(D.areas[0].rk, undefined);
+    assert.equal(D.groups[0].kind, "Other");
+    assert.doesNotThrow(() => structuredClone(D));
+    assert.equal(seed(), false);
+  }
+});
+
 test("save invalidates the reused tag cache after local persistence (AUD-025)", async () => {
   D.tasks.push({ id: "t1", tags: ["alpha"] });
   const first = allTags();

@@ -32,7 +32,7 @@ export const parseQuickInput = (value, projects = D.projects, base = today(), op
     } else if (token[0] === "!") {
       const key = token.slice(1).toLowerCase();
       const aliases = { essential: 0, important: 1, optional: 2, misc: 3, "1": 0, "2": 1, "3": 2, "4": 3 };
-      if (key in aliases) priority = PRIO_LIST[aliases[key]];
+      if (Object.hasOwn(aliases, key)) priority = PRIO_LIST[aliases[key]];
       else consumed = false;
     } else if (token[0] === "@") {
       const value = token.slice(1);

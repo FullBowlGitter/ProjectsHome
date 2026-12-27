@@ -1,7 +1,7 @@
-import { esc, EK } from "./core.js";
+import { esc, eventKind } from "./core.js";
 
 export const evIc = record => {
-  const kind = EK[record.kind] || EK.Event;
+  const kind = eventKind(record.kind);
   return `<span class="ic" style="--c:${esc(kind[1])}">${esc(record.icon || kind[0])}</span>`;
 };
 

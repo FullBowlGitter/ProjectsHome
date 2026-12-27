@@ -64,7 +64,7 @@ export function buildICSLines(filter = {}) {
     const extra = [], repeat = normRepeat(event.repeat), modified = icsStamp(event.updated_at);
     if (modified) extra.push("LAST-MODIFIED:" + modified);
     if (repeat !== "none") {
-      const frequency = ({ daily: "DAILY", weekly: "WEEKLY", monthly: "MONTHLY", yearly: "YEARLY" })[repeat];
+      const frequencies = { daily: "DAILY", weekly: "WEEKLY", monthly: "MONTHLY", yearly: "YEARLY" }, frequency = Object.hasOwn(frequencies, repeat) ? frequencies[repeat] : null;
       if (frequency) {
         const until = event.until ? (event.time ? event.until.replace(/-/g, "") + "T235959" : event.until.replace(/-/g, "")) : "";
         extra.push("RRULE:FREQ=" + frequency + (until ? ";UNTIL=" + until : ""));

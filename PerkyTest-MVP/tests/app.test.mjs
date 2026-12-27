@@ -96,15 +96,16 @@ test("Tasks quick-add normalizes malformed defaults and preserves backup validit
       setD(fresh({ settings: { defPrio: value } }));
       assert.equal(addQuickTask("Task"), true);
       assert.equal(D.tasks[0].priority, "Important");
-      assert.equal(isValidBackup(D), true);
     }
     setD(fresh({ settings: { defPrio: hostile } }));
     assert.equal(addQuickTask("Task !essential"), true);
     assert.equal(D.tasks[0].priority, "Essential");
-    assert.equal(isValidBackup(D), true);
-    setD(fresh({ settings: { defPrio: "Essential" } }));
-    assert.equal(addQuickTask("Task"), true);
-    assert.equal(D.tasks[0].priority, "Essential");
+    for (const value of ["constructor", "Essential", null]) {
+      setD(fresh({ settings: { defPrio: value } }));
+      assert.equal(addQuickTask("Task"), true);
+      assert.equal(D.tasks[0].priority, value === "Essential" ? "Essential" : "Important");
+      assert.equal(isValidBackup(D), true);
+    }
   });
 });
 

@@ -93,6 +93,30 @@ test("backup validation rejects malformed records and nested fields before resto
   assert.equal(isValidBackup(parsedToggle), false);
 });
 
+test("backup validation checks known setting types without rejecting legacy strings or nulls (final audit)", () => {
+  const hostile = JSON.parse('{"toString":null,"valueOf":null}');
+  const textKeys = ["theme", "palette", "fx", "weekStart", "holidayRegion", "homeFlow", "defKind", "defGroup", "defPrio", "energy", "qa1", "qa2", "qa3", "taskGroup", "taskSort"];
+  for (const key of textKeys) {
+    assert.equal(isValidBackup(fresh({ settings: { [key]: "constructor" } })), true, key);
+    assert.equal(isValidBackup(fresh({ settings: { [key]: null } })), true, key);
+    for (const value of [{}, [], hostile]) assert.equal(isValidBackup(fresh({ settings: { [key]: value } })), false, key);
+  }
+  for (const value of ["invalid", "30", 30, null]) assert.equal(isValidBackup(fresh({ settings: { look: value } })), true);
+  for (const value of [{}, [], hostile, Infinity]) assert.equal(isValidBackup(fresh({ settings: { look: value } })), false);
+  for (const value of [0, 3, "3", "", null]) assert.equal(isValidBackup(fresh({ settings: { wakeMin: value } })), true);
+  for (const value of [{}, [], hostile, "Infinity", Infinity, false]) assert.equal(isValidBackup(fresh({ settings: { wakeMin: value } })), false);
+  for (const value of [1, "1", null]) assert.equal(isValidBackup(fresh({ settings: { schemaVersion: value } })), true);
+  for (const value of [{}, [], "invalid", 0, false]) assert.equal(isValidBackup(fresh({ settings: { schemaVersion: value } })), false);
+  for (const value of [true, 1, "1", null]) assert.equal(isValidBackup(fresh({ settings: { seeded: value } })), true);
+  for (const value of [{}, [], hostile, Infinity]) assert.equal(isValidBackup(fresh({ settings: { seeded: value } })), false);
+  assert.equal(isValidBackup(fresh({ settings: { icsExport: { dateFrom: "2026-01-01", dateTo: "2026-01-31", kinds: ["Event"], includeBirthdays: false } } })), true);
+  assert.equal(isValidBackup(fresh({ settings: { icsExport: null } })), true);
+  for (const value of [[], { dateFrom: {} }, { dateTo: [] }, { kinds: {} }, { kinds: [1] }, { includeBirthdays: "yes" }, { dateFrom: hostile }]) {
+    assert.equal(isValidBackup(fresh({ settings: { icsExport: value } })), false);
+  }
+  assert.equal(isValidBackup(fresh({ settings: { customSetting: hostile } })), true);
+});
+
 test("backup file reads reset the input before restore and allow the same file again (AUD-025)", () => {
   const readers = [], restored = [];
   class Reader {

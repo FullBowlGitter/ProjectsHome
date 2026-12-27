@@ -137,6 +137,19 @@ const validSettings = settings => {
   for (const key of ["lastBackup", "lastTriage"]) {
     if (settings[key] !== undefined && settings[key] !== null && settings[key] !== "" && !isDate(settings[key])) return false;
   }
+  const textKeys = ["theme", "palette", "fx", "weekStart", "holidayRegion", "homeFlow", "defKind", "defGroup", "defPrio", "energy", "qa1", "qa2", "qa3", "taskGroup", "taskSort"];
+  if (textKeys.some(key => settings[key] != null && typeof settings[key] !== "string")) return false;
+  if (settings.look != null && typeof settings.look !== "string" && (typeof settings.look !== "number" || !Number.isFinite(settings.look))) return false;
+  if (settings.wakeMin != null && !isFiniteNumberValue(settings.wakeMin)) return false;
+  if (settings.schemaVersion != null && (!isFiniteNumberValue(settings.schemaVersion) || !Number.isInteger(Number(settings.schemaVersion)) || Number(settings.schemaVersion) < 1)) return false;
+  if (settings.seeded != null && !["boolean", "string"].includes(typeof settings.seeded) && (typeof settings.seeded !== "number" || !Number.isFinite(settings.seeded))) return false;
+  const icsExport = settings.icsExport;
+  if (icsExport != null) {
+    if (!isRecord(icsExport)) return false;
+    if (["dateFrom", "dateTo"].some(key => icsExport[key] != null && typeof icsExport[key] !== "string")) return false;
+    if (icsExport.kinds != null && !isArray(icsExport.kinds, item => typeof item === "string")) return false;
+    if (icsExport.includeBirthdays != null && typeof icsExport.includeBirthdays !== "boolean") return false;
+  }
   if (settings.lv == null) return true;
   if (!isRecord(settings.lv)) return false;
   return Object.values(settings.lv).every(state => {

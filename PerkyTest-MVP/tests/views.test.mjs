@@ -960,7 +960,7 @@ test("global search indexes contacts and people quotes without adding quotes to 
   assert.ok(!globalSearchText("tasks", { ...task, quotes: person.quotes }).includes("quote needle"));
 });
 
-test("restore rejects newer or malformed schema versions before mutation", async () => {
+test("restore rejects newer schemas and malformed data before mutation", async () => {
   const before = JSON.stringify(D), box = { value: "" };
   const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
   const doc = { querySelector: selector => selector === "#bk" ? box : selector === "#toast" ? toastEl : null };
@@ -974,6 +974,10 @@ test("restore rejects newer or malformed schema versions before mutation", async
   assert.equal(JSON.stringify(D), before);
   assert.equal(toastEl.textContent, "That text is not a valid backup");
   box.value = JSON.stringify({ schema_version: SCHEMA_VERSION, data: fresh({ tasks: [null] }) });
+  await restore();
+  assert.equal(JSON.stringify(D), before);
+  assert.equal(toastEl.textContent, "That text is not a valid backup");
+  box.value = JSON.stringify({ schema_version: SCHEMA_VERSION, data: fresh({ settings: { holidayRegion: JSON.parse('{"toString":null,"valueOf":null}') } }) });
   await restore();
   assert.equal(JSON.stringify(D), before);
   assert.equal(toastEl.textContent, "That text is not a valid backup");
@@ -1202,12 +1206,15 @@ test("capture and grocery tasks normalize malformed priorities and preserve back
       setD(fresh({ settings: { defPrio: value } }));
       assert.equal(addCapturedRecord("Task", "Task", value), true);
       assert.equal(D.tasks[0].priority, "Important");
-      assert.equal(isValidBackup(D), true);
     }
+    setD(fresh({ settings: { defPrio: "constructor" } }));
+    assert.equal(addCapturedRecord("Task", "Task", "constructor"), true);
+    assert.equal(D.tasks[0].priority, "Important");
+    assert.equal(isValidBackup(D), true);
   });
   setD(fresh({
     recipes: [{ id: "priority-recipe", title: "Recipe", ingr: [{ t: "Milk", q: "1", u: "L" }] }],
-    settings: { defPrio: hostile },
+    settings: { defPrio: "constructor" },
   }));
   withActionDom(() => {
     assert.equal(A.groceries({ id: "priority-recipe" }), true);

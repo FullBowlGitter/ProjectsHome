@@ -1265,12 +1265,15 @@ const A={
     k.done=!k.done;k.updated_at=new Date().toISOString();k.doneOn=k.done?today():"";
     if(k.done)burstEl(el,[PRIO_INFO[normPrio(k.priority)].hex,"#ffe57f","#ffffff"],18);
     if(k.done&&k.repeat&&k.repeat!=="None"&&k.due&&!k.spawned){
-      const n=nextDue(k.due,k.repeat),off=k.start?Math.round((pd(k.due)-pd(k.start))/864e5):0,now=new Date().toISOString();
-      const c=structuredClone(k);
-      Object.assign(c,{id:crypto.randomUUID(),done:false,spawned:false,parentTask:"",due:n,start:k.start?add(n,-off):k.start,created_at:now,updated_at:now});
-      (c.checklist||[]).forEach(x=>x.done=false);c.doneOn="";
-      k.spawned=true;D.tasks.push(c);
-      save();render();return "Repeats: next due "+fmt(n);
+      const n=nextDue(k.due,k.repeat);
+      if(n){
+        const off=k.start?Math.round((pd(k.due)-pd(k.start))/864e5):0,now=new Date().toISOString();
+        const c=structuredClone(k);
+        Object.assign(c,{id:crypto.randomUUID(),done:false,spawned:false,parentTask:"",due:n,start:k.start?add(n,-off):k.start,created_at:now,updated_at:now});
+        (c.checklist||[]).forEach(x=>x.done=false);c.doneOn="";
+        k.spawned=true;D.tasks.push(c);
+        save();render();return "Repeats: next due "+fmt(n);
+      }
     }
     save();render();return true;
   },

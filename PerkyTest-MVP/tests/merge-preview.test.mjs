@@ -240,8 +240,8 @@ test("merge confirmation takes one safety copy, prevents duplicate submission, a
     assert.equal(JSON.stringify(D), before);
     assert.deepEqual(harness.writes, [K + "-before-import"]);
     await Promise.all([first, second]);
-    assert.deepEqual(harness.writes, [K + "-before-import", K, K]);
-    assert.deepEqual(harness.operations, ["safety-copy", "save", "theme", "save", "sheet-close", "render", "toast"]);
+    assert.deepEqual(harness.writes, [K + "-before-import", K]);
+    assert.deepEqual(harness.operations, ["safety-copy", "theme", "save", "sheet-close", "render", "toast"]);
     assert.deepEqual(D.tasks.map(task => task.id), ["local", "incoming"]);
     assert.equal(harness.doc.querySelector(".sheet"), null);
     assert.equal(JSON.parse(harness.values.get(K + "-before-import")).data.tasks.length, 1);

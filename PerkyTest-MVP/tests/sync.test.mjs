@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { D, fresh, setD } from "../js/core.js";
+import { D, K, fresh, setD, undoDepth, pushUndo, snapshotCollection } from "../js/core.js";
 import { initialiseStorage, save, setSyncHandlers, startSync } from "../js/state.js";
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -13,6 +13,7 @@ const waitFor = async (predicate, label) => {
 };
 const fakeIndexedDB = () => {
   const records = new Map();
+  let writes = 0;
   const db = {
     objectStoreNames: { contains: () => true },
     createObjectStore() {},
@@ -25,6 +26,7 @@ const fakeIndexedDB = () => {
           return request;
         },
         put(value, key) {
+          writes++;
           records.set(key, structuredClone(value));
           queueMicrotask(() => tx.oncomplete?.());
         },
@@ -34,6 +36,7 @@ const fakeIndexedDB = () => {
   };
   return {
     records,
+    get writes() { return writes; },
     indexedDB: {
       open() {
         const request = {};
@@ -60,17 +63,29 @@ test("BroadcastChannel sync notifies saves, ignores self, applies remote state, 
         removeItem: key => values.delete(key),
       },
     });
+    const migrated = fresh({ tasks: [{ id: "migrated", title: "Migrated" }] });
+    values.set(K, JSON.stringify({ savedAt: 1, data: migrated }));
     setD(fresh({}));
+    D.localOnly = { stale: true };
     let after = 0;
     setSyncHandlers(() => true, () => { after++; });
     await initialiseStorage();
+    assert.equal(store.writes, 1, "startup migration persists exactly once");
+    assert.equal(D.tasks[0].id, "migrated");
+    assert.equal(values.has(K), false, "successful migration removes the local fallback");
+    assert.equal(Object.hasOwn(D, "localOnly"), false, "hydration replaces stale local keys");
+    await initialiseStorage();
+    assert.equal(store.writes, 1, "an unchanged restart performs no write");
     const local = startSync(), notifications = [];
     assert.ok(local);
     remote = new BroadcastChannel("perkylate-sync");
     remote.onmessage = event => notifications.push(event.data);
+    await delay(20);
+    assert.equal(notifications.length, 0, "startup does not broadcast");
+    assert.equal(store.writes, 1, "startup does not write again while idle");
     D.tasks.push({ id: "local", title: "Local" });
     assert.equal(await save(), true);
-    await waitFor(() => notifications.length >= 2, "save notifications");
+    await waitFor(() => notifications.length >= 1, "save notifications");
     const notice = notifications.at(-1);
     assert.equal(notice.type, "saved");
     assert.equal(typeof notice.senderId, "string");
@@ -84,10 +99,17 @@ test("BroadcastChannel sync notifies saves, ignores self, applies remote state, 
 
     const remoteData = structuredClone(D);
     remoteData.tasks = [{ id: "remote", title: "Remote" }];
+    delete remoteData.notes;
+    D.localOnly = { stale: true };
+    pushUndo(snapshotCollection("tasks"));
+    assert.equal(undoDepth(), 1);
     store.records.set("app", { savedAt: Date.now() + 1, data: remoteData });
     remote.postMessage({ type: "saved", savedAt: Date.now() + 1, senderId: "remote-tab" });
     await waitFor(() => after === 1, "remote application");
     assert.equal(D.tasks[0].id, "remote");
+    assert.equal(undoDepth(), 0, "remote state invalidates stale undo snapshots");
+    assert.equal(Object.hasOwn(D, "localOnly"), false, "remote application replaces rather than merges state");
+    assert.deepEqual(D.notes, [], "remote state is normalized");
 
     let allow = false, before = 0;
     after = 0;
@@ -119,6 +141,14 @@ test("BroadcastChannel sync notifies saves, ignores self, applies remote state, 
     remote.postMessage({ type: "saved", savedAt: Date.now() + 5, senderId: "remote-tab" });
     await waitFor(() => applied === 2, "serialized remote applications");
     assert.equal(maximumActive, 1);
+
+    D.tasks.push({ id: "snapshot", title: "Snapshot" });
+    const pendingSave = save();
+    D.tasks.push({ id: "later-mutation", title: "Not in this save" });
+    assert.equal(await pendingSave, true);
+    const persistedIds = store.records.get("app").data.tasks.map(task => task.id);
+    assert.ok(persistedIds.includes("snapshot"));
+    assert.equal(persistedIds.includes("later-mutation"), false, "queued saves isolate their payload");
     local.close();
   } finally {
     remote?.close();

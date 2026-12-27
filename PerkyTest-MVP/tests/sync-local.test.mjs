@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { D, K, fresh, setD } from "../js/core.js";
-import { initialiseStorage, save, setSyncHandlers, startSync } from "../js/state.js";
+import { initialiseStorage, save, setSyncHandlers, startSync, hasPrev } from "../js/state.js";
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const waitFor = async (predicate, label) => {
@@ -29,9 +29,11 @@ test("local-storage fallback saves notify peers and apply the latest remote enve
       },
     });
     setD(fresh({}));
+    values.set(K + "-before-import", JSON.stringify({ savedAt: 1, data: fresh({ tasks: [{ id: "safe", title: "Safety copy" }] }) }));
     let after = 0;
     setSyncHandlers(() => true, () => { after++; });
     await initialiseStorage();
+    assert.equal(hasPrev(), true, "local fallback reloads the pre-import safety copy");
     const local = startSync(), notifications = [];
     assert.ok(local);
     remote = new BroadcastChannel("perkylate-sync");

@@ -589,7 +589,7 @@ test("repeat spawning clears parentTask and does not clone existing children (AU
     id, title, parentTask, done: false, priority: "Important", people: [], tags: [], checklist: [],
   });
   const parent = {
-    ...makeTask("repeat-parent", "Repeat parent", "outer"), due: today(), repeat: "Daily",
+    ...makeTask("repeat-parent", "Repeat parent", "outer"), due: today(), repeat: "daily",
     checklist: [{ t: "Step", done: true }], spawned: false,
   };
   D.tasks.push(makeTask("outer", "Outer"), parent, makeTask("existing-child", "Existing child", parent.id));
@@ -607,6 +607,20 @@ test("repeat spawning clears parentTask and does not clone existing children (AU
     assert.equal(D.tasks.find(task => task.id === "existing-child").parentTask, parent.id);
     assert.equal(D.tasks.filter(task => task.parentTask === parent.id).length, 1);
     assert.equal(D.tasks.filter(task => task.parentTask === clone.id).length, 0);
+  });
+});
+
+test("completing an unknown recurrence does not spawn an invalid task", () => {
+  D.tasks.push({
+    id: "unknown-repeat", title: "Unknown repeat", done: false, priority: "Important",
+    people: [], tags: [], checklist: [], due: today(), repeat: "fortnightly", spawned: false,
+  });
+  withActionDom(({ storage }) => {
+    assert.equal(A.tog({ id: "unknown-repeat" }, null), true);
+    assert.equal(D.tasks.length, 1);
+    assert.equal(D.tasks[0].done, true);
+    assert.equal(D.tasks[0].spawned, false);
+    assert.ok(storage.writes > 0);
   });
 });
 

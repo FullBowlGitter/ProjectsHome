@@ -39,12 +39,19 @@ test("recurrence: daily/weekly/yearly and until", () => {
   assert.equal(starts(yearly, "2026-06-16"), false);
 });
 
-test("nextDue returns first occurrence after today", () => {
+test("nextDue returns bounded case-insensitive occurrences and rejects invalid recurrence", () => {
   const t = today();
   assert.equal(nextDue(t, "Daily"), add(t, 1));
-  assert.equal(nextDue(add(t, -3), "Weekly"), add(t, 4));
-  const next = nextDue(add(t, -40), "Monthly");
-  assert.ok(next > t);
+  assert.equal(nextDue(add(t, -3), "weekly"), add(t, 4));
+  assert.equal(nextDue(add(t, -400), "daily"), add(t, 1));
+  assert.equal(nextDue(add(t, 10), "Daily"), add(t, 11));
+  assert.ok(nextDue(add(t, -40), "monthly") > t);
+  assert.ok(nextDue("2000-02-29", "yearly") > t);
+  assert.equal(nextDue(add(t, -3), "fortnightly"), "");
+  assert.equal(nextDue(add(t, -3), "None"), "");
+  assert.equal(nextDue("not-a-date", "Daily"), "");
+  assert.equal(nextDue("2026-02-30", "Daily"), "");
+  assert.equal(nextDue("", "Daily"), "");
 });
 
 test("daily best streak ignores rest days (AUD-012)", () => {
@@ -75,6 +82,41 @@ test("weekly streak counts qualifying weeks", () => {
   assert.equal(s.best, 3);
 });
 
+test("weekly and monthly rest days bridge targets without inflating streaks", () => {
+  const t = today(), cw = weekStart(t);
+  const weekly = habStreak({
+    freq: "Weekly", target: 3,
+    log: [add(cw, -7), add(cw, -6), add(cw, -5), cw, add(cw, 1)],
+    rest: [add(cw, 2)],
+  });
+  assert.equal(weekly.cur, 2);
+  assert.equal(weekly.best, 2);
+  const weeklyRestOnly = habStreak({
+    freq: "Weekly", target: 3,
+    log: [add(cw, -7), add(cw, -6), add(cw, -5)],
+    rest: [cw, add(cw, 1), add(cw, 2)],
+  });
+  assert.equal(weeklyRestOnly.cur, 1);
+  assert.equal(weeklyRestOnly.best, 1);
+
+  const month = offset => ymd(new Date(pd(t).getFullYear(), pd(t).getMonth() + offset, 1)).slice(0, 7);
+  const previous = month(-1), current = month(0);
+  const monthly = habStreak({
+    freq: "Monthly", target: 3,
+    log: [previous + "-01", previous + "-02", previous + "-03", current + "-01", current + "-02"],
+    rest: [current + "-03"],
+  });
+  assert.equal(monthly.cur, 2);
+  assert.equal(monthly.best, 2);
+  const monthlyRestOnly = habStreak({
+    freq: "Monthly", target: 3,
+    log: [previous + "-01", previous + "-02", previous + "-03"],
+    rest: [current + "-01", current + "-02", current + "-03"],
+  });
+  assert.equal(monthlyRestOnly.cur, 1);
+  assert.equal(monthlyRestOnly.best, 1);
+});
+
 test("habDue: daily habits always show", () => {
   assert.equal(isDaily({ freq: "Daily" }), true);
   assert.equal(habDue({ freq: "Daily" }).show, true);
@@ -97,6 +139,14 @@ test("public holidays: fixed dates and weekends", () => {
   assert.equal(dayType("2026-12-25").t, "Holiday");
   // 2026-01-03 is a Saturday
   assert.equal(dayType("2026-01-03").t, "Weekend");
+});
+
+test("South Australian Proclamation Day keeps its name on substitute days", () => {
+  D.settings.holidayRegion = "SA";
+  const holidays = pubHol(2026);
+  assert.equal(holidays["2026-12-26"], "Proclamation Day");
+  assert.equal(holidays["2026-12-28"], "Proclamation Day (additional day)");
+  assert.equal(Object.values(holidays).some(name => name.startsWith("Boxing Day")), false);
 });
 
 test("relationship graph infers transitive links", () => {
@@ -153,7 +203,11 @@ test("diffMerge is pure and matches additions updates unchanged and days (AUD-00
   assert.equal(diff.added.filter(entry => entry.collection === "tasks").length, 1);
   assert.equal(diff.updated.length, 1);
   assert.equal(diff.updated[0].changes.title.to, "New");
-  assert.equal(diff.unchanged.length, 2);
+  assert.equal(diff.unchanged.length, 3);
+  const dayConflict = diff.unchanged.find(entry => entry.collection === "days" && entry.key === "2026-01-01");
+  assert.equal(dayConflict.conflict, true);
+  assert.equal(dayConflict.skipped, true);
+  assert.equal(dayConflict.existing, "Holiday");
   assert.ok(Object.values(diff).every(entries => entries.every(entry => entry.collection !== "settings")));
 
   const actualL = structuredClone(L), actualI = structuredClone(I);
@@ -200,12 +254,11 @@ test("diffMerge reports actual habit and routine union results (AUD-008)", () =>
   assert.deepEqual(I, beforeI);
 
   const habitUpdate = diff.updated.find(entry => entry.collection === "habits" && entry.item.id === "h1");
-  const habitLog = diff.logMerged.find(entry => entry.collection === "habits" && entry.item.id === "h1");
-  assert.ok(habitUpdate && habitLog);
-  assert.deepEqual(habitLog.fields, ["log"]);
+  assert.ok(habitUpdate);
   assert.deepEqual(habitUpdate.changes.log.to, ["2026-01-01", "2026-01-02"]);
-  assert.deepEqual(habitLog.changes.log.to, ["2026-01-01", "2026-01-02"]);
-  assert.equal(habitLog.display, "New");
+  assert.equal(habitUpdate.display, "New");
+  assert.equal(diff.logMerged.some(entry => entry.collection === "habits" && entry.item.id === "h1"), false);
+  assert.equal([...diff.updated, ...diff.logMerged].filter(entry => entry.item?.id === "h1").length, 1);
 
   const routineLog = diff.logMerged.find(entry => entry.collection === "routines" && entry.item.id === "r1");
   assert.ok(routineLog);
@@ -284,6 +337,19 @@ test("buildICSLines exports events and birthdays", () => {
   assert.ok(lines.some(l => l.startsWith("DTSTART:20260301T100000")));
   assert.ok(lines.some(l => l.includes("UID:birthday-p1@perkylate")));
   assert.ok(lines.some(l => l.includes("RRULE:FREQ=YEARLY")));
+});
+
+test("buildICSLines normalizes recurrence and omits unknown rules", () => {
+  D.events.push(
+    { id: "lower", title: "Lowercase", date: "2026-03-01", repeat: "weekly", until: "2026-04-01" },
+    { id: "unknown", title: "Unknown", date: "2026-03-02", repeat: "fortnightly", until: "2026-04-01" },
+  );
+  const lines = buildICSLines({ includeBirthdays: false });
+  assert.ok(lines.includes("RRULE:FREQ=WEEKLY;UNTIL=20260401"));
+  const unknownStart = lines.indexOf("UID:unknown@perkylate");
+  const unknownEnd = lines.indexOf("END:VEVENT", unknownStart);
+  assert.ok(unknownStart >= 0 && unknownEnd > unknownStart);
+  assert.equal(lines.slice(unknownStart, unknownEnd).some(line => line.startsWith("RRULE:")), false);
 });
 
 test("buildICSLines filters inclusively by start date and kind without mutating inputs (AUD-009)", () => {
@@ -762,6 +828,14 @@ test("Feb 29 birthdays map correctly in non-leap and leap years (AUD-012)", () =
   assert.equal(indexed["2028-02-29"].some(e => e.id === "leap"), true);
 });
 
+test("Feb 29 age and birthday announcements agree on Feb 28 in non-leap years", context => {
+  context.mock.timers.enable({ apis: ["Date"], now: new Date(2026, 1, 28, 12) });
+  const person = { id: "leap-age", name: "Leap", birthday: "2000-02-29", byk: "Known", groups: [], contacts: [] };
+  D.people.push(person);
+  assert.equal(eventsOn("2026-02-28").find(event => event.id === person.id)?.sub, "Turns 26");
+  assert.ok(S.people.su(person).includes("(age 26)"));
+});
+
 test("timed multi-day iCalendar ends use the DTSTART value type (AUD-012)", () => {
   D.events.push(
     { id: "long", title: "Conference", date: "2026-03-01", edate: "2026-03-03", time: "09:00", repeat: "None" },
@@ -933,7 +1007,7 @@ test("relationship names stay neutral without discarding legacy data (AUD-003)",
     id: "sibling", name: "Sibling", fn: "Sister", mn: "Brother",
     inverse: "sibling", mode: "Mutual", desc: "Shares both parents.",
   }];
-  assert.equal(rname.length, 2);
+  assert.equal(S.relTypes.f.some(field => field.k === "fn" || field.k === "mn"), false);
   for (const person of [{ sex: "Female" }, { sex: "Male" }, { sex: "" }, {}, null, undefined]) {
     assert.equal(rname("sibling", person), "Sibling");
   }

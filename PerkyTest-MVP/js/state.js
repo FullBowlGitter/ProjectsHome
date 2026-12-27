@@ -1,7 +1,15 @@
-import { K, DEF, D, normStore, pickStoreEntry, toast, normPrio, parseTags, SCHEMA_VERSION, RT, RR, clr, resetAreas, invalidateSets, invalidateGraph, setD } from "./core.js";
+import { K, DEF, D, normStore, pickStoreEntry, toast, normPrio, parseTags, SCHEMA_VERSION, RT, RR, clr, resetAreas, invalidateSets, invalidateGraph, setD, fresh, clearUndo } from "./core.js";
 
+let lsDirty=false;
 function loadLocalFallback(){
-  try{const s=localStorage.getItem(K);if(s)try{const p=JSON.parse(s);Object.assign(D,p&&p.data&&typeof p.data==="object"?p.data:p)}catch(e){BAD=s;console.warn("Saved application data could not be parsed.",e);try{localStorage.setItem(K+"-corrupt",s)}catch(err){console.warn("Could not preserve corrupt data marker.",err)}}}catch(e){console.warn("Local storage could not be read.",e)}
+  try{
+    const s=localStorage.getItem(K);
+    if(s){
+      lsDirty=true;
+      try{const p=JSON.parse(s);setD(fresh(p&&p.data&&typeof p.data==="object"?p.data:p))}
+      catch(e){BAD=s;console.warn("Saved application data could not be parsed.",e);try{localStorage.setItem(K+"-corrupt",s)}catch(err){console.warn("Could not preserve corrupt data marker.",err)}}
+    }
+  }catch(e){console.warn("Local storage could not be read.",e)}
 }
 let perkDB=null,idbReady=false,idbFailed=false;
 let BAD=null;
@@ -37,7 +45,7 @@ const applyRemote=async()=>{
     const saved=await saveChain;
     if(saved===false)return false;
     if(version!==saveVersion)continue;
-    setD(remote.data);invalidateGraph();invalidateSets();await syncAfter(remote);return true;
+    setD(fresh(remote.data));clearUndo();await syncAfter(remote);return true;
   }
 };
 const receiveSync=message=>{
@@ -53,43 +61,54 @@ const startSync=()=>{
   }catch(e){syncChannel=null;console.warn("Cross-tab synchronisation is unavailable.",e)}
   return syncChannel;
 };
-const save=()=>{
+const clearLocalFallback=()=>{
+  if(!lsDirty)return;
+  try{localStorage.removeItem(K);lsDirty=false}catch(e){console.warn("Could not remove the recovered local backup.",e)}
+};
+const save=(options={})=>{
   saveVersion++;
   if(BAD!==null){toast("Saving is paused until you restore or wipe the corrupt data.");return Promise.resolve(false)}
-  const entry={savedAt:Date.now(),data:D};
+  const entry={savedAt:Date.now(),data:structuredClone(D)},notify=()=>{if(!options.silent)postSaved(entry.savedAt)};
   if(idbReady){
-    saveChain=saveChain.then(async()=>{await idbPut("app",entry);postSaved(entry.savedAt);return true}).catch(e=>{console.warn("IndexedDB save failed; retaining a local backup.",e);try{localStorage.setItem(K,JSON.stringify(entry));postSaved(entry.savedAt);return true}catch(err){console.warn("Local backup also failed.",err);toast("Could not save. Device storage is full or blocked.");return false}});
+    saveChain=saveChain.then(async()=>{await idbPut("app",entry);clearLocalFallback();notify();return true}).catch(e=>{console.warn("IndexedDB save failed; retaining a local backup.",e);try{localStorage.setItem(K,JSON.stringify(entry));lsDirty=true;notify();return true}catch(err){console.warn("Local backup also failed.",err);toast("Could not save. Device storage is full or blocked.");return false}});
     return saveChain;
   }
-  try{localStorage.setItem(K,JSON.stringify(entry));postSaved(entry.savedAt);return Promise.resolve(true)}catch(e){console.warn("Local storage save failed.",e);toast("Could not save. Storage is full or blocked.");return Promise.resolve(false)}
+  try{localStorage.setItem(K,JSON.stringify(entry));lsDirty=true;notify();return Promise.resolve(true)}catch(e){console.warn("Local storage save failed.",e);toast("Could not save. Storage is full or blocked.");return Promise.resolve(false)}
 };
 async function initialiseStorage(){
   if(BAD!==null)return;
+  let persist=false;
   try{
     perkDB=await openPerkDB();
     const idbE=normStore(await idbGet("app"));
-    let lsE=null;try{lsE=normStore(JSON.parse(localStorage.getItem(K)||"null"))}catch{}
+    let lsE=null;
+    try{lsE=normStore(JSON.parse(localStorage.getItem(K)||"null"))}catch(e){console.warn("Could not read local data during startup.",e)}
+    if(lsE)lsDirty=true;
     const winner=pickStoreEntry(idbE,lsE);
-    if(winner)Object.assign(D,winner.data);
-    await idbPut("app",{savedAt:Date.now(),data:D});
+    if(winner){
+      const hydrated=fresh(winner.data);
+      persist=winner===lsE||!idbE||JSON.stringify(hydrated)!==JSON.stringify(winner.data);
+      setD(hydrated);
+    }else persist=true;
     idbReady=true;
-    await loadBeforeImport();
-    try{localStorage.removeItem(K)}catch(e){console.warn("Could not remove migrated local data.",e)}
   }catch(e){idbFailed=true;console.warn("IndexedDB unavailable; using local storage.",e)}
-  seed();
+  await loadBeforeImport();
+  const changed=seed();
+  if(persist||changed)await save({silent:true});
   startSync();
   if(afterInit)afterInit();
   if(idbFailed&&navigator.storage?.estimate){navigator.storage.estimate().then(x=>console.info("Storage estimate",x)).catch(e=>console.warn("Storage estimate unavailable.",e))}
 }
 
 function seed(){
+  const before=JSON.stringify(D);
   ["areas","events","habits","tasks","projects","workouts","routines","people","groups","places","recipes","notes","rels","relTypes","relRules"].forEach(k=>{if(!Array.isArray(D[k]))D[k]=[]});
   if(!D.days||typeof D.days!=="object")D.days={};
   D.settings={...DEF,...D.settings};
   Object.values(D.settings.lv||{}).forEach(st=>{if(st&&st.f&&typeof st.f==="object")delete st.f.undefined});
   D.areas.forEach(a=>{if(!a.title&&a.name){a.title=a.name;delete a.name}});
   if(!D.settings.seeded){
-    D.relTypes=RT.map(([id,name,fn,mn,inverse,mode,desc])=>({id,name,fn,mn,inverse,mode,desc}));
+    D.relTypes=RT.map(([id,name,inverse,mode,desc])=>({id,name,inverse,mode,desc}));
     D.relRules=RR.map(([a,b,c],i)=>({id:"rule"+i,a,b,c}));
     D.settings.seeded=1;
   }
@@ -123,16 +142,15 @@ function seed(){
     if(record.contacts&&(!Array.isArray(record.contacts)||record.contacts.length))return;
     const fields=[["phone","phone","Phone"],["email","email","Email"],["address","address","Address"]];
     const hasValue=([key])=>!!String(record[key]??"").trim();
-    const expected=fields.filter(hasValue).length;
     const contacts=fields.filter(hasValue).map(([key,kind,label])=>({id:crypto.randomUUID(),kind,label,value:record[key]}));
     if(contacts.length){
-      if(contacts.length!==expected)throw new Error("Contact migration integrity check failed");
       record.contacts=contacts;
       fields.forEach(([key])=>delete record[key]);
     }
   });
   D.settings.schemaVersion=SCHEMA_VERSION;
-  invalidateGraph();invalidateSets();save();
+  invalidateGraph();invalidateSets();
+  return JSON.stringify(D)!==before;
 }
 
 
@@ -142,13 +160,13 @@ function delRel(a,b){clr(a,b);save()}
 let beforeImport=null;
 const hasPrev=()=>!!beforeImport;
 const saveBeforeImport=async()=>{beforeImport={savedAt:Date.now(),data:structuredClone(D)};if(idbReady){try{await idbPut("before-import",beforeImport)}catch(e){console.warn("Could not save pre-import snapshot",e)}}else{try{localStorage.setItem(K+"-before-import",JSON.stringify(beforeImport))}catch(e){console.warn("Could not save pre-import snapshot",e)}}};
-const loadBeforeImport=async()=>{if(idbReady)try{beforeImport=normStore(await idbGet("before-import"))}catch{}if(!beforeImport)try{beforeImport=normStore(JSON.parse(localStorage.getItem(K+"-before-import")||"null"))}catch{}};
+const loadBeforeImport=async()=>{if(idbReady)try{beforeImport=normStore(await idbGet("before-import"))}catch(e){console.warn("Could not load the IndexedDB pre-import snapshot.",e)}if(!beforeImport)try{beforeImport=normStore(JSON.parse(localStorage.getItem(K+"-before-import")||"null"))}catch(e){console.warn("Could not load the local pre-import snapshot.",e)}};
 const getBeforeImport=async()=>{
   if(beforeImport)return structuredClone(beforeImport.data);
-  if(idbReady)try{const e=normStore(await idbGet("before-import"));if(e){beforeImport=e;return structuredClone(e.data)}}catch{}
-  try{const e=normStore(JSON.parse(localStorage.getItem(K+"-before-import")||"null"));if(e){beforeImport=e;return structuredClone(e.data)}}catch{}
+  if(idbReady)try{const e=normStore(await idbGet("before-import"));if(e){beforeImport=e;return structuredClone(e.data)}}catch(e){console.warn("Could not read the IndexedDB pre-import snapshot.",e)}
+  try{const e=normStore(JSON.parse(localStorage.getItem(K+"-before-import")||"null"));if(e){beforeImport=e;return structuredClone(e.data)}}catch(e){console.warn("Could not read the local pre-import snapshot.",e)}
   return null;
 };
-const clearBeforeImport=()=>{beforeImport=null;if(idbReady)try{const tx=perkDB.transaction("state","readwrite");tx.objectStore("state").delete("before-import")}catch{}try{localStorage.removeItem(K+"-before-import")}catch{}};
+const clearBeforeImport=()=>{beforeImport=null;if(idbReady)try{const tx=perkDB.transaction("state","readwrite");tx.objectStore("state").delete("before-import");tx.onerror=()=>console.warn("Could not clear the IndexedDB pre-import snapshot.",tx.error);tx.onabort=()=>console.warn("Clearing the IndexedDB pre-import snapshot was aborted.",tx.error)}catch(e){console.warn("Could not clear the IndexedDB pre-import snapshot.",e)}try{localStorage.removeItem(K+"-before-import")}catch(e){console.warn("Could not clear the local pre-import snapshot.",e)}};
 
 export { loadLocalFallback, perkDB, BAD, setAfterInit, setBAD, setSyncHandlers, startSync, save, initialiseStorage, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport };

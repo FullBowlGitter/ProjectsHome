@@ -58,11 +58,16 @@ const ws=()=>D.settings.weekStart==="Sunday"?0:1;
 const weekStart=s=>{const dt=pd(s);return add(s,-((dt.getDay()-ws()+7)%7))};
 const prevMo=ym=>{const[y,m]=ym.split("-").map(Number);const d=new Date(y,m-2,1);return d.getFullYear()+"-"+p2(d.getMonth()+1)};
 const ageOn=(p,s)=>{if(!p.birthday||p.byk==="Unknown")return"";const a=+s.slice(0,4)-+p.birthday.slice(0,4);return a>0?String(a):""};
-const ageNow=p=>{if(!p.birthday||p.byk==="Unknown")return"";const t=today();let a=+t.slice(0,4)-+p.birthday.slice(0,4);if(t.slice(5)<p.birthday.slice(5))a--;return a>=0?String(a):""};
+const birthdayKeyForYear=(birthday,year)=>{
+  const key=String(birthday||"").slice(5),leap=year%4===0&&(year%100!==0||year%400===0);
+  return key==="02-29"&&!leap?"02-28":key;
+};
+const ageNow=p=>{if(!p.birthday||p.byk==="Unknown")return"";const t=today(),year=+t.slice(0,4);let a=year-+p.birthday.slice(0,4);if(t.slice(5)<birthdayKeyForYear(p.birthday,year))a--;return a>=0?String(a):""};
 
+const normRepeat=value=>String(value??"None").trim().toLowerCase();
 function starts(e,s){
   if(!e.date||s<e.date||(e.until&&s>e.until))return false;
-  const r=(e.repeat||"None").toLowerCase();
+  const r=normRepeat(e.repeat);
   if(r==="none")return s===e.date;
   const a=pd(e.date),b=pd(s);
   if(r==="daily")return true;
@@ -80,7 +85,7 @@ const birthdayEvent=(p,s)=>({id:p.id,_t:"people",title:p.me?"My birthday":(p.nic
 const birthdayMaps=new Map();
 const birthdayMap=year=>{
   if(birthdayMaps.has(year))return birthdayMaps.get(year);
-  const m={};D.people.filter(p=>p.birthday).forEach(p=>{let key=p.birthday.slice(5);if(key==="02-29"&&!(year%4===0&&(year%100!==0||year%400===0)))key="02-28";(m[key]||(m[key]=[])).push(p)});
+  const m={};D.people.filter(p=>p.birthday).forEach(p=>{const key=birthdayKeyForYear(p.birthday,year);(m[key]||(m[key]=[])).push(p)});
   birthdayMaps.set(year,m);return m;
 };
 const eventsOn=s=>[
@@ -102,7 +107,7 @@ function pubHol(y){
   mon=(x,k)=>{x=new Date(x);while(x.getDay()!==1)x.setDate(x.getDate()+1);return rel(x,k||0)},
   put=(x,n)=>{H[ymd(x)]=n},fix=(x,n,sub)=>{put(x,n);if(x.getDay()%6===0)put(sub,n+" (additional day)")};
   fix(at(0,1),"New Year’s Day",mon(at(0,1)));fix(at(0,26),"Australia Day",mon(at(0,26)));
-  put(at(3,25),"Anzac Day");fix(at(11,25),"Christmas Day",at(11,27));fix(at(11,26),"Boxing Day",at(11,28));
+  put(at(3,25),"Anzac Day");fix(at(11,25),"Christmas Day",at(11,27));fix(at(11,26),region==="SA"?"Proclamation Day":"Boxing Day",at(11,28));
   const lastMon=month=>{const x=new Date(y,month+1,0);while(x.getDay()!==1)x.setDate(x.getDate()-1);return x};
   const kings=region==="QLD"?mon(at(9,1)):region==="WA"?lastMon(8):mon(at(5,1),7);
   const labour=({NSW:mon(at(9,1)),VIC:mon(at(2,1),7),QLD:mon(at(4,1)),WA:mon(at(2,1)),SA:mon(at(9,1)),TAS:mon(at(2,1),7),ACT:mon(at(9,1)),NT:mon(at(4,1))})[region]||mon(at(9,1));
@@ -112,7 +117,6 @@ function pubHol(y){
   if(region==="NT")put(mon(at(7,1)),"Picnic Day");
   if(region==="TAS")put(mon(at(10,1)),"Recreation Day (northern Tasmania)");
   if(region==="ACT"){put(mon(at(2,1),7),"Canberra Day");put(mon(at(4,27)),"Reconciliation Day");}
-  if(region==="SA")put(at(11,26),"Proclamation Day");
   const a=y%19,b=Math.floor(y/100),c=y%100,g=Math.floor((b-Math.floor((b+8)/25)+1)/3),h=(19*a+b-Math.floor(b/4)-g+15)%30,l=(32+2*(b%4)+2*Math.floor(c/4)-h-c%4)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114,E=at(Math.floor(n/31)-1,n%31+1);
   put(rel(E,-2),"Good Friday");put(rel(E,-1),"Easter Saturday");put(E,"Easter Sunday");put(rel(E,1),"Easter Monday");
   return H;
@@ -400,7 +404,7 @@ const S={
     }
   },
   relTypes:{l:"Relation type",pl:"Relation types",req:["name"],init:()=>({}),sort:byText("name"),
-    f:[T("name","Name (neutral)","text"),T("fn","Name for a woman (optional)","text"),T("mn","Name for a man (optional)","text"),T("mode","Kind","select",["Directed","Mutual","Group"]),T("inverse","Opposite, for directed types","ref","relTypes"),T("desc","Description","area")],
+    f:[T("name","Name (neutral)","text"),T("mode","Kind","select",["Directed","Mutual","Group"]),T("inverse","Opposite, for directed types","ref","relTypes"),T("desc","Description","area")],
     ti:r=>r.name,su:r=>j(r.mode,r.desc)
   },
   relRules:{l:"Inheritance rule",pl:"Inheritance rules",req:["a","b","c"],init:()=>({}),sort:(a,b)=>S.relRules.ti(a).localeCompare(S.relRules.ti(b)),
@@ -446,26 +450,26 @@ const S={
 
 /* ---------------- RELATIONSHIPS & DATA MIGRATION ---------------- */
 const RT=[
-  ["parent","Parent","Mother","Father","child","Directed","Is a parent of the other person."],
-  ["child","Child","Daughter","Son","parent","Directed","Is a child of the other person."],
-  ["sibling","Sibling","Sister","Brother","sibling","Mutual","Shares both parents with the other person."],
-  ["halfsib","Half-sibling","Half-sister","Half-brother","halfsib","Mutual","Shares one parent with the other person."],
-  ["spouse","Spouse","Wife","Husband","spouse","Mutual","Married to the other person."],
-  ["partner","Partner","Girlfriend","Boyfriend","partner","Mutual","In a relationship with the other person."],
-  ["grandparent","Grandparent","Grandmother","Grandfather","grandchild","Directed","Parent of the other person’s parent."],
-  ["grandchild","Grandchild","Granddaughter","Grandson","grandparent","Directed","Child of the other person’s child."],
-  ["auncle","Aunt or uncle","Aunt","Uncle","nibling","Directed","Sibling of the other person’s parent."],
-  ["nibling","Niece or nephew","Niece","Nephew","auncle","Directed","Child of the other person’s sibling."],
-  ["cousin","Cousin","","","cousin","Mutual","Child of the other person’s aunt or uncle."],
-  ["parentinlaw","Parent-in-law","Mother-in-law","Father-in-law","childinlaw","Directed","Parent of the other person’s spouse."],
-  ["childinlaw","Child-in-law","Daughter-in-law","Son-in-law","parentinlaw","Directed","Spouse of the other person’s child."],
-  ["friend","Friend","","","friend","Mutual","A friend."]
+  ["parent","Parent","child","Directed","Is a parent of the other person."],
+  ["child","Child","parent","Directed","Is a child of the other person."],
+  ["sibling","Sibling","sibling","Mutual","Shares both parents with the other person."],
+  ["halfsib","Half-sibling","halfsib","Mutual","Shares one parent with the other person."],
+  ["spouse","Spouse","spouse","Mutual","Married to the other person."],
+  ["partner","Partner","partner","Mutual","In a relationship with the other person."],
+  ["grandparent","Grandparent","grandchild","Directed","Parent of the other person’s parent."],
+  ["grandchild","Grandchild","grandparent","Directed","Child of the other person’s child."],
+  ["auncle","Aunt or uncle","nibling","Directed","Sibling of the other person’s parent."],
+  ["nibling","Niece or nephew","auncle","Directed","Child of the other person’s sibling."],
+  ["cousin","Cousin","cousin","Mutual","Child of the other person’s aunt or uncle."],
+  ["parentinlaw","Parent-in-law","childinlaw","Directed","Parent of the other person’s spouse."],
+  ["childinlaw","Child-in-law","parentinlaw","Directed","Spouse of the other person’s child."],
+  ["friend","Friend","friend","Mutual","A friend."]
 ];
 const RR=[["parent","parent","grandparent"],["child","child","grandchild"],["child","sibling","nibling"],["child","halfsib","nibling"],["sibling","parent","auncle"],["halfsib","parent","auncle"],["child","auncle","cousin"],["child","parent","sibling"],["sibling","sibling","sibling"],["parent","sibling","parent"],["parent","spouse","parentinlaw"],["spouse","child","childinlaw"]];
 const rt=id=>D.relTypes.find(x=>x.id===id),tn=id=>rt(id)?rt(id).name:"?";
 const inv=id=>{const t=rt(id);return t&&t.mode==="Directed"&&t.inverse?t.inverse:id};
 const pn=id=>{const q=D.people.find(x=>x.id===id);return q?(q.me?"you":q.nickname||q.name):"?"};
-const rname=(id,q)=>{const t=rt(id);if(!t)return id;void q;return t.name};
+const rname=id=>{const t=rt(id);return t?t.name:id};
 
 function graph(){
   if(G)return G;
@@ -497,37 +501,34 @@ function habStat(h){
   return{c:done===0?"var(--grey)":done>=exp?"var(--g)":"var(--am)",n,txt:f==="Daily"?done+" of 7 days this week":done+" of "+tgt+(mo?" this month":" this week")};
 }
 function habStreak(h){
-  const log=[...new Set(h.log||[])].sort();
+  const log=[...new Set(h.log||[])].sort(),rest=[...new Set(h.rest||[])];
   const f=habFreq(h);
   const tgt=f==="Daily"?1:Math.max(1,Number(h.target)||1);
   if(!log.length)return{cur:0,best:0,unit:f==="Daily"?"d":f==="Weekly"?"w":"m",total:0};
   const t=today();
   if(f==="Daily"){
-    const lg=new Set(log),set=new Set([...log,...(h.rest||[])]);
+    const lg=new Set(log),set=new Set([...log,...rest]);
     let cur=0,d=set.has(t)?t:set.has(add(t,-1))?add(t,-1):null;
     while(d&&set.has(d)){if(lg.has(d))cur++;d=add(d,-1)}
-    const timeline=[...new Set([...log,...(h.rest||[])])].sort();let best=0,run=0,prev=null;
+    const timeline=[...new Set([...log,...rest])].sort();let best=0,run=0,prev=null;
     timeline.forEach(d=>{if(!prev||diffDays(prev,d)!==1)run=0;if(lg.has(d)){run++;if(run>best)best=run}prev=d});
     return{cur,best,unit:"d",total:log.length};
   }
-  if(f==="Weekly"){
-    const m={};log.forEach(d=>{const w=weekStart(d);m[w]=(m[w]||0)+1});
-    const cw=weekStart(t);
-    let cur=0,w=(m[cw]||0)>=tgt?cw:add(cw,-7);
-    while((m[w]||0)>=tgt){cur++;w=add(w,-7)}
-    const wks=Object.keys(m).filter(k=>m[k]>=tgt).sort();
-    let best=wks.length?1:0,run=1;
-    for(let i=1;i<wks.length;i++){run=diffDays(wks[i-1],wks[i])===7?run+1:1;if(run>best)best=run}
-    return{cur,best,unit:"w",total:log.length};
+  const weekly=f==="Weekly",keyFor=d=>weekly?weekStart(d):d.slice(0,7),previous=key=>weekly?add(key,-7):prevMo(key),periods=new Map();
+  const period=key=>{if(!periods.has(key))periods.set(key,{done:0,rest:0});return periods.get(key)};
+  log.forEach(d=>{period(keyFor(d)).done++});rest.forEach(d=>{period(keyFor(d)).rest++});
+  const qualified=p=>!!p&&p.done+p.rest>=tgt,current=keyFor(t);
+  let cur=0,key=qualified(periods.get(current))?current:previous(current);const visited=new Set();
+  while(qualified(periods.get(key))&&!visited.has(key)){
+    visited.add(key);if(periods.get(key).done>0)cur++;key=previous(key);
   }
-  const m={};log.forEach(d=>{const k=d.slice(0,7);m[k]=(m[k]||0)+1});
-  const cm0=t.slice(0,7);
-  let cur=0,k=(m[cm0]||0)>=tgt?cm0:prevMo(cm0);
-  while((m[k]||0)>=tgt){cur++;k=prevMo(k)}
-  const mos=Object.keys(m).filter(x=>m[x]>=tgt).sort();
-  let best=mos.length?1:0,run=1;
-  for(let i=1;i<mos.length;i++){run=prevMo(mos[i])===mos[i-1]?run+1:1;if(run>best)best=run}
-  return{cur,best,unit:"m",total:log.length};
+  let best=0,run=0,prev=null;
+  [...periods.keys()].sort().forEach(k=>{
+    const p=periods.get(k);if(prev&&previous(k)!==prev)run=0;
+    if(!qualified(p))run=0;else if(p.done>0){run++;if(run>best)best=run}
+    prev=k;
+  });
+  return{cur,best,unit:weekly?"w":"m",total:log.length};
 }
 function px7Bar(h){
   const t=today(),set=new Set(h.log||[]);
@@ -546,17 +547,26 @@ const WIP=4;
 const cnt=x=>["tasks","habits","projects","events","notes","people","areas","groups","places","recipes","workouts","routines"].reduce((s,k)=>s+(Array.isArray(x[k])?x[k].length:0),0);
 
 function nextDue(d,rep){
-  const t=today(),q=pd(d);let x=d,n=0;
-  if(rep==="Daily"||rep==="Weekly"){do{x=add(x,rep==="Daily"?1:7)}while(x<=t);return x}
-  do{
-    n++;
-    const m=new Date(q.getFullYear()+(rep==="Yearly"?n:0),q.getMonth()+(rep==="Monthly"?n:0),1);
-    m.setDate(Math.min(q.getDate(),new Date(m.getFullYear(),m.getMonth()+1,0).getDate()));x=ymd(m);
-  }while(x<=t);
+  if(typeof d!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(d))return"";
+  const q=pd(d);if(Number.isNaN(q.getTime())||ymd(q)!==d)return"";
+  const r=normRepeat(rep);if(!["daily","weekly","monthly","yearly"].includes(r))return"";
+  const t=today();
+  if(r==="daily"||r==="weekly"){
+    const step=r==="daily"?1:7,intervals=Math.max(1,Math.floor(diffDays(d,t)/step)+1);
+    return add(d,intervals*step);
+  }
+  const step=r==="monthly"?1:12,monthDelta=(+t.slice(0,4)-q.getFullYear())*12+(+t.slice(5,7)-1-q.getMonth());
+  const atInterval=n=>{
+    const m=new Date(q.getFullYear(),q.getMonth()+n*step,1);
+    m.setDate(Math.min(q.getDate(),new Date(m.getFullYear(),m.getMonth()+1,0).getDate()));
+    return ymd(m);
+  };
+  const n=Math.max(1,Math.floor(monthDelta/step));let x=atInterval(n);
+  if(x<=t)x=atInterval(n+1);
   return x;
 }
 
-const taskProjectsOn=(k,s)=>{const repeat=String(k.repeat||"None").toLowerCase();return!!(k.due&&repeat!=="none"&&starts({...k,date:k.due,until:k.until,repeat},s))};
+const taskProjectsOn=(k,s)=>{const repeat=normRepeat(k.repeat);return!!(k.due&&repeat!=="none"&&starts({...k,date:k.due,until:k.until,repeat},s))};
 
 function deleteEntity(type,id){
   if(id==="me"||!Array.isArray(D[type]))return false;
@@ -621,7 +631,9 @@ function diffMerge(L,I){
     if(k==="days"){
       const localDays=L.days||{};
       Object.keys(I.days||{}).forEach(d=>{
-        if(!localDays[d])result.added.push({collection:k,key:d,item:I.days[d],display:d+": "+displayName(k,I.days[d])});
+        const display=d+": "+displayName(k,I.days[d]);
+        if(!localDays[d])result.added.push({collection:k,key:d,item:I.days[d],display});
+        else result.unchanged.push({collection:k,key:d,item:I.days[d],existing:localDays[d],conflict:localDays[d]!==I.days[d],skipped:true,display});
       });
       return;
     }
@@ -647,13 +659,13 @@ function diffMerge(L,I){
           if(union&&(field==="log"||field==="rest"))return;
           if(JSON.stringify(it[field])!==JSON.stringify(mine[field]))setMergeValue(changes,field,{from:mine[field],to:it[field]});
         });
-        result.updated.push({collection:k,item:it,existing:mine,changes,display:displayName(k,it)});
+        if(Object.keys(changes).length)result.updated.push({collection:k,item:it,existing:mine,changes,display:displayName(k,it)});
+        else result.unchanged.push({collection:k,item:it});
+      }else{
+        const fields=Object.keys(logChanges);
+        if(fields.length)result.logMerged.push({collection:k,item:mine,existing:mine,fields,changes:logChanges,display:displayName(k,mine)});
+        else result.unchanged.push({collection:k,item:it});
       }
-      const fields=Object.keys(logChanges);
-      if(fields.length){
-        const item=newer?it:mine;
-        result.logMerged.push({collection:k,item,existing:mine,fields,changes:logChanges,display:displayName(k,item)});
-      }else if(!newer)result.unchanged.push({collection:k,item:it});
     });
   });
   return result;
@@ -802,11 +814,14 @@ function buildICSLines(filter={}){
     return true;
   }).forEach(e=>{
     const extra=[];
-    if(e.repeat&&e.repeat!=="None"){
-      const freq=({Daily:"DAILY",Weekly:"WEEKLY",Monthly:"MONTHLY",Yearly:"YEARLY"}[e.repeat]||"DAILY");
-      // RFC 5545: UNTIL must match DTSTART value type — date for all-day, floating local time otherwise
-      const until=e.until?(e.time?e.until.replace(/-/g,"")+"T235959":e.until.replace(/-/g,"")):"";
-      extra.push("RRULE:FREQ="+freq+(until?";UNTIL="+until:""));
+    const repeat=normRepeat(e.repeat);
+    if(repeat!=="none"){
+      const freq=({daily:"DAILY",weekly:"WEEKLY",monthly:"MONTHLY",yearly:"YEARLY"})[repeat];
+      if(freq){
+        // RFC 5545: UNTIL must match DTSTART value type — date for all-day, floating local time otherwise
+        const until=e.until?(e.time?e.until.replace(/-/g,"")+"T235959":e.until.replace(/-/g,"")):"";
+        extra.push("RRULE:FREQ="+freq+(until?";UNTIL="+until:""));
+      }
     }
     if(e.notes)extra.push("DESCRIPTION:"+icsEscape(e.notes));
     if(e.place){const p=D.places.find(x=>x.id===e.place);if(p?.name)extra.push("LOCATION:"+icsEscape(p.name))}

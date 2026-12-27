@@ -629,6 +629,6 @@ test("toast timing has no legacy undo===2 branch (AUD-018)", () => {
 
 test("APP_VERSION and the service-worker cache stay in lockstep", () => {
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.equal(APP_VERSION, "v31");
+  assert.equal(APP_VERSION, "v32");
   assert.ok(sw.includes(`const V = "perkylate-${APP_VERSION}"`));
 });

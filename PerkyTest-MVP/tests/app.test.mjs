@@ -5,6 +5,7 @@ import { handleGlobalUndo, modalSurfaceOpen, runAction, addQuickTask, addQuote, 
 import { D, setD, fresh, today, add, pushUndo, popUndo, runUndoableAction, clearUndo, setUndoRestore, SCHEMA_VERSION } from "../js/core.js";
 import { undoDepth } from "../js/undo.js";
 import { A } from "../js/views.js";
+import { isValidBackup } from "../js/backup.js";
 
 beforeEach(() => {
   setD(fresh({}));
@@ -86,6 +87,25 @@ test("Tasks quick-add stores parsed title, tags, priority, date, and project (AU
     if (original) Object.defineProperty(globalThis, "localStorage", original);
     else delete globalThis.localStorage;
   }
+});
+
+test("Tasks quick-add normalizes malformed defaults and preserves backup validity (final audit)", () => {
+  const hostile = JSON.parse('{"toString":null,"valueOf":null}');
+  withGlobal("localStorage", { setItem() {} }, () => {
+    for (const value of [{}, hostile, "constructor", null]) {
+      setD(fresh({ settings: { defPrio: value } }));
+      assert.equal(addQuickTask("Task"), true);
+      assert.equal(D.tasks[0].priority, "Important");
+      assert.equal(isValidBackup(D), true);
+    }
+    setD(fresh({ settings: { defPrio: hostile } }));
+    assert.equal(addQuickTask("Task !essential"), true);
+    assert.equal(D.tasks[0].priority, "Essential");
+    assert.equal(isValidBackup(D), true);
+    setD(fresh({ settings: { defPrio: "Essential" } }));
+    assert.equal(addQuickTask("Task"), true);
+    assert.equal(D.tasks[0].priority, "Essential");
+  });
 });
 
 test("dispatcher snooze actions save one task patch, show feedback, and restore (AUD-007)", async () => {

@@ -75,7 +75,7 @@ const S={
       );
     }
   },
-  tasks:{l:"Task",pl:"Tasks",req:["title"],init:()=>({done:false,priority:D.settings.defPrio||"Important",tags:[],people:[],showFromStart:false,places:[],checklist:[],parentTask:""}),
+  tasks:{l:"Task",pl:"Tasks",req:["title"],init:()=>({done:false,priority:normPrio(D.settings.defPrio),tags:[],people:[],showFromStart:false,places:[],checklist:[],parentTask:""}),
     chk:(o,id)=>{
       if(o.start&&o.due&&o.start>o.due)return"Suggested start date is after the due date.";
       if(o.parentTask){
@@ -92,7 +92,7 @@ const S={
     f:[
       T("title","Task","text"),
       T("description","Description","area"),
-      T("priority","Priority","prio",0,()=>D.settings.defPrio||"Important"),
+      T("priority","Priority","prio",0,()=>normPrio(D.settings.defPrio)),
       T("energy","Energy needed","select",["Not set","Quick win","Low energy","Deep focus"],"Not set"),
       T("next","Do next (shows under Now)","toggle",0,false),
       T("parked","Parked (hide from Home and Calendar)","toggle",0,false),

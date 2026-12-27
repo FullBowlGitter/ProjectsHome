@@ -1,4 +1,4 @@
-import { D, parseQuickInput, popUndo, runUndoableAction, SCHEMA_VERSION, $, toast } from "./core.js";
+import { D, normPrio, parseQuickInput, popUndo, runUndoableAction, SCHEMA_VERSION, $, toast } from "./core.js";
 import { quoteRow, markSheetDirty, ask } from "./ui.js";
 import { A, UNDO, UNDO_COLLECTIONS } from "./views.js";
 import { addRecord } from "./capture.js";
@@ -30,7 +30,7 @@ export function addQuickTask(value) {
   if (!parsed.title) return false;
   addRecord("tasks", {
     title: parsed.title,
-    priority: parsed.priority || D.settings.defPrio,
+    priority: parsed.priority || normPrio(D.settings.defPrio),
     due: parsed.date,
     project: parsed.project,
     people: [],

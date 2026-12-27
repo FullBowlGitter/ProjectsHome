@@ -846,7 +846,7 @@ function globalSearch(){
 
 /* ---------------- QUICK CAPTURE & ACTIONS ---------------- */
 let qk="Note",qp="Important";
-function capture(){qk="Note";qp=D.settings.defPrio||"Important";
+function capture(){qk="Note";qp=normPrio(D.settings.defPrio);
   sheet(`<h2>⚡ Quick capture</h2>
     <div class="row" role="group" aria-label="Capture type"><button type="button" class="sm pri" data-q="Note">Note</button><button type="button" class="sm" data-q="Task">Task</button><button type="button" class="sm" data-q="Event">Event</button></div>
     <textarea id="qx" rows="3" placeholder="What is on your mind?"></textarea>
@@ -1133,7 +1133,7 @@ const A={
       const seen=new Set(task.checklist.map(x=>x.t)),additions=items.filter(x=>!seen.has(x.t));
       if(!additions.length){toast("Ingredients already added");return false}
       task.checklist.push(...additions);task.updated_at=now;
-    }else D.tasks.push({id:crypto.randomUUID(),...S.tasks.init(),title,done:false,priority:D.settings.defPrio||"Important",tags:["groceries"],people:[],checklist:items,created_at:now,updated_at:now});
+    }else D.tasks.push({id:crypto.randomUUID(),...S.tasks.init(),title,done:false,priority:normPrio(D.settings.defPrio),tags:["groceries"],people:[],checklist:items,created_at:now,updated_at:now});
     save();render();return true;
   },
   ten:d=>{D.settings.energy=d.v;save();render()},

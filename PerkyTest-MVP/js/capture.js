@@ -1,4 +1,4 @@
-import { D, esc, parseQuickInput, today } from "./core.js";
+import { D, esc, normPrio, parseQuickInput, today } from "./core.js";
 import { save } from "./state.js";
 import { invalidateGraph } from "./cache.js";
 
@@ -36,7 +36,7 @@ export const addCapturedRecord = (kind, value, priority) => {
     return true;
   }
   if (kind === "Task") {
-    addRecord("tasks", { title: parsed.title, done: false, priority: parsed.priority || priority, due: parsed.date, project: parsed.project, tags: parsed.tags, people: [], showFromStart: false });
+    addRecord("tasks", { title: parsed.title, done: false, priority: parsed.priority || normPrio(priority), due: parsed.date, project: parsed.project, tags: parsed.tags, people: [], showFromStart: false });
   } else {
     addRecord("events", { title: parsed.title, kind: "Event", date: parsed.date || today(), time: parsed.time, repeat: "None", people: [], tags: parsed.tags });
   }

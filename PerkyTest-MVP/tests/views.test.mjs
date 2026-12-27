@@ -1195,6 +1195,27 @@ test("Quick Capture stores parsed Task and Event fields and strips Note tags (AU
   }
 });
 
+test("capture and grocery tasks normalize malformed priorities and preserve backup validity (final audit)", () => {
+  const hostile = JSON.parse('{"toString":null,"valueOf":null}');
+  withGlobal("localStorage", { setItem() {} }, () => {
+    for (const value of [{}, hostile, "constructor", null]) {
+      setD(fresh({ settings: { defPrio: value } }));
+      assert.equal(addCapturedRecord("Task", "Task", value), true);
+      assert.equal(D.tasks[0].priority, "Important");
+      assert.equal(isValidBackup(D), true);
+    }
+  });
+  setD(fresh({
+    recipes: [{ id: "priority-recipe", title: "Recipe", ingr: [{ t: "Milk", q: "1", u: "L" }] }],
+    settings: { defPrio: hostile },
+  }));
+  withActionDom(() => {
+    assert.equal(A.groceries({ id: "priority-recipe" }), true);
+    assert.equal(D.tasks[0].priority, "Important");
+    assert.equal(isValidBackup(D), true);
+  });
+});
+
 test("quick-input previews show extracted pills and preserve Event-specific behavior (AUD-025)", () => {
   D.projects.push({ id: "p1", title: "Home", status: "Active" });
   const task = quickPreview("Task #home !important @tomorrow +Home");

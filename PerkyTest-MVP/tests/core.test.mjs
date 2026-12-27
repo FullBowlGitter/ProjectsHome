@@ -635,6 +635,17 @@ test("cnt and normPrio helpers", () => {
   assert.equal(normPrio("Important"), "Important");
 });
 
+test("task defaults normalize malformed priority settings (final audit)", () => {
+  const hostile = JSON.parse('{"toString":null,"valueOf":null}');
+  for (const value of [null, undefined, {}, [], hostile, "constructor"]) {
+    D.settings.defPrio = value;
+    assert.equal(normPrio(value), "Important");
+    assert.equal(S.tasks.init().priority, "Important");
+  }
+  D.settings.defPrio = "Essential";
+  assert.equal(S.tasks.init().priority, "Essential");
+});
+
 test("undo restores structured snapshots and keeps ten entries (AUD-025)", () => {
   D.tasks.push({ id: "t1", title: "Before" });
   pushUndo();

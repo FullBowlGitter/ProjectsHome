@@ -7,7 +7,7 @@ export const PRIO_INFO = {
   Optional: { ord: 2, col: "var(--p-opt)", hex: "#2563eb", desc: "“Nice-to-have” tasks or improvements that add polish, comfort, or extra value once the core work is finished." },
   Misc: { ord: 3, col: "var(--p-msc)", hex: "#6b7280", desc: "Low-stakes errands, random ideas, or admin tasks that have no real impact on your main goals." },
 };
-export const normPrio = priority => Object.hasOwn(PRIO_INFO, priority) ? priority : priority === "High" ? "Essential" : priority === "Low" ? "Optional" : "Important";
+export const normPrio = priority => typeof priority === "string" && Object.hasOwn(PRIO_INFO, priority) ? priority : priority === "High" ? "Essential" : priority === "Low" ? "Optional" : "Important";
 export const PROJ_COLS = [["#5b4bdb", "Indigo"], ["#ec4899", "Rose"], ["#f97316", "Orange"], ["#eab308", "Gold"], ["#22c55e", "Emerald"], ["#14b8a6", "Teal"], ["#3b82f6", "Blue"], ["#8b5cf6", "Violet"], ["#64748b", "Slate"]];
 export const GRP_KINDS = ["Sports team", "Family group", "Friendship group", "Colleagues", "Household", "Club / Community", "Other"];
 export const EK = { Event: ["📌", "#4f7cff", 7], Meeting: ["👥", "#8b5cf6", 3], Appointment: ["🩺", "#14b8a6", 7], Social: ["🎉", "#ec4899", 7], Travel: ["✈️", "#f97316", 14], Vacation: ["🏖️", "#22c55e", 14], "Day off": ["🛋️", "#64748b", 7], Holiday: ["🌟", "#ef4444", 14], Birthday: ["🎂", "#eab308", 14] };

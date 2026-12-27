@@ -76,3 +76,13 @@ export const clr = (a, b) => {
   D.rels = D.rels.filter(relation => relation.grp || !((relation.a === a && relation.b === b) || (relation.a === b && relation.b === a)));
   invalidateRelationships();
 };
+
+export function syncGroupMembership(groupId, selectedIds, timestamp) {
+  const chosen = selectedIds instanceof Set ? selectedIds : new Set(selectedIds);
+  D.people.forEach(person => {
+    const groups = Array.isArray(person.groups) ? person.groups : [], had = groups.includes(groupId), wanted = chosen.has(person.id);
+    if (Array.isArray(person.groups) && had === wanted) return;
+    person.groups = wanted ? [...groups, groupId] : groups.filter(id => id !== groupId);
+    person.updated_at = timestamp;
+  });
+}

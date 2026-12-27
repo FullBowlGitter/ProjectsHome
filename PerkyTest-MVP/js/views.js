@@ -19,6 +19,7 @@ import { taskCard } from "./task-card.js";
 import { groupTasks, taskViewTasks, currentTaskExportList } from "./task-view.js";
 import { dayFlow } from "./day-flow.js";
 import { MORNING_ENERGY_LEVELS, MORNING_OVERDUE_ACTIONS, morningStepModel } from "./morning-brew.js";
+import { syncGroupMembership } from "./relationships.js";
 
 let morningBrewRefresh=null;
 setUndoRestore(()=>{
@@ -56,7 +57,7 @@ function swMake(row){
     let before;
     if(info.k==="chk"){
       const task=D.tasks.find(x=>x.id===info.id);if(!task||!Array.isArray(task.checklist))return;
-      before=snapshotCollection("tasks");task.checklist.splice(+info.i,1);
+      before=snapshotCollection("tasks");task.checklist.splice(+info.i,1);task.updated_at=new Date().toISOString();
     }else{
       if(!Array.isArray(D[info.type])||!D[info.type].some(x=>x.id===info.id))return;
       before=snapshotDelete(info.type,info.id);if(!deleteEntity(info.type,info.id))return;
@@ -266,12 +267,7 @@ function edit(type,id,pre,navigation=null){
     if(type==="people"&&$("#f__rel")){const q=$("#f__rel"),v=q.value;if(v!==q.dataset.was){if(v)setRel(nid,"me",v);else delRel(nid,"me")}}
     if(type==="groups"&&$("#grp_mem")){
       const chosen=new Set([...$("#grp_mem").querySelectorAll(".mchip.on[data-mid]")].map(b=>b.dataset.mid));
-      D.people.forEach(p=>{
-        p.groups=p.groups||[];
-        const has=p.groups.includes(nid);
-        if(chosen.has(p.id)&&!has)p.groups.push(nid);
-        else if(!chosen.has(p.id)&&has)p.groups=p.groups.filter(x=>x!==nid);
-      });
+      syncGroupMembership(nid,chosen,now);
     }
     if(r._fromNote){const n=D.notes.find(x=>x.id===r._fromNote);if(n){n.status="Processed";n.updated_at=now}}
     if(["people","events","rels","relTypes","relRules"].includes(type))invalidateGraph();
@@ -526,8 +522,9 @@ function routineSheet(id,run){
   $("#sv").onclick=()=>{
     const title=$("#rn").value.trim();if(!title)return toast("Add a name");
     const ex=[...rows.querySelectorAll(".rx")].map(el=>{const o={};el.querySelectorAll("[data-k]").forEach(i=>o[i.dataset.k]=i.value.trim());return o}).filter(o=>o.n);
-    Object.assign(x,{title,notes:$("#rnt").value.trim(),ex});
-    if(!id){x.id=crypto.randomUUID();D.routines.push(x)}
+    const now=new Date().toISOString();
+    Object.assign(x,{title,notes:$("#rnt").value.trim(),ex,updated_at:now});
+    if(!id){x.id=crypto.randomUUID();x.created_at=now;D.routines.push(x)}
     invalidateSets();save();closeSheet();render();toast("Fitness routine saved");
   };
 }
@@ -1060,7 +1057,7 @@ const A={
     }
     save();render();return true;
   },
-  hrest:d=>{const h=D.habits.find(x=>x.id===d.id),t=today();if(!h)return false;h.rest=h.rest||[];const i=h.rest.indexOf(t);i<0?h.rest.push(t):h.rest.splice(i,1);save();render();return true},
+  hrest:d=>{const h=D.habits.find(x=>x.id===d.id),t=today();if(!h)return false;h.rest=h.rest||[];const i=h.rest.indexOf(t);i<0?h.rest.push(t):h.rest.splice(i,1);h.updated_at=new Date().toISOString();save();render();return true},
   pact:async(d,el,confirm=ask,snapshot=()=>{})=>{let x=D.projects.find(q=>q.id===d.id);if(!x)return false;const status=await checkProjectWip("Active",x.id,confirm,x.status);if(status===null)return false;x=D.projects.find(q=>q.id===d.id);if(!x||x.status===status)return false;snapshot();x.status=status;x.updated_at=new Date().toISOString();save();render();return status==="Active"?true:"Project moved to Parking lot"},
   hab:(d,el)=>{
     const h=D.habits.find(x=>x.id===d.id),t=today();if(!h)return false;
@@ -1083,7 +1080,7 @@ const A={
   mo:d=>{const[y,m]=cm.split("-").map(Number),n=new Date(y,m-1+Number(d.n),1);cm=n.getFullYear()+"-"+p2(n.getMonth()+1);render()},
   sub:d=>{sub=d.k||null;listQ="";render();$("#main").scrollTop=0},
   rt:d=>routineSheet(d.id,d.run),
-  achk:d=>{const x=D.areas.find(q=>q.id===d.id)?.checklist?.[+d.i];if(!x)return false;x.done=!x.done;save();render();return true},
+  achk:d=>{const area=D.areas.find(q=>q.id===d.id),x=area?.checklist?.[+d.i];if(!x)return false;x.done=!x.done;area.updated_at=new Date().toISOString();save();render();return true},
   tcl:d=>{openC.has(d.id)?openC.delete(d.id):openC.add(d.id);render()},
   chk2task:d=>{
     const parent=D.tasks.find(q=>q.id===d.id);
@@ -1107,7 +1104,7 @@ const A={
     if(!parent||!Array.isArray(parent.checklist))return false;
     const index=checklistIndex(d.i),x=parent.checklist[index];
     if(index<0||!x)return false;
-    x.done=!x.done;save();render();return true;
+    x.done=!x.done;parent.updated_at=new Date().toISOString();save();render();return true;
   },
   cladd:(d,el)=>{
     const k=D.tasks.find(x=>x.id===d?.id);

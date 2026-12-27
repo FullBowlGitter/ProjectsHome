@@ -17,6 +17,8 @@ import { habFreq } from "../js/habits.js";
 import { lastSets } from "../js/fitness.js";
 import { undoDepth } from "../js/undo.js";
 import { isLiveTask } from "../js/tasks.js";
+import { resetAreas } from "../js/areas.js";
+import { syncGroupMembership } from "../js/relationships.js";
 
 beforeEach(() => {
   setD(fresh({}));
@@ -196,6 +198,33 @@ test("mergeData merges collections and scopes log/rest to habits", () => {
   assert.deepEqual(L.habits[0].log.sort(), ["2026-01-01", "2026-01-02"]);
   assert.deepEqual(L.tasks[0].log, ["keep-local"]);
   assert.equal(L.notes.length, 1);
+});
+
+test("group membership and area reset mutations advance merge timestamps (final audit)", () => {
+  const old = "2000-01-01T00:00:00.000Z", timestamp = "2026-01-02T00:00:00.000Z";
+  D.people.push(
+    { id: "p1", name: "One", groups: [], updated_at: old },
+    { id: "p2", name: "Two", groups: ["g1"], updated_at: old },
+    { id: "p3", name: "Three", groups: [], updated_at: old },
+  );
+  const beforePeople = fresh({ people: structuredClone(D.people) });
+  syncGroupMembership("g1", new Set(["p1"]), timestamp);
+  assert.deepEqual(D.people.map(person => person.groups), [["g1"], [], []]);
+  assert.deepEqual(D.people.map(person => person.updated_at), [timestamp, timestamp, old]);
+  assert.equal(diffMerge(beforePeople, D).updated.length, 2);
+  assert.deepEqual(mergeData(beforePeople, D), { added: 0, updated: 2 });
+  assert.deepEqual(beforePeople.people.map(person => person.groups), [["g1"], [], []]);
+
+  D.areas.push({ id: "a1", title: "Area", reset: "Daily", rk: add(today(), -1), checklist: [{ t: "Step", done: true }], updated_at: old });
+  const beforeAreas = fresh({ areas: structuredClone(D.areas) });
+  assert.equal(resetAreas(), true);
+  assert.equal(D.areas[0].checklist[0].done, false);
+  assert.equal(D.areas[0].rk, today());
+  assert.notEqual(D.areas[0].updated_at, old);
+  assert.equal(diffMerge(beforeAreas, D).updated.length, 1);
+  const stamped = D.areas[0].updated_at;
+  assert.equal(resetAreas(), false);
+  assert.equal(D.areas[0].updated_at, stamped);
 });
 
 test("diffMerge is pure and matches additions updates unchanged and days (AUD-008)", () => {

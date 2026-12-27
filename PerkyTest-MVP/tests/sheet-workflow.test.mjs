@@ -1,6 +1,6 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { D, setD, fresh, today, add, clearUndo, popUndo } from "../js/core.js";
+import { D, setD, fresh, today, add, clearUndo, popUndo, diffMerge, mergeData } from "../js/core.js";
 import { undoDepth } from "../js/undo.js";
 import { A, openEntity, globalSearch, views } from "../js/views.js";
 import { closeSheet, sheetHistoryDepth } from "../js/ui.js";
@@ -13,7 +13,7 @@ beforeEach(() => {
 
 function createSheetHarness() {
   let current = null;
-  const classes = new Set(), dayButtons = [], linkedButtons = [], jumpButtons = [], overlays = [];
+  const classes = new Set(), dayButtons = [], linkedButtons = [], jumpButtons = [], overlays = [], routineRows = [];
   const main = { scrollTop: 0, dataset: {}, children: [], innerHTML: "", contains: () => false, querySelectorAll: () => [] };
   const nav = { innerHTML: "", contains: () => false, querySelectorAll: () => [] };
   const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} }, append() {} };
@@ -29,6 +29,8 @@ function createSheetHarness() {
     hprev: makeControl("hprev"), hnext: makeControl("hnext"), hdn: makeControl("hdn"), hed: makeControl("hed"),
     de: makeControl("de"), dc: makeControl("dc"), dadd: makeControl("dadd"),
     rl: makeControl("rl"), ra: makeControl("ra"), rb: makeControl("rb"),
+    rn: makeControl("rn"), rnt: makeControl("rnt"), cx: makeControl("cx"),
+    rows: Object.assign(makeControl("rows"), { querySelectorAll: selector => selector === ".rx" ? routineRows : [] }),
     gsq: Object.assign(makeControl("gsq"), { addEventListener(type, handler) { this.handler = handler; } }),
     gsr: Object.assign(makeControl("gsr"), { innerHTML: "", querySelectorAll: () => [] }),
   };
@@ -100,7 +102,7 @@ function createSheetHarness() {
     addEventListener() {}, removeEventListener() {}, dispatchEvent() {}, contains: () => false,
   };
   return {
-    doc, dayButtons, linkedButtons, jumpButtons, overlays, controls, toastEl,
+    doc, dayButtons, linkedButtons, jumpButtons, overlays, routineRows, controls, toastEl,
     get current() { return current; },
   };
 }
@@ -283,6 +285,40 @@ test("linked-task, relation, and global-search markup escapes imported IDs (fina
     const search = harness.controls.gsr.innerHTML;
     assert.equal(search.includes("<img"), false);
     assert.ok(search.includes('data-gi="bad&quot;&gt;&lt;img'));
+  });
+});
+
+test("routine saves stamp new and edited records so merges retain exercise changes (final audit)", async () => {
+  const exerciseRow = name => ({
+    querySelectorAll: () => [["n", name], ["s", "3"], ["r", "5"], ["w", "80"], ["note", ""]].map(([k, value]) => ({ dataset: { k }, value })),
+  });
+  await withSheetHarness(async harness => {
+    harness.routineRows.push(exerciseRow("Squat"));
+    harness.controls.rn.value = "New routine";
+    harness.controls.rnt.value = "Notes";
+    A.rt({});
+    harness.controls.sv.onclick();
+    assert.equal(D.routines.length, 1);
+    const created = D.routines[0];
+    assert.ok(created.id && created.created_at && created.updated_at);
+    assert.equal(created.ex[0].n, "Squat");
+
+    const old = "2000-01-01T00:00:00.000Z";
+    created.created_at = old;
+    created.updated_at = old;
+    const before = fresh({ routines: structuredClone(D.routines) });
+    harness.routineRows.splice(0, harness.routineRows.length, exerciseRow("Deadlift"));
+    harness.controls.rn.value = "Edited routine";
+    A.rt({ id: created.id });
+    harness.controls.sv.onclick();
+    assert.equal(D.routines[0].title, "Edited routine");
+    assert.equal(D.routines[0].ex[0].n, "Deadlift");
+    assert.equal(D.routines[0].created_at, old);
+    assert.notEqual(D.routines[0].updated_at, old);
+    assert.equal(diffMerge(before, D).updated.length, 1);
+    assert.deepEqual(mergeData(before, D), { added: 0, updated: 1 });
+    assert.equal(before.routines[0].title, "Edited routine");
+    assert.equal(before.routines[0].ex[0].n, "Deadlift");
   });
 });
 

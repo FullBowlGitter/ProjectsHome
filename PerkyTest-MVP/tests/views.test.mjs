@@ -1,7 +1,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { D, setD, fresh, today, add, pd, clearUndo, setTaskFilt, S, SCHEMA_VERSION, APP_VERSION, pushUndo, popUndo, snapshotCollection } from "../js/core.js";
+import { D, setD, fresh, today, add, pd, clearUndo, setTaskFilt, S, SCHEMA_VERSION, APP_VERSION, pushUndo, popUndo, snapshotCollection, diffMerge, mergeData } from "../js/core.js";
 import { undoDepth } from "../js/undo.js";
 import { views, A, UNDO, UNDO_COLLECTIONS, goTab } from "../js/views.js";
 import { taskCard } from "../js/task-card.js";
@@ -729,6 +729,27 @@ test("conversion and checklist toggles restore through tasks collection undo (AU
     assert.equal(A.tchk({ id: "undo-parent", i: "1e0" }), false);
     assert.equal(A.tchk({ id: "undo-parent", i: "99" }), false);
     assert.deepEqual(D.tasks, original);
+  });
+});
+
+test("checklist and rest actions stamp parents so merges retain their edits (final audit)", () => {
+  const old = "2000-01-01T00:00:00.000Z";
+  D.tasks.push({ id: "t1", title: "Task", done: false, checklist: [{ t: "Step", done: false }], updated_at: old });
+  D.areas.push({ id: "a1", title: "Area", checklist: [{ t: "Routine", done: false }], updated_at: old });
+  D.habits.push({ id: "h1", title: "Habit", log: [], rest: [], updated_at: old });
+  const before = fresh({ tasks: structuredClone(D.tasks), areas: structuredClone(D.areas), habits: structuredClone(D.habits) });
+  withActionDom(() => {
+    assert.equal(A.tchk({ id: "t1", i: "0" }), true);
+    assert.equal(A.achk({ id: "a1", i: "0" }), true);
+    assert.equal(A.hrest({ id: "h1" }), true);
+    assert.notEqual(D.tasks[0].updated_at, old);
+    assert.notEqual(D.areas[0].updated_at, old);
+    assert.notEqual(D.habits[0].updated_at, old);
+    assert.equal(diffMerge(before, D).updated.length, 3);
+    assert.deepEqual(mergeData(before, D), { added: 0, updated: 3 });
+    assert.equal(before.tasks[0].checklist[0].done, true);
+    assert.equal(before.areas[0].checklist[0].done, true);
+    assert.deepEqual(before.habits[0].rest, [today()]);
   });
 });
 

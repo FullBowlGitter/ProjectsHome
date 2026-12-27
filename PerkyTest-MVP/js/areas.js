@@ -9,6 +9,7 @@ export function resetAreas() {
     if (!key || area.rk === key) return;
     if (area.rk) (area.checklist || []).forEach(item => { item.done = false; });
     area.rk = key;
+    area.updated_at = new Date().toISOString();
     changed = true;
   });
   return changed;

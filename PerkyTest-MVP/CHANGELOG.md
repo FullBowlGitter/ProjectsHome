@@ -1,5 +1,11 @@
 # Perkylate changelog
 
+## v53
+- Final full-codebase audit fixes:
+  - Preserved unknown quick-date tokens and rejected NaN-shaped backup dates
+  - Added safe fallbacks for unknown saved list grouping fields
+  - Normalized malformed default priorities across task creation, including non-coercible JSON values
+
 ## v52
 - Isolated enum and settings lookups from inherited prototype names, preserving safe fallbacks for priorities, event metadata, holidays, habit groups, legacy migrations, quick input, and recurrence exports
 

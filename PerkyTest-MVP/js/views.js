@@ -1,4 +1,4 @@
-import { $, esc, K, D, toast, p2, pd, today, fmt, add, diffDays, dname, ws, weekStart, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, pn, rname, graph, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setD, snapshotCollection, buildICSLines, pushUndo, clearUndo, setUndoRestore } from "./core.js";
+import { $, esc, K, D, toast, p2, pd, today, fmt, add, diffDays, dname, ws, weekStart, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, pn, rname, graph, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setD, snapshotCollection, buildICSLines, pushUndo, clearUndo, setUndoRestore } from "./core.js";
 import { setBAD, save, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport } from "./state.js";
 import { ask, PX, burstEl, field, markSheetDirty, tryClose, sheet, closeSheet, updateFab, COND, wireFormHelpers, wakeSet, applyTheme, setOnSheetClose } from "./ui.js";
 
@@ -1178,6 +1178,29 @@ const downloadText=(content,type,filename)=>{
 function exportCalendar(){
   const lines=buildICSLines();downloadText(lines.join("\r\n")+"\r\n","text/calendar;charset=utf-8","perkylate-calendar.ics");toast("Calendar export downloaded");
 }
+function mergePreviewSheet(o){
+  const diff=diffMerge(D,o),previewValue=value=>{
+    const text=JSON.stringify(value);
+    return text===undefined?String(value):text;
+  },section=(title,items,showChanges=false)=>{
+    const rows=items.slice(0,20).map(entry=>`<li><strong>${esc(entry.display)}</strong> <span class="mute">${esc(entry.collection)}</span>${showChanges?Object.entries(entry.changes||{}).map(([field,change])=>`<div class="mute">${esc(field)}: ${esc(previewValue(change.from))} → ${esc(previewValue(change.to))}</div>`).join(""):""}</li>`).join("");
+    return `<section><h3>${title} (${items.length})</h3>${rows?`<ul>${rows}</ul>`:'<p class="mute">None</p>'}${items.length>20?`<p class="mute">…and ${items.length-20} more</p>`:""}</section>`;
+  };
+  sheet(`<h2>Preview merge</h2><p class="mute">Review the changes before merging this backup.</p>${section("Added",diff.added)}${section("Updated",diff.updated,true)}${section("Log Merged",diff.logMerged,true)}<p class="mute">${diff.unchanged.length} unchanged. Merge does not delete records.</p><div class="row"><button type="button" class="pri" id="sv">Confirm merge</button><button type="button" id="cn">Cancel</button></div>`,"merge-preview");
+  const sheetEl=document.querySelector(".sheet");
+  let confirming=false;
+  $("#cn").onclick=closeSheet;
+  $("#sv").onclick=async()=>{
+    if(confirming)return;
+    confirming=true;
+    $("#sv").disabled=true;
+    $("#cn").disabled=true;
+    await saveBeforeImport();
+    if(document.querySelector(".sheet")!==sheetEl)return;
+    const r=mergeData(D,o);
+    seed();applyTheme();save();closeSheet();render();toast("Merged: "+r.added+" added, "+r.updated+" updated");
+  };
+}
 
 
 const A={
@@ -1300,11 +1323,7 @@ const A={
       await saveBeforeImport();
       setD(fresh(o));clearUndo();setBAD(null);try{localStorage.removeItem(K+"-corrupt")}catch(e){console.warn("Could not clear corrupt backup marker",e)}
       seed();applyTheme();save();render();toast("Backup restored. Your previous data was kept as a safety copy.");
-    }else{
-      await saveBeforeImport();
-      const r=mergeData(D,o);
-      seed();applyTheme();save();render();toast("Merged: "+r.added+" added, "+r.updated+" updated");
-    }
+    }else mergePreviewSheet(o);
   },
   prev:async()=>{
     const o=await getBeforeImport();

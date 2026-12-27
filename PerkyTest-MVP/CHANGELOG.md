@@ -1,5 +1,11 @@
 # Perkylate changelog
 
+## v36
+- Audit phase 4 — merge preview:
+  - Added a pure merge diff with accurate added, updated, unchanged, and habit/routine log-union results
+  - Added an escaped, focus-managed preview with field-level changes, per-section limits, and explicit non-deletion behavior before merging
+  - Protected the preview from duplicate confirmation and stale cross-tab replacement while preserving schema validation and Replace restoration
+
 ## v35
 - Audit phase 3 — linked navigation and task hierarchy:
   - Made project, event, location, and people pills keyboard-accessible links outside card title buttons, with 44px hit areas and separate `data-nav-*` handling

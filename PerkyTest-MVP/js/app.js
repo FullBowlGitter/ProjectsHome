@@ -32,6 +32,11 @@ export function syncSchemaAllowed(remote){
   toast(remoteVersion>localVersion?"Another tab uses a newer Perkylate version. Reload this tab to sync safely.":"Another tab uses an older Perkylate version. Update or reload that tab before syncing.");
   return false;
 }
+export function syncSheetAllowed(openSheet){
+  if(openSheet?.dataset.dirty){toast("Another tab saved. Save or close this sheet before reloading.");return false}
+  if(openSheet?.dataset.tag==="merge-preview"){toast("Another tab saved. Close the merge preview before reloading so its diff does not become stale.");return false}
+  return true;
+}
 
 function init() {
   /* ---------------- Global error recovery ---------------- */
@@ -194,8 +199,7 @@ function init() {
     remote => {
       if (!syncSchemaAllowed(remote)) return false;
       const openSheet = document.querySelector(".sheet");
-      if (openSheet?.dataset.dirty) { toast("Another tab saved. Save or close this sheet before reloading."); return false; }
-      return true;
+      return syncSheetAllowed(openSheet);
     },
     () => { applyTheme(); updateFab(); render(); },
   );

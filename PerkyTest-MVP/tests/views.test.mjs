@@ -1,7 +1,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { D, setD, fresh, today, add, clearUndo, setTaskFilt, S, SCHEMA_VERSION, undoDepth, pushUndo, popUndo, snapshotCollection } from "../js/core.js";
+import { D, setD, fresh, today, add, clearUndo, setTaskFilt, S, SCHEMA_VERSION, APP_VERSION, undoDepth, pushUndo, popUndo, snapshotCollection } from "../js/core.js";
 import {
   recipeCard, recipeSearchText, buildWorkoutForm, views, filterCards, syncGroupOpen,
   toggleListFilter, toggleListFilterTarget, groupOpenState, setTaskQ, captureFocus, restoreFocus,
@@ -785,7 +785,7 @@ test("Backup view stays empty and serializes only on explicit generation (AUD-02
   withGlobal("document", doc, () => withGlobal("setTimeout", () => 1, () => withGlobal("clearTimeout", () => {}, () => {
     A.genbk();
     const parsed = JSON.parse(box.value);
-    assert.equal(parsed.app_version, "v38");
+    assert.equal(parsed.app_version, APP_VERSION);
     assert.equal(parsed.schema_version, SCHEMA_VERSION);
     assert.equal(parsed.data.tasks[0].title, "Unique backup marker");
     box.value = "";

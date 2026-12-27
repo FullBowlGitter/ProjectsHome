@@ -1,5 +1,12 @@
 # Perkylate changelog
 
+## v39
+- Audit implementation phase 1 — critical reliability and data integrity:
+  - Bounded case-insensitive recurrence calculations and safe handling of invalid repeat data
+  - Change-driven startup persistence, isolated save snapshots, normalized cross-tab state, and stale-undo invalidation
+  - Weekly/monthly rest-day streak protection, accurate merge previews, leap-day age parity, and corrected ICS/holiday recurrence behavior
+  - Neutral relation-type forms and diagnostic storage migration logging
+
 ## v38
 - Audit phase 6 — memorable people quotes:
   - Added accessible, reorderable quote and context rows with stable identities and responsive 44px controls

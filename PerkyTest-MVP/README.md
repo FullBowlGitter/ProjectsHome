@@ -22,13 +22,14 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 ## Project layout
 
-- `js/core.js`: domain model, schemas, dates, recurrence, relationships, caches, and undo snapshots
+- `js/model.js`: application version, live data, defaults, and schema version
+- `js/core.js`: compatibility facade for schemas, merge, toast, and undo coordination, with focused domain modules beside it
 - `js/state.js`: IndexedDB/local-storage persistence, migrations, and import safety copies
 - `js/ui.js`: dialogs, forms, theme, and wake-lock behavior
-- `js/views.js`: views, rendering, actions, and per-render entity indexes
+- `js/views.js`: views, rendering, actions, and per-render entity indexes, with focused view-domain helpers beside it
 - `js/app.js`: application startup and event wiring
 - `tests/`: Node tests and lightweight DOM/service-worker mocks
-- `scripts/`: module-API lint, ten-theme contrast checks, and performance benchmark
+- `scripts/`: bundle integrity, module-API lint, ten-theme contrast checks, and performance benchmark
 - `eslint.config.mjs`: parser-backed undefined/unused variable checks
 
 Module imports and exports are intentionally limited to consumed APIs. Private caches and mutable implementation state stay inside their modules.
@@ -41,13 +42,14 @@ Run all commands from this directory with Node.js 22 or newer. The first ESLint 
 node --test
 npx --yes eslint@10.17.0 js sw.js tests scripts eslint.config.mjs
 node scripts/lint-modules.mjs
+node scripts/check-bundle.mjs
 node scripts/check-contrast.mjs
 for f in js/*.js sw.js tests/*.mjs scripts/*.mjs eslint.config.mjs; do node --check "$f" || exit; done
 node -e 'import("./js/app.js").then(() => console.log("App import passed"))'
 node scripts/benchmark.mjs
 ```
 
-ESLint enforces `no-undef` and `no-unused-vars` across application, service-worker, test, and script modules, with browser, worker, and Node/test globals scoped separately. The zero-dependency module linter separately checks unconsumed exports, missing export bindings, and application-module loading. The test suite uses Node's built-in test runner and does not require browser packages.
+ESLint enforces `no-undef` and `no-unused-vars` across application, service-worker, test, and script modules, with browser, worker, and Node/test globals scoped separately. The zero-dependency module linter separately checks unconsumed exports, missing export bindings, and application-module loading. The bundle-integrity check compares `APP_VERSION` with the service-worker cache name, resolves HTML assets and application ES imports, and rejects missing or stale precache entries. The test suite uses Node's built-in test runner and does not require browser packages.
 
 The contrast script evaluates 330 text, filled-control, gradient, badge, and UI-token pairs across all ten light/dark palette combinations. It requires 4.5:1 for normal text and 3:1 for the checked UI boundary.
 
@@ -59,7 +61,7 @@ Download `.json` remains the primary backup path. The Backup text area is empty 
 
 ## Release checklist
 
-1. Update `APP_VERSION` in `js/core.js`.
+1. Update `APP_VERSION` in `js/model.js`.
 2. Update `V` in `sw.js` to `perkylate-<same-version>` so old caches are replaced.
 3. Update the expected version in `tests/core.test.mjs`; the parity test compares it with the service-worker cache name.
 4. Add a release entry to `CHANGELOG.md` describing only the included changes.

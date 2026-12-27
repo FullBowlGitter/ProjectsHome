@@ -2,13 +2,26 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  D, setD, fresh, today, add, diffDays, ymd, pd, weekStart,
-  starts, occurs, eventsOn, eventsForDates, nextDue, taskProjectsOn, habFreq, habStreak, habDue, habitScheduledOn, isDaily, onHome,
-  pubHol, dayType, graph, invalidateGraph, mergeData, diffMerge, buildICSLines, buildSingleEventICS, parseQuickCapture, parseQuickInput, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, APP_VERSION,
-  normStore, pickStoreEntry, deleteEntity, cnt, normPrio, taskFilt, setTaskFilt, isLiveTask, snapshotCollection,
-  undoDepth, pushUndo, popUndo, clearUndo,
-  allSets, invalidateSets, sessionVolume, scaleQuantity, recipeChecklist, prsOf, exNames, lastSets, rname,
+  D, setD, fresh, today, add, diffDays, pd,
+  starts, eventsOn, eventsForDates, nextDue, taskProjectsOn, habStreak, habDue, habitScheduledOn, isDaily, onHome,
+  dayType, graph, invalidateGraph, mergeData, diffMerge, buildICSLines, buildSingleEventICS, parseQuickInput, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanAddressForMaps, APP_VERSION,
+  normStore, pickStoreEntry, deleteEntity, cnt, normPrio, taskFilt, setTaskFilt, snapshotCollection, snapshotDelete,
+  pushUndo, popUndo, clearUndo,
+  allSets, invalidateSets, sessionVolume, scaleQuantity, recipeChecklist, prsOf, exNames, rname,
 } from "../js/core.js";
+import { ymd, weekStart } from "../js/dates.js";
+import { occurs } from "../js/recurrence.js";
+import { pubHol } from "../js/calendar.js";
+import { cleanPhoneForDial, cleanEmailForMailto } from "../js/contact-utils.js";
+import { habFreq } from "../js/habits.js";
+import { lastSets } from "../js/fitness.js";
+import { undoDepth } from "../js/undo.js";
+import { isLiveTask } from "../js/tasks.js";
+import { resetAreas } from "../js/areas.js";
+import { syncGroupMembership } from "../js/relationships.js";
+import { buildWorkoutForm } from "../js/workout.js";
+import { exerciseTrends } from "../js/trends.js";
+import { EK, eventKind } from "../js/constants.js";
 
 beforeEach(() => {
   setD(fresh({}));
@@ -34,17 +47,28 @@ test("recurrence: daily/weekly/yearly and until", () => {
   assert.equal(starts(weekly, add(t, 1)), false);
   const bounded = { date: add(t, -10), repeat: "Daily", until: add(t, -5) };
   assert.equal(occurs(bounded, t), false);
+  for (const repeat of ["", null, undefined]) {
+    assert.equal(starts({ date: t, repeat }, t), true);
+    assert.equal(starts({ date: t, repeat }, add(t, 1)), false);
+  }
   const yearly = { date: "2020-06-15", repeat: "Yearly" };
   assert.equal(starts(yearly, "2026-06-15"), true);
   assert.equal(starts(yearly, "2026-06-16"), false);
 });
 
-test("nextDue returns first occurrence after today", () => {
+test("nextDue returns bounded case-insensitive occurrences and rejects invalid recurrence", () => {
   const t = today();
   assert.equal(nextDue(t, "Daily"), add(t, 1));
-  assert.equal(nextDue(add(t, -3), "Weekly"), add(t, 4));
-  const next = nextDue(add(t, -40), "Monthly");
-  assert.ok(next > t);
+  assert.equal(nextDue(add(t, -3), "weekly"), add(t, 4));
+  assert.equal(nextDue(add(t, -400), "daily"), add(t, 1));
+  assert.equal(nextDue(add(t, 10), "Daily"), add(t, 11));
+  assert.ok(nextDue(add(t, -40), "monthly") > t);
+  assert.ok(nextDue("2000-02-29", "yearly") > t);
+  assert.equal(nextDue(add(t, -3), "fortnightly"), "");
+  assert.equal(nextDue(add(t, -3), "None"), "");
+  assert.equal(nextDue("not-a-date", "Daily"), "");
+  assert.equal(nextDue("2026-02-30", "Daily"), "");
+  assert.equal(nextDue("", "Daily"), "");
 });
 
 test("daily best streak ignores rest days (AUD-012)", () => {
@@ -75,6 +99,48 @@ test("weekly streak counts qualifying weeks", () => {
   assert.equal(s.best, 3);
 });
 
+test("weekly and monthly rest days bridge targets without inflating streaks", () => {
+  const t = today(), cw = weekStart(t);
+  const weekly = habStreak({
+    freq: "Weekly", target: 3,
+    log: [add(cw, -7), add(cw, -6), add(cw, -5), cw, add(cw, 1)],
+    rest: [add(cw, 2)],
+  });
+  assert.equal(weekly.cur, 2);
+  assert.equal(weekly.best, 2);
+  const weeklyRestOnly = habStreak({
+    freq: "Weekly", target: 3,
+    log: [add(cw, -7), add(cw, -6), add(cw, -5)],
+    rest: [cw, add(cw, 1), add(cw, 2)],
+  });
+  assert.equal(weeklyRestOnly.cur, 1);
+  assert.equal(weeklyRestOnly.best, 1);
+
+  const month = offset => ymd(new Date(pd(t).getFullYear(), pd(t).getMonth() + offset, 1)).slice(0, 7);
+  const previous = month(-1), current = month(0);
+  const monthly = habStreak({
+    freq: "Monthly", target: 3,
+    log: [previous + "-01", previous + "-02", previous + "-03", current + "-01", current + "-02"],
+    rest: [current + "-03"],
+  });
+  assert.equal(monthly.cur, 2);
+  assert.equal(monthly.best, 2);
+  const monthlyRestOnly = habStreak({
+    freq: "Monthly", target: 3,
+    log: [previous + "-01", previous + "-02", previous + "-03"],
+    rest: [current + "-01", current + "-02", current + "-03"],
+  });
+  assert.equal(monthlyRestOnly.cur, 1);
+  assert.equal(monthlyRestOnly.best, 1);
+
+  const weeklyOverlap = habStreak({ freq: "Weekly", target: 2, log: [cw], rest: [cw] });
+  assert.equal(weeklyOverlap.cur, 0);
+  assert.equal(weeklyOverlap.best, 0);
+  const monthlyOverlap = habStreak({ freq: "Monthly", target: 2, log: [current + "-01"], rest: [current + "-01"] });
+  assert.equal(monthlyOverlap.cur, 0);
+  assert.equal(monthlyOverlap.best, 0);
+});
+
 test("habDue: daily habits always show", () => {
   assert.equal(isDaily({ freq: "Daily" }), true);
   assert.equal(habDue({ freq: "Daily" }).show, true);
@@ -99,6 +165,14 @@ test("public holidays: fixed dates and weekends", () => {
   assert.equal(dayType("2026-01-03").t, "Weekend");
 });
 
+test("South Australian Proclamation Day keeps its name on substitute days", () => {
+  D.settings.holidayRegion = "SA";
+  const holidays = pubHol(2026);
+  assert.equal(holidays["2026-12-26"], "Proclamation Day");
+  assert.equal(holidays["2026-12-28"], "Proclamation Day (additional day)");
+  assert.equal(Object.values(holidays).some(name => name.startsWith("Boxing Day")), false);
+});
+
 test("relationship graph infers transitive links", () => {
   D.people.push({ id: "me", name: "Me", me: true }, { id: "p1", name: "A" }, { id: "p2", name: "B" }, { id: "p3", name: "C" });
   D.relTypes.push(
@@ -114,6 +188,32 @@ test("relationship graph infers transitive links", () => {
   assert.equal(g["me|p2"].t, "grandchild");
 });
 
+test("prototype-named enum values use safe metadata, holiday, recurrence, and quick-input fallbacks (final audit)", () => {
+  const values = ["constructor", "__proto__", "toString"];
+  for (const value of values) {
+    assert.equal(normPrio(value), "Important");
+    assert.equal(eventKind(value), EK.Event);
+    const parsed = parseQuickInput(`Task !${value}`, [], "2026-01-01");
+    assert.equal(parsed.title, `Task !${value}`);
+    assert.equal(parsed.priority, "");
+  }
+  assert.equal(normPrio("High"), "Essential");
+  assert.equal(normPrio("Low"), "Optional");
+  assert.equal(eventKind("Meeting"), EK.Meeting);
+  assert.equal(parseQuickInput("Task !essential", [], "2026-01-01").priority, "Essential");
+
+  D.settings.holidayRegion = "NSW";
+  const expectedHolidays = pubHol(2026);
+  for (const value of values) {
+    D.settings.holidayRegion = value;
+    assert.deepEqual(pubHol(2026), expectedHolidays);
+    D.events = [{ id: "e1", title: "Event", date: "2026-01-01", repeat: value }];
+    assert.equal(buildICSLines({ includeBirthdays: false }).some(line => line.startsWith("RRULE:")), false);
+  }
+  D.events = [{ id: "e1", title: "Event", date: "2026-01-01", repeat: "Weekly" }];
+  assert.ok(buildICSLines({ includeBirthdays: false }).includes("RRULE:FREQ=WEEKLY"));
+});
+
 test("mergeData merges collections and scopes log/rest to habits", () => {
   const L = fresh({});
   L.habits.push({ id: "h1", title: "Read", log: ["2026-01-01"] });
@@ -127,6 +227,33 @@ test("mergeData merges collections and scopes log/rest to habits", () => {
   assert.deepEqual(L.habits[0].log.sort(), ["2026-01-01", "2026-01-02"]);
   assert.deepEqual(L.tasks[0].log, ["keep-local"]);
   assert.equal(L.notes.length, 1);
+});
+
+test("group membership and area reset mutations advance merge timestamps (final audit)", () => {
+  const old = "2000-01-01T00:00:00.000Z", timestamp = "2026-01-02T00:00:00.000Z";
+  D.people.push(
+    { id: "p1", name: "One", groups: [], updated_at: old },
+    { id: "p2", name: "Two", groups: ["g1"], updated_at: old },
+    { id: "p3", name: "Three", groups: [], updated_at: old },
+  );
+  const beforePeople = fresh({ people: structuredClone(D.people) });
+  syncGroupMembership("g1", new Set(["p1"]), timestamp);
+  assert.deepEqual(D.people.map(person => person.groups), [["g1"], [], []]);
+  assert.deepEqual(D.people.map(person => person.updated_at), [timestamp, timestamp, old]);
+  assert.equal(diffMerge(beforePeople, D).updated.length, 2);
+  assert.deepEqual(mergeData(beforePeople, D), { added: 0, updated: 2 });
+  assert.deepEqual(beforePeople.people.map(person => person.groups), [["g1"], [], []]);
+
+  D.areas.push({ id: "a1", title: "Area", reset: "Daily", rk: add(today(), -1), checklist: [{ t: "Step", done: true }], updated_at: old });
+  const beforeAreas = fresh({ areas: structuredClone(D.areas) });
+  assert.equal(resetAreas(), true);
+  assert.equal(D.areas[0].checklist[0].done, false);
+  assert.equal(D.areas[0].rk, today());
+  assert.notEqual(D.areas[0].updated_at, old);
+  assert.equal(diffMerge(beforeAreas, D).updated.length, 1);
+  const stamped = D.areas[0].updated_at;
+  assert.equal(resetAreas(), false);
+  assert.equal(D.areas[0].updated_at, stamped);
 });
 
 test("diffMerge is pure and matches additions updates unchanged and days (AUD-008)", () => {
@@ -153,7 +280,11 @@ test("diffMerge is pure and matches additions updates unchanged and days (AUD-00
   assert.equal(diff.added.filter(entry => entry.collection === "tasks").length, 1);
   assert.equal(diff.updated.length, 1);
   assert.equal(diff.updated[0].changes.title.to, "New");
-  assert.equal(diff.unchanged.length, 2);
+  assert.equal(diff.unchanged.length, 3);
+  const dayConflict = diff.unchanged.find(entry => entry.collection === "days" && entry.key === "2026-01-01");
+  assert.equal(dayConflict.conflict, true);
+  assert.equal(dayConflict.skipped, true);
+  assert.equal(dayConflict.existing, "Holiday");
   assert.ok(Object.values(diff).every(entries => entries.every(entry => entry.collection !== "settings")));
 
   const actualL = structuredClone(L), actualI = structuredClone(I);
@@ -200,12 +331,11 @@ test("diffMerge reports actual habit and routine union results (AUD-008)", () =>
   assert.deepEqual(I, beforeI);
 
   const habitUpdate = diff.updated.find(entry => entry.collection === "habits" && entry.item.id === "h1");
-  const habitLog = diff.logMerged.find(entry => entry.collection === "habits" && entry.item.id === "h1");
-  assert.ok(habitUpdate && habitLog);
-  assert.deepEqual(habitLog.fields, ["log"]);
+  assert.ok(habitUpdate);
   assert.deepEqual(habitUpdate.changes.log.to, ["2026-01-01", "2026-01-02"]);
-  assert.deepEqual(habitLog.changes.log.to, ["2026-01-01", "2026-01-02"]);
-  assert.equal(habitLog.display, "New");
+  assert.equal(habitUpdate.display, "New");
+  assert.equal(diff.logMerged.some(entry => entry.collection === "habits" && entry.item.id === "h1"), false);
+  assert.equal([...diff.updated, ...diff.logMerged].filter(entry => entry.item?.id === "h1").length, 1);
 
   const routineLog = diff.logMerged.find(entry => entry.collection === "routines" && entry.item.id === "r1");
   assert.ok(routineLog);
@@ -257,6 +387,33 @@ test("merge diff and updates treat __proto__ as own data without changing protot
   assert.equal({}.admin, undefined);
 });
 
+test("merge handles prototype-named top-level collections and day keys as own data (final audit)", () => {
+  for (const key of ["__proto__", "constructor", "toString"]) {
+    const incoming = JSON.parse(`{"events":[],"${key}":[{"id":"x","title":"X"}]}`);
+    const diff = diffMerge(fresh({}), incoming);
+    assert.equal(diff.added.length, 1, key);
+    assert.equal(diff.added[0].collection, key);
+    const local = fresh({});
+    assert.deepEqual(mergeData(local, incoming), { added: 1, updated: 0 });
+    assert.equal(Object.getPrototypeOf(local), Object.prototype);
+    assert.equal(Object.hasOwn(local, key), true);
+    assert.ok(Array.isArray(local[key]));
+    assert.equal(local[key][0].id, "x");
+  }
+  const incoming = JSON.parse('{"days":{"__proto__":"Holiday","constructor":"Weekend","toString":"Day off"}}');
+  const diff = diffMerge(fresh({}), incoming);
+  assert.equal(diff.added.length, 3);
+  const local = fresh({});
+  assert.deepEqual(mergeData(local, incoming), { added: 3, updated: 0 });
+  assert.equal(Object.getPrototypeOf(local), Object.prototype);
+  assert.equal(Object.getPrototypeOf(local.days), Object.prototype);
+  for (const [key, value] of [["__proto__", "Holiday"], ["constructor", "Weekend"], ["toString", "Day off"]]) {
+    assert.equal(Object.hasOwn(local.days, key), true);
+    assert.equal(local.days[key], value);
+  }
+  assert.equal({}.admin, undefined);
+});
+
 test("diffMerge displays days relationships standard and fallback names (AUD-008)", () => {
   const L = fresh({}), I = fresh({});
   I.days["2026-01-01"] = "Holiday";
@@ -284,6 +441,19 @@ test("buildICSLines exports events and birthdays", () => {
   assert.ok(lines.some(l => l.startsWith("DTSTART:20260301T100000")));
   assert.ok(lines.some(l => l.includes("UID:birthday-p1@perkylate")));
   assert.ok(lines.some(l => l.includes("RRULE:FREQ=YEARLY")));
+});
+
+test("buildICSLines normalizes recurrence and omits unknown rules", () => {
+  D.events.push(
+    { id: "lower", title: "Lowercase", date: "2026-03-01", repeat: "weekly", until: "2026-04-01" },
+    { id: "unknown", title: "Unknown", date: "2026-03-02", repeat: "fortnightly", until: "2026-04-01" },
+  );
+  const lines = buildICSLines({ includeBirthdays: false });
+  assert.ok(lines.includes("RRULE:FREQ=WEEKLY;UNTIL=20260401"));
+  const unknownStart = lines.indexOf("UID:unknown@perkylate");
+  const unknownEnd = lines.indexOf("END:VEVENT", unknownStart);
+  assert.ok(unknownStart >= 0 && unknownEnd > unknownStart);
+  assert.equal(lines.slice(unknownStart, unknownEnd).some(line => line.startsWith("RRULE:")), false);
 });
 
 test("buildICSLines filters inclusively by start date and kind without mutating inputs (AUD-009)", () => {
@@ -465,6 +635,17 @@ test("cnt and normPrio helpers", () => {
   assert.equal(normPrio("Important"), "Important");
 });
 
+test("task defaults normalize malformed priority settings (final audit)", () => {
+  const hostile = JSON.parse('{"toString":null,"valueOf":null}');
+  for (const value of [null, undefined, {}, [], hostile, "constructor"]) {
+    D.settings.defPrio = value;
+    assert.equal(normPrio(value), "Important");
+    assert.equal(S.tasks.init().priority, "Important");
+  }
+  D.settings.defPrio = "Essential";
+  assert.equal(S.tasks.init().priority, "Essential");
+});
+
 test("undo restores structured snapshots and keeps ten entries (AUD-025)", () => {
   D.tasks.push({ id: "t1", title: "Before" });
   pushUndo();
@@ -493,6 +674,65 @@ test("collection undo patches restore only their target and remain isolated (AUD
   pushUndo({ key: "tasks", snapshot: null });
   assert.equal(popUndo(), false);
   assert.equal(Array.isArray(D.tasks), true);
+});
+
+test("object collection undo restores day overrides without replacing unrelated state (AUD-007)", () => {
+  const date = today();
+  D.days[date] = "Focus";
+  D.tasks.push({ id: "keep", title: "Unrelated" });
+  const patch = snapshotCollection("days");
+  D.days[date] = "Admin";
+  D.tasks[0].title = "Newer unrelated change";
+  pushUndo(patch);
+  assert.equal(popUndo(), true);
+  assert.equal(D.days[date], "Focus");
+  assert.equal(D.tasks[0].title, "Newer unrelated change");
+  pushUndo({ key: "days", snapshot: [] });
+  assert.equal(popUndo(), false);
+  assert.equal(Array.isArray(D.days), false);
+  assert.equal(D.days[date], "Focus");
+});
+
+test("delete snapshots use leaf collections except for cascades, children, and saved filters (AUD-025)", () => {
+  D.notes.push({ id: "n1", title: "Note" });
+  D.tasks.push({ id: "parent", title: "Parent" }, { id: "child", title: "Child", parentTask: "parent" }, { id: "leaf", title: "Leaf" });
+  assert.equal(snapshotDelete("notes", "n1").key, "notes");
+  assert.equal(snapshotDelete("tasks", "leaf").key, "tasks");
+  const leafSnapshot = snapshotDelete("notes", "n1");
+  deleteEntity("notes", "n1");
+  D.tasks.find(task => task.id === "leaf").title = "Newer unrelated change";
+  pushUndo(leafSnapshot);
+  assert.equal(popUndo(), true);
+  assert.equal(D.notes[0].title, "Note");
+  assert.equal(D.tasks.find(task => task.id === "leaf").title, "Newer unrelated change");
+  for (const [type, id] of [["tasks", "parent"], ["people", "p1"], ["projects", "p1"], ["areas", "a1"], ["places", "l1"], ["groups", "g1"], ["relTypes", "rt1"], ["events", "e1"], ["routines", "r1"]]) {
+    const snapshot = snapshotDelete(type, id);
+    assert.equal(snapshot.key, "$full", type);
+    assert.notStrictEqual(snapshot, D, type);
+    assert.notStrictEqual(snapshot.snapshot, D, type);
+  }
+  D.settings.lv = { notes: { f: { status: ["n1"] } } };
+  assert.equal(snapshotDelete("notes", "n1").key, "$full");
+});
+
+test("full delete undo restores ephemeral project and place task filters (AUD-025)", () => {
+  D.projects.push({ id: "p1", title: "Project", status: "Active" });
+  D.places.push({ id: "l1", title: "Place" });
+  setTaskFilt(["p:p1", "l:l1", "inbox"]);
+  const projectSnapshot = snapshotDelete("projects", "p1");
+  deleteEntity("projects", "p1");
+  assert.deepEqual(taskFilt, ["l:l1", "inbox"]);
+  pushUndo(projectSnapshot);
+  assert.equal(popUndo(), true);
+  assert.deepEqual(taskFilt, ["p:p1", "l:l1", "inbox"]);
+  assert.equal(D.projects[0].id, "p1");
+  const placeSnapshot = snapshotDelete("places", "l1");
+  deleteEntity("places", "l1");
+  assert.deepEqual(taskFilt, ["p:p1", "inbox"]);
+  pushUndo(placeSnapshot);
+  assert.equal(popUndo(), true);
+  assert.deepEqual(taskFilt, ["p:p1", "l:l1", "inbox"]);
+  assert.equal(D.places[0].id, "l1");
 });
 
 test("fresh defaults and the shared live-task predicate support indexed projects (AUD-016/AUD-019)", () => {
@@ -585,6 +825,88 @@ test("eventsForDates indexes recurring events and birthdays across a range (AUD-
   assert.ok(indexed["2026-01-03"].some(e => e.id === "p1" && e._t === "people"));
 });
 
+test("event range prefilters match the reference algorithm at multi-day boundaries (AUD-024)", () => {
+  D.events.push(
+    { id: "single", title: "Single", date: "2026-01-03", edate: "2026-01-05", repeat: "None" },
+    { id: "tail", title: "Repeat tail", date: "2026-01-01", edate: "2026-01-03", repeat: "Daily", until: "2026-01-02" },
+    { id: "future", title: "Future", date: "2026-02-01", repeat: "Daily" },
+    { id: "unknown", title: "Unknown", date: "2026-01-02", repeat: "Sometimes" },
+    { id: "parked", title: "Parked", date: "2026-01-02", repeat: "None", parked: true },
+  );
+  const dates = ["2026-01-04", "2026-01-01", "2026-01-03", "2026-01-03", "2026-01-05"];
+  const reference = Object.fromEntries(dates.map(date => [date, []]));
+  D.events.filter(event => !event.parked).forEach(event => dates.forEach(date => {
+    if (occurs(event, date)) reference[date].push(event.id);
+  }));
+  const actual = eventsForDates(dates);
+  for (const date of new Set(dates)) {
+    assert.deepEqual(actual[date].map(event => event.id).sort(), reference[date].sort(), date);
+  }
+  assert.deepEqual(actual["2026-01-04"].map(event => event.id).sort(), ["single", "tail"]);
+  assert.deepEqual(actual["2026-01-05"].map(event => event.id), ["single"]);
+});
+
+test("event range optimization preserves impossible-date reference behavior (Phase 4 audit)", () => {
+  D.events.push({ id: "invalid", title: "Invalid", date: "2026-02-30", edate: "2026-03-02", repeat: "None" });
+  const dates = ["2026-02-28", "2026-03-01", "2026-03-02"];
+  const reference = Object.fromEntries(dates.map(date => [date, []]));
+  D.events.forEach(event => dates.forEach(date => {
+    if (occurs(event, date)) reference[date].push(event.id);
+  }));
+  const actual = eventsForDates(dates);
+  for (const date of dates) assert.deepEqual(actual[date].map(event => event.id), reference[date], date);
+  assert.deepEqual(actual["2026-03-01"], []);
+});
+
+test("event range cache is reused and invalidated for event and people changes (AUD-024)", () => {
+  D.events.push({ id: "e1", title: "Event", date: "2026-01-01", repeat: "None" });
+  D.people.push({ id: "p1", name: "Sam", birthday: "1990-01-02" });
+  const dates = ["2026-01-01", "2026-01-02"];
+  const first = eventsForDates(dates);
+  assert.strictEqual(eventsForDates([...dates]), first);
+  assert.strictEqual(eventsOn("2026-01-01"), eventsForDates(["2026-01-01"])["2026-01-01"]);
+  D.events[0].date = "2026-01-03";
+  invalidateGraph();
+  const afterEvent = eventsForDates(dates);
+  assert.notStrictEqual(afterEvent, first);
+  assert.equal(afterEvent["2026-01-01"].some(event => event.id === "e1"), false);
+  D.people[0].birthday = "1990-01-01";
+  const beforePeopleInvalidation = eventsForDates(dates);
+  invalidateGraph();
+  const afterPeople = eventsForDates(dates);
+  assert.notStrictEqual(afterPeople, beforePeopleInvalidation);
+  assert.equal(afterPeople["2026-01-01"].some(event => event.id === "p1" && event._t === "people"), true);
+  assert.equal(afterPeople["2026-01-02"].some(event => event.id === "p1" && event._t === "people"), false);
+});
+
+test("event merges invalidate cached date membership (AUD-024)", () => {
+  D.events.push({ id: "e1", title: "Event", date: "2026-01-01", repeat: "None", updated_at: "2026-01-01T00:00:00.000Z" });
+  const dates = ["2026-01-01", "2026-01-02"];
+  const first = eventsForDates(dates);
+  mergeData(D, fresh({ events: [{ id: "e1", title: "Event", date: "2026-01-02", repeat: "None", updated_at: "2999-01-01T00:00:00.000Z" }] }));
+  const second = eventsForDates(dates);
+  assert.notStrictEqual(second, first);
+  assert.equal(second["2026-01-01"].length, 0);
+  assert.deepEqual(second["2026-01-02"].map(event => event.id), ["e1"]);
+});
+
+test("tag cache is reused and invalidated by graph changes and data replacement (AUD-025)", () => {
+  D.tasks.push({ id: "t1", tags: ["beta", "alpha"] });
+  const first = allTags();
+  assert.strictEqual(allTags(), first);
+  assert.deepEqual(first, ["alpha", "beta"]);
+  D.tasks[0].tags.push("gamma");
+  assert.strictEqual(allTags(), first);
+  invalidateGraph();
+  const second = allTags();
+  assert.notStrictEqual(second, first);
+  assert.deepEqual(second, ["alpha", "beta", "gamma"]);
+  setD(fresh({ notes: [{ id: "n1", tags: ["delta"] }] }));
+  const third = allTags();
+  assert.notStrictEqual(third, second);
+  assert.deepEqual(third, ["delta"]);
+});
+
 test("sessionVolume calculates sets times reps times weight (AUD-026)", () => {
   const session = [{ n: "Squat", sets: [{ r: 5, w: 100 }, { r: 3, w: 120 }] }];
   assert.equal(sessionVolume(session), 860);
@@ -630,13 +952,17 @@ test("recipeChecklist scales quantities and preserves freeform amounts (AUD-031)
   ]);
 });
 
-test("Quick Capture strips tags without creating empty Task or Event titles (AUD-008)", () => {
-  assert.deepEqual(parseQuickCapture("Buy milk #groceries #weekend"), { title: "Buy milk", tags: ["groceries", "weekend"] });
-  assert.deepEqual(parseQuickCapture("Buy #milk now"), { title: "Buy now", tags: ["milk"] });
-  assert.deepEqual(parseQuickCapture("Préparer #café_2"), { title: "Préparer", tags: ["café_2"] });
-  assert.deepEqual(parseQuickCapture("#groceries"), { title: "", tags: ["groceries"] });
-  assert.deepEqual(parseQuickCapture("#one #two"), { title: "", tags: ["one", "two"] });
-  assert.deepEqual(parseQuickCapture("Task#tag"), { title: "Task#tag", tags: [] });
+test("Quick Capture strips tags without creating empty Task or Event titles (AUD-008/AUD-018)", () => {
+  const parse = value => {
+    const { title, tags } = parseQuickInput(value);
+    return { title, tags };
+  };
+  assert.deepEqual(parse("Buy milk #groceries #weekend"), { title: "Buy milk", tags: ["groceries", "weekend"] });
+  assert.deepEqual(parse("Buy #milk now"), { title: "Buy now", tags: ["milk"] });
+  assert.deepEqual(parse("Préparer #café_2"), { title: "Préparer", tags: ["café_2"] });
+  assert.deepEqual(parse("#groceries"), { title: "", tags: ["groceries"] });
+  assert.deepEqual(parse("#one #two"), { title: "", tags: ["one", "two"] });
+  assert.deepEqual(parse("Task#tag"), { title: "Task#tag", tags: [] });
 });
 
 test("Event tags are editable and shared with the tag picker (AUD-008)", () => {
@@ -762,6 +1088,14 @@ test("Feb 29 birthdays map correctly in non-leap and leap years (AUD-012)", () =
   assert.equal(indexed["2028-02-29"].some(e => e.id === "leap"), true);
 });
 
+test("Feb 29 age and birthday announcements agree on Feb 28 in non-leap years", context => {
+  context.mock.timers.enable({ apis: ["Date"], now: new Date(2026, 1, 28, 12) });
+  const person = { id: "leap-age", name: "Leap", birthday: "2000-02-29", byk: "Known", groups: [], contacts: [] };
+  D.people.push(person);
+  assert.equal(eventsOn("2026-02-28").find(event => event.id === person.id)?.sub, "Turns 26");
+  assert.ok(S.people.su(person).includes("(age 26)"));
+});
+
 test("timed multi-day iCalendar ends use the DTSTART value type (AUD-012)", () => {
   D.events.push(
     { id: "long", title: "Conference", date: "2026-03-01", edate: "2026-03-03", time: "09:00", repeat: "None" },
@@ -806,6 +1140,24 @@ test("standalone strength workouts contribute sets and personal bests (AUD-014)"
   assert.equal(prsOf("Squat")[5].w, 120);
 });
 
+test("non-finite legacy routine counts use one safe set in forms history and trends (final audit)", () => {
+  for (const value of [1e309, "Infinity"]) {
+    const exercise = { n: "Squat", s: value, r: 5, w: 20 };
+    D.routines = [{ id: "r1", title: "Routine", ex: [exercise], log: [] }];
+    invalidateSets();
+    const form = buildWorkoutForm(null, D.routines[0]);
+    assert.equal(form.model[0].sets.length, 1);
+    assert.deepEqual(form.model[0].sets[0], { r: 5, w: 20 });
+
+    D.routines[0].log = [{ d: "2026-01-01", ex: [exercise] }];
+    invalidateSets();
+    assert.equal(allSets().length, 1);
+    assert.equal(allSets()[0].r, 5);
+    assert.equal(allSets()[0].w, 20);
+    assert.doesNotMatch(exerciseTrends("Squat"), /NaN|Infinity/);
+  }
+});
+
 test("parseQuickInput extracts tags, priority, dates, and fuzzy active projects (AUD-025)", () => {
   const projects = [
     { id: "p1", title: "Home Renovation", status: "Active" },
@@ -843,6 +1195,44 @@ test("parseQuickInput preserves invalid, unmatched, and disallowed tokens (AUD-0
   assert.equal(parseQuickInput("___ +___", projects, "2026-01-05").project, "");
 });
 
+test("parseQuickInput preserves prototype-named and unknown date tokens (final audit)", () => {
+  for (const token of ["constructor", "__proto__", "toString", "hasOwnProperty", "unknown"]) {
+    const value = `Task @${token}`;
+    const parsed = parseQuickInput(value, [], "2026-01-05");
+    assert.equal(parsed.title, value, token);
+    assert.equal(parsed.date, "", token);
+  }
+  assert.equal(parseQuickInput("Task @mon", [], "2026-01-05").date, "2026-01-05");
+});
+
+test("parseQuickInput supports quoted projects and Event-only times (AUD-026)", () => {
+  const projects = [{ id: "p1", title: "Home Renovation", status: "Active" }];
+  const options = { tokens: ["tags", "date", "time"] };
+  const quoted = parseQuickInput('Plan +"Home Renovation" #home', projects, "2026-01-05");
+  assert.equal(quoted.title, "Plan");
+  assert.equal(quoted.project, "p1");
+  assert.equal(quoted.projectTitle, "Home Renovation");
+  const event = parseQuickInput("Party @tomorrow 14:30 #fun", projects, "2026-01-05", options);
+  assert.equal(event.title, "Party");
+  assert.equal(event.date, "2026-01-06");
+  assert.equal(event.time, "14:30");
+  assert.deepEqual(event.tags, ["fun"]);
+  const atTime = parseQuickInput("Party @09:05", projects, "2026-01-05", options);
+  assert.equal(atTime.title, "Party");
+  assert.equal(atTime.date, "");
+  assert.equal(atTime.time, "09:05");
+  const task = parseQuickInput("Task 14:30 @14:30", projects, "2026-01-05");
+  assert.equal(task.title, "Task 14:30 @14:30");
+  assert.equal(task.time, "");
+  for (const value of ["Party 25:00", "Party 12:60", "Party 12:30:45", "Party @25:00"]) {
+    const invalid = parseQuickInput(value, projects, "2026-01-05", options);
+    assert.equal(invalid.title, value);
+    assert.equal(invalid.time, "");
+  }
+  assert.equal(parseQuickInput('Plan +"Missing Project"', projects, "2026-01-05").title, 'Plan +"Missing Project"');
+  assert.equal(parseQuickInput('Plan +"Home Renovation', projects, "2026-01-05").title, 'Plan +"Home Renovation');
+});
+
 test("selective exporters escape content and handle empty inputs (AUD-026)", () => {
   const csv = fitnessCSV([{ d: "2026-01-01", n: "Bench, \"Deep\"", r: 5, w: 100 }, { d: "2026-01-02", n: "Squat", r: 3, w: 50 }]);
   assert.ok(csv.startsWith("date,exercise,reps,weight_kg,volume_kg\r\n"));
@@ -867,10 +1257,25 @@ test("selective exporters escape content and handle empty inputs (AUD-026)", () 
   assert.equal(tasksMarkdown([]), "");
 });
 
+test("Fitness CSV neutralizes spreadsheet formulas without changing numeric cells (final audit)", () => {
+  const csv = fitnessCSV([
+    { d: "2026-01-01", n: "=1+1", r: 5, w: 100 },
+    { d: "2026-01-02", n: "  +1+1", r: 3, w: 50 },
+    { d: "2026-01-03", n: "@SUM(A1:A2)", r: 2, w: 25 },
+    { d: "2026-01-04", n: "\t=1+1", r: 1, w: 10 },
+    { d: "2026-01-05", n: "Safe", r: -5, w: -100 },
+  ]);
+  assert.ok(csv.includes("2026-01-01,'=1+1,5,100,500\r\n"));
+  assert.ok(csv.includes("2026-01-02,'  +1+1,3,50,150\r\n"));
+  assert.ok(csv.includes("2026-01-03,'@SUM(A1:A2),2,25,50\r\n"));
+  assert.ok(csv.includes("2026-01-04,'\t=1+1,1,10,10\r\n"));
+  assert.ok(csv.includes("2026-01-05,Safe,-5,-100,500\r\n"));
+});
+
 test("toast timing has no legacy undo===2 branch (AUD-018)", () => {
-  const source = readFileSync(new URL("../js/core.js", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../js/toast.js", import.meta.url), "utf8");
   assert.doesNotMatch(source, /undo\s*===\s*2/);
-  assert.ok(source.includes("undo?5000:2700"));
+  assert.match(source, /undo\s*\?\s*5000\s*:\s*2700/);
 });
 
 test("contact cleaning preserves display-independent dial, email, and map action rules", () => {
@@ -933,7 +1338,7 @@ test("relationship names stay neutral without discarding legacy data (AUD-003)",
     id: "sibling", name: "Sibling", fn: "Sister", mn: "Brother",
     inverse: "sibling", mode: "Mutual", desc: "Shares both parents.",
   }];
-  assert.equal(rname.length, 2);
+  assert.equal(S.relTypes.f.some(field => field.k === "fn" || field.k === "mn"), false);
   for (const person of [{ sex: "Female" }, { sex: "Male" }, { sex: "" }, {}, null, undefined]) {
     assert.equal(rname("sibling", person), "Sibling");
   }
@@ -953,6 +1358,6 @@ test("relationship names stay neutral without discarding legacy data (AUD-003)",
 
 test("APP_VERSION and the service-worker cache stay in lockstep", () => {
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.equal(APP_VERSION, "v38");
+  assert.equal(APP_VERSION, "v54");
   assert.ok(sw.includes(`const V = "perkylate-${APP_VERSION}"`));
 });

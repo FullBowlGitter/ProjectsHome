@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setD, fresh } from "../js/core.js";
-import { A, fabMenu, goTab, views } from "../js/views.js";
+import { D, setD, fresh } from "../js/core.js";
+import { A, fabGo, goTab, views } from "../js/views.js";
 
 test("Quick Menu preserves keyboard infrastructure and adds schema-aware create actions (AUD-004/AUD-023)", () => {
   setD(fresh({}));
@@ -115,8 +115,8 @@ test("Quick Menu preserves keyboard infrastructure and adds schema-aware create 
       originalViews.set(name, views[name]);
       views[name] = () => "";
     }
-    assert.equal(fabMenu.length, 0);
-    fabMenu();
+    assert.equal(fabGo.length, 0);
+    fabGo();
     assert.ok(menu);
     assert.equal(menu.items.length, 4);
     assert.equal(menu.items[0].dataset.note, "1");
@@ -133,18 +133,24 @@ test("Quick Menu preserves keyboard infrastructure and adds schema-aware create 
     assert.equal(escape.defaultPrevented, true);
     assert.equal(menu, null);
     assert.equal(doc.activeElement, fab);
-    assert.equal(fab.attributes["aria-expanded"], "false");
+    assert.equal(fab.attributes["aria-expanded"], undefined);
+    assert.equal(fab.attributes["aria-controls"], undefined);
     assert.equal(listeners.size, 0);
-    fabMenu();
+    fabGo();
     const outside = new Element("button");
     doc.activeElement = outside;
     dispatch("click", { target: outside });
     assert.equal(menu, null);
     assert.equal(doc.activeElement, outside);
     assert.equal(listeners.size, 0);
-    fabMenu();
-    assert.equal(listeners.size, 2);
-    fabMenu();
+    fabGo();
+    assert.equal(listeners.size, 3);
+    dispatch("perkylate:modalopen", {});
+    assert.equal(menu, null, "modal opening closes the visible menu");
+    assert.equal(listeners.size, 0, "modal opening aborts menu listeners");
+    fabGo();
+    assert.equal(listeners.size, 3);
+    fabGo();
     assert.equal(menu, null);
     assert.equal(doc.activeElement, fab);
     assert.equal(listeners.size, 0);
@@ -188,7 +194,7 @@ test("Quick Menu preserves keyboard infrastructure and adds schema-aware create 
       if (subview !== null) A.sub({ k: subview });
       assert.equal(main.dataset.tab, view);
       assert.equal(main.dataset.sub, subview || "");
-      fabMenu();
+      fabGo();
     };
     for (const [view, subview, type, label] of cases) {
       const context = `${view}/${subview}`;
@@ -206,7 +212,7 @@ test("Quick Menu preserves keyboard infrastructure and adds schema-aware create 
       } else {
         assert.equal(menu.items.some(item => item.dataset.new), false, `${context} has no create action`);
       }
-      fabMenu();
+      fabGo();
       assert.equal(menu, null, `${context} closes cleanly`);
       assert.equal(listeners.size, 0, `${context} removes listeners`);
     }
@@ -219,6 +225,17 @@ test("Quick Menu preserves keyboard infrastructure and adds schema-aware create 
     assert.equal(main.dataset.sub, "areas");
     assert.equal(menu, null);
     assert.equal(listeners.size, 0);
+
+    D.settings.qa1 = "unknown";
+    openContext("today", null);
+    const invalidQuickGoButton = menu.items.find(item => item.dataset.go === "unknown");
+    assert.ok(invalidQuickGoButton);
+    menu.onclick({ target: invalidQuickGoButton, stopPropagation() {} });
+    assert.equal(main.dataset.tab, "more");
+    assert.equal(main.dataset.sub, "settings");
+    assert.equal(menu, null);
+    assert.equal(listeners.size, 0);
+    D.settings.qa1 = "areas";
 
     openContext("tasks", null);
     const originalNew = A.new, created = [];
@@ -234,10 +251,10 @@ test("Quick Menu preserves keyboard infrastructure and adds schema-aware create 
       assert.equal(listeners.size, 0);
     } finally {
       A.new = originalNew;
-      if (menu) fabMenu();
+      if (menu) fabGo();
     }
   } finally {
-    if (menu) fabMenu();
+    if (menu) fabGo();
     goTab("today");
     for (const [name, view] of originalViews) {
       if (view) views[name] = view;

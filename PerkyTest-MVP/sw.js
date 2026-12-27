@@ -1,8 +1,22 @@
 /* Perkylate service worker: caches the app shell and serves it offline.
    Navigation and precached files come from the active version so HTML and modules
    cannot mix versions. Change V whenever the cached files change. */
-const V = "perkylate-v38";
-const FILES = ["./", "./index.html", "./styles.css", "./manifest.webmanifest", "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png", "./js/core.js", "./js/state.js", "./js/ui.js", "./js/views.js", "./js/app.js"];
+const V = "perkylate-v54";
+const FILES = [
+  "./", "./index.html", "./styles.css", "./manifest.webmanifest",
+  "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png",
+  "./js/model.js", "./js/constants.js", "./js/dates.js", "./js/contact-utils.js",
+  "./js/exporters.js", "./js/recurrence.js", "./js/tags.js", "./js/quick-input.js",
+  "./js/events.js", "./js/calendar.js", "./js/habits.js", "./js/fitness.js",
+  "./js/relationships.js", "./js/cache.js", "./js/areas.js", "./js/tasks.js", "./js/ics.js",
+  "./js/core.js", "./js/data-state.js", "./js/undo.js", "./js/toast.js",
+  "./js/state.js", "./js/ui.js", "./js/backup.js",
+  "./js/capture.js", "./js/trends.js", "./js/entity-view.js", "./js/recipe-view.js",
+  "./js/workout.js", "./js/rest-timer.js", "./js/search.js", "./js/data-view.js", "./js/view-state.js",
+  "./js/filters.js", "./js/view-utils.js", "./js/view-indexes.js", "./js/card-utils.js",
+  "./js/task-view.js", "./js/task-card.js", "./js/day-flow.js", "./js/morning-brew.js",
+  "./js/views.js", "./js/app-helpers.js", "./js/app.js",
+];
 const APP_SHELL = new URL("./index.html", self.location.href).href;
 const PRECACHE_PATHS = new Set(FILES.map(f => new URL(f, self.location.href).pathname));
 
@@ -13,7 +27,7 @@ self.addEventListener("install", e => {
 self.addEventListener("activate", e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== V).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k.startsWith("perkylate-") && k !== V).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

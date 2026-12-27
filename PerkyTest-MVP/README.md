@@ -4,15 +4,18 @@ Perkylate is a local-first, zero-dependency personal organization PWA. The appli
 
 ## Included workflows
 
-- Home Day Flow opens events and edits tasks/habits, with working completion buttons and all-day/due items first.
-- Quick Capture and Tasks quick-add support `#tag`, `!priority`, `@date`, and `+Project` tokens with live previews.
+- Home Day Flow opens events and edits tasks/habits, with working completion buttons and all-day/due items first. The opt-in **☕ Plan my day** Morning Brew guides overdue triage, energy and up to three Do next priorities, and today's agenda through three keyboard-accessible steps.
+- Quick Capture and Tasks quick-add support `#tag`, `!priority`, `@date`, and `+Project` tokens with live previews. Quick Capture also accepts quoted multi-word projects such as `+"Home Renovation"` and Event times such as `@14:30`.
 - Project logos use WebP compression with PNG fallback, error cleanup, and a Clear image control.
 - Cross-tab saves synchronize through `BroadcastChannel` when available; open dirty sheets are protected from remote replacement.
+- Linked entity sheets offer dirty-safe Back breadcrumbs, while search and read-only sheets close without false discard prompts.
+- Snooze, project activation, habit-history toggles, and day overrides provide collection-scoped Undo feedback.
 - Weekly Review and exercise details include four-week SVG trends. More → Backup and data offers Fitness CSV, Recipes Markdown, and current-filter Tasks Markdown exports.
+- Calendar and Backup views import supported RFC 5545 `.ics` events through the same safety-copy preview used for JSON merges. Supported browsers can also link a local JSON backup file for one-tap saves.
 
 ## Run locally
 
-Serve this directory on loopback, then open the displayed localhost URL. A localhost or HTTPS origin is required for service-worker registration.
+Serve this directory on loopback, then open the displayed loopback URL. HTTPS or a loopback origin (`localhost`, `127.0.0.1`, or `::1`) is required for service-worker registration.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1
@@ -20,13 +23,14 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 ## Project layout
 
-- `js/core.js`: domain model, schemas, dates, recurrence, relationships, caches, and undo snapshots
+- `js/model.js`: application version, live data, defaults, and schema version
+- `js/core.js`: compatibility facade for schemas, merge, storage reconciliation, and undoable-action coordination, with focused domain modules beside it
 - `js/state.js`: IndexedDB/local-storage persistence, migrations, and import safety copies
 - `js/ui.js`: dialogs, forms, theme, and wake-lock behavior
-- `js/views.js`: views, rendering, actions, and per-render entity indexes
+- `js/views.js`: views, rendering, actions, and per-render entity indexes, with focused view-domain helpers beside it
 - `js/app.js`: application startup and event wiring
 - `tests/`: Node tests and lightweight DOM/service-worker mocks
-- `scripts/`: module-API lint and performance benchmark
+- `scripts/`: bundle integrity, module-API lint, ten-theme contrast checks, and performance benchmark
 - `eslint.config.mjs`: parser-backed undefined/unused variable checks
 
 Module imports and exports are intentionally limited to consumed APIs. Private caches and mutable implementation state stay inside their modules.
@@ -39,22 +43,28 @@ Run all commands from this directory with Node.js 22 or newer. The first ESLint 
 node --test
 npx --yes eslint@10.17.0 js sw.js tests scripts eslint.config.mjs
 node scripts/lint-modules.mjs
+node scripts/check-bundle.mjs
+node scripts/check-contrast.mjs
 for f in js/*.js sw.js tests/*.mjs scripts/*.mjs eslint.config.mjs; do node --check "$f" || exit; done
 node -e 'import("./js/app.js").then(() => console.log("App import passed"))'
 node scripts/benchmark.mjs
 ```
 
-ESLint enforces `no-undef` and `no-unused-vars` across application, service-worker, test, and script modules, with browser, worker, and Node/test globals scoped separately. The zero-dependency module linter separately checks unconsumed exports, missing export bindings, and application-module loading. The test suite uses Node's built-in test runner and does not require browser packages.
+ESLint enforces `no-undef` and `no-unused-vars` across application, service-worker, test, and script modules, with browser, worker, and Node/test globals scoped separately. The zero-dependency module linter separately checks unconsumed exports, missing export bindings, and application-module loading. The bundle-integrity check compares `APP_VERSION` with the service-worker cache name, resolves HTML assets and application ES imports, and rejects missing or stale precache entries. The test suite uses Node's built-in test runner and does not require browser packages.
 
-The benchmark creates 1,200 tasks and 1,200 workouts (2,400 sets), then measures Tasks and Fitness rendering through the real `render()` path and Backup tab opening. It fails if Backup serializes text into `#bk` during rendering or if a timing exceeds its documented limit. These are Node performance smoke checks, not real-browser frame-rate or mobile-layout measurements.
+The contrast script evaluates 330 text, filled-control, gradient, badge, and UI-token pairs across all ten light/dark palette combinations. It requires 4.5:1 for normal text and 3:1 for the checked UI boundary.
+
+The benchmark creates 1,200 tasks and 1,200 workouts (2,400 sets), then measures Tasks and Fitness rendering through the real `render()` path and Backup tab opening. It also compares 4,000 events across 31 days with the original occurrence-scan algorithm, requires identical results, and measures cold and warm versioned-cache queries. It fails on incorrect event results, cache misses, eager Backup serialization, or timings above documented limits. These are Node performance smoke checks, not real-browser frame-rate or mobile-layout measurements.
 
 ## Backup behavior
 
-Download `.json` remains the primary backup path. The Backup text area is empty on opening and accepts pasted restore data. **Generate text backup** serializes the current database only when explicitly requested; **Copy backup** requires generated or pasted text.
+Download `.json` remains the primary backup path and is always available. The Backup text area is empty on opening and accepts pasted restore data. **Generate text backup** serializes the current database only when explicitly requested; **Copy backup** requires generated or pasted text.
+
+On browsers with the File System Access API, **Link local backup file** stores only the selected file handle in IndexedDB under `perkylate-storage`; application data and localStorage never contain the handle. **Save to linked file** rechecks `readwrite` permission and writes a complete JSON backup through a closable writable stream. **Unlink** forgets the handle without deleting the file. Unsupported browsers, denied permission, and storage failures retain the Download/Import fallback.
 
 ## Release checklist
 
-1. Update `APP_VERSION` in `js/core.js`.
+1. Update `APP_VERSION` in `js/model.js`.
 2. Update `V` in `sw.js` to `perkylate-<same-version>` so old caches are replaced.
 3. Update the expected version in `tests/core.test.mjs`; the parity test compares it with the service-worker cache name.
 4. Add a release entry to `CHANGELOG.md` describing only the included changes.

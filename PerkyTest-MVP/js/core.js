@@ -1,212 +1,42 @@
+import { SCHEMA_VERSION, K, DEF, D, fresh, APP_VERSION, WIP } from "./model.js";
+import { DT, DS, PRIO_LIST, PRIO_INFO, normPrio, PROJ_COLS, GRP_KINDS, EK, eventKind, ICONS, LEADS, GR } from "./constants.js";
+import { p2, ymd, pd, today, fmt, add, diffDays, dname, j, ws } from "./dates.js";
+import { cleanAddressForMaps } from "./contact-utils.js";
+import { scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown } from "./exporters.js";
+import { starts, nextDue, taskProjectsOn } from "./recurrence.js";
+import { parseTags, allTags } from "./tags.js";
+import { parseQuickInput } from "./quick-input.js";
+import { ageNow, eventsOn, eventsForDates } from "./events.js";
+import { dayType } from "./calendar.js";
+import { habStat, habStreak, px7Bar, isDaily, habDue, habitScheduledOn, onHome } from "./habits.js";
+import { PLANS, allSets, sessionVolume, prsOf, exNames, prLine } from "./fitness.js";
+import { RT, RR, tn, pn, rname, graph, clr } from "./relationships.js";
+import { buildICSLines, buildSingleEventICS } from "./ics.js";
+import { resetAreas } from "./areas.js";
+import { invalidateGraph, invalidateSets } from "./cache.js";
+import { cnt, isLiveTask, taskFilt, setTaskFilt, deleteEntity, sortTasks } from "./tasks.js";
+import { toast } from "./toast.js";
+import { setD } from "./data-state.js";
+import { pushUndo, popUndo, snapshotCollection, snapshotDelete, clearUndo, setUndoRestore } from "./undo.js";
+
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const cleanPhoneForDial=v=>{
-  const cleaned=String(v??"").trim().replace(/[\s()\-.]/g,"");
-  return/^[a-z][a-z0-9+.-]*:/i.test(cleaned)?"":cleaned;
-};
-const cleanEmailForMailto=v=>{
-  const cleaned=String(v??"").trim().replace(/\s+/g,"");
-  return/^[a-z][a-z0-9+.-]*:/i.test(cleaned)?"":cleaned;
-};
-const cleanAddressForMaps=v=>String(v??"").trim();
-const SCHEMA_VERSION=4;
-const K="perkylate-mvp-v1";
-const DEF={theme:"System",palette:"Indigo Brew",fx:"Full",weekStart:"Monday",holidayRegion:"NSW",homeFlow:"Off",defKind:"Event",defGroup:"Anytime",defPrio:"Important",energy:"Any",wakeMin:3,look:"30",taskGroup:"Project",taskSort:"Priority",qa1:"areas",qa2:"projects",qa3:"routines",schemaVersion:SCHEMA_VERSION};
-let D={areas:[],events:[],habits:[],tasks:[],projects:[],workouts:[],routines:[],people:[],groups:[],places:[],recipes:[],notes:[],days:{},rels:[],relTypes:[],relRules:[],settings:{...DEF}};
-
-const UNDO_STACK=[];
-let undoRestore=()=>{};
-const setUndoRestore=fn=>{undoRestore=fn};
-const pushUndo=(snapshot=structuredClone(D))=>{UNDO_STACK.push(snapshot);if(UNDO_STACK.length>10)UNDO_STACK.shift()};
-const snapshotCollection=key=>{
-  if(!Array.isArray(D[key]))throw new TypeError("Unknown collection: "+key);
-  return{key,snapshot:structuredClone(D[key])};
-};
-const clearUndo=()=>{UNDO_STACK.length=0};
-const undoDepth=()=>UNDO_STACK.length;
-const popUndo=()=>{
-  const s=UNDO_STACK.pop();if(!s)return false;
-  if(s&&typeof s.key==="string"&&Object.keys(s).length===2){
-    if(!Array.isArray(s.snapshot)||!Array.isArray(D[s.key]))return false;
-    D[s.key]=structuredClone(s.snapshot);invalidateGraph();invalidateSets();
-  }else setD(structuredClone(s));
-  undoRestore();return true;
+const runUndoableAction=async(action,collection,message)=>{
+  let before=snapshotCollection(collection);
+  const result=await action(()=>{before=snapshotCollection(collection)});
+  if(result){pushUndo(before);toast(typeof result==="string"?result:message,1)}
+  return result;
 };
 
 const normStore=e=>e&&typeof e==="object"?(e.data&&typeof e.data==="object"?e:{savedAt:0,data:e}):null;
 const pickStoreEntry=(idbE,lsE)=>idbE&&lsE?(lsE.savedAt>idbE.savedAt?lsE:idbE):(idbE||lsE);
 
-let toastTimer;
-function toast(m,undo){
-  const t=$("#toast");t.textContent=m;t.classList.add("on");t.style.pointerEvents=undo?"auto":"";
-  if(undo){const b=document.createElement("button");b.type="button";b.className="sm";b.textContent="Undo";b.style.marginLeft="10px";
-    b.onclick=()=>{if(popUndo())t.classList.remove("on")};t.append(b)}
-  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("on"),undo?5000:2700);
-}
 
-
-const p2=n=>String(n).padStart(2,"0");
-const ymd=d=>d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate());
-const pd=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
-const today=()=>ymd(new Date());
-const fmt=s=>{if(!s)return"";const[a,b,c]=s.split("-");return c+"/"+b+"/"+a};
-const add=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ymd(d)};
-const diffDays=(a,b)=>Math.round((pd(b)-pd(a))/864e5);
-const dname=s=>pd(s).toLocaleDateString("en-AU",{weekday:"long",day:"numeric",month:"long"});
-const j=(...a)=>a.filter(Boolean).join(" · ");
-const ws=()=>D.settings.weekStart==="Sunday"?0:1;
-const weekStart=s=>{const dt=pd(s);return add(s,-((dt.getDay()-ws()+7)%7))};
-const prevMo=ym=>{const[y,m]=ym.split("-").map(Number);const d=new Date(y,m-2,1);return d.getFullYear()+"-"+p2(d.getMonth()+1)};
-const ageOn=(p,s)=>{if(!p.birthday||p.byk==="Unknown")return"";const a=+s.slice(0,4)-+p.birthday.slice(0,4);return a>0?String(a):""};
-const ageNow=p=>{if(!p.birthday||p.byk==="Unknown")return"";const t=today();let a=+t.slice(0,4)-+p.birthday.slice(0,4);if(t.slice(5)<p.birthday.slice(5))a--;return a>=0?String(a):""};
-
-function starts(e,s){
-  if(!e.date||s<e.date||(e.until&&s>e.until))return false;
-  const r=(e.repeat||"None").toLowerCase();
-  if(r==="none")return s===e.date;
-  const a=pd(e.date),b=pd(s);
-  if(r==="daily")return true;
-  if(r==="weekly")return Math.round((b-a)/864e5)%7===0;
-  if(r==="monthly"){const last=new Date(b.getFullYear(),b.getMonth()+1,0).getDate();return b.getDate()===Math.min(a.getDate(),last)}
-  if(r==="yearly")return b.getMonth()===a.getMonth()&&b.getDate()===Math.min(a.getDate(),new Date(b.getFullYear(),b.getMonth()+1,0).getDate());
-  return false;
-}
-function occurs(e,s){
-  const n=e.edate&&e.edate>e.date?Math.round((pd(e.edate)-pd(e.date))/864e5):0;
-  for(let k=0;k<=n;k++)if(starts(e,add(s,-k)))return true;
-  return false;
-}
-const birthdayEvent=(p,s)=>({id:p.id,_t:"people",title:p.me?"My birthday":(p.nickname||p.name)+"’s birthday",kind:"Birthday",date:s,sub:ageOn(p,s)?"Turns "+ageOn(p,s):""});
-const birthdayMaps=new Map();
-const birthdayMap=year=>{
-  if(birthdayMaps.has(year))return birthdayMaps.get(year);
-  const m={};D.people.filter(p=>p.birthday).forEach(p=>{let key=p.birthday.slice(5);if(key==="02-29"&&!(year%4===0&&(year%100!==0||year%400===0)))key="02-28";(m[key]||(m[key]=[])).push(p)});
-  birthdayMaps.set(year,m);return m;
-};
-const eventsOn=s=>[
-  ...D.events.filter(e=>!e.parked&&occurs(e,s)),
-  ...(birthdayMap(+s.slice(0,4))[s.slice(5)]||[]).map(p=>birthdayEvent(p,s))
-].sort((a,b)=>(a.time||"").localeCompare(b.time||""));
-const eventsForDates=dates=>{
-  const out=Object.fromEntries(dates.map(s=>[s,[]])),years=[...new Set(dates.map(s=>+s.slice(0,4)))],birthdays=Object.fromEntries(years.map(y=>[y,birthdayMap(y)]));
-  D.events.filter(e=>!e.parked).forEach(e=>dates.forEach(s=>{if(occurs(e,s))out[s].push(e)}));
-  dates.forEach(s=>{(birthdays[+s.slice(0,4)][s.slice(5)]||[]).forEach(p=>out[s].push(birthdayEvent(p,s)));out[s].sort((a,b)=>(a.time||"").localeCompare(b.time||""))});
-  return out;
-};
-/* Day types (Australian state/territory public holidays + user overrides) */
-const DT=["Work day","Weekend","Holiday","Day off"],DS={"Work day":"w","Weekend":"e","Holiday":"h","Day off":"o"},HC={};
-function pubHol(y){
-  const region=D.settings.holidayRegion||"NSW",cacheKey=region+":"+y;
-  if(HC[cacheKey])return HC[cacheKey];
-  const H=HC[cacheKey]={},at=(m,n)=>new Date(y,m,n),rel=(x,n)=>{x=new Date(x);x.setDate(x.getDate()+n);return x},
-  mon=(x,k)=>{x=new Date(x);while(x.getDay()!==1)x.setDate(x.getDate()+1);return rel(x,k||0)},
-  put=(x,n)=>{H[ymd(x)]=n},fix=(x,n,sub)=>{put(x,n);if(x.getDay()%6===0)put(sub,n+" (additional day)")};
-  fix(at(0,1),"New Year’s Day",mon(at(0,1)));fix(at(0,26),"Australia Day",mon(at(0,26)));
-  put(at(3,25),"Anzac Day");fix(at(11,25),"Christmas Day",at(11,27));fix(at(11,26),"Boxing Day",at(11,28));
-  const lastMon=month=>{const x=new Date(y,month+1,0);while(x.getDay()!==1)x.setDate(x.getDate()-1);return x};
-  const kings=region==="QLD"?mon(at(9,1)):region==="WA"?lastMon(8):mon(at(5,1),7);
-  const labour=({NSW:mon(at(9,1)),VIC:mon(at(2,1),7),QLD:mon(at(4,1)),WA:mon(at(2,1)),SA:mon(at(9,1)),TAS:mon(at(2,1),7),ACT:mon(at(9,1)),NT:mon(at(4,1))})[region]||mon(at(9,1));
-  put(kings,"King’s Birthday");put(labour,region==="TAS"?"Eight Hours Day":region==="NT"?"May Day":"Labour Day");
-  if(region==="VIC"){const cup=at(10,1);while(cup.getDay()!==2)cup.setDate(cup.getDate()+1);put(cup,"Melbourne Cup Day")};
-  if(region==="WA")put(mon(at(5,1)),"Western Australia Day");
-  if(region==="NT")put(mon(at(7,1)),"Picnic Day");
-  if(region==="TAS")put(mon(at(10,1)),"Recreation Day (northern Tasmania)");
-  if(region==="ACT"){put(mon(at(2,1),7),"Canberra Day");put(mon(at(4,27)),"Reconciliation Day");}
-  if(region==="SA")put(at(11,26),"Proclamation Day");
-  const a=y%19,b=Math.floor(y/100),c=y%100,g=Math.floor((b-Math.floor((b+8)/25)+1)/3),h=(19*a+b-Math.floor(b/4)-g+15)%30,l=(32+2*(b%4)+2*Math.floor(c/4)-h-c%4)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114,E=at(Math.floor(n/31)-1,n%31+1);
-  put(rel(E,-2),"Good Friday");put(rel(E,-1),"Easter Saturday");put(E,"Easter Sunday");put(rel(E,1),"Easter Monday");
-  return H;
-}
-function dayType(s,events=null){
-  if(D.days[s])return{t:D.days[s],why:"set by you"};
-  const h=pubHol(+s.slice(0,4))[s];if(h)return{t:"Holiday",why:h};
-  const ev=(events||D.events.filter(e=>occurs(e,s))).filter(e=>!e.parked),hv=ev.find(e=>e.kind==="Holiday");
-  if(hv)return{t:"Holiday",why:hv.title};
-  const w=pd(s).getDay();if(w===0||w===6)return{t:"Weekend",why:""};
-  const off=ev.find(e=>e.kind==="Vacation"||e.kind==="Day off");
-  return off?{t:"Day off",why:off.title}:{t:"Work day",why:""};
-}
-
-
-/* ---------------- PRIORITIES, COLOURS & EVENT CONFIG ---------------- */
-const PRIO_LIST=["Essential","Important","Optional","Misc"];
-const PRIO_INFO={
-  Essential:{ord:0,col:"var(--p-ess)",hex:"#dc2626",desc:"Non-negotiable tasks. If these don’t get done, something breaks or a major goal fails."},
-  Important:{ord:1,col:"var(--p-imp)",hex:"#d97706",desc:"High-value tasks that move your goals forward, but won’t cause an immediate crisis if delayed by a day or two."},
-  Optional:{ord:2,col:"var(--p-opt)",hex:"#2563eb",desc:"“Nice-to-have” tasks or improvements that add polish, comfort, or extra value once the core work is finished."},
-  Misc:{ord:3,col:"var(--p-msc)",hex:"#6b7280",desc:"Low-stakes errands, random ideas, or admin tasks that have no real impact on your main goals."}
-};
-const normPrio=p=>PRIO_INFO[p]?p:p==="High"?"Essential":p==="Low"?"Optional":"Important";
-const PROJ_COLS=[["#5b4bdb","Indigo"],["#ec4899","Rose"],["#f97316","Orange"],["#eab308","Gold"],["#22c55e","Emerald"],["#14b8a6","Teal"],["#3b82f6","Blue"],["#8b5cf6","Violet"],["#64748b","Slate"]];
-const GRP_KINDS=["Sports team","Family group","Friendship group","Colleagues","Household","Club / Community","Other"];
-
-const EK={Event:["📌","#4f7cff",7],Meeting:["👥","#8b5cf6",3],Appointment:["🩺","#14b8a6",7],Social:["🎉","#ec4899",7],Travel:["✈️","#f97316",14],Vacation:["🏖️","#22c55e",14],"Day off":["🛋️","#64748b",7],Holiday:["🌟","#ef4444",14],Birthday:["🎂","#eab308",14]};
-const ICONS=[["","Default for the type"],...["🎂 Cake","🍽️ Meal","☕ Coffee","🎉 Party","👥 People","💼 Work","🩺 Health","🏃 Run","🏋️ Gym","🎬 Film","🎵 Music","🛒 Shopping","🚗 Drive","✈️ Flight","🏖️ Beach","🏠 Home","📞 Call","🎓 Study","🐾 Pets","🔧 Fix","❤️ Date","🌟 Star","📌 Pin"].map(x=>[x.split(" ")[0],x])];
-const LEADS=[["","Default for the type"],["0","Don’t show"],["1","1 day before"],["3","3 days before"],["7","1 week before"],["14","2 weeks before"],["30","1 month before"]];
-const GR=["Morning","Afternoon","Evening","Anytime"];
 
 /* ---------------- ENTITY SCHEMAS ---------------- */
 const T=(k,l,t,o,d)=>({k,l,t,o,d});
 const byText=k=>(a,b)=>String(a[k]||"").localeCompare(String(b[k]||""));
 const refName=(t,id,pre="")=>{const r=(D[t]||[]).find(x=>x.id===id);return r?(pre?pre+" ":"")+S[t].ti(r):""};
-const parseTags=v=>Array.isArray(v)?v.filter(Boolean):String(v||"").split(",").map(x=>x.trim().replace(/^#/,"")).filter(Boolean);
-const parseQuickCapture=value=>{const v=String(value??""),tags=[...v.matchAll(/(?:^|\s)#([\p{L}\p{N}_-]+)/gu)].map(m=>m[1]);return{title:v.replace(/(?:^|\s)#[\p{L}\p{N}_-]+/gu,"").trim(),tags}};
-const parseQuickInput=(value,projects=D.projects,base=today(),options={})=>{
-  const tags=[];let priority="",date="",project="",projectTitle="";
-  const allowed=token=>!options.tokens||options.tokens.includes(token);
-  const normalized=s=>String(s??"").toLowerCase().replace(/[\p{P}\p{S}\s]/gu,"");
-  const quickDate=token=>{
-    const key=token.toLowerCase();
-    if(key==="today")return base;
-    if(key==="tomorrow")return add(base,1);
-    const days={sun:0,mon:1,tue:2,wed:3,thu:4,fri:5,sat:6};
-    if(key in days)return add(base,(days[key]-pd(base).getDay()+7)%7);
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(key))return"";
-    return ymd(pd(key))===key?key:"";
-  };
-  const title=String(value??"").replace(/(^|\s)(#[\p{L}\p{N}_-]+|![\p{L}\p{N}_-]+|@[\p{L}\p{N}_-]+|\+[\p{L}\p{N}_-]+)/gu,(match,prefix,token)=>{
-    const type={"#":"tags","!":"priority","@":"date","+":"project"}[token[0]];
-    if(!allowed(type))return match;
-    let consumed=true;
-    if(token[0]==="#"){
-      const tag=token.slice(1);if(!tags.some(x=>x.toLowerCase()===tag.toLowerCase()))tags.push(tag);
-    }else if(token[0]==="!"){
-      const key=token.slice(1).toLowerCase(),aliases={essential:0,important:1,optional:2,misc:3,"1":0,"2":1,"3":2,"4":3};
-      if(key in aliases)priority=PRIO_LIST[aliases[key]];else consumed=false;
-    }else if(token[0]==="@"){
-      const parsed=quickDate(token.slice(1));if(parsed)date=parsed;else consumed=false;
-    }else{
-      const query=normalized(token.slice(1)),active=(projects||[]).filter(x=>x&&x.status==="Active");
-      const match=query&&(active.find(x=>normalized(x.title)===query)||active.find(x=>normalized(x.title).startsWith(query))||active.find(x=>normalized(x.title).includes(query)));
-      if(match){project=match.id;projectTitle=match.title}else consumed=false;
-    }
-    return consumed?prefix:match;
-  }).trim().replace(/\s+/g," ");
-  return{title,tags,priority,date,project,projectTitle};
-};
-const formatAmount=n=>String(Math.round((n+Number.EPSILON)*100)/100);
-const scaleQuantity=(q,factor=1)=>{if(q===null||q===undefined||q==="")return"";const n=Number(q);return Number.isFinite(n)?formatAmount(n*factor):q};
-const recipeChecklist=(r,factor=1)=>(r.ingr||[]).map(i=>({done:false,t:[scaleQuantity(i.q,factor),i.u,i.t].filter(Boolean).join(" ")})).filter(x=>x.t);
-const csvCell=value=>{const text=String(value??"");return /[",\r\n]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text};
-const fitnessCSV=sets=>["date,exercise,reps,weight_kg,volume_kg",...(sets||[]).map(s=>[s.d,s.n,s.r,s.w,formatAmount((+s.r||0)*(+s.w||0))].map(csvCell).join(","))].join("\r\n")+"\r\n";
-const recipesMarkdown=recipes=>(recipes||[]).map(r=>{
-  const clean=value=>String(value??"").replace(/\r/g,"").trim(),lines=[`# ${clean(r.title)||"Untitled recipe"}`,""];
-  const meta=[r.mealType,r.cuisine,r.serves?"Serves "+r.serves:"",r.prepTime?"Prep "+r.prepTime+" min":"",r.cookTime?"Cook "+r.cookTime+" min":"",r.dietary].filter(Boolean);
-  if(meta.length)lines.push(meta.join(" · "),"");
-  if(clean(r.source))lines.push("Source: "+clean(r.source),"");
-  lines.push("## Ingredients","");
-  const ingredients=r.ingr||[],rows=ingredients.map(i=>[i.q,i.u,i.t].map(clean).filter(Boolean).join(" ")).filter(Boolean);
-  if(rows.length)rows.forEach(row=>lines.push("- "+row));
-  else lines.push("- No ingredients listed");
-  lines.push("","## Method","",clean(r.method)||"No method provided.","");
-  return lines.join("\n");
-}).join("\n---\n\n");
-const tasksMarkdown=tasks=>{const list=tasks||[];return list.length?list.map(k=>{const title=String(k.title??"").trim().replace(/\s+/g," ")||"Untitled task";return`- [${k.done?"x":" "}] ${title}${k.due?" (due "+k.due+")":""}`}).join("\n")+"\n":""};
-const allTags=()=>[...new Set(["tasks","events","projects","notes"].flatMap(k=>(D[k]||[]).flatMap(r=>parseTags(r.tags))))].sort((a,b)=>a.localeCompare(b));
-const isLiveTask=(k,projectsById)=>{
-  const project=projectsById?projectsById.get(k.project):D.projects.find(x=>x.id===k.project);
-  return!k.done&&!k.parked&&!k.dropped&&(project||{status:"Active"}).status==="Active";
-};
 
 const S={
   events:{l:"Event",pl:"Events",req:["title","date"],init:()=>({people:[]}),
@@ -245,7 +75,7 @@ const S={
       );
     }
   },
-  tasks:{l:"Task",pl:"Tasks",req:["title"],init:()=>({done:false,priority:D.settings.defPrio||"Important",tags:[],people:[],showFromStart:false,places:[],checklist:[],parentTask:""}),
+  tasks:{l:"Task",pl:"Tasks",req:["title"],init:()=>({done:false,priority:normPrio(D.settings.defPrio),tags:[],people:[],showFromStart:false,places:[],checklist:[],parentTask:""}),
     chk:(o,id)=>{
       if(o.start&&o.due&&o.start>o.due)return"Suggested start date is after the due date.";
       if(o.parentTask){
@@ -262,7 +92,7 @@ const S={
     f:[
       T("title","Task","text"),
       T("description","Description","area"),
-      T("priority","Priority","prio",0,()=>D.settings.defPrio||"Important"),
+      T("priority","Priority","prio",0,()=>normPrio(D.settings.defPrio)),
       T("energy","Energy needed","select",["Not set","Quick win","Low energy","Deep focus"],"Not set"),
       T("next","Do next (shows under Now)","toggle",0,false),
       T("parked","Parked (hide from Home and Calendar)","toggle",0,false),
@@ -400,7 +230,7 @@ const S={
     }
   },
   relTypes:{l:"Relation type",pl:"Relation types",req:["name"],init:()=>({}),sort:byText("name"),
-    f:[T("name","Name (neutral)","text"),T("fn","Name for a woman (optional)","text"),T("mn","Name for a man (optional)","text"),T("mode","Kind","select",["Directed","Mutual","Group"]),T("inverse","Opposite, for directed types","ref","relTypes"),T("desc","Description","area")],
+    f:[T("name","Name (neutral)","text"),T("mode","Kind","select",["Directed","Mutual","Group"]),T("inverse","Opposite, for directed types","ref","relTypes"),T("desc","Description","area")],
     ti:r=>r.name,su:r=>j(r.mode,r.desc)
   },
   relRules:{l:"Inheritance rule",pl:"Inheritance rules",req:["a","b","c"],init:()=>({}),sort:(a,b)=>S.relRules.ti(a).localeCompare(S.relRules.ti(b)),
@@ -442,172 +272,13 @@ const S={
     }
   }
 };
-
-
-/* ---------------- RELATIONSHIPS & DATA MIGRATION ---------------- */
-const RT=[
-  ["parent","Parent","Mother","Father","child","Directed","Is a parent of the other person."],
-  ["child","Child","Daughter","Son","parent","Directed","Is a child of the other person."],
-  ["sibling","Sibling","Sister","Brother","sibling","Mutual","Shares both parents with the other person."],
-  ["halfsib","Half-sibling","Half-sister","Half-brother","halfsib","Mutual","Shares one parent with the other person."],
-  ["spouse","Spouse","Wife","Husband","spouse","Mutual","Married to the other person."],
-  ["partner","Partner","Girlfriend","Boyfriend","partner","Mutual","In a relationship with the other person."],
-  ["grandparent","Grandparent","Grandmother","Grandfather","grandchild","Directed","Parent of the other person’s parent."],
-  ["grandchild","Grandchild","Granddaughter","Grandson","grandparent","Directed","Child of the other person’s child."],
-  ["auncle","Aunt or uncle","Aunt","Uncle","nibling","Directed","Sibling of the other person’s parent."],
-  ["nibling","Niece or nephew","Niece","Nephew","auncle","Directed","Child of the other person’s sibling."],
-  ["cousin","Cousin","","","cousin","Mutual","Child of the other person’s aunt or uncle."],
-  ["parentinlaw","Parent-in-law","Mother-in-law","Father-in-law","childinlaw","Directed","Parent of the other person’s spouse."],
-  ["childinlaw","Child-in-law","Daughter-in-law","Son-in-law","parentinlaw","Directed","Spouse of the other person’s child."],
-  ["friend","Friend","","","friend","Mutual","A friend."]
-];
-const RR=[["parent","parent","grandparent"],["child","child","grandchild"],["child","sibling","nibling"],["child","halfsib","nibling"],["sibling","parent","auncle"],["halfsib","parent","auncle"],["child","auncle","cousin"],["child","parent","sibling"],["sibling","sibling","sibling"],["parent","sibling","parent"],["parent","spouse","parentinlaw"],["spouse","child","childinlaw"]];
-const rt=id=>D.relTypes.find(x=>x.id===id),tn=id=>rt(id)?rt(id).name:"?";
-const inv=id=>{const t=rt(id);return t&&t.mode==="Directed"&&t.inverse?t.inverse:id};
-const pn=id=>{const q=D.people.find(x=>x.id===id);return q?(q.me?"you":q.nickname||q.name):"?"};
-const rname=(id,q)=>{const t=rt(id);if(!t)return id;void q;return t.name};
-
-function graph(){
-  if(G)return G;
-  const E={},ex=new Set(),put=(a,b,t,s)=>{E[a+"|"+b]={a,b,t,s}};
-  D.rels.filter(r=>!r.grp).forEach(r=>{ex.add(r.a+"|"+r.b);ex.add(r.b+"|"+r.a);if(r.type){put(r.a,r.b,r.type,"you");put(r.b,r.a,inv(r.type),"you")}});
-  for(let n=0;n<3;n++){
-    let ch=0;const L=Object.values(E),bySourceType=new Map();
-    L.forEach(y=>{const key=y.a+"|"+y.t,list=bySourceType.get(key)||[];list.push(y);bySourceType.set(key,list)});
-    D.relRules.forEach(u=>L.forEach(x=>{
-      if(x.t!==u.a)return;
-      (bySourceType.get(x.b+"|"+u.b)||[]).forEach(y=>{
-        if(x.a===y.b)return;const k=x.a+"|"+y.b;if(ex.has(k)||E[k])return;
-        put(x.a,y.b,u.c,"inherited");put(y.b,x.a,inv(u.c),"inherited");ch++;
-      });
-    }));
-    if(!ch)break;
-  }
-  return G=E;
-}
-const clr=(a,b)=>{D.rels=D.rels.filter(r=>r.grp||!((r.a===a&&r.b===b)||(r.a===b&&r.b===a)));invalidateGraph()};
-
-/* ---------------- HABIT STATS & STREAKS ---------------- */
-const habFreq=h=>h.freq||(Number(h.target)===7||!h.target?"Daily":"Weekly");
-function habStat(h){
-  const t=today(),dt=pd(t),log=h.log||[],f=habFreq(h),tgt=f==="Daily"?7:Math.max(1,Number(h.target)||1),mo=f==="Monthly";
-  const from=mo?t.slice(0,8)+"01":weekStart(t),len=mo?new Date(dt.getFullYear(),dt.getMonth()+1,0).getDate():7;
-  const el=Math.round((dt-pd(from))/864e5),done=log.filter(x=>x>=from&&x<=t).length,exp=Math.floor(tgt*el/len);
-  const n=done===0?"not started":done>=exp?"on track":"behind";
-  return{c:done===0?"var(--grey)":done>=exp?"var(--g)":"var(--am)",n,txt:f==="Daily"?done+" of 7 days this week":done+" of "+tgt+(mo?" this month":" this week")};
-}
-function habStreak(h){
-  const log=[...new Set(h.log||[])].sort();
-  const f=habFreq(h);
-  const tgt=f==="Daily"?1:Math.max(1,Number(h.target)||1);
-  if(!log.length)return{cur:0,best:0,unit:f==="Daily"?"d":f==="Weekly"?"w":"m",total:0};
-  const t=today();
-  if(f==="Daily"){
-    const lg=new Set(log),set=new Set([...log,...(h.rest||[])]);
-    let cur=0,d=set.has(t)?t:set.has(add(t,-1))?add(t,-1):null;
-    while(d&&set.has(d)){if(lg.has(d))cur++;d=add(d,-1)}
-    const timeline=[...new Set([...log,...(h.rest||[])])].sort();let best=0,run=0,prev=null;
-    timeline.forEach(d=>{if(!prev||diffDays(prev,d)!==1)run=0;if(lg.has(d)){run++;if(run>best)best=run}prev=d});
-    return{cur,best,unit:"d",total:log.length};
-  }
-  if(f==="Weekly"){
-    const m={};log.forEach(d=>{const w=weekStart(d);m[w]=(m[w]||0)+1});
-    const cw=weekStart(t);
-    let cur=0,w=(m[cw]||0)>=tgt?cw:add(cw,-7);
-    while((m[w]||0)>=tgt){cur++;w=add(w,-7)}
-    const wks=Object.keys(m).filter(k=>m[k]>=tgt).sort();
-    let best=wks.length?1:0,run=1;
-    for(let i=1;i<wks.length;i++){run=diffDays(wks[i-1],wks[i])===7?run+1:1;if(run>best)best=run}
-    return{cur,best,unit:"w",total:log.length};
-  }
-  const m={};log.forEach(d=>{const k=d.slice(0,7);m[k]=(m[k]||0)+1});
-  const cm0=t.slice(0,7);
-  let cur=0,k=(m[cm0]||0)>=tgt?cm0:prevMo(cm0);
-  while((m[k]||0)>=tgt){cur++;k=prevMo(k)}
-  const mos=Object.keys(m).filter(x=>m[x]>=tgt).sort();
-  let best=mos.length?1:0,run=1;
-  for(let i=1;i<mos.length;i++){run=prevMo(mos[i])===mos[i-1]?run+1:1;if(run>best)best=run}
-  return{cur,best,unit:"m",total:log.length};
-}
-function px7Bar(h){
-  const t=today(),set=new Set(h.log||[]);
-  let out='<div class="px7" aria-label="Last 7 days">';
-  for(let i=6;i>=0;i--){
-    const d=add(t,-i);
-    out+=`<i class="${set.has(d)?"on":""} ${i===0?"td":""}" title="${fmt(d)}"></i>`;
-  }
-  return out+"</div>";
-}
-
-
-const APP_VERSION="v38";
-const WIP=4;
-
-const cnt=x=>["tasks","habits","projects","events","notes","people","areas","groups","places","recipes","workouts","routines"].reduce((s,k)=>s+(Array.isArray(x[k])?x[k].length:0),0);
-
-function nextDue(d,rep){
-  const t=today(),q=pd(d);let x=d,n=0;
-  if(rep==="Daily"||rep==="Weekly"){do{x=add(x,rep==="Daily"?1:7)}while(x<=t);return x}
-  do{
-    n++;
-    const m=new Date(q.getFullYear()+(rep==="Yearly"?n:0),q.getMonth()+(rep==="Monthly"?n:0),1);
-    m.setDate(Math.min(q.getDate(),new Date(m.getFullYear(),m.getMonth()+1,0).getDate()));x=ymd(m);
-  }while(x<=t);
-  return x;
-}
-
-const taskProjectsOn=(k,s)=>{const repeat=String(k.repeat||"None").toLowerCase();return!!(k.due&&repeat!=="none"&&starts({...k,date:k.due,until:k.until,repeat},s))};
-
-function deleteEntity(type,id){
-  if(id==="me"||!Array.isArray(D[type]))return false;
-  if(["people","rels","relTypes","relRules"].includes(type))invalidateGraph();
-  if(["workouts","routines"].includes(type))invalidateSets();
-  D[type]=D[type].filter(x=>x.id!==id);
-  const now=new Date().toISOString();
-  const clearRef=(arr,key)=>(arr||[]).forEach(x=>{
-    let changed=false;
-    if(Array.isArray(x[key])){
-      const filtered=x[key].filter(v=>v!==id);
-      if(filtered.length!==x[key].length){x[key]=filtered;changed=true}
-    }else if(x[key]===id){x[key]="";changed=true}
-    if(changed)x.updated_at=now;
-  });
-  const pruneSavedFilters=()=>Object.values(D.settings?.lv||{}).forEach(st=>{
-    if(!st||!st.f||typeof st.f!=="object")return;
-    Object.keys(st.f).forEach(key=>{
-      const value=st.f[key];
-      if(Array.isArray(value)&&value.includes(id))st.f[key]=value.filter(v=>v!==id);
-      else if(value===id)st.f[key]="";
-    });
-  });
-  if(type==="tasks")clearRef(D.tasks,"parentTask");
-  else if(type==="people"){
-    D.rels=D.rels.filter(x=>x.a!==id&&x.b!==id);
-    ["tasks","events","projects","areas"].forEach(k=>clearRef(D[k],"people"));
-  }else if(type==="projects"){
-    clearRef(D.tasks,"project");taskFilt=taskFilt.filter(x=>x!=="p:"+id);
-  }else if(type==="events")clearRef(D.tasks,"event");
-  else if(type==="groups"){clearRef(D.people,"groups");clearRef(D.projects,"groups")}
-  else if(type==="areas")["tasks","projects","habits"].forEach(k=>clearRef(D[k],"area"));
-  else if(type==="places"){
-    clearRef(D.tasks,"places");clearRef(D.events,"place");taskFilt=taskFilt.filter(x=>x!=="l:"+id);
-  }else if(type==="routines")clearRef(D.workouts,"routine");
-  else if(type==="relTypes"){
-    D.rels=D.rels.filter(r=>r.type!==id);
-    D.relRules=D.relRules.filter(u=>u.a!==id&&u.b!==id&&u.c!==id);
-    D.relTypes.forEach(t=>{if(t.inverse===id){t.inverse="";t.updated_at=now}});
-  }
-  pruneSavedFilters();
-  return true;
-}
-
-const fresh=o=>{const d={areas:[],events:[],habits:[],tasks:[],projects:[],workouts:[],routines:[],people:[],groups:[],places:[],recipes:[],notes:[],days:{},rels:[],relTypes:[],relRules:[],settings:{...DEF},...o};d.settings={...DEF,...d.settings};return d};
-
 const dedupeMergeValues=a=>[...new Map(a.map(x=>[JSON.stringify(x),x])).values()].sort((x,y)=>String(x.d||x).localeCompare(String(y.d||y)));
 const setMergeValue=(target,field,value)=>{
   if(field==="__proto__")Object.defineProperty(target,field,{value,writable:true,enumerable:true,configurable:true});
   else target[field]=value;
 };
+const ownArray=(object,key)=>Object.hasOwn(object,key)&&Array.isArray(object[key])?object[key]:[];
+const ownRecord=(object,key)=>Object.hasOwn(object,key)&&object[key]&&typeof object[key]==="object"&&!Array.isArray(object[key])?object[key]:{};
 const displayName=(collection,item)=>{
   if(collection==="days")return String(item);
   if(collection==="rels")return`Relationship: ${item?.a||"?"}→${item?.b||"?"}`;
@@ -619,14 +290,16 @@ function diffMerge(L,I){
   Object.keys(I).forEach(k=>{
     if(k==="settings")return;
     if(k==="days"){
-      const localDays=L.days||{};
+      const localDays=ownRecord(L,"days");
       Object.keys(I.days||{}).forEach(d=>{
-        if(!localDays[d])result.added.push({collection:k,key:d,item:I.days[d],display:d+": "+displayName(k,I.days[d])});
+        const display=d+": "+displayName(k,I.days[d]),existing=Object.hasOwn(localDays,d)?localDays[d]:undefined;
+        if(!existing)result.added.push({collection:k,key:d,item:I.days[d],display});
+        else result.unchanged.push({collection:k,key:d,item:I.days[d],existing,conflict:existing!==I.days[d],skipped:true,display});
       });
       return;
     }
     if(!Array.isArray(I[k]))return;
-    const localArray=L[k]||[];
+    const localArray=ownArray(L,k);
     I[k].forEach(it=>{
       const mine=it&&it.id?localArray.find(x=>x.id===it.id):localArray.find(x=>JSON.stringify(x)===JSON.stringify(it));
       if(!mine){result.added.push({collection:k,item:it,display:displayName(k,it)});return}
@@ -647,13 +320,13 @@ function diffMerge(L,I){
           if(union&&(field==="log"||field==="rest"))return;
           if(JSON.stringify(it[field])!==JSON.stringify(mine[field]))setMergeValue(changes,field,{from:mine[field],to:it[field]});
         });
-        result.updated.push({collection:k,item:it,existing:mine,changes,display:displayName(k,it)});
+        if(Object.keys(changes).length)result.updated.push({collection:k,item:it,existing:mine,changes,display:displayName(k,it)});
+        else result.unchanged.push({collection:k,item:it});
+      }else{
+        const fields=Object.keys(logChanges);
+        if(fields.length)result.logMerged.push({collection:k,item:mine,existing:mine,fields,changes:logChanges,display:displayName(k,mine)});
+        else result.unchanged.push({collection:k,item:it});
       }
-      const fields=Object.keys(logChanges);
-      if(fields.length){
-        const item=newer?it:mine;
-        result.logMerged.push({collection:k,item,existing:mine,fields,changes:logChanges,display:displayName(k,item)});
-      }else if(!newer)result.unchanged.push({collection:k,item:it});
     });
   });
   return result;
@@ -661,15 +334,20 @@ function diffMerge(L,I){
 
 function mergeData(L,I){
   let added=0,updated=0;
-  const graphChanged=["people","rels","relTypes","relRules"].some(k=>Array.isArray(I[k])&&I[k].length),setsChanged=["workouts","routines"].some(k=>Array.isArray(I[k])&&I[k].length);
+  const graphChanged=["people","events","rels","relTypes","relRules"].some(k=>Array.isArray(I[k])&&I[k].length),setsChanged=["workouts","routines"].some(k=>Array.isArray(I[k])&&I[k].length);
   Object.keys(I).forEach(k=>{
     if(k==="settings")return; // Local device settings are intentionally retained during merge.
-    if(k==="days"){L.days=L.days||{};Object.keys(I.days||{}).forEach(d=>{if(!L.days[d]){L.days[d]=I.days[d];added++}});return}
+    if(k==="days"){
+      if(!Object.hasOwn(L,"days")||!L.days||typeof L.days!=="object"||Array.isArray(L.days))setMergeValue(L,"days",{});
+      Object.keys(I.days||{}).forEach(d=>{if(!Object.hasOwn(L.days,d)||!L.days[d]){setMergeValue(L.days,d,I.days[d]);added++}});
+      return;
+    }
     if(!Array.isArray(I[k]))return;
-    L[k]=L[k]||[];
+    if(!Object.hasOwn(L,k)||!Array.isArray(L[k]))setMergeValue(L,k,[]);
+    const localArray=L[k];
     I[k].forEach(it=>{
-      const mine=it&&it.id?L[k].find(x=>x.id===it.id):L[k].find(x=>JSON.stringify(x)===JSON.stringify(it));
-      if(!mine){L[k].push(it);added++;return}
+      const mine=it&&it.id?localArray.find(x=>x.id===it.id):localArray.find(x=>JSON.stringify(x)===JSON.stringify(it));
+      if(!mine){localArray.push(it);added++;return}
       if(!it.id)return;
       const keep=(k==="habits"||k==="routines")?["log","rest"].map(f=>[f,Array.isArray(mine[f])?mine[f]:[]]):[];
       if((it.updated_at||"")>(mine.updated_at||"")){Object.keys(it).forEach(field=>setMergeValue(mine,field,it[field]));updated++}
@@ -680,145 +358,5 @@ function mergeData(L,I){
   return{added,updated};
 }
 
-function resetAreas(){
-  const t=today(),wk=weekStart(t);let ch=false;
-  D.areas.forEach(a=>{
-    const k={Daily:t,Weekly:wk,Monthly:t.slice(0,7)}[a.reset];if(!k||a.rk===k)return;
-    if(a.rk)(a.checklist||[]).forEach(x=>x.done=false);
-    a.rk=k;ch=true;
-  });
-  return ch;
-}
 
-function sortTasks(list,by){
-  return [...list].sort((a,b)=>{
-    if(by==="Priority"){
-      const d=PRIO_INFO[normPrio(a.priority)].ord-PRIO_INFO[normPrio(b.priority)].ord;
-      return d||((a.due||"9")<(b.due||"9")?-1:(a.due||"9")>(b.due||"9")?1:a.title.localeCompare(b.title));
-    }
-    if(by==="Due date")return (a.due||"9").localeCompare(b.due||"9")||(PRIO_INFO[normPrio(a.priority)].ord-PRIO_INFO[normPrio(b.priority)].ord);
-    if(by==="Start date")return (a.start||"9").localeCompare(b.start||"9")||(PRIO_INFO[normPrio(a.priority)].ord-PRIO_INFO[normPrio(b.priority)].ord);
-    if(by==="Title")return a.title.localeCompare(b.title);
-    if(by==="Project"){
-      const pa=D.projects.find(x=>x.id===a.project)?.title||"zzz",pb=D.projects.find(x=>x.id===b.project)?.title||"zzz";
-      return pa.localeCompare(pb)||(PRIO_INFO[normPrio(a.priority)].ord-PRIO_INFO[normPrio(b.priority)].ord);
-    }
-    return (b.created_at||"").localeCompare(a.created_at||"");
-  });
-}
-
-
-const isDaily=h=>habFreq(h)==="Daily";
-function habDue(h){
-  const t=today();
-  if(isDaily(h))return{show:true};
-  const mo=h.freq==="Monthly",gap=Number(h.gap)||0,log=[...new Set(h.log||[])].sort();
-  const last=log.filter(d=>d<t).pop(),ready=last?add(last,gap+1):"";
-  const days=mo?String(h.mdays||"").split(/\D+/).map(Number).filter(Boolean):(h.days||[]);
-  let due;
-  if(days.length){
-    const made=h.created_at?ymd(new Date(h.created_at)):t;
-    let d=add(t,-62),owed=[],early=false;if(made>d)d=made;
-    for(;d<=t;d=add(d,1)){
-      if(days.includes(mo?pd(d).getDate():pd(d).getDay())){
-        if(early)early=false;else owed=[...owed,d].slice(-days.length);
-      }
-      if(d<t&&(log.includes(d)||(h.rest||[]).includes(d))){if(owed.length)owed.shift();else early=true}
-    }
-    if(!owed.length)return{show:false};
-    due=owed[0]>ready?owed[0]:ready;
-  }else{
-    const every=Math.max(gap+1,Math.floor((mo?30:7)/(Number(h.target)||1)));
-    due=last?add(last,every):t;
-  }
-  return{show:due<=t,late:due<t};
-}
-const habitScheduledOn=(h,s)=>{
-  if((h.rest||[]).includes(s))return false;
-  const d=pd(s),f=habFreq(h);
-  if(f==="Weekly")return(h.days||[]).map(Number).includes(d.getDay());
-  if(f==="Monthly")return String(h.mdays||"").split(/\D+/).map(Number).filter(Boolean).includes(d.getDate());
-  return false;
-};
-const onHome=h=>(h.log||[]).includes(today())||(!(h.rest||[]).includes(today())&&habDue(h).show);
-
-const PLANS={Blank:[],"Full body":["Squat","Bench press","Bent-over row","Overhead press","Romanian deadlift"],Push:["Bench press","Overhead press","Incline dumbbell press","Triceps pushdown"],Pull:["Deadlift","Lat pulldown","Seated row","Biceps curl"],Legs:["Squat","Leg press","Romanian deadlift","Calf raise"]};
-let setsCache=null;
-const invalidateSets=()=>{setsCache=null};
-const allSets=()=>{
-  if(setsCache)return setsCache;
-  const out=[];
-  D.workouts.forEach(w=>{
-    (w.session||[]).forEach(e=>(e.sets||[]).forEach(s=>out.push({n:e.n,r:+s.r||0,w:+s.w||0,d:w.date||""})));
-    if(!w.session&&w.exercise&&+w.weight>0&&+w.reps>0){
-      const sets=+w.sets,count=Number.isFinite(sets)?Math.max(1,Math.floor(sets)):1;
-      for(let i=0;i<count;i++)out.push({n:w.exercise,r:+w.reps,w:+w.weight,d:w.date||""});
-    }
-  });
-  (D.routines||[]).forEach(x=>(x.log||[]).forEach(l=>l.ex.forEach(e=>{const ss=e.sets&&e.sets.length?e.sets:Array.from({length:+e.s||1},()=>e);ss.forEach(s=>out.push({n:e.n,r:+s.r||0,w:+s.w||0,d:l.d||""}))})));
-  return setsCache=out.filter(s=>s.w>0&&s.r>0);
-};
-const sessionVolume=ents=>(ents||[]).reduce((sum,e)=>sum+(e.sets||[]).reduce((n,s)=>n+(+s.r||0)*(+s.w||0),0),0);
-const prsOf=n=>{const m={};allSets().filter(s=>s.n===n).forEach(s=>{if(!m[s.r]||s.w>m[s.r].w)m[s.r]={w:s.w,d:s.d}});return m};
-const exNames=()=>[...new Set(allSets().map(s=>s.n))].sort();
-const lastSets=n=>{const e=allSets().filter(s=>s.n===n).sort((a,b)=>a.d.localeCompare(b.d));return e.length?e.filter(s=>s.d===e[e.length-1].d):null};
-const prLine=(n,max)=>{const m=prsOf(n),k=Object.keys(m).map(Number).sort((a,b)=>a-b);return k.slice(0,max||99).map(q=>q+" × "+m[q].w+" kg").join(" · ")};
-
-function icsEscape(value){return String(value||"").replace(/\\/g,"\\\\").replace(/\r?\n/g,"\\n").replace(/,/g,"\\,").replace(/;/g,"\\;")}
-// Relationship graph cache (invalidated on save)
-let G=null;
-const invalidateGraph=()=>{G=null;birthdayMaps.clear()};
-// Task list filter state (shared with deleteEntity)
-let taskFilt=[];
-const setTaskFilt=v=>{taskFilt=v};
-const setD=v=>{D=v;invalidateGraph();invalidateSets()};
-// Pure iCalendar line builder (download handled in views)
-const foldICSLine=line=>{
-  const encoder=new TextEncoder();let out="",current="",octets=0,limit=75;
-  for(const char of String(line)){
-    const size=encoder.encode(char).length;
-    if(octets+size>limit){out+=current+"\r\n ";current="";octets=0;limit=74}
-    current+=char;octets+=size;
-  }
-  return out+current;
-};
-function buildICSLines(filter={}){
-  const options=filter&&typeof filter==="object"?filter:{},eventIds=Array.isArray(options.eventIds)&&options.eventIds.length?options.eventIds:null,kinds=Array.isArray(options.kinds)&&options.kinds.length?options.kinds:null,dateFrom=typeof options.dateFrom==="string"?options.dateFrom:"",dateTo=typeof options.dateTo==="string"?options.dateTo:"";
-  const stamp=new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"");
-  const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Perkylate//Personal Calendar//EN","CALSCALE:GREGORIAN"];
-  const addEvent=(uid,title,start,extra=[],startTime="",end="",endTime="")=>{
-    if(!start)return;
-    const dt=(date,time)=>date.replace(/-/g,"")+(time?"T"+time.replace(/:/g,"")+"00":"");
-    const startLine=startTime?"DTSTART:"+dt(start,startTime):"DTSTART;VALUE=DATE:"+dt(start,"");
-    const endLine=end?(startTime?"DTEND:"+dt(end,endTime||"23:59"):"DTEND;VALUE=DATE:"+dt(end,"")):"";
-    lines.push("BEGIN:VEVENT","UID:"+uid+"@perkylate","DTSTAMP:"+stamp,startLine,...(endLine?[endLine]:[]),"SUMMARY:"+icsEscape(title),...extra,"END:VEVENT");
-  };
-  D.events.filter(e=>{
-    if(e.parked)return false;
-    if(eventIds&&!eventIds.includes(e.id))return false;
-    if(dateFrom&&e.date<dateFrom)return false;
-    if(dateTo&&e.date>dateTo)return false;
-    if(kinds&&!kinds.includes(e.kind||"Event"))return false;
-    return true;
-  }).forEach(e=>{
-    const extra=[];
-    if(e.repeat&&e.repeat!=="None"){
-      const freq=({Daily:"DAILY",Weekly:"WEEKLY",Monthly:"MONTHLY",Yearly:"YEARLY"}[e.repeat]||"DAILY");
-      // RFC 5545: UNTIL must match DTSTART value type — date for all-day, floating local time otherwise
-      const until=e.until?(e.time?e.until.replace(/-/g,"")+"T235959":e.until.replace(/-/g,"")):"";
-      extra.push("RRULE:FREQ="+freq+(until?";UNTIL="+until:""));
-    }
-    if(e.notes)extra.push("DESCRIPTION:"+icsEscape(e.notes));
-    if(e.place){const p=D.places.find(x=>x.id===e.place);if(p?.name)extra.push("LOCATION:"+icsEscape(p.name))}
-    // RFC 5545: all-day DTEND is exclusive, so add one day; timed events keep their end
-    const end=e.time?(e.edate||(e.etime?e.date:"")):add(e.edate||e.date,1);
-    addEvent(e.id,e.title,e.date,extra,e.time||"",end,e.etime||"");
-  });
-  if(options.includeBirthdays!==false&&!eventIds)D.people.filter(p=>p.birthday).forEach(p=>addEvent("birthday-"+p.id,(p.nickname||p.name)+" birthday",p.birthday,["RRULE:FREQ=YEARLY"]));
-  lines.push("END:VCALENDAR");
-  return lines.map(foldICSLine);
-}
-function buildSingleEventICS(eventId){return buildICSLines({eventIds:[eventId],includeBirthdays:false})}
-
-
-export { $, esc, K, DEF, D, normStore, pickStoreEntry, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, ws, weekStart, starts, occurs, eventsOn, eventsForDates, DT, DS, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickCapture, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, RT, RR, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, resetAreas, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setTaskFilt, setD, snapshotCollection, buildICSLines, buildSingleEventICS, undoDepth, pushUndo, popUndo, clearUndo, setUndoRestore };
+export { $, esc, K, DEF, D, normStore, pickStoreEntry, toast, p2, pd, today, fmt, add, diffDays, dname, ws, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, eventKind, GR, byText, parseTags, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanAddressForMaps, RT, RR, pn, rname, graph, clr, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, resetAreas, sortTasks, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, prLine, invalidateGraph, taskFilt, setTaskFilt, setD, snapshotCollection, snapshotDelete, buildICSLines, buildSingleEventICS, pushUndo, popUndo, runUndoableAction, clearUndo, setUndoRestore };

@@ -1,58 +1,10 @@
-import { D, resetAreas, deleteEntity, taskFilt, setTaskFilt, snapshotCollection, parseQuickInput, pushUndo, popUndo, SCHEMA_VERSION, $, toast } from "./core.js";
+import { D, resetAreas, deleteEntity, taskFilt, setTaskFilt, pushUndo, snapshotDelete, $, toast } from "./core.js";
 import { loadLocalFallback, initialiseStorage, setAfterInit, setSyncHandlers, BAD, save } from "./state.js";
-import { recovery, markSheetDirty, msRow, addIng, contactRow, quoteRow, setLogo, clearLogo, fxResize, initTheme, applyTheme, updateFab, WAKE, wakeOn, ask } from "./ui.js";
-import { render, globalSearch, capture, A, UNDO, UNDO_COLLECTIONS, SW, swMake, swReset, syncGroupOpen, lvState, toggleListFilterTarget, goTab, fabGo, addRecord, currentSub, openEntity } from "./views.js";
-
-function isEditableTarget(el) { return !!el&&(/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)||el.isContentEditable); }
-export function modalSurfaceOpen(sheetEl){return !!(sheetEl||$("#askov")||$("#rec"))}
-export function handleGlobalUndo(e,sheetEl){
-  if(!(e.metaKey||e.ctrlKey)||e.shiftKey||e.altKey||e.key?.toLowerCase()!=="z"||modalSurfaceOpen(sheetEl)||isEditableTarget(e.target)||isEditableTarget(document.activeElement))return false;
-  e.preventDefault();popUndo();return true;
-}
-export function addQuickTask(value){
-  const parsed=parseQuickInput(value);
-  if(!parsed.title)return false;
-  addRecord("tasks",{title:parsed.title,priority:parsed.priority||D.settings.defPrio,due:parsed.date,project:parsed.project,people:[],tags:parsed.tags,done:false});
-  return true;
-}
-
-export function handleCardNavigation(e,navigate){
-  if(e.defaultPrevented)return false;
-  const b=e.target?.closest?.("[data-nav-type]");
-  if(!b||!b.dataset.navType||!b.dataset.navId||typeof navigate!=="function")return false;
-  e.stopPropagation();
-  navigate(b.dataset.navType,b.dataset.navId);
-  return true;
-}
-
-export function handleChecklistAddKey(e){
-  if(e.key!=="Enter"||e.isComposing)return false;
-  const input=e.target?.closest?.(".cl-add-input");
-  if(!input)return false;
-  const button=input.closest(".cl")?.querySelector('[data-a="cladd"]');
-  if(!button)return false;
-  e.preventDefault();
-  button.click();
-  return true;
-}
-
-export function addQuote(button){
-  button.previousElementSibling.insertAdjacentHTML("beforeend",quoteRow({}));
-  markSheetDirty();
-}
-
-export function syncSchemaAllowed(remote){
-  const remoteVersion=Number(remote?.data?.settings?.schemaVersion??1),localVersion=Number(D.settings.schemaVersion??SCHEMA_VERSION);
-  if(!Number.isInteger(remoteVersion)||remoteVersion<1){toast("Another tab saved data with an invalid schema version.");return false}
-  if(remoteVersion===localVersion)return true;
-  toast(remoteVersion>localVersion?"Another tab uses a newer Perkylate version. Reload this tab to sync safely.":"Another tab uses an older Perkylate version. Update or reload that tab before syncing.");
-  return false;
-}
-export function syncSheetAllowed(openSheet){
-  if(openSheet?.dataset.dirty){toast("Another tab saved. Save or close this sheet before reloading.");return false}
-  if(openSheet?.dataset.tag==="merge-preview"){toast("Another tab saved. Close the merge preview before reloading so its diff does not become stale.");return false}
-  return true;
-}
+import { recovery, markSheetDirty, msRow, addIng, contactRow, setLogo, clearLogo, fxResize, initTheme, applyTheme, updateFab, WAKE, wakeOn, ask } from "./ui.js";
+import { render, globalSearch, capture, A, SW, swMake, swReset, lvState, goTab, fabGo, currentSub, openEntity } from "./views.js";
+import { syncGroupOpen } from "./view-utils.js";
+import { toggleListFilterTarget } from "./filters.js";
+import { isEditableTarget, modalSurfaceOpen, runAction, handleGlobalUndo, addQuickTask, handleCardNavigation, handleChecklistAddKey, addQuote, syncSchemaAllowed, syncSheetAllowed, serviceWorkerAllowed } from "./app-helpers.js";
 
 function init() {
   /* ---------------- Global error recovery ---------------- */
@@ -90,7 +42,7 @@ function init() {
       if (card.dataset.derived || card.dataset.id === "me") return;
       e.preventDefault();
       if (await ask("Delete this item?", { ok: "Delete" })) {
-        const before = structuredClone(D);
+        const before = snapshotDelete(card.dataset.type,card.dataset.id);
         if (deleteEntity(card.dataset.type, card.dataset.id)) { pushUndo(before); save(); render(); toast("Deleted", 1); }
       }
       return;
@@ -186,10 +138,7 @@ function init() {
     const t = e.target.closest("[data-a]");
     if (t && A[t.dataset.a]) {
       e.stopPropagation();
-      const action = A[t.dataset.a], u = UNDO[t.dataset.a], collection = UNDO_COLLECTIONS[t.dataset.a];
-      const before = collection ? snapshotCollection(collection) : null;
-      const result = await action(t.dataset, t);
-      if (u && result) { if (before) pushUndo(before); toast(typeof result === "string" ? result : u, 1); }
+      await runAction(t.dataset.a,t.dataset,t);
     }
   });
   $("#nav").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; goTab(b.dataset.t); });
@@ -209,7 +158,7 @@ function init() {
   /* ---------------- PWA ---------------- */
   // Static manifest.webmanifest and icons are linked in index.html; sw.js precaches them.
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
-  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost"))
+  if ("serviceWorker" in navigator && serviceWorkerAllowed(location))
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(e => console.warn("Service worker registration failed.", e)));
 
   /* ---------------- Bootstrap ---------------- */

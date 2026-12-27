@@ -83,6 +83,12 @@ test("failed IndexedDB writes notify peers and sync selects the newer local back
     remote.postMessage({ ...notice, senderId: "remote-tab" });
     await waitFor(() => after === 1, "newest-envelope remote application");
     assert.equal(D.tasks[0].id, "fallback");
+
+    failWrites = false;
+    D.tasks.push({ id: "recovered", title: "IndexedDB recovered" });
+    assert.equal(await save(), true);
+    assert.equal(values.has(K), false, "successful IndexedDB recovery removes the stale local fallback");
+    assert.equal(records.get("app").data.tasks.at(-1).id, "recovered");
   } finally {
     failWrites = false;
     remote?.close();

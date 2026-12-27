@@ -1,5 +1,89 @@
 # Perkylate changelog
 
+## v54
+- Added type validation for known backup settings while preserving nulls, legacy strings, numeric compatibility, and unknown custom settings
+
+## v53
+- Final full-codebase audit fixes:
+  - Preserved unknown quick-date tokens and rejected NaN-shaped backup dates
+  - Added safe fallbacks for unknown saved list grouping fields
+  - Normalized malformed default priorities across task creation, including non-coercible JSON values
+
+## v52
+- Isolated enum and settings lookups from inherited prototype names, preserving safe fallbacks for priorities, event metadata, holidays, habit groups, legacy migrations, quick input, and recurrence exports
+
+## v51
+- Final full-codebase audit fixes:
+  - Preserved null-as-missing legacy event collections while retaining required-shape validation
+  - Validated parsed calendar candidates before merge and rejected non-finite toggle numbers
+  - Guaranteed 44px minimum hit targets for all disclosure summaries
+
+## v50
+- Final full-codebase audit fixes:
+  - Stamped routine, checklist, rest-day, group-membership, and area-reset mutations so timestamp-based merges retain edits
+  - Rejected non-finite numeric backup values and guarded legacy routine set-count fallbacks
+  - Enabled service-worker registration on documented IPv4/IPv6 loopback origins
+  - Removed delayed sheet-focus races and added a manual Copy backup fallback when Clipboard API access is unavailable
+
+## v49
+- Preserved null-as-missing values in nested legacy exercises, ingredients, contacts, and quotes without relaxing required-field validation
+
+## v48
+- Restricted backup schema detection to own collection names, preserving prototype-named custom data without inherited-schema crashes
+
+## v47
+- Preserved supported null-as-missing legacy backup values while retaining schema-aware malformed-record rejection
+
+## v46
+- Final audit import and merge hardening:
+  - Protected merge previews and updates from prototype-named collections and day keys
+  - Added schema-aware backup validation with explicit legacy-shape compatibility and safe routine sorting for undated workouts
+
+## v45
+- Final full-codebase audit fixes:
+  - Corrected captured-date habit rendering and enforced the three-priority Do next limit across every action
+  - Escaped legacy record markup, constrained inline colors and local project images, and handled invalid quick settings safely
+  - Preserved unrelated origin caches and hardened Fitness CSV and ICS exports against formula, markup, and malformed-field injection
+
+## v44
+- Audit implementation phase 6 — new product capabilities:
+  - Added optional File System Access backup linking with IndexedDB handle storage, readwrite permission checks, safe writes, and Download/Import fallbacks
+  - Added the opt-in three-step Morning Brew for overdue triage, energy and Do next priorities, and today's agenda
+  - Preserved undo, keyboard operation, reduced-motion behavior, daily dismissal state, and offline precache coverage
+
+## v43
+- Audit implementation phase 5 — existing feature polish:
+  - Added quoted-project and event-time Quick Capture tokens with consistent Note tag stripping
+  - Added workout rest chimes, vibration, Stop/+30s controls, stale-callback protection, and linked exercise history
+  - Added direct Home backup actions and RFC 5545 calendar import through the existing safety-copy merge preview
+
+## v42
+- Audit implementation phase 4 — modularization, hygiene, and performance:
+  - Decomposed core, task views, Day Flow, data replacement, undo, and toast into focused modules and reduced entry-point test APIs
+  - Removed the dead quick-capture parser and legacy ingredient residue; added version and precache integrity verification
+  - Scoped delete snapshots, made backup file reading reusable, cached tags, and restored task filters with full-database undo
+  - Added safe event-range prefilters and versioned memoization with mutation invalidation and a 4,000-event benchmark
+
+## v41
+- Audit implementation phase 3 — workflow ergonomics and undo consistency:
+  - Prevented search fields and read-only sheets from triggering false discard prompts
+  - Shared project WIP decisions across editing, activation, and inline creation; fixed inline selectors and empty placeholders
+  - Centralized collection-scoped undo feedback for quick actions, habit history, and day overrides
+  - Added dirty-safe linked-sheet breadcrumbs with parent restoration and explicit history clearing
+
+## v40
+- Audit implementation phase 2 — accessibility and design compliance:
+  - Added semantic contrast tokens and a 330-check verification script across all ten light/dark palettes
+  - Standardized 44px targets, explicit form labels/groups, accurate FAB ARIA state, and modal-safe FAB behavior
+  - Replaced audited inline layouts and magic layering with shared classes and semantic z-index tokens
+
+## v39
+- Audit implementation phase 1 — critical reliability and data integrity:
+  - Bounded case-insensitive recurrence calculations and safe handling of invalid repeat data
+  - Change-driven startup persistence, isolated save snapshots, normalized cross-tab state, and stale-undo invalidation
+  - Weekly/monthly rest-day streak protection, accurate merge previews, leap-day age parity, and corrected ICS/holiday recurrence behavior
+  - Neutral relation-type forms and diagnostic storage migration logging
+
 ## v38
 - Audit phase 6 — memorable people quotes:
   - Added accessible, reorderable quote and context rows with stable identities and responsive 44px controls

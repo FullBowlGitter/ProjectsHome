@@ -1,7 +1,7 @@
 import { test, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
-import { D, setD, fresh, mergeData, K, RT } from "../js/core.js";
-import { seed, saveBeforeImport, getBeforeImport, clearBeforeImport } from "../js/state.js";
+import { D, setD, fresh, mergeData, K, RT, S, allTags } from "../js/core.js";
+import { seed, save, saveBeforeImport, getBeforeImport, clearBeforeImport } from "../js/state.js";
 
 const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
 
@@ -25,20 +25,68 @@ after(() => {
   else delete globalThis.localStorage;
 });
 
-test("seed preserves hidden gender data and the seven-position relation-type layout (AUD-003)", () => {
+test("seed preserves legacy person data and uses neutral five-position relation types", () => {
   D.people.push({ id: "p1", name: "Person", sex: "Female", groups: [] });
   seed();
   assert.equal(D.people.find(p => p.id === "p1").sex, "Female");
   assert.ok(D.relTypes.length > 0);
+  assert.equal(S.relTypes.f.some(field => field.k === "fn" || field.k === "mn"), false);
   for (const type of D.relTypes) {
     const tuple = RT.find(row => row[0] === type.id);
     assert.ok(tuple, `Missing RT tuple for ${type.id}`);
-    assert.equal(tuple.length, 7);
-    assert.deepEqual(
-      [type.id, type.name, type.fn, type.mn, type.inverse, type.mode, type.desc],
-      tuple,
-    );
+    assert.equal(tuple.length, 5);
+    assert.deepEqual([type.id, type.name, type.inverse, type.mode, type.desc], tuple);
+    assert.equal(Object.hasOwn(type, "fn"), false);
+    assert.equal(Object.hasOwn(type, "mn"), false);
   }
+});
+
+test("seed reports real mutations and is idempotent", () => {
+  assert.equal(seed(), true);
+  const snapshot = JSON.stringify(D);
+  assert.equal(seed(), false);
+  assert.equal(JSON.stringify(D), snapshot);
+});
+
+test("seed keeps prototype-named legacy enums cloneable and idempotent (final audit)", () => {
+  for (const value of ["constructor", "__proto__", "toString"]) {
+    setD(fresh({
+      areas: [{ id: "a1", title: "Area", reset: value, checklist: [] }],
+      rels: [{ id: "r1", a: "p1", b: "me", grp: "Legacy group", type: value }],
+      people: [{ id: "p1", name: "Person", groups: [] }],
+    }));
+    assert.equal(seed(), true);
+    assert.equal(D.areas[0].rk, undefined);
+    assert.equal(D.groups[0].kind, "Other");
+    assert.doesNotThrow(() => structuredClone(D));
+    assert.equal(seed(), false);
+  }
+});
+
+test("save invalidates the reused tag cache after local persistence (AUD-025)", async () => {
+  D.tasks.push({ id: "t1", tags: ["alpha"] });
+  const first = allTags();
+  assert.strictEqual(allTags(), first);
+  D.tasks[0].tags = ["beta"];
+  assert.strictEqual(allTags(), first);
+  assert.equal(await save(), true);
+  const second = allTags();
+  assert.notStrictEqual(second, first);
+  assert.deepEqual(second, ["beta"]);
+});
+
+test("seed migrates legacy recipe ingredients and deletes stale source text (AUD-018)", () => {
+  D.recipes.push(
+    { id: "legacy", title: "Legacy", ingredients: " Flour\n\n Sugar " },
+    { id: "current", title: "Current", ingr: [{ t: "Fresh", q: 1, u: "cup" }], ingredients: "Deleted stale text" },
+  );
+  seed();
+  assert.deepEqual(D.recipes.find(r => r.id === "legacy").ingr, [{ t: "Flour", q: "", u: "" }, { t: "Sugar", q: "", u: "" }]);
+  assert.deepEqual(D.recipes.find(r => r.id === "current").ingr, [{ t: "Fresh", q: 1, u: "cup" }]);
+  for (const recipe of D.recipes) assert.equal(Object.hasOwn(recipe, "ingredients"), false);
+  const snapshot = JSON.stringify(D);
+  assert.equal(seed(), false);
+  assert.equal(JSON.stringify(D), snapshot);
 });
 
 test("seed removes legacy undefined list filters and preserves valid filters (AUD-005)", () => {

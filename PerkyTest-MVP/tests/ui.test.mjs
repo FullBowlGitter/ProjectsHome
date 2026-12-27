@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { markSheetDirty, addIng, WAKE, wakeOn, wakeStop, field, ingRow, contactRow, quoteRow, wireFormHelpers, msRow, setLogo, clearLogo, attachDialogTrap, stackDialog, sheet } from "../js/ui.js";
+import { ask, markSheetDirty, checkProjectWip, markSheetEdited, isSheetDirty, tryClose, addIng, WAKE, wakeOn, wakeStop, field, ingRow, contactRow, quoteRow, wireFormHelpers, msRow, setLogo, clearLogo, attachDialogTrap, stackDialog, sheet, updateFab, burstEl } from "../js/ui.js";
+import { D, setD, fresh, WIP } from "../js/core.js";
 
 function withDocument(mock, run) {
   const original = Object.getOwnPropertyDescriptor(globalThis, "document");
@@ -17,6 +18,24 @@ function withGlobal(name, value, run) {
   try { return run(); } finally {
     if (original) Object.defineProperty(globalThis, name, original);
     else delete globalThis[name];
+  }
+}
+
+async function withGlobalAsync(name, value, run) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, name);
+  Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+  try { return await run(); } finally {
+    if (original) Object.defineProperty(globalThis, name, original);
+    else delete globalThis[name];
+  }
+}
+
+async function withDocumentAsync(mock, run) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "document");
+  Object.defineProperty(globalThis, "document", { configurable: true, writable: true, value: mock });
+  try { return await run(); } finally {
+    if (original) Object.defineProperty(globalThis, "document", original);
+    else delete globalThis.document;
   }
 }
 
@@ -51,6 +70,149 @@ test("custom sheet mutations mark an open sheet dirty and tolerate no sheet (AUD
   }
 });
 
+test("search events and read-only sheets never create dirty-close state (AUD-005)", () => {
+  const editable = { dataset: { tag: "edit" } };
+  for (const eventType of ["input", "change"]) {
+    markSheetEdited(editable, { type: eventType, target: { type: "search" } });
+    assert.equal(editable.dataset.dirty, undefined);
+    markSheetEdited(editable, { type: eventType, target: { type: "text" } });
+    assert.equal(editable.dataset.dirty, "1");
+    assert.equal(isSheetDirty(editable), true);
+    delete editable.dataset.dirty;
+  }
+  for (const tag of ["search", "detail", "hist", "merge-preview"]) {
+    const readOnly = { dataset: { tag, dirty: "1" } };
+    markSheetEdited(readOnly, { target: { type: "text" } });
+    markSheetDirty(readOnly);
+    assert.equal(isSheetDirty(readOnly), false, tag);
+  }
+  assert.equal(isSheetDirty(null), false);
+  assert.equal(isSheetDirty({ dataset: { tag: "edit" } }), false);
+});
+
+test("read-only sheets close without requesting discard confirmation (AUD-005)", async () => {
+  for (const tag of ["search", "detail", "hist", "merge-preview"]) {
+    const current = { dataset: { tag, dirty: "1" }, remove() { this.removed = true; } };
+    const fab = { setAttribute() {}, removeAttribute() {} };
+    const doc = {
+      querySelector: selector => selector === ".sheet" ? current : selector === "#fab" ? fab : null,
+      body: { classList: { contains: () => false, remove() {} } },
+      createElement() { throw new Error("Unexpected confirmation dialog"); },
+    };
+    await withDocument(doc, () => tryClose());
+    assert.equal(current.removed, true, tag);
+  }
+});
+
+test("project WIP decisions share capacity, parking, explicit override, and cancellation (AUD-006)", async () => {
+  const original = D;
+  try {
+    setD(fresh({}));
+    for (let i = 0; i < WIP; i++) D.projects.push({ id: "p" + i, status: "Active" });
+    let prompts = 0;
+    const confirm = async () => { prompts++; return true; };
+    assert.equal(await checkProjectWip("Parking lot", "new", confirm), "Parking lot");
+    assert.equal(await checkProjectWip("Active", "p0", confirm), "Active");
+    assert.equal(prompts, 0);
+    assert.equal(await checkProjectWip("Active", "new", confirm), "Parking lot");
+    assert.equal(await checkProjectWip("Active", "new", async () => "alt"), "Active");
+    assert.equal(await checkProjectWip("Active", "new", async () => false), null);
+    assert.equal(prompts, 1);
+    D.projects.pop();
+    assert.equal(await checkProjectWip("Active", "new", confirm), "Active");
+    assert.equal(prompts, 1);
+  } finally {
+    setD(original);
+  }
+});
+
+test("inline project creation enforces WIP, selects the record, closes its dropdown, and marks dirty (AUD-006)", async () => {
+  const original = D;
+  const button = { dataset: { qadd: "projects", for: "f_project" } };
+  const details = { open: true, querySelectorAll: () => [], querySelector: () => ({ append() {} }) };
+  const events = [], options = [];
+  const select = {
+    tagName: "SELECT",
+    closest: () => details,
+    append(option) { options.push(option); },
+    dispatchEvent(event) { events.push(event); },
+  };
+  const sheetEl = { dataset: { tag: "edit" } };
+  const toastEl = { style: {}, classList: { add() {}, remove() {} } };
+  const doc = {
+    querySelectorAll: () => [],
+    querySelector: selector => selector === "#f_project" ? select : selector === ".sheet" ? sheetEl : selector === "#toast" ? toastEl : null,
+    createElement: () => ({ dataset: {}, attributes: {}, setAttribute(name, value) { this.attributes[name] = value; } }),
+  };
+  const container = {
+    querySelectorAll: selector => selector === "[data-qadd]" ? [button] : [],
+    querySelector: () => null,
+    addEventListener() {},
+  };
+  const storage = { setItem() {} };
+  try {
+    setD(fresh({}));
+    for (let i = 0; i < WIP; i++) D.projects.push({ id: "p" + i, status: "Active" });
+    await withDocumentAsync(doc, () => withGlobalAsync("localStorage", storage, async () => {
+      wireFormHelpers(container, async () => "  New project  ", async () => true);
+      await button.onclick();
+    }));
+    assert.equal(D.projects.length, WIP + 1);
+    assert.equal(D.projects.at(-1).title, "New project");
+    assert.equal(D.projects.at(-1).status, "Parking lot");
+    assert.equal(options.length, 1);
+    assert.equal(options[0].selected, true);
+    assert.equal(details.open, false);
+    assert.equal(events.length, 1);
+    assert.equal(sheetEl.dataset.dirty, "1");
+    assert.equal(toastEl.textContent, "Project created in Parking lot");
+  } finally {
+    setD(original);
+  }
+});
+
+test("inline multi-select creation removes its empty placeholder and marks dirty (AUD-006)", async () => {
+  const original = D;
+  const button = { dataset: { qadd: "groups", for: "f_groups" } };
+  const placeholder = { remove() { this.removed = true; } };
+  const events = [];
+  let inserted;
+  const box = {
+    tagName: "DIV",
+    querySelectorAll: selector => selector === ".mute" ? [placeholder] : [],
+    insertBefore(chip, before) { inserted = { chip, before }; },
+    dispatchEvent(event) { events.push(event); },
+  };
+  const sheetEl = { dataset: { tag: "edit" } };
+  const toastEl = { style: {}, classList: { add() {}, remove() {} } };
+  const doc = {
+    querySelectorAll: () => [],
+    querySelector: selector => selector === "#f_groups" ? box : selector === ".sheet" ? sheetEl : selector === "#toast" ? toastEl : null,
+    createElement: () => ({ dataset: {}, attributes: {}, setAttribute(name, value) { this.attributes[name] = value; } }),
+  };
+  const container = {
+    querySelectorAll: selector => selector === "[data-qadd]" ? [button] : [],
+    querySelector: () => null,
+    addEventListener() {},
+  };
+  try {
+    setD(fresh({}));
+    await withDocumentAsync(doc, () => withGlobalAsync("localStorage", { setItem() {} }, async () => {
+      wireFormHelpers(container, async () => "First group");
+      await button.onclick();
+    }));
+    assert.equal(D.groups.length, 1);
+    assert.equal(placeholder.removed, true);
+    assert.equal(inserted.before, button);
+    assert.equal(inserted.chip.dataset.mid, D.groups[0].id);
+    assert.equal(inserted.chip.attributes["aria-pressed"], "true");
+    assert.equal(events.length, 1);
+    assert.equal(sheetEl.dataset.dirty, "1");
+  } finally {
+    setD(original);
+  }
+});
+
 test("custom form controls and repeaters have explicit accessible labels (AUD-003)", () => {
   const single = field({ k: "project", l: "Project", t: "ref", o: "projects" }, "");
   const singlePlus = field({ k: "area", l: "Area", t: "ref+", o: "areas" }, "");
@@ -67,6 +229,99 @@ test("custom form controls and repeaters have explicit accessible labels (AUD-00
   const checklist = msRow({ done: false, t: "Rinse" });
   assert.ok(checklist.includes('aria-label="Checklist item completed"'));
   assert.ok(checklist.includes('aria-label="Checklist item text"'));
+
+  for (const [html, id] of [
+    [field({ k: "ingr", l: "Ingredients", t: "ingr" }, []), "f_ingr"],
+    [field({ k: "checklist", l: "Checklist", t: "checks" }, []), "f_checklist"],
+  ]) {
+    assert.ok(html.includes(`id="${id}_lbl"`));
+    assert.ok(html.includes(`role="group" aria-labelledby="${id}_lbl"`));
+  }
+  const logo = field({ k: "img", l: "Logo image", t: "img" }, "");
+  assert.ok(logo.includes('<label for="f_img_file">Logo image</label>'));
+  assert.ok(logo.includes('type="file" id="f_img_file"'));
+});
+
+test("pixel bursts honor reduced motion and the effects setting before canvas access (AUD-031)", () => {
+  const original = D;
+  try {
+    for (const [fx, reduced] of [["Off", false], ["Full", true]]) {
+      setD(fresh({ settings: { fx } }));
+      let canvasReads = 0;
+      const doc = { querySelector: () => { canvasReads++; return null; } };
+      withDocument(doc, () => withGlobal("matchMedia", () => ({ matches: reduced }), () => {
+        burstEl({ getBoundingClientRect: () => ({ left: 0, top: 0, width: 44, height: 44 }) }, ["#ffffff"], 18);
+      }));
+      assert.equal(canvasReads, 0);
+    }
+  } finally { setD(original); }
+});
+
+test("FAB ARIA state tracks menu existence and modal visibility", () => {
+  let modal = false, menu = null;
+  const attributes = new Map();
+  const fab = {
+    innerHTML: "", tabIndex: 0,
+    setAttribute(name, value) { attributes.set(name, String(value)); },
+    removeAttribute(name) { attributes.delete(name); },
+  };
+  const doc = {
+    body: { classList: { contains: name => name === "sh" && modal } },
+    querySelector: selector => selector === "#fab" ? fab : selector === "#fabmenu" ? menu : null,
+  };
+  withDocument(doc, () => {
+    updateFab();
+    assert.equal(attributes.get("aria-hidden"), "false");
+    assert.equal(attributes.has("aria-controls"), false);
+    assert.equal(attributes.has("aria-expanded"), false);
+    assert.equal(fab.tabIndex, 0);
+
+    menu = {};
+    updateFab();
+    assert.equal(attributes.get("aria-controls"), "fabmenu");
+    assert.equal(attributes.get("aria-expanded"), "true");
+
+    modal = true; menu = null;
+    updateFab();
+    assert.equal(attributes.get("aria-hidden"), "true");
+    assert.equal(attributes.has("aria-controls"), false);
+    assert.equal(attributes.has("aria-expanded"), false);
+    assert.equal(attributes.has("aria-haspopup"), false);
+    assert.equal(fab.tabIndex, -1);
+  });
+});
+
+test("modal focus returns to the FAB when its menu item is removed", async () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "document");
+  const body = { append() {} }, menu = {}, menuItem = { isConnected: true, closest: () => menu };
+  const fab = { isConnected: true, focus() { doc.activeElement = this; } };
+  const ay = { focus() { doc.activeElement = this; } }, an = {};
+  const dialog = {
+    style: {},
+    setAttribute() {},
+    querySelector: selector => selector === "#ay" ? ay : selector === "#an" ? an : null,
+    remove() { this.removed = true; },
+  };
+  const doc = {
+    activeElement: menuItem,
+    body,
+    createElement: () => dialog,
+    querySelector: selector => selector === "#fab" ? fab : null,
+    querySelectorAll: () => [],
+    addEventListener() {}, removeEventListener() {},
+    dispatchEvent() { menuItem.isConnected = false; doc.activeElement = body; },
+  };
+  Object.defineProperty(globalThis, "document", { configurable: true, writable: true, value: doc });
+  try {
+    const pending = ask("Continue");
+    ay.onclick();
+    assert.equal(await pending, true);
+    assert.equal(dialog.removed, true);
+    assert.equal(doc.activeElement, fab);
+  } finally {
+    if (original) Object.defineProperty(globalThis, "document", original);
+    else delete globalThis.document;
+  }
 });
 
 test("contact fields render labelled rows, suggestions, IDs, and kind-appropriate inputs", () => {
@@ -194,6 +449,10 @@ test("logo fields include clear controls and uploads use WebP with PNG fallback 
   assert.ok(markup.includes("Clear image"));
   assert.ok(markup.includes('value="data:image/png;base64,old"'));
   assert.ok(field({ k: "img", l: "Logo", t: "img" }, "").includes("hidden>Clear image"));
+  const remote = field({ k: "img", l: "Logo", t: "img" }, "https://example.test/tracker.png");
+  assert.equal(remote.includes("https://example.test"), false);
+  assert.ok(remote.includes('value=""'));
+  assert.ok(remote.includes("hidden>Clear image"));
   for (const supported of [true, false]) {
     const { box, hidden, img, clear } = makeLogoBox(), images = [], revoked = [], formats = [], sheet = { dataset: {} };
     class ImageMock { constructor() { this.width = 200; this.height = 100; images.push(this); } }

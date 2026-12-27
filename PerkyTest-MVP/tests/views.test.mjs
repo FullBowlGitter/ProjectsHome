@@ -1,14 +1,24 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { D, setD, fresh, today, add, clearUndo, setTaskFilt, S, SCHEMA_VERSION, undoDepth, pushUndo, popUndo, snapshotCollection } from "../js/core.js";
-import {
-  recipeCard, recipeSearchText, buildWorkoutForm, views, filterCards, syncGroupOpen,
-  toggleListFilter, toggleListFilterTarget, groupOpenState, setTaskQ, captureFocus, restoreFocus,
-  taskCard, groupTasks, reviewView, dataView, detailHeading, dayFlow, quickPreview, addCapturedRecord,
-  reviewTrendData, exerciseTrendData, reviewTrends, exerciseTrends, currentTaskExportList,
-  A, UNDO, UNDO_COLLECTIONS, msel, contactActions, contactFormValue, quoteFormValue, peopleQuoteItems, globalSearchText, goTab,
-} from "../js/views.js";
+import { D, setD, fresh, today, add, pd, clearUndo, setTaskFilt, S, SCHEMA_VERSION, APP_VERSION, pushUndo, popUndo, snapshotCollection, diffMerge, mergeData } from "../js/core.js";
+import { undoDepth } from "../js/undo.js";
+import { views, A, UNDO, UNDO_COLLECTIONS, goTab } from "../js/views.js";
+import { taskCard } from "../js/task-card.js";
+import { groupTasks, currentTaskExportList } from "../js/task-view.js";
+import { dayFlow } from "../js/day-flow.js";
+import { evIc } from "../js/card-utils.js";
+import { recipeCard, recipeSearchText, scaleRecipe } from "../js/recipe-view.js";
+import { buildWorkoutForm, exerciseHistory } from "../js/workout.js";
+import { filterCards, filterRenderedSearch, syncGroupOpen, groupOpenState, captureFocus, restoreFocus } from "../js/view-utils.js";
+import { toggleListFilter, toggleListFilterTarget } from "../js/filters.js";
+import { setTaskQ } from "../js/view-state.js";
+import { dataView } from "../js/data-view.js";
+import { isValidBackup } from "../js/backup.js";
+import { detailHeading, contactActions, contactFormValue, quoteFormValue, peopleQuoteItems } from "../js/entity-view.js";
+import { quickPreview, addCapturedRecord } from "../js/capture.js";
+import { reviewTrendData, exerciseTrendData, reviewTrends, exerciseTrends } from "../js/trends.js";
+import { globalSearchText } from "../js/search.js";
 
 function withGlobal(name, value, run) {
   const original = Object.getOwnPropertyDescriptor(globalThis, name);
@@ -28,13 +38,14 @@ async function withGlobalAsync(name, value, run) {
   }
 }
 
-function withActionDom(run) {
+function withActionDom(run, initialTab = "tasks") {
   const main = { scrollTop: 0, dataset: {}, children: [], innerHTML: "", contains: () => false, querySelectorAll: () => [] };
   const nav = { innerHTML: "", querySelectorAll: () => [] };
-  const doc = { activeElement: null, title: "", querySelector: selector => selector === "#main" ? main : selector === "#nav" ? nav : null };
+  const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
+  const doc = { activeElement: null, title: "", querySelector: selector => selector === "#main" ? main : selector === "#nav" ? nav : selector === "#toast" ? toastEl : null };
   const storage = { writes: 0, setItem() { this.writes++; } };
   return withGlobal("document", doc, () => withGlobal("localStorage", storage, () => {
-    goTab("tasks");
+    goTab(initialTab);
     return run({ main, nav, doc, storage });
   }));
 }
@@ -74,6 +85,23 @@ test("More filter targets use data-lvf and data-tv rather than the legacy datase
   assert.deepEqual(state.f.mealType, []);
 });
 
+test("More list views fall back for unknown saved grouping fields (final audit)", () => {
+  for (const group of ["not-a-field", "constructor", "__proto__"]) {
+    const data = fresh({ projects: [{ id: "p1", title: "Project", status: "Active" }], settings: { lv: { projects: { g: group, f: {} } } } });
+    assert.equal(isValidBackup(data), true, group);
+    setD(data);
+    withActionDom(({ main }) => {
+      assert.doesNotThrow(() => A.sub({ k: "projects" }), group);
+      assert.ok(main.innerHTML.includes('data-g="l:projects:status:Active"'), group);
+    }, "more");
+  }
+  setD(fresh({ projects: [{ id: "p1", title: "Project", status: "Active" }], settings: { lv: { projects: { g: "none", f: {} } } } }));
+  withActionDom(({ main }) => {
+    A.sub({ k: "projects" });
+    assert.equal(main.innerHTML.includes('data-g="l:projects:'), false);
+  }, "more");
+});
+
 test("recipe search indexes every required field and renders it on the card (AUD-007)", () => {
   const recipe = {
     id: "r1",
@@ -81,6 +109,7 @@ test("recipe search indexes every required field and renders it on the card (AUD
     mealType: "Dinner",
     cuisine: "Indian",
     dietary: "Vegan",
+    ingredients: "Deleted legacy text",
     ingr: [{ t: "Chickpeas", q: 2, u: "cups" }],
     method: "Simmer slowly",
   };
@@ -88,7 +117,46 @@ test("recipe search indexes every required field and renders it on the card (AUD
   for (const term of ["chickpea curry", "dinner", "indian", "vegan", "chickpeas", "2 cups", "simmer slowly"]) {
     assert.ok(search.includes(term), term);
   }
-  assert.ok(recipeCard(recipe).includes(`data-search="${search}"`));
+  assert.ok(recipeCard(recipe, new Set()).includes(`data-search="${search}"`));
+  assert.equal(search.includes("deleted legacy"), false);
+});
+
+test("recipe scaling is shared by cards and grocery actions and honors explicit group state (AUD-017)", () => {
+  const recipe = { id: "scale-recipe", title: "Soup", serves: "4", ingr: [{ t: "Carrots", q: 2, u: "cups" }] };
+  const openGroups = new Set(["recipe:scale-recipe"]);
+  assert.ok(recipeCard(recipe, openGroups).includes("1× · 4 servings"));
+  assert.ok(recipeCard(recipe, openGroups).includes(" open"));
+  assert.equal(scaleRecipe(recipe.id, 1), 1.25);
+  assert.equal(scaleRecipe(recipe.id), 1.25);
+  assert.ok(recipeCard(recipe, new Set()).includes("1.25× · 5 servings"));
+  assert.equal(scaleRecipe(recipe.id, 100), 8);
+  assert.equal(scaleRecipe(recipe.id, -100), .25);
+});
+
+test("rendered task search updates completed visibility and counts (AUD-017)", () => {
+  const makeRow = (search, hidden = false) => ({ dataset: { search }, textContent: search, hidden, closest: () => null });
+  const alpha = makeRow("alpha"), beta = makeRow("beta"), completedRow = makeRow("alpha completed");
+  const empty = { hidden: true }, count = { textContent: "1" };
+  const completed = {
+    hidden: false,
+    querySelectorAll: selector => selector === ".it[data-search]" ? [completedRow] : [],
+    querySelector: selector => selector === "summary span:last-child" ? count : null,
+  };
+  const root = {
+    querySelectorAll: selector => selector === ".it[data-search]" ? [alpha, beta, completedRow] : [],
+    querySelector: selector => selector === "[data-search-empty]" ? empty : selector === "#task-completed" ? completed : null,
+  };
+  filterRenderedSearch({ value: " alpha " }, root);
+  assert.equal(alpha.hidden, false);
+  assert.equal(beta.hidden, true);
+  assert.equal(completedRow.hidden, false);
+  assert.equal(completed.hidden, false);
+  assert.equal(count.textContent, 1);
+  assert.equal(empty.hidden, true);
+  filterRenderedSearch({ value: "missing" }, root);
+  assert.equal(completed.hidden, true);
+  assert.equal(count.textContent, 0);
+  assert.equal(empty.hidden, false);
 });
 
 test("live search preserves group state across toggle events and renders (AUD-007)", () => {
@@ -183,6 +251,74 @@ test("task groups keep their keys and saved open state when rendered during sear
   assert.ok(groupTag(views.tasks()).includes(" open"));
 });
 
+test("imported icons, task IDs, and group titles cannot inject HTML (Phase 4 audit)", () => {
+  const icon = evIc({ kind: "Event", icon: '<img src=x onerror="alert(1)">' });
+  assert.ok(icon.includes("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;"));
+  assert.equal(icon.includes("<img"), false);
+  const task = {
+    id: 'bad"><img src=x onerror="alert(1)">', title: "Imported", done: false, parked: true,
+    priority: "Important", people: [], tags: [], checklist: [{ t: "Step", done: false }],
+  };
+  const card = taskCard(task);
+  assert.equal(card.includes("<img"), false);
+  assert.ok(card.includes("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;"));
+  D.projects.push({ id: "p1", title: '<img src=x onerror="alert(1)">', status: "Active" });
+  D.tasks.push({ ...task, id: "t1", project: "p1", parked: false });
+  const html = withActionDom(({ main }) => main.innerHTML);
+  assert.equal(html.includes('<img src=x onerror="alert(1)">'), false);
+  assert.ok(html.includes("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;"));
+});
+
+test("legacy habit, upcoming, recipe, and task markup escapes imported values (final audit)", () => {
+  const attack = '<img src=x onerror="alert(1)">', id = 'bad"><img src=x onerror="alert(1)">';
+  D.habits.push({ id, title: "Habit", freq: "Daily", log: [], rest: [] });
+  const habits = views.habits();
+  assert.equal(habits.includes("<img"), false);
+  assert.ok(habits.includes("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;"));
+
+  D.habits = [];
+  D.events.push({ id: "event", title: "Future", date: add(today(), 1), time: "09:00" + attack, sub: attack, people: [] });
+  const home = views.today();
+  assert.equal(home.includes("<img"), false);
+  assert.ok(home.includes("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;"));
+
+  D.events = [];
+  const recipe = recipeCard({ id: "recipe", title: "Recipe", prepTime: attack, cookTime: "", ingr: [] }, new Set());
+  assert.equal(recipe.includes("<img"), false);
+  assert.ok(recipe.includes("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;"));
+
+  const task = taskCard({ id: "task", title: "Task", done: false, due: `2026-${attack}-01`, priority: "Important", people: [], tags: [], checklist: [] });
+  assert.equal(task.includes("<img"), false);
+  assert.ok(task.includes("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;"));
+});
+
+test("collection rows and linked pills reject imported markup and unsafe colors (final audit)", () => {
+  const id = 'bad"><img src=x onerror="alert(1)">';
+  D.projects.push({ id, title: "Project", status: "Active", color: "red;background-image:url(https://example.test/tracker)" });
+  const html = withActionDom(({ main }) => {
+    A.sub({ k: "projects" });
+    return main.innerHTML;
+  }, "more");
+  assert.equal(html.includes("<img"), false);
+  assert.equal(html.includes("background-image"), false);
+  assert.ok(html.includes("--c:var(--acc)"));
+
+  D.tasks.push({ id: "task", title: "Task", done: false, project: id, priority: "Important", people: [], tags: [], checklist: [] });
+  const card = taskCard(D.tasks[0]);
+  assert.equal(card.includes("background-image"), false);
+  assert.ok(card.includes("--c:var(--acc)"));
+});
+
+test("Fitness routines tolerate linked legacy workouts without dates (final audit)", () => {
+  D.routines.push({ id: "routine", title: "Routine", ex: [] });
+  D.workouts.push({ id: "workout", routine: "routine", exercise: "Legacy workout", session: [] });
+  withActionDom(({ main }) => {
+    A.sub({ k: "routines" });
+    assert.ok(main.innerHTML.includes("Routine"));
+    assert.ok(main.innerHTML.includes("0 exercises"));
+  }, "more");
+});
+
 test("workout editing separates routine and session notes and preserves historical titles (AUD-010)", () => {
   const existing = {
     exercise: "Original routine",
@@ -201,6 +337,28 @@ test("workout editing separates routine and session notes and preserves historic
   assert.equal(logging.title, "Renamed routine");
   assert.equal(logging.model[0].plan, "Brace hard");
   assert.equal(logging.model[0].note, "");
+});
+
+test("legacy workout history opens with its historical sets intact (Phase 5 audit)", () => {
+  const form = buildWorkoutForm({ id: "w2", exercise: "Squat", reps: 3, weight: 120, sets: 2 }, null);
+  assert.equal(form.title, "Squat");
+  assert.deepEqual(form.model, [{
+    n: "Squat", plan: "", note: "", sets: [{ r: 3, w: 120 }, { r: 3, w: 120 }],
+  }]);
+});
+
+test("exercise history links logged workouts and preserves read-only legacy rows (AUD-027)", () => {
+  const workouts = [
+    { id: "w1", routine: "r1", date: "2026-01-01", session: [{ n: "Squat", sets: [{ r: 5, w: 100 }] }, { n: "Bench", sets: [{ r: 5, w: 80 }] }] },
+    { id: "w2", routine: "", date: "2026-01-03", exercise: "Squat", reps: 3, weight: 120, sets: 2 },
+  ];
+  const routines = [{ log: [{ d: "2026-01-02", ex: [{ n: "Squat", r: 4, w: 90 }] }] }];
+  const history = exerciseHistory(workouts, routines, "Squat");
+  assert.deepEqual(history.map(row => [row.id, row.routine, row.date]), [["w2", "", "2026-01-03"], ["", "", "2026-01-02"], ["w1", "r1", "2026-01-01"]]);
+  assert.equal(history[0].sets.length, 2);
+  assert.deepEqual(history[1].sets.map(set => [set.r, set.w]), [[4, 90]]);
+  assert.deepEqual(history[2].sets.map(set => [set.r, set.w]), [[5, 100]]);
+  assert.equal(exerciseHistory(workouts, routines, "Missing").length, 0);
 });
 
 test("Calendar keeps parked events recoverable (AUD-017)", () => {
@@ -240,10 +398,16 @@ test("focus restoration matches dataset keys for actions, filters, selects, and 
 });
 
 test("More and Tasks custom filter dropdowns have labelled summaries (AUD-003)", () => {
-  const more = msel({ k: "status", l: "Status" }, [], []);
+  D.notes.push({ id: "n1", body: "First", status: "Unprocessed" }, { id: "n2", body: "Second", status: "Processed" });
+  const { more, tasks } = withActionDom(({ main }) => {
+    goTab("more");
+    A.sub({ k: "notes" });
+    const moreHtml = main.innerHTML;
+    goTab("tasks");
+    return { more: moreHtml, tasks: main.innerHTML };
+  });
   assert.ok(more.includes('<span class="lbl2" id="filter_status_lbl">Status</span>'));
   assert.ok(more.includes('<summary aria-labelledby="filter_status_lbl">'));
-  const tasks = views.tasks();
   assert.ok(tasks.includes('<span class="lbl2" id="task-filter_lbl">Show</span>'));
   assert.ok(tasks.includes('<summary aria-labelledby="task-filter_lbl">'));
 });
@@ -261,7 +425,7 @@ test("parked and dropped task cards expose Restore and tasks expose a Parked tog
 
 test("Weekly Review task titles open the task editor (AUD-023)", () => {
   D.tasks.push({ id: "t1", title: "Review this task", done: false, priority: "Important", people: [], tags: [], created_at: new Date().toISOString() });
-  const html = reviewView();
+  const html = withActionDom(({ main }) => { goTab("more"); A.sub({ k: "review" }); return main.innerHTML; });
   assert.ok(html.includes('data-a="edit" data-type="tasks" data-id="t1"'));
   assert.match(html, /<button type="button" class="card-open" data-a="edit" data-type="tasks" data-id="t1"><span class="tx"><b>Review this task<\/b><\/span><\/button>/);
 });
@@ -274,6 +438,7 @@ test("Restore clears both parked and dropped state, saves, renders, and rejects 
   let writes = 0;
   const storage = { setItem() { writes++; } };
   withGlobal("document", doc, () => withGlobal("localStorage", storage, () => {
+    goTab("tasks");
     assert.equal(A.tunpark({ id: "t1" }), true);
     assert.equal(D.tasks[0].parked, false);
     assert.equal(D.tasks[0].dropped, false);
@@ -525,14 +690,15 @@ test("checklist conversion creates an isolated child and removes only the select
   });
 });
 
-test("undoable actions map to collection patches except manually snapshotted pact (AUD-020)", () => {
+test("undoable actions all map to collection patches (AUD-007/AUD-020)", () => {
   assert.deepEqual(UNDO_COLLECTIONS, {
     tog: "tasks", tunpark: "tasks", tstale: "tasks", hab: "habits",
-    hrest: "habits", achk: "areas", chk2task: "tasks", tchk: "tasks", cladd: "tasks", groceries: "tasks",
+    hrest: "habits", achk: "areas", chk2task: "tasks", tchk: "tasks", cladd: "tasks",
+    pact: "projects", snooze: "tasks", trtoday: "tasks", trnext: "tasks", groceries: "tasks",
   });
   assert.equal(UNDO.chk2task, "Checklist item converted to task");
   assert.equal(UNDO.tchk, "Checklist updated");
-  assert.equal(UNDO_COLLECTIONS.pact, undefined);
+  assert.equal(UNDO.snooze, "Task snoozed");
 });
 
 test("checklist conversion rejects invalid parents, indices, and titles without mutation (AUD-006)", () => {
@@ -584,12 +750,33 @@ test("conversion and checklist toggles restore through tasks collection undo (AU
   });
 });
 
+test("checklist and rest actions stamp parents so merges retain their edits (final audit)", () => {
+  const old = "2000-01-01T00:00:00.000Z";
+  D.tasks.push({ id: "t1", title: "Task", done: false, checklist: [{ t: "Step", done: false }], updated_at: old });
+  D.areas.push({ id: "a1", title: "Area", checklist: [{ t: "Routine", done: false }], updated_at: old });
+  D.habits.push({ id: "h1", title: "Habit", log: [], rest: [], updated_at: old });
+  const before = fresh({ tasks: structuredClone(D.tasks), areas: structuredClone(D.areas), habits: structuredClone(D.habits) });
+  withActionDom(() => {
+    assert.equal(A.tchk({ id: "t1", i: "0" }), true);
+    assert.equal(A.achk({ id: "a1", i: "0" }), true);
+    assert.equal(A.hrest({ id: "h1" }), true);
+    assert.notEqual(D.tasks[0].updated_at, old);
+    assert.notEqual(D.areas[0].updated_at, old);
+    assert.notEqual(D.habits[0].updated_at, old);
+    assert.equal(diffMerge(before, D).updated.length, 3);
+    assert.deepEqual(mergeData(before, D), { added: 0, updated: 3 });
+    assert.equal(before.tasks[0].checklist[0].done, true);
+    assert.equal(before.areas[0].checklist[0].done, true);
+    assert.deepEqual(before.habits[0].rest, [today()]);
+  });
+});
+
 test("repeat spawning clears parentTask and does not clone existing children (AUD-006)", () => {
   const makeTask = (id, title, parentTask = "") => ({
     id, title, parentTask, done: false, priority: "Important", people: [], tags: [], checklist: [],
   });
   const parent = {
-    ...makeTask("repeat-parent", "Repeat parent", "outer"), due: today(), repeat: "Daily",
+    ...makeTask("repeat-parent", "Repeat parent", "outer"), due: today(), repeat: "daily",
     checklist: [{ t: "Step", done: true }], spawned: false,
   };
   D.tasks.push(makeTask("outer", "Outer"), parent, makeTask("existing-child", "Existing child", parent.id));
@@ -610,6 +797,20 @@ test("repeat spawning clears parentTask and does not clone existing children (AU
   });
 });
 
+test("completing an unknown recurrence does not spawn an invalid task", () => {
+  D.tasks.push({
+    id: "unknown-repeat", title: "Unknown repeat", done: false, priority: "Important",
+    people: [], tags: [], checklist: [], due: today(), repeat: "fortnightly", spawned: false,
+  });
+  withActionDom(({ storage }) => {
+    assert.equal(A.tog({ id: "unknown-repeat" }, null), true);
+    assert.equal(D.tasks.length, 1);
+    assert.equal(D.tasks[0].done, true);
+    assert.equal(D.tasks[0].spawned, false);
+    assert.ok(storage.writes > 0);
+  });
+});
+
 test("cancelled async project activation does not clone or push undo (AUD-020)", async () => {
   for (let i = 0; i < 4; i++) D.projects.push({ id: "active" + i, status: "Active" });
   D.projects.push({ id: "target", status: "Parking lot" });
@@ -621,6 +822,20 @@ test("cancelled async project activation does not clone or push undo (AUD-020)",
   assert.equal(clones, 0);
   assert.equal(undoDepth(), 0);
   assert.equal(D.projects.find(p => p.id === "target").status, "Parking lot");
+});
+
+test("project activation retains its explicit activate-anyway decision (AUD-006)", async () => {
+  for (let i = 0; i < 4; i++) D.projects.push({ id: "active" + i, status: "Active" });
+  D.projects.push({ id: "target", title: "Target", status: "Parking lot" });
+  const main = { scrollTop: 0, dataset: {}, children: [], innerHTML: "", contains: () => false, querySelectorAll: () => [] };
+  const nav = { innerHTML: "", querySelectorAll: () => [] };
+  const doc = { activeElement: null, title: "", querySelector: selector => selector === "#main" ? main : selector === "#nav" ? nav : null };
+  await withGlobalAsync("document", doc, () => withGlobalAsync("localStorage", { setItem() {} }, async () => {
+    goTab("tasks");
+    assert.equal(await A.pact({ id: "target" }, null, async () => true), true);
+  }));
+  assert.equal(D.projects.find(p => p.id === "target").status, "Active");
+  assert.equal(undoDepth(), 0, "the action dispatcher owns the undo snapshot");
 });
 
 test("contact form saving preserves IDs, trims values, and filters empty rows", () => {
@@ -745,7 +960,7 @@ test("global search indexes contacts and people quotes without adding quotes to 
   assert.ok(!globalSearchText("tasks", { ...task, quotes: person.quotes }).includes("quote needle"));
 });
 
-test("restore rejects newer or malformed schema versions before mutation", async () => {
+test("restore rejects newer schemas and malformed data before mutation", async () => {
   const before = JSON.stringify(D), box = { value: "" };
   const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
   const doc = { querySelector: selector => selector === "#bk" ? box : selector === "#toast" ? toastEl : null };
@@ -758,6 +973,14 @@ test("restore rejects newer or malformed schema versions before mutation", async
   await restore();
   assert.equal(JSON.stringify(D), before);
   assert.equal(toastEl.textContent, "That text is not a valid backup");
+  box.value = JSON.stringify({ schema_version: SCHEMA_VERSION, data: fresh({ tasks: [null] }) });
+  await restore();
+  assert.equal(JSON.stringify(D), before);
+  assert.equal(toastEl.textContent, "That text is not a valid backup");
+  box.value = JSON.stringify({ schema_version: SCHEMA_VERSION, data: fresh({ settings: { holidayRegion: JSON.parse('{"toString":null,"valueOf":null}') } }) });
+  await restore();
+  assert.equal(JSON.stringify(D), before);
+  assert.equal(toastEl.textContent, "That text is not a valid backup");
 });
 
 test("Backup view stays empty and serializes only on explicit generation (AUD-020)", () => {
@@ -766,12 +989,14 @@ test("Backup view stays empty and serializes only on explicit generation (AUD-02
   assert.ok(!html.includes("Unique backup marker"));
   assert.match(html, /<textarea id="bk"[^>]*><\/textarea>/);
   assert.ok(html.includes('data-a="genbk"'));
+  assert.ok(html.includes('data-a="ulics"'));
+  assert.match(html, /<input type="file" id="icsimpf" accept="\.ics,text\/calendar">/);
   const box = { value: "" }, toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
   const doc = { querySelector: selector => selector === "#bk" ? box : selector === "#toast" ? toastEl : null };
   withGlobal("document", doc, () => withGlobal("setTimeout", () => 1, () => withGlobal("clearTimeout", () => {}, () => {
     A.genbk();
     const parsed = JSON.parse(box.value);
-    assert.equal(parsed.app_version, "v38");
+    assert.equal(parsed.app_version, APP_VERSION);
     assert.equal(parsed.schema_version, SCHEMA_VERSION);
     assert.equal(parsed.data.tasks[0].title, "Unique backup marker");
     box.value = "";
@@ -780,6 +1005,121 @@ test("Backup view stays empty and serializes only on explicit generation (AUD-02
     assert.equal(clipboardWrites, 0);
     assert.equal(toastEl.textContent, "Generate or paste a backup first");
   })));
+});
+
+test("Copy backup handles absent, successful, and rejected Clipboard API writes (final audit)", async () => {
+  const run = async writeText => {
+    const writes = [];
+    const box = { value: "backup", selected: 0, select() { this.selected++; } };
+    const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
+    const doc = { querySelector: selector => selector === "#bk" ? box : selector === "#toast" ? toastEl : null };
+    const navigator = writeText ? { clipboard: { writeText: value => { writes.push(value); return writeText(value); } } } : {};
+    await withGlobalAsync("document", doc, () => withGlobalAsync("navigator", navigator, () => withGlobalAsync("setTimeout", () => 1, () => withGlobalAsync("clearTimeout", () => {}, async () => {
+      A.copy();
+      await Promise.resolve();
+      await Promise.resolve();
+    }))));
+    return { selected: box.selected, message: toastEl.textContent, writes };
+  };
+  assert.deepEqual(await run(undefined), { selected: 1, message: "Select the text and copy it", writes: [] });
+  assert.deepEqual(await run(async () => {}), { selected: 0, message: "Backup copied", writes: ["backup"] });
+  assert.deepEqual(await run(() => Promise.reject(new Error("Denied"))), { selected: 1, message: "Select the text and copy it", writes: ["backup"] });
+});
+
+test("Backup view shows linked-file controls only when the browser supports them (AUD-030)", () => {
+  const render = () => withGlobal("screen", { width: 375, height: 812 }, () => withGlobal("innerWidth", 375, () => withGlobal("innerHeight", 812, () => dataView())));
+  const unsupported = render();
+  assert.ok(!unsupported.includes("Link local backup file"));
+  assert.ok(unsupported.includes("Download .json"));
+  assert.ok(unsupported.includes("Import .json file"));
+  const supported = withGlobal("showSaveFilePicker", () => {}, render);
+  assert.ok(supported.includes("Link local backup file"));
+  assert.ok(supported.includes("Save to linked file"));
+  assert.ok(supported.includes("Unlink"));
+  assert.ok(supported.includes('id="backup-link-status"'));
+  assert.ok(supported.includes("Download .json"));
+  assert.ok(supported.includes("Import .json file"));
+});
+
+test("linked backup actions explain fallback paths when storage or permission is unavailable (AUD-030)", async () => {
+  const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
+  const doc = { querySelector: selector => selector === "#toast" ? toastEl : null };
+  await withGlobalAsync("document", doc, () => withGlobalAsync("localStorage", { setItem() {} }, () => withGlobalAsync("setTimeout", () => 1, () => withGlobalAsync("clearTimeout", () => {}, async () => {
+    await withGlobalAsync("showSaveFilePicker", undefined, () => A.linkbackup());
+    assert.equal(toastEl.textContent, "Linked files are not supported here. Use Download .json and Import .json file instead.");
+    await A.savebackup();
+    assert.equal(toastEl.textContent, "Could not save the linked file. Use Download .json instead.");
+    await A.unlinkbackup();
+    assert.equal(toastEl.textContent, "Could not unlink that file. Your backup data has not changed.");
+  }))));
+});
+
+test("Home backup nudge and Calendar expose direct backup and ICS import actions (AUD-028)", () => {
+  D.settings.lastBackup = add(today(), -14);
+  const home = views.today();
+  assert.ok(home.includes("Back up your data"));
+  assert.ok(home.includes('data-a="dljson">Download .json</button>'));
+  assert.ok(home.includes('data-a="sub" data-k="data">Open Backup</button>'));
+  const calendar = views.cal();
+  assert.ok(calendar.includes('data-a="ulics">Import .ics</button>'));
+  assert.ok(calendar.includes('id="icsimpf"'));
+  const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+  assert.ok(css.includes("#impf,#icsimpf{display:none}"));
+  let clicks = 0;
+  const input = { click() { clicks++; } };
+  withGlobal("document", { querySelector: selector => selector === "#icsimpf" ? input : null }, () => A.ulics());
+  assert.equal(clicks, 1);
+  D.settings.lastBackup = today();
+  assert.ok(!views.today().includes("Back up your data"));
+});
+
+test("Home backup download immediately clears the nudge (Phase 5 audit)", () => {
+  D.settings.lastBackup = add(today(), -15);
+  withActionDom(({ main, doc }) => {
+    let downloads = 0;
+    doc.createElement = () => ({ click() { downloads++; } });
+    withGlobal("Blob", class { constructor(parts) { this.parts = parts; } }, () => {
+      withGlobal("URL", { createObjectURL: () => "blob:backup", revokeObjectURL() {} }, () => {
+        withGlobal("setTimeout", () => 1, () => withGlobal("clearTimeout", () => {}, () => {
+          assert.ok(main.innerHTML.includes("Back up your data"));
+          A.dljson();
+          assert.equal(downloads, 1);
+          assert.equal(D.settings.lastBackup, today());
+          assert.ok(!main.innerHTML.includes("Back up your data"));
+        }));
+      });
+    });
+  }, "today");
+});
+
+test("Home lookahead falls back to a documented range for invalid imported settings (final audit)", () => {
+  const t = today();
+  D.events.push({ id: "future", title: "Future event", date: add(t, 10), lead: 30, people: [] });
+  for (const look of [-1, Infinity, "invalid"]) {
+    D.settings.look = look;
+    assert.doesNotThrow(() => views.today());
+  }
+  D.settings.look = "3";
+  assert.ok(views.today().includes("Future event"));
+});
+
+test("Home perk totals evaluate scheduled habits on the rendered date (Phase 6 final audit)", () => {
+  const t = today();
+  D.habits.push({ id: "weekly", title: "Weekly habit", freq: "Weekly", target: 1, days: [pd(t).getDay()], log: [], rest: [] });
+  const html = views.today();
+  assert.ok(html.includes("DAILY PERK"));
+  assert.ok(html.includes("0/1 (0%)"));
+  D.habits[0].rest = [t];
+  assert.ok(!views.today().includes("DAILY PERK"));
+});
+
+test("Stale review Do action enforces the three-priority limit (final audit)", () => {
+  withActionDom(({ doc }) => {
+    for (let index = 0; index < 4; index++) D.tasks.push({ id: "t" + index, title: "Task " + index, done: false, next: index < 3, priority: "Important" });
+    assert.equal(A.tstale({ id: "t3", v: "do" }), false);
+    assert.equal(D.tasks[3].next, false);
+    assert.equal(doc.querySelector("#toast").textContent, "Choose up to 3 Do next priorities");
+  });
 });
 
 test("Day Flow renders interactive all-day, due, timed, and habit cards in order (AUD-021)", () => {
@@ -808,7 +1148,29 @@ test("Day Flow renders interactive all-day, due, timed, and habit cards in order
   assert.ok(dayFlow(t, [], []).includes("No events, tasks, or habits for today."));
 });
 
-test("Quick Capture stores parsed Task and Event fields while Notes keep their original body (AUD-025)", () => {
+test("Day Flow evaluates habits on its captured date (final audit)", () => {
+  const date = add(today(), -1);
+  D.habits.push({ id: "captured", title: "Captured date habit", freq: "Daily", log: [], rest: [date] });
+  assert.ok(!dayFlow(date, [], []).includes("Captured date habit"));
+  D.habits[0].rest = [];
+  D.habits[0].log = [date];
+  assert.ok(dayFlow(date, [], []).includes("Captured date habit"));
+});
+
+test("Day Flow uses Anytime for unknown and prototype-named habit groups (final audit)", () => {
+  for (const group of ["constructor", "__proto__", "toString", "Unknown"]) {
+    setD(fresh({ habits: [
+      { id: "h1", title: "First", freq: "Daily", group: "Anytime", log: [] },
+      { id: "h2", title: "Second", freq: "Daily", group, log: [] },
+    ] }));
+    const html = dayFlow("2026-01-05", [], []);
+    assert.ok(html.includes("First") && html.includes("Second"));
+    assert.equal(html.match(/12:00/g).length, 2);
+    assert.doesNotMatch(html, /native code|function Object/);
+  }
+});
+
+test("Quick Capture stores parsed Task and Event fields and strips Note tags (AUD-026)", () => {
   const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: { setItem() {} } });
   try {
@@ -819,19 +1181,46 @@ test("Quick Capture stores parsed Task and Event fields while Notes keep their o
     assert.equal(D.tasks[0].due, add(today(), 1));
     assert.equal(D.tasks[0].project, "p1");
     assert.deepEqual(D.tasks[0].tags, ["home"]);
-    assert.equal(addCapturedRecord("Event", "Party !important @tomorrow +Home #fun", "Important"), true);
+    assert.equal(addCapturedRecord("Event", "Party !important @tomorrow 14:30 +Home #fun", "Important"), true);
     assert.equal(D.events[0].title, "Party !important +Home");
     assert.equal(D.events[0].date, add(today(), 1));
+    assert.equal(D.events[0].time, "14:30");
     assert.deepEqual(D.events[0].tags, ["fun"]);
     assert.equal(addCapturedRecord("Note", "Note #home @today", "Important"), true);
-    assert.equal(D.notes[0].body, "Note #home @today");
+    assert.equal(D.notes[0].body, "Note @today");
     assert.deepEqual(D.notes[0].tags, ["home"]);
+    assert.equal(addCapturedRecord("Note", "#only", "Important"), false);
+    assert.equal(D.notes.length, 1);
     assert.equal(addCapturedRecord("Task", "#only", "Important"), false);
     assert.equal(D.tasks.length, 1);
   } finally {
     if (original) Object.defineProperty(globalThis, "localStorage", original);
     else delete globalThis.localStorage;
   }
+});
+
+test("capture and grocery tasks normalize malformed priorities and preserve backup validity (final audit)", () => {
+  const hostile = JSON.parse('{"toString":null,"valueOf":null}');
+  withGlobal("localStorage", { setItem() {} }, () => {
+    for (const value of [{}, hostile, "constructor", null]) {
+      setD(fresh({ settings: { defPrio: value } }));
+      assert.equal(addCapturedRecord("Task", "Task", value), true);
+      assert.equal(D.tasks[0].priority, "Important");
+    }
+    setD(fresh({ settings: { defPrio: "constructor" } }));
+    assert.equal(addCapturedRecord("Task", "Task", "constructor"), true);
+    assert.equal(D.tasks[0].priority, "Important");
+    assert.equal(isValidBackup(D), true);
+  });
+  setD(fresh({
+    recipes: [{ id: "priority-recipe", title: "Recipe", ingr: [{ t: "Milk", q: "1", u: "L" }] }],
+    settings: { defPrio: "constructor" },
+  }));
+  withActionDom(() => {
+    assert.equal(A.groceries({ id: "priority-recipe" }), true);
+    assert.equal(D.tasks[0].priority, "Important");
+    assert.equal(isValidBackup(D), true);
+  });
 });
 
 test("quick-input previews show extracted pills and preserve Event-specific behavior (AUD-025)", () => {
@@ -841,8 +1230,9 @@ test("quick-input previews show extracted pills and preserve Event-specific beha
   assert.ok(task.includes("!important"));
   assert.ok(task.includes("@"));
   assert.ok(task.includes("+Home"));
-  const event = quickPreview("Party !important @tomorrow +Home", "Event");
+  const event = quickPreview("Party !important @tomorrow 14:30 +Home", "Event");
   assert.ok(event.includes("@"));
+  assert.ok(event.includes("@14:30"));
   assert.ok(!event.includes("!important"));
   assert.ok(!event.includes("+Home"));
   const note = quickPreview("Note #home !important @tomorrow +Home", "Note");
@@ -948,6 +1338,18 @@ test("Project detail headings render an existing logo beside the escaped title (
   assert.equal(detailHeading("projects", {}, "Plain"), "Plain");
 });
 
+test("project cards and detail headings omit remote image URLs (final audit)", () => {
+  const url = "https://example.test/tracker.png";
+  assert.equal(detailHeading("projects", { img: url }, "Project"), "Project");
+  D.projects.push({ id: "project", title: "Project", status: "Active", img: url });
+  const html = withActionDom(({ main }) => {
+    A.sub({ k: "projects" });
+    return main.innerHTML;
+  }, "more");
+  assert.equal(html.includes(url), false);
+  assert.equal(html.includes("<img"), false);
+});
+
 test("selective export actions download CSV and Markdown content (AUD-026)", () => {
   D.recipes.push({ title: "Soup", ingr: [{ t: "Water", q: 1, u: "cup" }], method: "Heat" });
   D.workouts.push({ date: today(), session: [{ n: "Squat", sets: [{ r: 5, w: 100 }] }] });
@@ -991,11 +1393,11 @@ test("interactive rows use buttons, workout sets are labelled, and core touch ru
     assert.match(rule[1], /height:44px/);
   }
   assert.match(css, /\.ck::before\{[^}]*inset:8px/);
-  const grip = css.match(/\.contact-row \.grip\{([^}]*)\}/);
+  const grip = css.match(/\.grip\{([^}]*)\}/);
   assert.ok(grip);
   assert.match(grip[1], /min-width:44px/);
   assert.match(grip[1], /min-height:44px/);
-  assert.match(css, /\.contact-row \.grip:focus-visible\{outline:3px solid var\(--acc\);outline-offset:2px\}/);
+  assert.match(css, /\.grip:focus-visible\{outline:3px solid var\(--acc\);outline-offset:2px\}/);
   assert.match(css, /\.contact-row button\{[^}]*min-width:44px;min-height:44px/);
 });
 
@@ -1041,7 +1443,7 @@ test("checklist quick-add controls meet touch, text, and focus rules (AUD-010)",
 test("quote controls and detail display meet responsive touch, text, and focus rules", () => {
   const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
   const row = css.match(/\.quote-row\{([^}]*)\}/);
-  const grip = css.match(/\.quote-row \.grip\{([^}]*)\}/);
+  const grip = css.match(/\.grip\{([^}]*)\}/);
   const inputs = css.match(/\.quote-row \[data-q="text"\],\.quote-row \[data-q="context"\]\{([^}]*)\}/);
   const buttons = css.match(/\.quote-row button,\[data-act="add-quote"\]\{([^}]*)\}/);
   const display = css.match(/\.quote-display\{([^}]*)\}/);
@@ -1056,7 +1458,7 @@ test("quote controls and detail display meet responsive touch, text, and focus r
   assert.match(inputs[1], /font-size:16px/);
   assert.match(buttons[1], /min-width:44px/);
   assert.match(buttons[1], /min-height:44px/);
-  assert.match(css, /\.quote-row \.grip:focus-visible\{outline:3px solid var\(--acc\);outline-offset:2px\}/);
+  assert.match(css, /\.grip:focus-visible\{outline:3px solid var\(--acc\);outline-offset:2px\}/);
   assert.match(display[1], /border-left:3px solid var\(--acc\)/);
   assert.match(display[1], /font-style:italic/);
   assert.match(display[1], /white-space:pre-wrap/);

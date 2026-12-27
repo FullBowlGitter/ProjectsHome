@@ -1,5 +1,10 @@
 import { performance } from "node:perf_hooks";
-import { setD, fresh, today, allSets } from "../js/core.js";
+import { setD } from "../js/data-state.js";
+import { fresh } from "../js/model.js";
+import { today, add } from "../js/dates.js";
+import { allSets } from "../js/fitness.js";
+import { eventsForDates } from "../js/events.js";
+import { occurs } from "../js/recurrence.js";
 import { A, goTab } from "../js/views.js";
 
 const count = 1200;
@@ -54,15 +59,51 @@ const fitnessBytes = main.innerHTML.length;
 const backupMs = measure(() => A.sub({ k: "data" }));
 const backupBytes = main.innerHTML.length;
 const backupEmpty = /<textarea id="bk"[^>]*><\/textarea>/.test(main.innerHTML);
+
+const eventCount = 4000, eventDates = Array.from({ length: 31 }, (_, index) => add(today(), index));
+const largeEvents = Array.from({ length: eventCount }, (_, index) => {
+  const date = add(today(), index % 800 - 400);
+  return {
+    id: `large-${index}`,
+    title: `Large event ${index}`,
+    date,
+    edate: index % 7 === 0 ? add(date, 3) : "",
+    repeat: ["None", "Daily", "Weekly", "Monthly", "Yearly"][index % 5],
+    until: index % 11 === 0 ? add(date, 60) : "",
+    parked: index % 13 === 0,
+    time: index % 2 ? "09:00" : "",
+    people: [],
+  };
+});
+setD(fresh({ events: largeEvents }));
+let referenceEvents;
+const referenceMs = measure(() => {
+  referenceEvents = Object.fromEntries(eventDates.map(date => [date, []]));
+  largeEvents.filter(event => !event.parked).forEach(event => eventDates.forEach(date => {
+    if (occurs(event, date)) referenceEvents[date].push(event);
+  }));
+  eventDates.forEach(date => referenceEvents[date].sort((a, b) => (a.time || "").localeCompare(b.time || "")));
+});
+let coldEvents, warmEvents;
+const coldMs = measure(() => { coldEvents = eventsForDates(eventDates); });
+const warmMs = measure(() => { warmEvents = eventsForDates(eventDates); });
+const eventSignature = result => JSON.stringify(eventDates.map(date => result[date].map(event => event.id).sort()));
+const eventScanMatches = eventSignature(referenceEvents) === eventSignature(coldEvents);
+const eventCacheReused = warmEvents === coldEvents;
+
 const results = {
-  records: { tasks: count, childTasks, workouts: count, sets: sets.length },
-  milliseconds: { sets: rounded(setsMs), tasks: rounded(tasksMs), fitness: rounded(fitnessMs), backup: rounded(backupMs) },
+  records: { tasks: count, childTasks, workouts: count, sets: sets.length, events: eventCount, eventDates: eventDates.length },
+  milliseconds: {
+    sets: rounded(setsMs), tasks: rounded(tasksMs), fitness: rounded(fitnessMs), backup: rounded(backupMs),
+    eventReference: rounded(referenceMs), eventCold: rounded(coldMs), eventWarm: rounded(warmMs),
+  },
   htmlBytes: { tasks: tasksBytes, fitness: fitnessBytes, backup: backupBytes },
+  eventScan: { matches: eventScanMatches, cacheReused: eventCacheReused, coldSpeedup: rounded(referenceMs / Math.max(.001, coldMs)) },
   backupEmpty,
-  limitsMs: { sets: 2000, tasks: 2000, fitness: 2000, backup: 100 },
+  limitsMs: { sets: 2000, tasks: 2000, fitness: 2000, backup: 100, eventCold: 2000, eventWarm: 50 },
 };
 console.log(JSON.stringify(results, null, 2));
-if (sets.length !== count * 2 || childTasks !== Math.floor((count - 1) / 5) || !backupEmpty || setsMs > 2000 || tasksMs > 2000 || fitnessMs > 2000 || backupMs > 100) {
+if (sets.length !== count * 2 || childTasks !== Math.floor((count - 1) / 5) || !backupEmpty || !eventScanMatches || !eventCacheReused || setsMs > 2000 || tasksMs > 2000 || fitnessMs > 2000 || backupMs > 100 || coldMs > 2000 || warmMs > 50) {
   console.error("Benchmark failed its correctness or timing gate.");
   process.exitCode = 1;
 } else {

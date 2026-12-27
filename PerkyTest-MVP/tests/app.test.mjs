@@ -1,8 +1,11 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { handleGlobalUndo, modalSurfaceOpen, addQuickTask, addQuote, syncSchemaAllowed, syncSheetAllowed, handleCardNavigation, handleChecklistAddKey } from "../js/app.js";
-import { D, setD, fresh, today, add, pushUndo, clearUndo, setUndoRestore, undoDepth, SCHEMA_VERSION } from "../js/core.js";
+import { handleGlobalUndo, modalSurfaceOpen, runAction, addQuickTask, addQuote, syncSchemaAllowed, syncSheetAllowed, handleCardNavigation, handleChecklistAddKey, serviceWorkerAllowed } from "../js/app-helpers.js";
+import { D, setD, fresh, today, add, pushUndo, popUndo, runUndoableAction, clearUndo, setUndoRestore, SCHEMA_VERSION } from "../js/core.js";
+import { undoDepth } from "../js/undo.js";
+import { A } from "../js/views.js";
+import { isValidBackup } from "../js/backup.js";
 
 beforeEach(() => {
   setD(fresh({}));
@@ -26,6 +29,36 @@ function withGlobal(name, value, run) {
     if (original) Object.defineProperty(globalThis, name, original);
     else delete globalThis[name];
   }
+}
+
+async function withGlobalAsync(name, value, run) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, name);
+  Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+  try { return await run(); } finally {
+    if (original) Object.defineProperty(globalThis, name, original);
+    else delete globalThis[name];
+  }
+}
+
+async function withDocumentAsync(mock, run) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "document");
+  Object.defineProperty(globalThis, "document", { configurable: true, writable: true, value: mock });
+  try { return await run(); } finally {
+    if (original) Object.defineProperty(globalThis, "document", original);
+    else delete globalThis.document;
+  }
+}
+
+async function withActionDomAsync(run) {
+  const main = { scrollTop: 0, dataset: {}, children: [], innerHTML: "", contains: () => false, querySelectorAll: () => [] };
+  const nav = { innerHTML: "", querySelectorAll: () => [] };
+  const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} }, append() {} };
+  const doc = {
+    activeElement: null, title: "",
+    querySelector: selector => selector === "#main" ? main : selector === "#nav" ? nav : selector === "#toast" ? toastEl : null,
+    createElement: () => ({ style: {} }),
+  };
+  return withDocumentAsync(doc, () => withGlobalAsync("localStorage", { setItem() {} }, () => withGlobalAsync("setTimeout", () => 1, () => withGlobalAsync("clearTimeout", () => {}, () => run({ main, nav, toastEl })))));
 }
 
 const keyboardEvent = (target, overrides = {}) => ({
@@ -54,6 +87,84 @@ test("Tasks quick-add stores parsed title, tags, priority, date, and project (AU
     if (original) Object.defineProperty(globalThis, "localStorage", original);
     else delete globalThis.localStorage;
   }
+});
+
+test("Tasks quick-add normalizes malformed defaults and preserves backup validity (final audit)", () => {
+  const hostile = JSON.parse('{"toString":null,"valueOf":null}');
+  withGlobal("localStorage", { setItem() {} }, () => {
+    for (const value of [{}, hostile, "constructor", null]) {
+      setD(fresh({ settings: { defPrio: value } }));
+      assert.equal(addQuickTask("Task"), true);
+      assert.equal(D.tasks[0].priority, "Important");
+    }
+    setD(fresh({ settings: { defPrio: hostile } }));
+    assert.equal(addQuickTask("Task !essential"), true);
+    assert.equal(D.tasks[0].priority, "Essential");
+    for (const value of ["constructor", "Essential", null]) {
+      setD(fresh({ settings: { defPrio: value } }));
+      assert.equal(addQuickTask("Task"), true);
+      assert.equal(D.tasks[0].priority, value === "Essential" ? "Essential" : "Important");
+      assert.equal(isValidBackup(D), true);
+    }
+  });
+});
+
+test("dispatcher snooze actions save one task patch, show feedback, and restore (AUD-007)", async () => {
+  D.tasks.push({ id: "t1", title: "Snooze me", done: false, priority: "Important", people: [], tags: [], checklist: [], due: today() });
+  const originalDue = D.tasks[0].due;
+  await withActionDomAsync(async ({ toastEl }) => {
+    assert.equal(await runAction("snooze", { id: "t1" }, null), "Snoozed 1 week");
+    assert.equal(D.tasks[0].due, add(originalDue, 7));
+    assert.equal(undoDepth(), 1);
+    assert.equal(toastEl.textContent, "Snoozed 1 week");
+    assert.equal(popUndo(), true);
+    assert.equal(D.tasks[0].due, originalDue);
+    assert.equal(undoDepth(), 0);
+    assert.equal(await runAction("snooze", { id: "missing" }, null), false);
+    assert.equal(undoDepth(), 0);
+    assert.equal(await runAction("missing", {}, null), false);
+  });
+});
+
+test("dispatcher rejects invalid snooze dates and does not double-snapshot project activation (AUD-007)", async () => {
+  D.tasks.push({ id: "bad", title: "Bad date", done: false, priority: "Important", people: [], tags: [], checklist: [], due: "2026-02-30" });
+  D.projects.push({ id: "p1", title: "Project", status: "Parking lot" });
+  await withActionDomAsync(async ({ toastEl }) => {
+    assert.equal(await runAction("snooze", { id: "bad" }, null), false);
+    assert.equal(D.tasks[0].due, "2026-02-30");
+    assert.equal(undoDepth(), 0);
+    assert.equal(toastEl.textContent, "Set a valid due date before snoozing");
+    assert.equal(await runAction("pact", { id: "p1" }, null), true);
+    assert.equal(D.projects[0].status, "Active");
+    assert.equal(undoDepth(), 1);
+    assert.equal(popUndo(), true);
+    assert.equal(D.projects[0].status, "Parking lot");
+  });
+});
+
+test("project activation re-resolves state and refreshes undo after an async confirmation (AUD-007)", async () => {
+  for (let i = 0; i < 4; i++) D.projects.push({ id: "local" + i, title: "Local " + i, status: "Active" });
+  D.projects.push({ id: "target", title: "Local title", status: "Parking lot" });
+  await withActionDomAsync(async () => {
+    let approve;
+    const confirmation = new Promise(resolve => { approve = resolve; });
+    const pending = runUndoableAction(snapshot => A.pact({ id: "target" }, null, () => confirmation, snapshot), "projects", "Project activated");
+    D.projects = [
+      ...Array.from({ length: 4 }, (_, i) => ({ id: "remote" + i, title: "Remote " + i, status: "Active" })),
+      { id: "target", title: "Remote title", status: "Parking lot" },
+    ];
+    clearUndo();
+    approve(true);
+    assert.equal(await pending, true);
+    assert.equal(D.projects.find(p => p.id === "target").title, "Remote title");
+    assert.equal(D.projects.find(p => p.id === "target").status, "Active");
+    assert.equal(undoDepth(), 1);
+    assert.equal(popUndo(), true);
+    assert.equal(D.projects.find(p => p.id === "target").title, "Remote title");
+    assert.equal(D.projects.find(p => p.id === "target").status, "Parking lot");
+    assert.equal(D.projects.some(p => p.id === "remote0"), true);
+    assert.equal(D.projects.some(p => p.id === "local0"), false);
+  });
 });
 
 test("card navigation handles data-nav targets once and ignores detail-linked controls (AUD-005)", () => {
@@ -106,6 +217,18 @@ test("add-quote uses the previous element sibling, renders a quote row, and mark
   assert.ok(source.includes('else if (act === "add-quote") addQuote(b);'));
 });
 
+test("service-worker registration allows HTTPS and loopback but not ordinary HTTP (final audit)", () => {
+  const cases = [
+    ["https://example.test/", true],
+    ["http://localhost:8000/", true],
+    ["http://127.0.0.1:8000/", true],
+    ["http://[::1]:8000/", true],
+    ["http://example.test/", false],
+    ["http://127.0.0.1.example.test/", false],
+  ];
+  for (const [url, expected] of cases) assert.equal(serviceWorkerAllowed(new URL(url)), expected, url);
+});
+
 test("cross-tab sync accepts only the current schema and explains mismatches", () => {
   D.settings.schemaVersion = SCHEMA_VERSION;
   const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
@@ -124,7 +247,7 @@ test("cross-tab sync accepts only the current schema and explains mismatches", (
   })));
 });
 
-test("cross-tab sync preserves clean and dirty sheet behavior and guards merge previews (AUD-008)", () => {
+test("cross-tab sync preserves clean and dirty sheet behavior and guards stale workflows (AUD-008/AUD-031)", () => {
   const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
   const doc = { querySelector: selector => selector === "#toast" ? toastEl : null };
   withGlobal("setTimeout", () => 1, () => withGlobal("clearTimeout", () => {}, () => withDocument(doc, () => {
@@ -134,6 +257,8 @@ test("cross-tab sync preserves clean and dirty sheet behavior and guards merge p
     assert.match(toastEl.textContent, /Save or close this sheet/);
     assert.equal(syncSheetAllowed({ dataset: { tag: "merge-preview" } }), false);
     assert.match(toastEl.textContent, /merge preview.*stale/);
+    assert.equal(syncSheetAllowed({ dataset: { tag: "morning-brew" } }), false);
+    assert.match(toastEl.textContent, /Morning Brew.*stale/);
     assert.equal(syncSheetAllowed({ dataset: { tag: "edit" } }), true);
   })));
 });

@@ -270,6 +270,14 @@ test("workout editing separates routine and session notes and preserves historic
   assert.equal(logging.model[0].note, "");
 });
 
+test("legacy workout history opens with its historical sets intact (Phase 5 audit)", () => {
+  const form = buildWorkoutForm({ id: "w2", exercise: "Squat", reps: 3, weight: 120, sets: 2 }, null);
+  assert.equal(form.title, "Squat");
+  assert.deepEqual(form.model, [{
+    n: "Squat", plan: "", note: "", sets: [{ r: 3, w: 120 }, { r: 3, w: 120 }],
+  }]);
+});
+
 test("exercise history links logged workouts and preserves read-only legacy rows (AUD-027)", () => {
   const workouts = [
     { id: "w1", routine: "r1", date: "2026-01-01", session: [{ n: "Squat", sets: [{ r: 5, w: 100 }] }, { n: "Bench", sets: [{ r: 5, w: 80 }] }] },

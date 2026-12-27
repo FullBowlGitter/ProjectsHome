@@ -1184,6 +1184,16 @@ test("parseQuickInput preserves invalid, unmatched, and disallowed tokens (AUD-0
   assert.equal(parseQuickInput("___ +___", projects, "2026-01-05").project, "");
 });
 
+test("parseQuickInput preserves prototype-named and unknown date tokens (final audit)", () => {
+  for (const token of ["constructor", "__proto__", "toString", "hasOwnProperty", "unknown"]) {
+    const value = `Task @${token}`;
+    const parsed = parseQuickInput(value, [], "2026-01-05");
+    assert.equal(parsed.title, value, token);
+    assert.equal(parsed.date, "", token);
+  }
+  assert.equal(parseQuickInput("Task @mon", [], "2026-01-05").date, "2026-01-05");
+});
+
 test("parseQuickInput supports quoted projects and Event-only times (AUD-026)", () => {
   const projects = [{ id: "p1", title: "Home Renovation", status: "Active" }];
   const options = { tokens: ["tags", "date", "time"] };

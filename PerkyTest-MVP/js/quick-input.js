@@ -15,7 +15,7 @@ export const parseQuickInput = (value, projects = D.projects, base = today(), op
     if (key === "today") return base;
     if (key === "tomorrow") return add(base, 1);
     const days = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
-    if (key in days) return add(base, (days[key] - pd(base).getDay() + 7) % 7);
+    if (Object.hasOwn(days, key)) return add(base, (days[key] - pd(base).getDay() + 7) % 7);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return "";
     return ymd(pd(key)) === key ? key : "";
   };

@@ -58,6 +58,17 @@ test("Morning Brew markup escapes records and exposes live status and toggle sem
   assert.ok(!agenda.includes("Read <Daily>"));
 });
 
+test("Morning Brew explains and blocks existing over-selection until recovery (Phase 6 audit)", () => {
+  const date = today();
+  for (let index = 0; index < 4; index++) D.tasks.push({ id: "t" + index, title: "Task " + index, done: false, due: date, next: true, priority: "Important" });
+  const model = morningStepModel(2, date);
+  assert.equal(model.selected, 4);
+  assert.ok(model.html.includes("4 of 3 Do next selected. Remove 1 to continue."));
+  assert.match(model.html, /id="triage-next" disabled/);
+  assert.ok(model.html.includes('id="triage-back"'));
+  assert.ok(model.html.includes('id="triage-dismiss"'));
+});
+
 test("Morning Brew evaluates habits on the captured agenda date (Phase 6 audit)", () => {
   const date = add(today(), -1);
   D.habits.push({ id: "rest", title: "Resting habit", freq: "Daily", log: [], rest: [date] });

@@ -387,6 +387,25 @@ test("Morning Brew enforces three Do next picks and filters candidates by energy
   });
 });
 
+test("Morning Brew requires recovery from existing over-selection before advancing (Phase 6 audit)", async () => {
+  const date = today();
+  for (let index = 0; index < 4; index++) D.tasks.push({ id: "t" + index, title: "Task " + index, done: false, due: date, next: true, priority: "Important" });
+  await withSheetHarness(async harness => {
+    A.triage();
+    harness.current.querySelector("#triage-next").onclick();
+    assert.ok(harness.current.innerHTML.includes("Remove 1 to continue"));
+    harness.current.querySelector("#triage-next").onclick();
+    assert.ok(harness.current.innerHTML.includes("Step 2 of 3"));
+    assert.equal(harness.toastEl.textContent, "Remove 1 Do next priority to continue");
+    assert.ok(harness.current.innerHTML.includes('id="triage-dismiss"'));
+    await harness.current.querySelector("#triage-next-0").onclick();
+    assert.equal(D.tasks.filter(task => task.next).length, 3);
+    harness.current.querySelector("#triage-next").onclick();
+    assert.ok(harness.current.innerHTML.includes("Step 3 of 3"));
+    closeSheet();
+  });
+});
+
 test("Morning Brew Not now and close-during-action dismiss once without reopening (AUD-031)", async () => {
   const date = today();
   await withSheetHarness(async harness => {

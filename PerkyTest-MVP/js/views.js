@@ -1014,7 +1014,10 @@ function morningBrewSheet(){
     }
     const dismiss=$("#triage-dismiss");if(dismiss)dismiss.onclick=()=>closeSheet();
     const back=$("#triage-back");if(back)back.onclick=()=>{step=Math.max(1,step-1);draw()};
-    const next=$("#triage-next");if(next)next.onclick=()=>{step=Math.min(3,step+1);draw()};
+    const next=$("#triage-next");if(next)next.onclick=()=>{
+      if(step===2&&model.selected>3){toast(`Remove ${model.selected-3} Do next ${model.selected-3===1?"priority":"priorities"} to continue`);return}
+      step=Math.min(3,step+1);draw();
+    };
     const finish=$("#triage-finish");if(finish)finish.onclick=()=>{if(!open)return;burstEl(finish,["#f97316","#eab308","#22c55e","#3b82f6","#ec4899"],18);closeSheet();toast("Your day is ready")};
   };
   draw();

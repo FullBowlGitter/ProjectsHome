@@ -251,6 +251,46 @@ test("imported icons, task IDs, and group titles cannot inject HTML (Phase 4 aud
   assert.ok(html.includes("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;"));
 });
 
+test("legacy habit, upcoming, recipe, and task markup escapes imported values (final audit)", () => {
+  const attack = '<img src=x onerror="alert(1)">', id = 'bad"><img src=x onerror="alert(1)">';
+  D.habits.push({ id, title: "Habit", freq: "Daily", log: [], rest: [] });
+  const habits = views.habits();
+  assert.equal(habits.includes("<img"), false);
+  assert.ok(habits.includes("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;"));
+
+  D.habits = [];
+  D.events.push({ id: "event", title: "Future", date: add(today(), 1), time: "09:00" + attack, sub: attack, people: [] });
+  const home = views.today();
+  assert.equal(home.includes("<img"), false);
+  assert.ok(home.includes("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;"));
+
+  D.events = [];
+  const recipe = recipeCard({ id: "recipe", title: "Recipe", prepTime: attack, cookTime: "", ingr: [] }, new Set());
+  assert.equal(recipe.includes("<img"), false);
+  assert.ok(recipe.includes("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;"));
+
+  const task = taskCard({ id: "task", title: "Task", done: false, due: `2026-${attack}-01`, priority: "Important", people: [], tags: [], checklist: [] });
+  assert.equal(task.includes("<img"), false);
+  assert.ok(task.includes("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;"));
+});
+
+test("collection rows and linked pills reject imported markup and unsafe colors (final audit)", () => {
+  const id = 'bad"><img src=x onerror="alert(1)">';
+  D.projects.push({ id, title: "Project", status: "Active", color: "red;background-image:url(https://example.test/tracker)" });
+  const html = withActionDom(({ main }) => {
+    A.sub({ k: "projects" });
+    return main.innerHTML;
+  }, "more");
+  assert.equal(html.includes("<img"), false);
+  assert.equal(html.includes("background-image"), false);
+  assert.ok(html.includes("--c:var(--acc)"));
+
+  D.tasks.push({ id: "task", title: "Task", done: false, project: id, priority: "Important", people: [], tags: [], checklist: [] });
+  const card = taskCard(D.tasks[0]);
+  assert.equal(card.includes("background-image"), false);
+  assert.ok(card.includes("--c:var(--acc)"));
+});
+
 test("workout editing separates routine and session notes and preserves historical titles (AUD-010)", () => {
   const existing = {
     exercise: "Original routine",

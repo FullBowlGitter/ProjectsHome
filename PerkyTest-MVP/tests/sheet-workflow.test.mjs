@@ -2,7 +2,7 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { D, setD, fresh, today, add, clearUndo, popUndo } from "../js/core.js";
 import { undoDepth } from "../js/undo.js";
-import { A, openEntity, views } from "../js/views.js";
+import { A, openEntity, globalSearch, views } from "../js/views.js";
 import { closeSheet, sheetHistoryDepth } from "../js/ui.js";
 
 beforeEach(() => {
@@ -28,6 +28,9 @@ function createSheetHarness() {
     dt: makeControl("dt"), sv: makeControl("sv"), cn: makeControl("cn"),
     hprev: makeControl("hprev"), hnext: makeControl("hnext"), hdn: makeControl("hdn"), hed: makeControl("hed"),
     de: makeControl("de"), dc: makeControl("dc"), dadd: makeControl("dadd"),
+    rl: makeControl("rl"), ra: makeControl("ra"), rb: makeControl("rb"),
+    gsq: Object.assign(makeControl("gsq"), { addEventListener(type, handler) { this.handler = handler; } }),
+    gsr: Object.assign(makeControl("gsr"), { innerHTML: "", querySelectorAll: () => [] }),
   };
   const doc = {
     activeElement: null,
@@ -244,6 +247,42 @@ test("Back closes cleanly when its parent was deleted and forward dirty jumps co
     await harness.current.querySelector("[data-sheet-back]").onclick();
     assert.equal(harness.current, null);
     assert.equal(sheetHistoryDepth(), 0);
+  });
+});
+
+test("linked-task, relation, and global-search markup escapes imported IDs (final audit)", async () => {
+  const attack = 'bad"><img src=x onerror="alert(1)">';
+  D.people.push(
+    { id: "me", name: "Me", me: true, groups: [] },
+    { id: "person", name: "Person", groups: [attack], contacts: [], quotes: [] },
+    { id: attack, name: "Other", groups: [], contacts: [], quotes: [] },
+  );
+  D.groups.push({ id: attack, name: "Group", kind: "Other" });
+  D.relTypes.push({ id: attack, name: "Friend", inverse: attack, mode: "Mutual" });
+  D.rels.push(
+    { id: "rel-me", a: "person", b: "me", type: attack },
+    { id: "rel-other", a: "person", b: attack, type: attack },
+  );
+  D.tasks.push({ id: attack, title: "Linked task", done: false, priority: "Important", people: ["person"], places: [], tags: [], checklist: [] });
+  await withSheetHarness(async harness => {
+    assert.equal(openEntity("people", "person", { mode: "edit" }), true);
+    const edit = harness.current.innerHTML;
+    assert.equal(edit.includes("<img"), false);
+    assert.ok(edit.includes('data-jt="bad&quot;&gt;&lt;img'));
+    assert.ok(edit.includes('value="bad&quot;&gt;&lt;img'));
+
+    harness.controls.rl.onclick();
+    const relations = harness.current.innerHTML;
+    assert.equal(relations.includes("<img"), false);
+    assert.ok(relations.includes('data-o="bad&quot;&gt;&lt;img'));
+    assert.ok(relations.includes('data-jg="bad&quot;&gt;&lt;img'));
+
+    globalSearch();
+    harness.controls.gsq.value = "linked";
+    harness.controls.gsq.handler();
+    const search = harness.controls.gsr.innerHTML;
+    assert.equal(search.includes("<img"), false);
+    assert.ok(search.includes('data-gi="bad&quot;&gt;&lt;img'));
   });
 });
 

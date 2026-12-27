@@ -16,13 +16,13 @@ export function taskCard(task, compact) {
   if (overdue) pills.push(`<span class="pill ov">${PX.flag(11)} OVERDUE · ${diffDays(task.due, current)}d</span>`);
   pills.push(`<span class="pill p-${priority}">${priority}</span>`);
   if (project) pills.push(navPill("projects", project.id, "proj", esc(project.title), project.color || "var(--acc)"));
-  if (task.due && !overdue) pills.push(`<span class="pill mono">Due ${fmt(task.due)}</span>`);
-  if (task.start) pills.push(`<span class="pill tag">Start ${fmt(task.start)}${task.showFromStart ? " · Home" : ""}</span>`);
+  if (task.due && !overdue) pills.push(`<span class="pill mono">Due ${esc(fmt(task.due))}</span>`);
+  if (task.start) pills.push(`<span class="pill tag">Start ${esc(fmt(task.start))}${task.showFromStart ? " · Home" : ""}</span>`);
   if (event) pills.push(navPill("events", event.id, "tag", `📅 ${esc(event.title)}`));
   (task.places || []).map(id => indexes.places.get(id)).filter(Boolean).forEach(place => pills.push(navPill("places", place.id, "tag", `📍 ${esc(place.name)}`)));
   people.forEach(person => pills.push(navPill("people", person.id, "tag", `👤 ${esc(person.me ? "You" : person.nickname || person.name)}`)));
   tags.forEach(tag => pills.push(`<span class="pill tag">#${esc(tag)}</span>`));
-  const mini = task.due ? [`<span class="pill ${overdue ? "ov" : "mono"}">${overdue ? PX.flag(11) + " " : ""}Due ${fmt(task.due)}</span>`] : [], shown = compact === true ? mini : pills;
+  const mini = task.due ? [`<span class="pill ${overdue ? "ov" : "mono"}">${overdue ? PX.flag(11) + " " : ""}Due ${esc(fmt(task.due))}</span>`] : [], shown = compact === true ? mini : pills;
   const checklist = task.checklist || [], completed = checklist.filter(item => item.done).length, open = openC.has(task.id);
   const searchText = taskSearchText(task, indexes);
   return `<div class="it ${task.done ? "done" : ""} ${overdue ? "overdue" : ""}" data-search="${esc(searchText)}" data-card="edit" data-type="tasks" data-id="${esc(task.id)}">

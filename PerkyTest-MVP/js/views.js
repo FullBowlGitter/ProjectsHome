@@ -14,7 +14,7 @@ import { parseICS } from "./ics.js";
 import { openG, openC, taskQ, setTaskQ } from "./view-state.js";
 import { filterCards, filterRenderedSearch, captureFocus, restoreFocus } from "./view-utils.js";
 import { buildViewIndexes, setRenderIndexes, live, isInbox } from "./view-indexes.js";
-import { evIc, sec, editButton } from "./card-utils.js";
+import { evIc, sec, editButton, safeColor } from "./card-utils.js";
 import { taskCard } from "./task-card.js";
 import { groupTasks, taskViewTasks, currentTaskExportList } from "./task-view.js";
 import { dayFlow } from "./day-flow.js";
@@ -115,7 +115,7 @@ const backupNudge=()=>{
 
 const homeAreas=()=>D.areas.filter(a=>(a.checklist||[]).length).map(a=>{
   const c=a.checklist,n=c.filter(x=>x.done).length,key="a:"+a.id;
-  return `<details class="grp" data-g="${key}" ${openG.has(key)?"open":""}><summary><span>${esc(S.areas.ti(a))}</span><span>${n}/${c.length}</span></summary>${c.map((x,i)=>`<button type="button" class="it" data-a="achk" data-id="${a.id}" data-i="${i}"><span class="tx"><b>${x.done?"☑":"☐"} ${esc(x.t)}</b></span></button>`).join("")}</details>`;
+  return `<details class="grp" data-g="${esc(key)}" ${openG.has(key)?"open":""}><summary><span>${esc(S.areas.ti(a))}</span><span>${n}/${c.length}</span></summary>${c.map((x,i)=>`<button type="button" class="it" data-a="achk" data-id="${esc(a.id)}" data-i="${i}"><span class="tx"><b>${x.done?"☑":"☐"} ${esc(x.t)}</b></span></button>`).join("")}</details>`;
 }).join("");
 function validationControl(el){
   if(!el)return null;
@@ -139,7 +139,7 @@ function clearValidationError(sh,key){
   });
 }
 const DETAIL_TYPES=new Set(["people","projects","areas","events","places"]);
-const entityLink=(t,x)=>`<button type="button" class="it" data-linked-type="${t}" data-linked-id="${esc(x.id)}"><span class="tx"><b>${esc(S[t].ti(x))}</b><small>${esc(S[t].su(x))}</small></span></button>`;
+const entityLink=(t,x)=>`<button type="button" class="it" data-linked-type="${esc(t)}" data-linked-id="${esc(x.id)}"><span class="tx"><b>${esc(S[t].ti(x))}</b><small>${esc(S[t].su(x))}</small></span></button>`;
 function openEntity(type,id,options={}){
   if(id&&(!Array.isArray(D[type])||!D[type].some(x=>x.id===id)))return false;
   const{mode="",pre=null,confirmed=false}=options;let navigation=options.navigation||null;
@@ -168,7 +168,7 @@ function edit(type,id,pre,navigation=null){
     if(links.length)extra+=`<div class="row">${links.join("")}</div>`;
     if(id){
       const linked=D.tasks.filter(k=>!k.done&&(k.people||[]).includes(id));
-      if(linked.length)extra+=`<h3>Linked open tasks (${linked.length})</h3>`+linked.map(k=>`<button type="button" class="it" data-jt="${k.id}"><span class="tx"><b>${esc(k.title)}</b><small>${esc(S.tasks.su(k))}</small></span></button>`).join("");
+      if(linked.length)extra+=`<h3>Linked open tasks (${linked.length})</h3>`+linked.map(k=>`<button type="button" class="it" data-jt="${esc(k.id)}"><span class="tx"><b>${esc(k.title)}</b><small>${esc(S.tasks.su(k))}</small></span></button>`).join("");
     }
   }
   if(type==="habits"&&id){
@@ -182,24 +182,24 @@ function edit(type,id,pre,navigation=null){
     const links=contactActions(r,r.suburb||"");
     if(links.length)extra+=`<div class="row">${links.join("")}</div>`;
     const l=D.tasks.filter(k=>live(k)&&(k.places||[]).includes(id));
-    extra+=`<h3>Open tasks here</h3>`+(l.map(k=>`<button type="button" class="it" data-jt="${k.id}"><span class="tx"><b>${esc(k.title)}</b></span></button>`).join("")||`<p class="mute">None yet.</p>`)+`<div class="row"><button type="button" class="sm" id="plt">Add task here</button></div>`;
+    extra+=`<h3>Open tasks here</h3>`+(l.map(k=>`<button type="button" class="it" data-jt="${esc(k.id)}"><span class="tx"><b>${esc(k.title)}</b></span></button>`).join("")||`<p class="mute">None yet.</p>`)+`<div class="row"><button type="button" class="sm" id="plt">Add task here</button></div>`;
   }
   if(type==="projects"&&id){
     const l=sortTasks(D.tasks.filter(k=>!k.done&&k.project===id),"Priority");
-    extra+=`<h3>Open tasks, next action first</h3>`+l.map(k=>`<button type="button" class="it" data-jt="${k.id}"><span class="tx"><b>${esc(k.title)}</b></span></button>`).join("")+`<div class="row"><button type="button" class="sm" id="pt">Add task</button></div>`;
+    extra+=`<h3>Open tasks, next action first</h3>`+l.map(k=>`<button type="button" class="it" data-jt="${esc(k.id)}"><span class="tx"><b>${esc(k.title)}</b></span></button>`).join("")+`<div class="row"><button type="button" class="sm" id="pt">Add task</button></div>`;
   }
   if(type==="areas"&&id){
     const ts=D.tasks.filter(k=>live(k)&&k.area===id),ps=D.projects.filter(x=>x.area===id&&x.status==="Active").length,hs=D.habits.filter(h=>h.area===id).length;
-    extra+=`<h3>Linked</h3><p class="mute">${ps} active project${ps==1?"":"s"}, ${hs} habit${hs==1?"":"s"}, ${ts.length} open task${ts.length==1?"":"s"}</p>`+ts.map(k=>`<button type="button" class="it" data-jt="${k.id}"><span class="tx"><b>${esc(k.title)}</b></span></button>`).join("")+`<div class="row"><button type="button" class="sm" id="ap">Promote to project</button></div>`;
+    extra+=`<h3>Linked</h3><p class="mute">${ps} active project${ps==1?"":"s"}, ${hs} habit${hs==1?"":"s"}, ${ts.length} open task${ts.length==1?"":"s"}</p>`+ts.map(k=>`<button type="button" class="it" data-jt="${esc(k.id)}"><span class="tx"><b>${esc(k.title)}</b></span></button>`).join("")+`<div class="row"><button type="button" class="sm" id="ap">Promote to project</button></div>`;
   }
   if(type==="events"&&id){
     extra+=`<div class="row"><button type="button" class="sm" id="icsone">Export .ics</button></div>`;
     const linked=D.tasks.filter(k=>!k.done&&k.event===id);
-    if(linked.length)extra+=`<h3>Linked open tasks (${linked.length})</h3>`+linked.map(k=>`<button type="button" class="it" data-jt="${k.id}"><span class="tx"><b>${esc(k.title)}</b><small>${esc(S.tasks.su(k))}</small></span></button>`).join("");
+    if(linked.length)extra+=`<h3>Linked open tasks (${linked.length})</h3>`+linked.map(k=>`<button type="button" class="it" data-jt="${esc(k.id)}"><span class="tx"><b>${esc(k.title)}</b><small>${esc(S.tasks.su(k))}</small></span></button>`).join("");
   }
   if(type==="groups"){
     const mem=id?D.people.filter(p=>(p.groups||[]).includes(id)):[];
-    extra+=`<label>Members in this group<div class="mchips" id="grp_mem">${D.people.map(p=>`<button type="button" class="mchip ${mem.some(m=>m.id===p.id)?"on":""}" data-mid="${p.id}">${esc(p.me?"You":p.nickname||p.name)}</button>`).join("")}</div></label>`;
+    extra+=`<label>Members in this group<div class="mchips" id="grp_mem">${D.people.map(p=>`<button type="button" class="mchip ${mem.some(m=>m.id===p.id)?"on":""}" data-mid="${esc(p.id)}">${esc(p.me?"You":p.nickname||p.name)}</button>`).join("")}</div></label>`;
   }
 
   sheet(`<h2>${id?"Edit":"New"} ${sc.l.toLowerCase()}</h2>${sc.f.map(f=>{const h=field(f,r[f.k],sc.req.includes(f.k)),c=COND[type+"."+f.k];return c?`<div data-cond="${c[0]}" data-in="${c[1]}">${h}</div>`:h}).join("")}${extra}<div class="row"><button type="button" class="pri" id="sv">Save</button><button type="button" id="cn">Cancel</button>${id&&id!=="me"?'<button type="button" class="dng" id="dl">Delete</button>':""}</div>`,"edit",false,navigation);
@@ -393,14 +393,14 @@ function habHistSheet(id,ym,inPlace=false){
 function relFields(id){
   if(id==="me")return "";
   const c=id?graph()[id+"|me"]:null;
-  return `<label>Relation to you${c&&c.s!=="you"?" (currently inherited)":""}<select id="f__rel" data-was="${c?c.t:""}"><option value="">Not set</option>${D.relTypes.filter(t=>t.mode!=="Group").map(t=>`<option value="${t.id}" ${c&&c.t===t.id?"selected":""}>${esc(t.name)}</option>`).join("")}</select></label>${id?`<div class="row"><button type="button" id="rl">Relationships with others</button></div>`:`<p class="mute">Save first, then add 1-to-1 relationships with other people.</p>`}`;
+  return `<label>Relation to you${c&&c.s!=="you"?" (currently inherited)":""}<select id="f__rel" data-was="${esc(c?c.t:"")}"><option value="">Not set</option>${D.relTypes.filter(t=>t.mode!=="Group").map(t=>`<option value="${esc(t.id)}" ${c&&c.t===t.id?"selected":""}>${esc(t.name)}</option>`).join("")}</select></label>${id?`<div class="row"><button type="button" id="rl">Relationships with others</button></div>`:`<p class="mute">Save first, then add 1-to-1 relationships with other people.</p>`}`;
 }
 function relSheet(pid){
   const q=D.people.find(x=>x.id===pid),E=graph();
-  const rows=Object.values(E).filter(e=>e.a===pid).map(e=>`<button type="button" class="it" data-o="${e.b}"><span class="tx"><b>${esc(rname(e.t,q))} ${e.b==="me"?"to":"of"} ${esc(pn(e.b))}</b><small>${e.s==="you"?"Set by you":"Inherited"}</small></span></button>`).join("");
+  const rows=Object.values(E).filter(e=>e.a===pid).map(e=>`<button type="button" class="it" data-o="${esc(e.b)}"><span class="tx"><b>${esc(rname(e.t,q))} ${e.b==="me"?"to":"of"} ${esc(pn(e.b))}</b><small>${e.s==="you"?"Set by you":"Inherited"}</small></span></button>`).join("");
   const gr=(q.groups||[]).map(gid=>D.groups.find(g=>g.id===gid)).filter(Boolean).map(g=>{
     const m=D.people.filter(p=>p.id!==pid&&(p.groups||[]).includes(g.id)).map(p=>p.me?"you":p.nickname||p.name);
-    return `<button type="button" class="it" data-jg="${g.id}"><span class="tx"><b>${esc(g.kind)}: ${esc(g.name)}</b><small>${m.length?"With "+esc(m.join(", ")):"No one else yet"}</small></span></button>`;
+    return `<button type="button" class="it" data-jg="${esc(g.id)}"><span class="tx"><b>${esc(g.kind)}: ${esc(g.name)}</b><small>${m.length?"With "+esc(m.join(", ")):"No one else yet"}</small></span></button>`;
   }).join("");
   sheet(`<h2>${q.me?"Your":esc(q.nickname||q.name)+"’s"} relationships</h2>${rows+gr||`<p class="mute">Nothing yet. Add a relationship below.</p>`}<p class="mute">Tap a relationship to change it. Manage groups on the person’s profile or tap a group above.</p><div class="row"><button type="button" class="pri" id="ra">Add relationship</button><button type="button" id="rb">Back</button></div>`,"rel",true);
   document.querySelectorAll("[data-o]").forEach(x=>x.onclick=()=>relEdit(pid,x.dataset.o));
@@ -410,8 +410,8 @@ function relSheet(pid){
 }
 function relEdit(pid,oid){
   const q=D.people.find(x=>x.id===pid),cur=oid?graph()[pid+"|"+oid]:null;
-  const opts=D.relTypes.filter(t=>t.mode!=="Group").map(t=>`<option value="${t.id}" ${cur&&cur.t===t.id?"selected":""}>${esc(rname(t.id,q))}</option>`).join("");
-  sheet(`<h2>${oid?"Change":"Add"} relationship</h2>${oid?`<p class="mute">${esc(q.me?"You":q.name)} and ${esc(pn(oid))}</p>`:`<label>Other person<select id="ro"><option value="">Choose person</option>${D.people.filter(x=>x.id!==pid).map(x=>`<option value="${x.id}">${esc(x.me?"You":S.people.ti(x))}</option>`).join("")}</select></label>`}<label>${q.me?"You are":esc(q.name)+" is"} the…<select id="rt"><option value="">Choose a type</option>${opts}<option value="-">Not related (hide inherited link)</option></select></label><div class="row"><button type="button" class="pri" id="rs">Save</button><button type="button" id="rc">Cancel</button>${cur&&cur.s==="you"?`<button type="button" class="dng" id="rd">Remove my setting</button>`:""}</div>${cur&&cur.s!=="you"?`<p class="mute">This link is inherited. Saving a choice replaces it for this pair only.</p>`:""}`,"rel",true);
+  const opts=D.relTypes.filter(t=>t.mode!=="Group").map(t=>`<option value="${esc(t.id)}" ${cur&&cur.t===t.id?"selected":""}>${esc(rname(t.id,q))}</option>`).join("");
+  sheet(`<h2>${oid?"Change":"Add"} relationship</h2>${oid?`<p class="mute">${esc(q.me?"You":q.name)} and ${esc(pn(oid))}</p>`:`<label>Other person<select id="ro"><option value="">Choose person</option>${D.people.filter(x=>x.id!==pid).map(x=>`<option value="${esc(x.id)}">${esc(x.me?"You":S.people.ti(x))}</option>`).join("")}</select></label>`}<label>${q.me?"You are":esc(q.name)+" is"} the…<select id="rt"><option value="">Choose a type</option>${opts}<option value="-">Not related (hide inherited link)</option></select></label><div class="row"><button type="button" class="pri" id="rs">Save</button><button type="button" id="rc">Cancel</button>${cur&&cur.s==="you"?`<button type="button" class="dng" id="rd">Remove my setting</button>`:""}</div>${cur&&cur.s!=="you"?`<p class="mute">This link is inherited. Saving a choice replaces it for this pair only.</p>`:""}`,"rel",true);
   $("#rc").onclick=()=>relSheet(pid);
   $("#rs").onclick=()=>{
     const o=oid||$("#ro").value,t=$("#rt").value;
@@ -445,26 +445,26 @@ function upcoming(){
   });
   return out;
 }
-const upRow=({e,s,i})=>`<div class="it" data-card="edit" data-type="${e._t||"events"}" data-id="${e.id}">${editButton(e._t||"events",e.id,`${evIc(e)}<span class="tx"><b>${esc(e.title)}</b><small>${i===1?"Tomorrow":pd(s).toLocaleDateString("en-AU",{weekday:"short",day:"numeric",month:"short"})+", in "+i+" days"}${e.time?", "+e.time:""}${e.sub?", "+e.sub:""}</small></span>`)}</div>`;
+const upRow=({e,s,i})=>`<div class="it" data-card="edit" data-type="${esc(e._t||"events")}" data-id="${esc(e.id)}">${editButton(e._t||"events",e.id,`${evIc(e)}<span class="tx"><b>${esc(e.title)}</b><small>${i===1?"Tomorrow":pd(s).toLocaleDateString("en-AU",{weekday:"short",day:"numeric",month:"short"})+", in "+i+" days"}${e.time?", "+esc(e.time):""}${e.sub?", "+esc(e.sub):""}</small></span>`)}</div>`;
 const dots=(s,list=eventsOn(s))=>{const k=[...new Set(list.map(e=>e.kind||"Event"))].slice(0,3);return k.length?`<em>${k.map(x=>`<s style="--c:${(EK[x]||EK.Event)[1]}"></s>`).join("")}</em>`:""};
 const item=(type,r,pre="",cls="")=>{
   const search=[S[type].ti(r),S[type].su(r),r.notes||"",r.body||"",(r.ingr||[]).map(x=>x.t).join(" ")].filter(Boolean).join(" ").toLowerCase();
   const icon=pre||(type==="events"?evIc(r):r.img?`<img alt="" width="36" height="36" src="${esc(r.img)}">`:"");
-  return `<div class="it ${cls}" data-search="${esc(search)}" data-card="edit" ${r._t?"data-derived=\"1\" ":""}data-type="${r._t||type}" data-id="${r.id}">${editButton(r._t||type,r.id,`${icon}<span class="tx"><b>${esc(S[type].ti(r))}</b><small>${esc(S[type].su(r))}</small></span>`,!!r._t)}</div>`;
+  return `<div class="it ${esc(cls)}" data-search="${esc(search)}" data-card="edit" ${r._t?"data-derived=\"1\" ":""}data-type="${esc(r._t||type)}" data-id="${esc(r.id)}">${editButton(r._t||type,r.id,`${icon}<span class="tx"><b>${esc(S[type].ti(r))}</b><small>${esc(S[type].su(r))}</small></span>`,!!r._t)}</div>`;
 }
 
 function habitCard(h){
   const on=(h.log||[]).includes(today()),s=habStat(h),st=habStreak(h),hot=st.cur>=7;
-  return `<div class="it" data-card="edit" data-type="habits" data-id="${h.id}">
-    <button type="button" class="ck ${on?"on":""}" data-a="hab" data-id="${h.id}" aria-label="${on?"Unlog":"Log"} ${esc(h.title)} today"></button>
+  return `<div class="it" data-card="edit" data-type="habits" data-id="${esc(h.id)}">
+    <button type="button" class="ck ${on?"on":""}" data-a="hab" data-id="${esc(h.id)}" aria-label="${on?"Unlog":"Log"} ${esc(h.title)} today"></button>
     <div class="card-body">
       ${editButton("habits",h.id,`<span class="tx"><b>${esc(h.title)}</b>${!on&&habDue(h).late?`<small class="ess">⚑ Missed, still to do</small>`:""}<small>${s.txt}, ${s.n}${h.cue?" · "+esc(h.cue):""}</small></span>`)}
       ${isDaily(h)?px7Bar(h):""}
     </div>
     <div class="h-end">
       ${st.cur>0?`<span class="pill streak ${hot?"hot":""}" title="Current streak: ${st.cur}${st.unit}">${PX.flame(12,hot)} ${st.cur}${st.unit}</span>`:""}
-      <button type="button" class="h-btn" data-a="hhist" data-id="${h.id}" aria-label="Edit history">${PX.hist(15)}</button>
-      <button type="button" class="h-btn" data-a="hrest" data-id="${h.id}" aria-label="Rest day" title="Rest day: keeps the streak">${(h.rest||[]).includes(today())?"😴✓":"😴"}</button>
+      <button type="button" class="h-btn" data-a="hhist" data-id="${esc(h.id)}" aria-label="Edit history">${PX.hist(15)}</button>
+      <button type="button" class="h-btn" data-a="hrest" data-id="${esc(h.id)}" aria-label="Rest day" title="Rest day: keeps the streak">${(h.rest||[]).includes(today())?"😴✓":"😴"}</button>
       <span class="dot ${s.n==="on track"?"on-track":s.n==="behind"?"behind":"not-started"}" title="${s.n}"></span>
     </div>
   </div>`;
@@ -538,7 +538,7 @@ function workoutSheet(rid,sessionId=null){
   const{x,model,title}=form;
   const mins=D.settings.wakeMin??3;
   sheet(`<h2>${existing?"Edit":"Log"} ${esc(title)} <span id="wvolume" class="pill mono"></span></h2><p class="mute">Changes here affect this logged workout only, not the routine.</p>
-    <label>Date<input type="date" id="wd" value="${existing?.date||today()}"></label>
+    <label>Date<input type="date" id="wd" value="${esc(existing?.date||today())}"></label>
     ${x.notes?`<p class="mute">${esc(x.notes)}</p>`:""}
     <label>Keep the screen on<select id="wkw">${[[0,"Off"],[3,"3 minutes after my last tap"],[10,"10 minutes after my last tap"],[30,"30 minutes after my last tap"]].map(([v,l])=>`<option value="${v}" ${+mins===v?"selected":""}>${l}</option>`).join("")}</select></label>${exList()}
     <div id="wk"></div>
@@ -593,7 +593,7 @@ function workoutSheet(rid,sessionId=null){
 function exerciseSheet(n){
   const m=prsOf(n),ks=Object.keys(m).map(Number).sort((a,b)=>a-b),history=exerciseHistory(D.workouts,D.routines,n);
   sheet(`<h2>${esc(n)}</h2>${sec("4-week trends",exerciseTrends(n))}<h3>Heaviest weight at each rep count</h3>
-    ${ks.map(q=>`<div class="it"><div class="tx"><b>${q} rep${q==1?"":"s"}: ${m[q].w} kg</b><small>${fmt(m[q].d)}</small></div></div>`).join("")||`<p class="mute">Nothing logged yet.</p>`}
+    ${ks.map(q=>`<div class="it"><div class="tx"><b>${q} rep${q==1?"":"s"}: ${m[q].w} kg</b><small>${esc(fmt(m[q].d))}</small></div></div>`).join("")||`<p class="mute">Nothing logged yet.</p>`}
     <h3>History</h3>${history.map(row=>{
       const content=`<span class="tx"><b>${esc(fmt(row.date))}</b><small>${row.sets.map(set=>set.r+" × "+set.w+" kg").join(" · ")}</small></span>`;
       return row.id?`<button type="button" class="it" data-workout-id="${esc(row.id)}" data-routine-id="${esc(row.routine)}">${content}</button>`:`<div class="it">${content}</div>`;
@@ -606,21 +606,21 @@ const reviewView=()=>{
   const t=today(),open=D.tasks.filter(live),ib=open.filter(isInbox),ov=open.filter(k=>k.due&&k.due<t),
     old=open.filter(k=>!isInbox(k)&&Date.now()-new Date(k.updated_at||k.created_at)>14*864e5),
     ac=D.projects.filter(x=>x.status==="Active"),pk=D.projects.filter(x=>x.status==="Parking lot");
-  const trio=k=>`<div class="it">${editButton("tasks",k.id,`<span class="tx"><b>${esc(k.title)}</b></span>`)}<button type="button" class="sm" data-a="tog" data-id="${k.id}">Done</button><button type="button" class="sm" data-a="snooze" data-id="${k.id}">+1w</button>${[["do","Do"],["park","Park"],["drop","Drop"]].map(([v,l])=>`<button type="button" class="sm" data-a="tstale" data-id="${k.id}" data-v="${v}">${l}</button>`).join("")}</div>`;
+  const trio=k=>`<div class="it">${editButton("tasks",k.id,`<span class="tx"><b>${esc(k.title)}</b></span>`)}<button type="button" class="sm" data-a="tog" data-id="${esc(k.id)}">Done</button><button type="button" class="sm" data-a="snooze" data-id="${esc(k.id)}">+1w</button>${[["do","Do"],["park","Park"],["drop","Drop"]].map(([v,l])=>`<button type="button" class="sm" data-a="tstale" data-id="${esc(k.id)}" data-v="${v}">${l}</button>`).join("")}</div>`;
   const none=`<p class="mute">Nothing here.</p>`;
   return `<div class="hd"><button type="button" class="sm" data-a="sub" data-k="">Back</button><h1>Weekly review</h1></div>`+
     sec("4-week trends",reviewTrends(t))+
     sec("Inbox ("+ib.length+")",ib.map(trio).join("")||none)+sec("Overdue ("+ov.length+")",ov.map(trio).join("")||none)+
     sec("Untouched for 14 days ("+old.length+")",old.map(trio).join("")||none)+
     sec("Active projects ("+ac.length+" of "+WIP+")",ac.map(x=>item("projects",x)).join("")||none)+
-    sec("Parking lot ("+pk.length+")",pk.map(x=>`<div class="it"><div class="tx"><b>${esc(S.projects.ti(x))}</b></div><button type="button" class="sm" data-a="pact" data-id="${x.id}">Activate</button></div>`).join("")||none)+
+    sec("Parking lot ("+pk.length+")",pk.map(x=>`<div class="it"><div class="tx"><b>${esc(S.projects.ti(x))}</b></div><button type="button" class="sm" data-a="pact" data-id="${esc(x.id)}">Activate</button></div>`).join("")||none)+
     sec("Habits missed",D.habits.filter(h=>!(h.log||[]).includes(t)&&!isDaily(h)&&habDue(h).late).map(habitCard).join("")||none);
 };
 const routinesView=()=>{
   const sets=allSets(),prByName=new Map();sets.forEach(s=>{const m=prByName.get(s.n)||{};if(!m[s.r]||s.w>m[s.r].w)m[s.r]={w:s.w,d:s.d};prByName.set(s.n,m)});
   const names=[...prByName.keys()].sort();
   return `<div class="hd"><button type="button" class="sm" data-a="sub" data-k="">Back</button><h1>Fitness routines</h1><button type="button" class="sm" data-a="rt">New</button></div>`+
-    ((D.routines||[]).map(x=>{const l=D.workouts.filter(w=>w.routine===x.id).sort((a,b)=>b.date.localeCompare(a.date))[0];return `<section class="grp"><h3>${esc(x.title)}</h3><p class="mute">${x.ex.length} exercises${l?", last done "+fmt(l.date):""}</p><div class="row mb-8"><button type="button" class="pri" data-a="rt" data-id="${x.id}" data-run="1">Start</button><button type="button" data-a="rt" data-id="${x.id}">Edit</button></div></section>`}).join("")||`<div class="empty-box"><p>No fitness routines yet. Tap New to build one.</p></div>`)+
+    ((D.routines||[]).map(x=>{const l=D.workouts.filter(w=>w.routine===x.id).sort((a,b)=>b.date.localeCompare(a.date))[0];return `<section class="grp"><h3>${esc(x.title)}</h3><p class="mute">${x.ex.length} exercises${l?", last done "+esc(fmt(l.date)):""}</p><div class="row mb-8"><button type="button" class="pri" data-a="rt" data-id="${esc(x.id)}" data-run="1">Start</button><button type="button" data-a="rt" data-id="${esc(x.id)}">Edit</button></div></section>`}).join("")||`<div class="empty-box"><p>No fitness routines yet. Tap New to build one.</p></div>`)+
     `<div class="row my-10"><button type="button" data-a="sub" data-k="workouts">Open fitness log</button></div>`+
     sec("Personal bests",names.map(n=>{const m=prByName.get(n)||{},ks=Object.keys(m).map(Number).sort((a,b)=>a-b);return `<button type="button" class="it" data-a="exh" data-n="${esc(n)}"><span class="tx"><b>${esc(n)}</b><small>${esc(ks.slice(0,3).map(q=>q+" × "+m[q].w+" kg").join(" · "))}</small></span></button>`}).join(""));
 };
@@ -650,7 +650,7 @@ const views={
           <small>${dname(t)}</small>
           <h1>${greet()}</h1>
           <div class="hero-act">
-            <button type="button" class="chip" data-a="dtype" data-d="${t}">${dt.t}${dt.why?", "+esc(dt.why):""}</button>
+            <button type="button" class="chip" data-a="dtype" data-d="${t}">${esc(dt.t)}${dt.why?", "+esc(dt.why):""}</button>
             ${D.settings.lastTriage!==t?`<button type="button" class="chip" data-a="triage">☕ Plan my day</button>`:""}
           </div>
         </div>
@@ -686,7 +686,7 @@ const views={
     <div class="row calendar-overlay-row"><button type="button" class="chip ${calOverlay?"pri":""}" data-a="caloverlay" aria-pressed="${calOverlay}">Show scheduled habits &amp; future repeats</button><button type="button" class="chip" data-a="ulics">Import .ics</button><input type="file" id="icsimpf" accept=".ics,text/calendar"></div>
     <div class="grid">${g}</div>
     <h3>${dname(sel)}</h3>
-    <p class="calendar-day-type"><button type="button" class="chip" data-a="dtype" data-d="${sel}">${selectedDay.t}${selectedDay.why?", "+esc(selectedDay.why):""}</button></p>
+    <p class="calendar-day-type"><button type="button" class="chip" data-a="dtype" data-d="${sel}">${esc(selectedDay.t)}${selectedDay.why?", "+esc(selectedDay.why):""}</button></p>
     ${ev.map(e=>item("events",e)).join("")||'<p class="mute">No events on this day.</p>'}
     ${parkedEvents.length?sec("Parked events",parkedEvents.map(e=>item("events",e)).join("")):""}
     ${dueTasks.length?sec("Tasks due on this day",dueTasks.map(taskCard).join("")):""}
@@ -716,7 +716,7 @@ const views={
       `<div id="qapreview" class="quick-preview" aria-live="polite">${quickPreview("")}</div>`+
       `<div class="row my-10">${["Any","Quick win","Low energy","Deep focus"].map(v=>`<button type="button" class="sm ${v===en?"pri":""}" data-a="ten" data-v="${v}">${v}</button>`).join("")}</div>`+
       (calm?sec("Now (up to 3)",next.map(taskCard).join("")||`<p class="mute">Nothing flagged for this energy. Switch "Do next" on for a task, or check the Inbox.</p>`):"")+
-      (stale.length?sec("Untouched for 14 days",stale.map(k=>`<div class="it"><div class="tx"><b>${esc(k.title)}</b></div>${[["do","Do"],["park","Park"],["drop","Drop"]].map(([v,l])=>`<button type="button" class="sm" data-a="tstale" data-id="${k.id}" data-v="${v}">${l}</button>`).join("")}</div>`).join("")):"")+
+      (stale.length?sec("Untouched for 14 days",stale.map(k=>`<div class="it"><div class="tx"><b>${esc(k.title)}</b></div>${[["do","Do"],["park","Park"],["drop","Drop"]].map(([v,l])=>`<button type="button" class="sm" data-a="tstale" data-id="${esc(k.id)}" data-v="${v}">${l}</button>`).join("")}</div>`).join("")):"")+
       `<div class="bar mt-14">
         <div class="sbox"><span class="sic">${PX.search(15)}</span><input id="tq" type="search" placeholder="Search tasks" value="${esc(taskQ)}"></div>
         <div class="lvbar">
@@ -759,7 +759,7 @@ const views={
     const st=lvState(),gOpts=gFields(sc),fOpts=fFields(sc);
     Object.entries(st.f||{}).forEach(([k,v])=>{const f=sc.f.find(x=>x.k===k),s=selOf(v);if(s.length&&f)list=list.filter(r=>fval(r,f).some(x=>s.includes(x)))});
     const g0=st.g===undefined?(gOpts.some(f=>f.k===DEFG[sub])?DEFG[sub]:""):st.g,gk=g0==="none"?"":g0;
-    const row=r=>sub==="recipes"?recipeCard(r,openG):item(sub,r,sub==="projects"||sub==="groups"?`<span class="ic collection-icon" style="--c:${r.color||"var(--acc)"}">${sub==="projects"?"📁":"👥"}</span>`:"");
+    const row=r=>sub==="recipes"?recipeCard(r,openG):item(sub,r,sub==="projects"||sub==="groups"?`<span class="ic collection-icon" style="--c:${esc(safeColor(r.color))}">${sub==="projects"?"📁":"👥"}</span>`:"");
     let body="";
     if(!gk)body=list.map(row).join("");
     else{
@@ -838,7 +838,7 @@ function globalSearch(){
     types.forEach(t=>D[t].forEach(r=>{
       if(globalSearchText(t,r).includes(q))hits.push({t,r});
     }));
-    out.innerHTML=hits.length?hits.slice(0,25).map(({t,r})=>`<button type="button" class="it" data-gt="${t}" data-gi="${r.id}"><span class="tx"><b>${esc(t==="routines"?r.title:S[t].ti(r))}</b><small>${t==="routines"?"Fitness routine":S[t].l} · ${esc(t==="routines"?(r.ex||[]).map(x=>x.n).join(", "):S[t].su(r))}</small></span></button>`).join(""):`<p class="mute">No matches for “${esc(q)}”.</p>`;
+    out.innerHTML=hits.length?hits.slice(0,25).map(({t,r})=>`<button type="button" class="it" data-gt="${esc(t)}" data-gi="${esc(r.id)}"><span class="tx"><b>${esc(t==="routines"?r.title:S[t].ti(r))}</b><small>${t==="routines"?"Fitness routine":S[t].l} · ${esc(t==="routines"?(r.ex||[]).map(x=>x.n).join(", "):S[t].su(r))}</small></span></button>`).join(""):`<p class="mute">No matches for “${esc(q)}”.</p>`;
     out.querySelectorAll("[data-gt]").forEach(x=>x.onclick=()=>x.dataset.gt==="routines"?routineSheet(x.dataset.gi):openEntity(x.dataset.gt,x.dataset.gi));
   };
   $("#gsq").addEventListener("input",run);
@@ -887,7 +887,7 @@ function capture(){qk="Note";qp=D.settings.defPrio||"Important";
 
 function dayEdit(s){
   const t=dayType(s);
-  sheet(`<h2>${dname(s)}</h2><p class="mute">Currently ${t.t.toLowerCase()}${t.why?" ("+esc(t.why)+")":""}.</p><label>Day type<select id="dt"><option value="">Automatic</option>${DT.map(o=>`<option ${D.days[s]===o?"selected":""}>${o}</option>`).join("")}</select></label><div class="row"><button type="button" class="pri" id="sv">Save</button><button type="button" id="cn">Cancel</button></div>`,"day");
+  sheet(`<h2>${dname(s)}</h2><p class="mute">Currently ${esc(t.t.toLowerCase())}${t.why?" ("+esc(t.why)+")":""}.</p><label>Day type<select id="dt"><option value="">Automatic</option>${DT.map(o=>`<option ${D.days[s]===o?"selected":""}>${o}</option>`).join("")}</select></label><div class="row"><button type="button" class="pri" id="sv">Save</button><button type="button" id="cn">Cancel</button></div>`,"day");
   $("#cn").onclick=tryClose;
   $("#sv").onclick=()=>{
     const v=$("#dt").value;

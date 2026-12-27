@@ -1,5 +1,8 @@
 # Perkylate changelog
 
+## v52
+- Isolated enum and settings lookups from inherited prototype names, preserving safe fallbacks for priorities, event metadata, holidays, habit groups, legacy migrations, quick input, and recurrence exports
+
 ## v51
 - Final full-codebase audit fixes:
   - Preserved null-as-missing legacy event collections while retaining required-shape validation

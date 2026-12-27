@@ -980,7 +980,9 @@ function importCalendar(text){
   try{parsed=parseICS(text)}
   catch{return toast("That file is not a valid iCalendar calendar")}
   if(!parsed.events.length)return toast("No valid events were found in that calendar");
-  mergePreviewSheet({events:parsed.events,places:parsed.places});
+  const candidate={events:parsed.events,places:parsed.places};
+  if(!isValidBackup(candidate))return toast("That calendar contains unsupported event data");
+  mergePreviewSheet(candidate);
   if(parsed.skipped)toast(parsed.skipped+" invalid or unsupported calendar event"+(parsed.skipped===1?" was":"s were")+" skipped");
   return true;
 }

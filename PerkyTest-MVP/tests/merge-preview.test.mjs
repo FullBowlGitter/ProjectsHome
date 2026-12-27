@@ -305,6 +305,9 @@ test("calendar import rejects malformed and empty files without opening a merge 
     importCalendar("BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n");
     assert.equal(harness.doc.querySelector(".sheet"), null);
     assert.equal(harness.toast.textContent, "No valid events were found in that calendar");
+    importCalendar(["BEGIN:VCALENDAR", "BEGIN:VEVENT", "UID:boundary@example.com", "DTSTART;VALUE=DATE:01000101", "SUMMARY:Boundary", "END:VEVENT", "END:VCALENDAR", ""].join("\r\n"));
+    assert.equal(harness.doc.querySelector(".sheet"), null);
+    assert.equal(harness.toast.textContent, "That calendar contains unsupported event data");
     assert.equal(JSON.stringify(D), before);
     assert.equal(harness.writes.length, 0);
   });

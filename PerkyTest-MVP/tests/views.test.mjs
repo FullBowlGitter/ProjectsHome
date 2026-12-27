@@ -626,7 +626,7 @@ test("undoable actions all map to collection patches (AUD-007/AUD-020)", () => {
   assert.deepEqual(UNDO_COLLECTIONS, {
     tog: "tasks", tunpark: "tasks", tstale: "tasks", hab: "habits",
     hrest: "habits", achk: "areas", chk2task: "tasks", tchk: "tasks", cladd: "tasks",
-    pact: "projects", snooze: "tasks", groceries: "tasks",
+    pact: "projects", snooze: "tasks", trtoday: "tasks", trnext: "tasks", groceries: "tasks",
   });
   assert.equal(UNDO.chk2task, "Checklist item converted to task");
   assert.equal(UNDO.tchk, "Checklist updated");

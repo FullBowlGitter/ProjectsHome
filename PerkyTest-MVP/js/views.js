@@ -18,11 +18,14 @@ import { evIc, sec, editButton } from "./card-utils.js";
 import { taskCard } from "./task-card.js";
 import { groupTasks, taskViewTasks, currentTaskExportList } from "./task-view.js";
 import { dayFlow } from "./day-flow.js";
+import { MORNING_ENERGY_LEVELS, MORNING_OVERDUE_ACTIONS, morningStepModel } from "./morning-brew.js";
 
+let morningBrewRefresh=null;
 setUndoRestore(()=>{
   save();render();
   const sh=$(".sheet");
   if(sh?.dataset.tag==="hist"&&sh.dataset.histId&&sh.dataset.histYm)habHistSheet(sh.dataset.histId,sh.dataset.histYm,true);
+  if(sh?.dataset.tag==="morning-brew")morningBrewRefresh?.();
 });
 
 const selOf=x=>Array.isArray(x)?x:(x?[x]:[]);
@@ -647,6 +650,7 @@ const views={
           <h1>${greet()}</h1>
           <div class="hero-act">
             <button type="button" class="chip" data-a="dtype" data-d="${t}">${dt.t}${dt.why?", "+esc(dt.why):""}</button>
+            ${D.settings.lastTriage!==t?`<button type="button" class="chip" data-a="triage">☕ Plan my day</button>`:""}
           </div>
         </div>
         <div class="hero-art">
@@ -896,8 +900,8 @@ function dayEdit(s){
   };
 }
 
-const UNDO={tog:"Task updated",tunpark:"Task restored",hab:"Habit updated",hrest:"Rest day updated",tstale:"Task moved",achk:"Checklist updated",chk2task:"Checklist item converted to task",tchk:"Checklist updated",cladd:"Checklist item added",pact:"Project activated",snooze:"Task snoozed",groceries:"Ingredients added to Tasks"};
-const UNDO_COLLECTIONS={tog:"tasks",tunpark:"tasks",tstale:"tasks",hab:"habits",hrest:"habits",achk:"areas",chk2task:"tasks",tchk:"tasks",cladd:"tasks",pact:"projects",snooze:"tasks",groceries:"tasks"};
+const UNDO={tog:"Task updated",tunpark:"Task restored",hab:"Habit updated",hrest:"Rest day updated",tstale:"Task moved",achk:"Checklist updated",chk2task:"Checklist item converted to task",tchk:"Checklist updated",cladd:"Checklist item added",pact:"Project activated",snooze:"Task snoozed",trtoday:"Task moved to today",trnext:"Do next updated",groceries:"Ingredients added to Tasks"};
+const UNDO_COLLECTIONS={tog:"tasks",tunpark:"tasks",tstale:"tasks",hab:"habits",hrest:"habits",achk:"areas",chk2task:"tasks",tchk:"tasks",cladd:"tasks",pact:"projects",snooze:"tasks",trtoday:"tasks",trnext:"tasks",groceries:"tasks"};
 const checklistIndex=value=>{
   if(!["string","number"].includes(typeof value))return-1;
   const index=Number(value);
@@ -983,9 +987,52 @@ function importCalendar(text){
   return true;
 }
 
+function morningBrewSheet(){
+  const date=today();if(D.settings.lastTriage===date)return false;
+  let step=1,open=true;
+  const draw=()=>{
+    if(!open)return;
+    const model=morningStepModel(step,date);
+    sheet(model.html,"morning-brew",true);
+    if(step===1)model.tasks.forEach((task,index)=>MORNING_OVERDUE_ACTIONS.forEach((name,actionIndex)=>{
+      const button=$(`#triage-action-${index}-${actionIndex}`);if(!button)return;
+      button.onclick=async()=>{
+        const data=name==="tstale"?{id:task.id,v:"park"}:{id:task.id};
+        await runUndoableAction(()=>A[name](data,null),UNDO_COLLECTIONS[name],UNDO[name]);
+        if(step===1)draw();
+      };
+    }));
+    if(step===2){
+      model.tasks.forEach((task,index)=>{
+        const button=$(`#triage-next-${index}`);if(!button)return;
+        button.onclick=async()=>{await runUndoableAction(()=>A.trnext({id:task.id}),"tasks",UNDO.trnext);if(step===2)draw()};
+      });
+      MORNING_ENERGY_LEVELS.forEach((value,index)=>{
+        const button=$(`#triage-energy-${index}`);if(!button)return;
+        button.onclick=()=>{A.ten({v:value});if(step===2)draw()};
+      });
+    }
+    const dismiss=$("#triage-dismiss");if(dismiss)dismiss.onclick=()=>closeSheet();
+    const back=$("#triage-back");if(back)back.onclick=()=>{step=Math.max(1,step-1);draw()};
+    const next=$("#triage-next");if(next)next.onclick=()=>{step=Math.min(3,step+1);draw()};
+    const finish=$("#triage-finish");if(finish)finish.onclick=()=>{if(!open)return;burstEl(finish,["#f97316","#eab308","#22c55e","#3b82f6","#ec4899"],18);closeSheet();toast("Your day is ready")};
+  };
+  draw();
+  morningBrewRefresh=draw;
+  setOnSheetClose(()=>{
+    open=false;
+    if(morningBrewRefresh===draw)morningBrewRefresh=null;
+    if(D.settings.lastTriage===today())return;
+    D.settings.lastTriage=today();save();render();
+    document.querySelector('[data-a="cap"]')?.focus({preventScroll:true});
+  });
+  return true;
+}
+
 
 const A={
   ics:exportCalendarSheet,
+  triage:()=>morningBrewSheet(),
   cap:capture,
   gsearch:globalSearch,
   dtype:d=>dayEdit(d.d),
@@ -1086,6 +1133,12 @@ const A={
     save();render();return true;
   },
   ten:d=>{D.settings.energy=d.v;save();render()},
+  trtoday:d=>{const k=D.tasks.find(x=>x.id===d.id&&live(x));if(!k||k.due===today())return false;k.due=today();k.updated_at=new Date().toISOString();save();render();return "Task moved to today"},
+  trnext:d=>{
+    const k=D.tasks.find(x=>x.id===d.id&&live(x));if(!k)return false;
+    if(!k.next&&D.tasks.filter(x=>live(x)&&x.next).length>=3){toast("Choose up to 3 Do next priorities");return false}
+    k.next=!k.next;k.updated_at=new Date().toISOString();save();render();return k.next?"Added to Do next":"Removed from Do next";
+  },
   snooze:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;const base=k.due||today();if(typeof base!=="string"||add(base,0)!==base){toast("Set a valid due date before snoozing");return false}k.due=add(base,7);k.updated_at=new Date().toISOString();save();render();return "Snoozed 1 week"},
   tstale:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;if(d.v==="do")k.next=true;else if(d.v==="park")k.parked=true;else k.dropped=true;k.updated_at=new Date().toISOString();save();render();return true},
   tunpark:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k||(!k.parked&&!k.dropped))return false;k.parked=false;k.dropped=false;k.updated_at=new Date().toISOString();save();render();return true},

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ask, markSheetDirty, checkProjectWip, markSheetEdited, isSheetDirty, tryClose, addIng, WAKE, wakeOn, wakeStop, field, ingRow, contactRow, quoteRow, wireFormHelpers, msRow, setLogo, clearLogo, attachDialogTrap, stackDialog, sheet, updateFab } from "../js/ui.js";
+import { ask, markSheetDirty, checkProjectWip, markSheetEdited, isSheetDirty, tryClose, addIng, WAKE, wakeOn, wakeStop, field, ingRow, contactRow, quoteRow, wireFormHelpers, msRow, setLogo, clearLogo, attachDialogTrap, stackDialog, sheet, updateFab, burstEl } from "../js/ui.js";
 import { D, setD, fresh, WIP } from "../js/core.js";
 
 function withDocument(mock, run) {
@@ -240,6 +240,21 @@ test("custom form controls and repeaters have explicit accessible labels (AUD-00
   const logo = field({ k: "img", l: "Logo image", t: "img" }, "");
   assert.ok(logo.includes('<label for="f_img_file">Logo image</label>'));
   assert.ok(logo.includes('type="file" id="f_img_file"'));
+});
+
+test("pixel bursts honor reduced motion and the effects setting before canvas access (AUD-031)", () => {
+  const original = D;
+  try {
+    for (const [fx, reduced] of [["Off", false], ["Full", true]]) {
+      setD(fresh({ settings: { fx } }));
+      let canvasReads = 0;
+      const doc = { querySelector: () => { canvasReads++; return null; } };
+      withDocument(doc, () => withGlobal("matchMedia", () => ({ matches: reduced }), () => {
+        burstEl({ getBoundingClientRect: () => ({ left: 0, top: 0, width: 44, height: 44 }) }, ["#ffffff"], 18);
+      }));
+      assert.equal(canvasReads, 0);
+    }
+  } finally { setD(original); }
 });
 
 test("FAB ARIA state tracks menu existence and modal visibility", () => {

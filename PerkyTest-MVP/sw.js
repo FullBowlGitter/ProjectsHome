@@ -14,7 +14,7 @@ const FILES = [
   "./js/capture.js", "./js/trends.js", "./js/entity-view.js", "./js/recipe-view.js",
   "./js/workout.js", "./js/rest-timer.js", "./js/search.js", "./js/data-view.js", "./js/view-state.js",
   "./js/filters.js", "./js/view-utils.js", "./js/view-indexes.js", "./js/card-utils.js",
-  "./js/task-view.js", "./js/task-card.js", "./js/day-flow.js",
+  "./js/task-view.js", "./js/task-card.js", "./js/day-flow.js", "./js/morning-brew.js",
   "./js/views.js", "./js/app-helpers.js", "./js/app.js",
 ];
 const APP_SHELL = new URL("./index.html", self.location.href).href;

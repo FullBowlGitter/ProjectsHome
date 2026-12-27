@@ -1,8 +1,8 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { D, setD, fresh, today, clearUndo, popUndo } from "../js/core.js";
+import { D, setD, fresh, today, add, clearUndo, popUndo } from "../js/core.js";
 import { undoDepth } from "../js/undo.js";
-import { A, openEntity } from "../js/views.js";
+import { A, openEntity, views } from "../js/views.js";
 import { closeSheet, sheetHistoryDepth } from "../js/ui.js";
 
 beforeEach(() => {
@@ -19,8 +19,9 @@ function createSheetHarness() {
   const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} }, append() {} };
   const fab = { innerHTML: "", tabIndex: 0, setAttribute() {}, removeAttribute() {} };
   const makeControl = id => ({
-    id, value: "", dataset: {}, style: {}, hidden: false, offsetParent: {}, isConnected: true,
+    id, value: "", dataset: {}, style: {}, hidden: false, disabled: false, offsetParent: {}, isConnected: true,
     setAttribute() {}, removeAttribute() {}, closest: () => null,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 44, height: 44 }),
     focus() { doc.activeElement = this; },
   });
   const controls = {
@@ -48,6 +49,7 @@ function createSheetHarness() {
       if (selector === "#nav") return nav;
       if (selector === "#toast") return toastEl;
       if (selector === "#fab") return fab;
+      if (selector.startsWith("#triage-")) return current?.querySelector(selector) || null;
       if (selector.startsWith("#") && controls[selector.slice(1)]) return controls[selector.slice(1)];
       return null;
     },
@@ -80,7 +82,7 @@ function createSheetHarness() {
           if (selector === "[data-jt]") return jumpButtons;
           return [];
         },
-        contains: el => el === sheetEl || el === content,
+        contains: el => el === sheetEl || el === content || [...localControls.values()].includes(el),
         remove() {
           if (current === sheetEl) current = null;
           const overlayIndex = overlays.indexOf(sheetEl);
@@ -269,5 +271,139 @@ test("day overrides use object-scoped undo and skip invalid or unchanged saves (
     await harness.controls.sv.onclick();
     assert.equal(undoDepth(), 0);
     assert.equal(harness.current, null);
+  });
+});
+
+test("Morning Brew completes all three steps with undoable tasks and a daily finish state (AUD-031)", async () => {
+  const date = today();
+  D.tasks.push({ id: "t1", title: "Plan", done: false, due: add(date, -1), priority: "Important", energy: "Quick win", people: [], tags: [], checklist: [] });
+  D.events.push({ id: "e1", title: "Coffee <Chat>", date, time: "09:00", kind: "Meeting" });
+  D.habits.push({ id: "h1", title: "Read", freq: "Daily", group: "Morning", log: [date], rest: [] });
+  await withSheetHarness(async harness => {
+    assert.ok(views.today().includes('data-a="triage"'));
+    assert.equal(A.triage(), true);
+    assert.equal(harness.current.dataset.tag, "morning-brew");
+    assert.ok(harness.current.innerHTML.includes("Step 1 of 3"));
+    await harness.current.querySelector("#triage-action-0-0").onclick();
+    assert.equal(D.tasks[0].due, date);
+    assert.equal(undoDepth(), 1);
+    harness.current.querySelector("#triage-next").onclick();
+    assert.ok(harness.current.innerHTML.includes("Step 2 of 3"));
+    await harness.current.querySelector("#triage-next-0").onclick();
+    assert.equal(D.tasks[0].next, true);
+    assert.equal(undoDepth(), 2);
+    harness.current.querySelector("#triage-next").onclick();
+    assert.ok(harness.current.innerHTML.includes("Step 3 of 3"));
+    assert.ok(harness.current.innerHTML.includes("Coffee &lt;Chat&gt;"));
+    assert.ok(harness.current.innerHTML.includes("Read"));
+    assert.ok(harness.current.innerHTML.includes("1 Do next priority"));
+    harness.current.querySelector("#triage-finish").onclick();
+    assert.equal(harness.current, null);
+    assert.equal(D.settings.lastTriage, date);
+    assert.equal(harness.toastEl.textContent, "Your day is ready");
+    assert.ok(!views.today().includes('data-a="triage"'));
+    assert.equal(A.triage(), false);
+    assert.equal(harness.current, null);
+  });
+});
+
+test("Morning Brew refreshes the current step after undo (AUD-031)", async () => {
+  const date = today(), old = add(date, -1);
+  D.tasks.push({ id: "t1", title: "Undo me", done: false, due: old, priority: "Important" });
+  await withSheetHarness(async harness => {
+    A.triage();
+    await harness.current.querySelector("#triage-action-0-0").onclick();
+    assert.equal(D.tasks[0].due, date);
+    assert.equal(harness.current.innerHTML.includes("No overdue tasks"), true);
+    assert.equal(popUndo(), true);
+    assert.equal(D.tasks[0].due, old);
+    assert.equal(harness.current.dataset.tag, "morning-brew");
+    assert.ok(harness.current.innerHTML.includes("Undo me"));
+    closeSheet();
+  });
+});
+
+test("Morning Brew overdue actions preserve snooze, park, and repeating Done behavior (AUD-031)", async () => {
+  await withSheetHarness(async harness => {
+    const date = today(), old = add(date, -2);
+    setD(fresh({}));
+    D.tasks.push({ id: "week", title: "Week", done: false, due: old, priority: "Important" });
+    A.triage();
+    await harness.current.querySelector("#triage-action-0-1").onclick();
+    assert.equal(D.tasks[0].due, add(old, 7));
+    closeSheet();
+
+    setD(fresh({}));
+    D.tasks.push({ id: "park", title: "Park", done: false, due: old, priority: "Important" });
+    A.triage();
+    await harness.current.querySelector("#triage-action-0-2").onclick();
+    assert.equal(D.tasks[0].parked, true);
+    closeSheet();
+
+    setD(fresh({}));
+    D.settings.fx = "Off";
+    D.tasks.push({ id: "done", title: "Done", done: false, due: old, repeat: "Daily", priority: "Important", checklist: [] });
+    A.triage();
+    await harness.current.querySelector("#triage-action-0-3").onclick();
+    assert.equal(D.tasks[0].done, true);
+    assert.equal(D.tasks[0].spawned, true);
+    assert.equal(D.tasks.length, 2);
+    assert.equal(D.tasks[1].due, add(date, 1));
+    assert.equal(D.tasks[1].done, false);
+    closeSheet();
+  });
+});
+
+test("Morning Brew enforces three Do next picks and filters candidates by energy (AUD-031)", async () => {
+  const date = today();
+  await withSheetHarness(async harness => {
+    for (const [index, title] of ["Alpha", "Beta", "Gamma", "Delta"].entries()) D.tasks.push({ id: "t" + index, title, done: false, due: date, priority: "Important", energy: "Quick win" });
+    A.triage();
+    harness.current.querySelector("#triage-next").onclick();
+    for (let index = 0; index < 3; index++) await harness.current.querySelector(`#triage-next-${index}`).onclick();
+    assert.equal(D.tasks.filter(task => task.next).length, 3);
+    assert.equal(undoDepth(), 3);
+    await harness.current.querySelector("#triage-next-3").onclick();
+    assert.equal(D.tasks.filter(task => task.next).length, 3);
+    assert.equal(undoDepth(), 3);
+    assert.equal(harness.toastEl.textContent, "Choose up to 3 Do next priorities");
+    await harness.current.querySelector("#triage-next-0").onclick();
+    assert.equal(D.tasks.filter(task => task.next).length, 2);
+    assert.equal(undoDepth(), 4);
+    closeSheet();
+
+    setD(fresh({}));
+    D.tasks.push(
+      { id: "quick", title: "Quick task", done: false, due: date, priority: "Important", energy: "Quick win" },
+      { id: "low", title: "Low task", done: false, due: date, priority: "Important", energy: "Low energy" },
+    );
+    A.triage();
+    harness.current.querySelector("#triage-next").onclick();
+    harness.current.querySelector("#triage-energy-2").onclick();
+    assert.equal(D.settings.energy, "Low energy");
+    assert.ok(harness.current.innerHTML.includes("Low task"));
+    assert.ok(!harness.current.innerHTML.includes("Quick task"));
+    closeSheet();
+  });
+});
+
+test("Morning Brew Not now and close-during-action dismiss once without reopening (AUD-031)", async () => {
+  const date = today();
+  await withSheetHarness(async harness => {
+    D.tasks.push({ id: "t1", title: "Task", done: false, due: add(date, -1), priority: "Important" });
+    A.triage();
+    harness.current.querySelector("#triage-dismiss").onclick();
+    assert.equal(harness.current, null);
+    assert.equal(D.settings.lastTriage, date);
+
+    setD(fresh({}));
+    D.tasks.push({ id: "t2", title: "Async", done: false, due: add(date, -1), priority: "Important" });
+    A.triage();
+    const pending = harness.current.querySelector("#triage-action-0-0").onclick();
+    closeSheet();
+    await pending;
+    assert.equal(harness.current, null);
+    assert.equal(D.settings.lastTriage, date);
+    assert.equal(D.tasks[0].due, date);
   });
 });

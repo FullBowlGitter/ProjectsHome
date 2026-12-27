@@ -1,4 +1,4 @@
-import { toast, today } from "./core.js";
+import { toast, today, S, add, DT } from "./core.js";
 
 const HANDLE_KEY = "backup-handle";
 
@@ -91,6 +91,87 @@ export async function unlinkBackupFile({ db = null } = {}) {
     return { status: "error" };
   }
 }
+
+const isRecord = value => !!value && typeof value === "object" && !Array.isArray(value);
+const isText = (value, allowEmpty = true) => typeof value === "string" && (allowEmpty || !!value.trim());
+const isNumberValue = value => ["string", "number"].includes(typeof value);
+const isDate = value => typeof value === "string" && add(value, 0) === value;
+const isArray = (value, predicate) => Array.isArray(value) && value.every(predicate);
+const isExercise = exercise => isRecord(exercise) && typeof exercise.n === "string" &&
+  ["note", "plan"].every(key => exercise[key] === undefined || typeof exercise[key] === "string") &&
+  ["s", "r", "w"].every(key => exercise[key] === undefined || isNumberValue(exercise[key])) &&
+  (exercise.sets === undefined || isArray(exercise.sets, set => isRecord(set) && ["r", "w"].every(key => set[key] === undefined || isNumberValue(set[key]))));
+
+const validField = (collection, field, value) => {
+  if (value === undefined || value === null || value === "") return true;
+  if (field.t === "date") return isDate(value);
+  if (field.t === "time") return typeof value === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+  if (field.t === "checks") return isArray(value, item => isRecord(item) && typeof item.t === "string");
+  if (field.t === "contacts") return isArray(value, item => isRecord(item) && typeof item.kind === "string" && typeof item.value === "string" && (item.label === undefined || typeof item.label === "string"));
+  if (field.t === "quotes") return isArray(value, item => isRecord(item) && typeof item.text === "string" && (item.context === undefined || typeof item.context === "string"));
+  if (field.t === "ingr") return isArray(value, item => isRecord(item) && (item.t === undefined || typeof item.t === "string") && (item.q === undefined || isNumberValue(item.q)) && (item.u === undefined || typeof item.u === "string"));
+  if (field.t === "mref" || field.t === "mref+") {
+    if (collection === "tasks" && field.k === "people" && typeof value === "string") return true;
+    return isArray(value, item => typeof item === "string");
+  }
+  if (field.t === "days") return isArray(value, item => Number.isInteger(item) && item >= 0 && item <= 6);
+  if (field.t === "tags") return typeof value === "string" || isArray(value, item => typeof item === "string");
+  if (["text", "area", "select", "ref", "ref+", "prio", "img"].includes(field.t)) return typeof value === "string";
+  if (field.t === "number") return isNumberValue(value);
+  if (field.t === "toggle") return ["boolean", "string", "number"].includes(typeof value);
+  return true;
+};
+
+const validSchemaRecord = (collection, record) => {
+  const schema = S[collection];
+  if (collection === "areas" && !isText(record.title, false) && !isText(record.name, false)) return false;
+  for (const required of schema.req) {
+    if (collection === "areas" && required === "title") continue;
+    if (!isText(record[required], false)) return false;
+  }
+  return schema.f.every(field => validField(collection, field, record[field.k]));
+};
+
+const validSettings = settings => {
+  for (const key of ["lastBackup", "lastTriage"]) {
+    if (settings[key] !== undefined && settings[key] !== null && settings[key] !== "" && !isDate(settings[key])) return false;
+  }
+  if (settings.lv === undefined) return true;
+  if (!isRecord(settings.lv)) return false;
+  return Object.values(settings.lv).every(state => {
+    if (!isRecord(state) || state.g !== undefined && typeof state.g !== "string") return false;
+    if (state.f === undefined) return true;
+    return isRecord(state.f) && Object.values(state.f).every(value => typeof value === "string" || isArray(value, item => typeof item === "string"));
+  });
+};
+
+export const isValidBackup = data => {
+  if (!isRecord(data) || !Array.isArray(data.events)) return false;
+  if (data.days !== undefined && (!isRecord(data.days) || !Object.entries(data.days).every(([date, value]) => isDate(date) && DT.includes(value)))) return false;
+  if (data.settings !== undefined && (!isRecord(data.settings) || !validSettings(data.settings))) return false;
+  for (const collection of Object.keys(data)) {
+    if (collection === "days" || collection === "settings") continue;
+    const records = data[collection], known = collection === "routines" || collection === "rels" || !!S[collection];
+    if (!Array.isArray(records)) {
+      if (known) return false;
+      continue;
+    }
+    if (!known) continue;
+    for (const record of records) {
+      if (!isRecord(record) || ["created_at", "updated_at"].some(key => record[key] !== undefined && typeof record[key] !== "string")) return false;
+      if (collection === "habits" && (record.log !== undefined && !isArray(record.log, item => typeof item === "string") || record.rest !== undefined && !isArray(record.rest, item => typeof item === "string"))) return false;
+      if (collection === "routines") {
+        if (!isText(record.title, false) || !isArray(record.ex, isExercise)) return false;
+        if (record.log !== undefined && !isArray(record.log, log => isRecord(log) && (!log.d || isDate(log.d)) && isArray(log.ex, isExercise))) return false;
+        if (record.rest !== undefined && !isArray(record.rest, item => typeof item === "string")) return false;
+      } else if (collection === "rels") {
+        if (typeof record.a !== "string" || record.grp && typeof record.grp !== "string" || !record.grp && typeof record.b !== "string" || record.type !== undefined && typeof record.type !== "string") return false;
+      } else if (!validSchemaRecord(collection, record)) return false;
+      if (collection === "workouts" && record.session !== undefined && !isArray(record.session, isExercise)) return false;
+    }
+  }
+  return true;
+};
 
 export function readBackupFile(input, restore, Reader = FileReader) {
   const file = input.files[0];

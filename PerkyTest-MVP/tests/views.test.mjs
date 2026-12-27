@@ -291,6 +291,16 @@ test("collection rows and linked pills reject imported markup and unsafe colors 
   assert.ok(card.includes("--c:var(--acc)"));
 });
 
+test("Fitness routines tolerate linked legacy workouts without dates (final audit)", () => {
+  D.routines.push({ id: "routine", title: "Routine", ex: [] });
+  D.workouts.push({ id: "workout", routine: "routine", exercise: "Legacy workout", session: [] });
+  withActionDom(({ main }) => {
+    A.sub({ k: "routines" });
+    assert.ok(main.innerHTML.includes("Routine"));
+    assert.ok(main.innerHTML.includes("0 exercises"));
+  }, "more");
+});
+
 test("workout editing separates routine and session notes and preserves historical titles (AUD-010)", () => {
   const existing = {
     exercise: "Original routine",
@@ -921,6 +931,10 @@ test("restore rejects newer or malformed schema versions before mutation", async
   assert.equal(JSON.stringify(D), before);
   assert.equal(toastEl.textContent, "This backup is from a newer version of Perkylate and cannot be imported.");
   box.value = JSON.stringify({ schema_version: "invalid", data: fresh({}) });
+  await restore();
+  assert.equal(JSON.stringify(D), before);
+  assert.equal(toastEl.textContent, "That text is not a valid backup");
+  box.value = JSON.stringify({ schema_version: SCHEMA_VERSION, data: fresh({ tasks: [null] }) });
   await restore();
   assert.equal(JSON.stringify(D), before);
   assert.equal(toastEl.textContent, "That text is not a valid backup");

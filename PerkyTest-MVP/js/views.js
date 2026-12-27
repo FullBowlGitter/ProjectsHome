@@ -1,7 +1,7 @@
 import { $, esc, K, D, toast, p2, pd, today, fmt, add, diffDays, dname, ws, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, S, SCHEMA_VERSION, cleanAddressForMaps, pn, rname, graph, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, sortTasks, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, prLine, invalidateGraph, taskFilt, setD, runUndoableAction, snapshotCollection, snapshotDelete, buildICSLines, buildSingleEventICS, pushUndo, clearUndo, setUndoRestore } from "./core.js";
 import { setBAD, save, seed, setRel, delRel, saveBeforeImport, getBeforeImport, clearBeforeImport, perkDB } from "./state.js";
 import { ask, PX, burstEl, field, markSheetDirty, checkProjectWip, isSheetDirty, confirmSheetDiscard, tryClose, sheet, closeSheet, updateFab, COND, wireFormHelpers, wakeSet, applyTheme, setOnSheetClose } from "./ui.js";
-import { readBackupFile, backupLinkStatus, linkBackupFile, saveLinkedBackup, unlinkBackupFile } from "./backup.js";
+import { readBackupFile, backupLinkStatus, linkBackupFile, saveLinkedBackup, unlinkBackupFile, isValidBackup } from "./backup.js";
 import { quickPreview, addCapturedRecord } from "./capture.js";
 import { reviewTrends, exerciseTrends } from "./trends.js";
 import { action, mapHref, contactActions, contactFormValue, quoteFormValue, peopleQuoteItems, detailHeading, safeImageSrc } from "./entity-view.js";
@@ -620,7 +620,7 @@ const routinesView=()=>{
   const sets=allSets(),prByName=new Map();sets.forEach(s=>{const m=prByName.get(s.n)||{};if(!m[s.r]||s.w>m[s.r].w)m[s.r]={w:s.w,d:s.d};prByName.set(s.n,m)});
   const names=[...prByName.keys()].sort();
   return `<div class="hd"><button type="button" class="sm" data-a="sub" data-k="">Back</button><h1>Fitness routines</h1><button type="button" class="sm" data-a="rt">New</button></div>`+
-    ((D.routines||[]).map(x=>{const l=D.workouts.filter(w=>w.routine===x.id).sort((a,b)=>b.date.localeCompare(a.date))[0];return `<section class="grp"><h3>${esc(x.title)}</h3><p class="mute">${x.ex.length} exercises${l?", last done "+esc(fmt(l.date)):""}</p><div class="row mb-8"><button type="button" class="pri" data-a="rt" data-id="${esc(x.id)}" data-run="1">Start</button><button type="button" data-a="rt" data-id="${esc(x.id)}">Edit</button></div></section>`}).join("")||`<div class="empty-box"><p>No fitness routines yet. Tap New to build one.</p></div>`)+
+    ((D.routines||[]).map(x=>{const l=D.workouts.filter(w=>w.routine===x.id).sort((a,b)=>(b.date||"").localeCompare(a.date||""))[0];return `<section class="grp"><h3>${esc(x.title)}</h3><p class="mute">${x.ex.length} exercises${l?", last done "+esc(fmt(l.date)):""}</p><div class="row mb-8"><button type="button" class="pri" data-a="rt" data-id="${esc(x.id)}" data-run="1">Start</button><button type="button" data-a="rt" data-id="${esc(x.id)}">Edit</button></div></section>`}).join("")||`<div class="empty-box"><p>No fitness routines yet. Tap New to build one.</p></div>`)+
     `<div class="row my-10"><button type="button" data-a="sub" data-k="workouts">Open fitness log</button></div>`+
     sec("Personal bests",names.map(n=>{const m=prByName.get(n)||{},ks=Object.keys(m).map(Number).sort((a,b)=>a-b);return `<button type="button" class="it" data-a="exh" data-n="${esc(n)}"><span class="tx"><b>${esc(n)}</b><small>${esc(ks.slice(0,3).map(q=>q+" × "+m[q].w+" kg").join(" · "))}</small></span></button>`}).join(""));
 };
@@ -1185,7 +1185,7 @@ const A={
       const parsed=JSON.parse($("#bk").value),importVersion=Number(parsed.schema_version??1);
       if(!Number.isInteger(importVersion)||importVersion<1)throw 0;
       if(importVersion>SCHEMA_VERSION)return toast("This backup is from a newer version of Perkylate and cannot be imported.");
-      o=parsed.data||parsed;if(!o||typeof o!=="object"||!Array.isArray(o.events||[]))throw 0
+      o=parsed.data||parsed;if(!isValidBackup(o))throw 0
     }
     catch{return toast("That text is not a valid backup")}
     const mode=await ask("This backup has "+cnt(o)+" items (tasks, habits, projects, events, notes and people) and you have "+cnt(D)+". How should it be imported? Merge keeps your data and adds or updates items from the backup. Replace swaps everything for the backup.",{ok:"Merge",alt:"Replace"});

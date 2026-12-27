@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readBackupFile, fileSystemAccessSupported, backupLinkStatus, linkBackupFile, saveLinkedBackup, unlinkBackupFile } from "../js/backup.js";
-import { today } from "../js/core.js";
+import { readBackupFile, fileSystemAccessSupported, backupLinkStatus, linkBackupFile, saveLinkedBackup, unlinkBackupFile, isValidBackup } from "../js/backup.js";
+import { today, fresh } from "../js/core.js";
 
 function withGlobals(values, run) {
   const originals = new Map();
@@ -16,6 +16,45 @@ function withGlobals(values, run) {
     }
   }
 }
+
+test("backup validation accepts current data and supported legacy shapes (final audit)", () => {
+  assert.equal(isValidBackup(fresh({})), true);
+  const legacy = fresh({
+    areas: [{ id: "area", name: "Legacy area" }],
+    tasks: [{ id: "task", title: "Legacy task", tags: "one, two", people: "person" }],
+    recipes: [{ id: "recipe", title: "Legacy recipe", ingredients: "Flour\nSugar" }],
+    workouts: [{ id: "workout", exercise: "Legacy workout", routine: "routine", reps: "5", weight: "100", sets: "2" }],
+    routines: [{ id: "routine", title: "Routine", ex: [{ n: "Squat", s: 3, r: 5, w: 80 }] }],
+    rels: [{ id: "rel", a: "person", b: "me", grp: "Family", type: "familygroup" }],
+  });
+  assert.equal(isValidBackup(legacy), true);
+  const withSettings = fresh({ settings: { lastBackup: today(), lastTriage: today(), lv: { tasks: { g: "Project", f: { project: ["p1"] } } } } });
+  assert.equal(isValidBackup(withSettings), true);
+});
+
+test("backup validation rejects malformed records and nested fields before restore (final audit)", () => {
+  const mutations = [
+    data => { data.tasks = [null]; },
+    data => { data.tasks = [{}]; },
+    data => { data.tasks = [{ title: "Task", checklist: {} }]; },
+    data => { data.tasks = [{ title: "Task", checklist: [null] }]; },
+    data => { data.events = [{ title: "Event", date: "2026-02-30" }]; },
+    data => { data.routines = [{ title: "Routine" }]; },
+    data => { data.workouts = [{ exercise: "Workout", session: {} }]; },
+    data => { data.days = { "2026-01-01": "Invalid" }; },
+    data => { data.settings = []; },
+    data => { data.settings = { lv: "invalid" }; },
+    data => { data.settings = { lastBackup: {} }; },
+    data => { data.habits = [{ title: "Habit", log: {} }]; },
+    data => { data.tasks = [{ title: "Task", created_at: {} }]; },
+    data => { data.tasks = {}; },
+  ];
+  for (const mutate of mutations) {
+    const data = fresh({});
+    mutate(data);
+    assert.equal(isValidBackup(data), false);
+  }
+});
 
 test("backup file reads reset the input before restore and allow the same file again (AUD-025)", () => {
   const readers = [], restored = [];

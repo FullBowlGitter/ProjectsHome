@@ -1,6 +1,7 @@
-import { $, esc, K, D, toast, p2, pd, today, fmt, add, diffDays, dname, ws, weekStart, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, pn, rname, graph, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setD, runUndoableAction, buildICSLines, buildSingleEventICS, pushUndo, clearUndo, setUndoRestore } from "./core.js";
+import { $, esc, K, D, toast, p2, pd, today, fmt, add, diffDays, dname, ws, weekStart, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, pn, rname, graph, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setD, runUndoableAction, snapshotCollection, snapshotDelete, buildICSLines, buildSingleEventICS, pushUndo, clearUndo, setUndoRestore } from "./core.js";
 import { setBAD, save, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport } from "./state.js";
 import { ask, PX, burstEl, field, markSheetDirty, checkProjectWip, isSheetDirty, confirmSheetDiscard, tryClose, sheet, closeSheet, updateFab, COND, wireFormHelpers, wakeSet, applyTheme, setOnSheetClose } from "./ui.js";
+import { readBackupFile } from "./backup.js";
 
 setUndoRestore(()=>{
   save();render();
@@ -35,11 +36,15 @@ function swMake(row){
   const info={k:k?"chk":"ent",type:row.dataset.type,id:row.dataset.id,i:row.dataset.i};if(info.k==="ent"&&info.id==="me"){b.disabled=true;return;}
   b.onclick=async()=>{
     if(info.k==="ent"&&!["tasks","notes","habits"].includes(info.type)&&!(await ask("Delete this "+(S[info.type]?.l||"item").toLowerCase()+"?",{ok:"Delete"})))return;
-    pushUndo();
-    if(info.k==="chk"){const t=D.tasks.find(x=>x.id===info.id);if(!t)return;t.checklist.splice(+info.i,1)}
-    else if(Array.isArray(D[info.type]))deleteEntity(info.type,info.id);
-    else return;
-    save();render();toast("Deleted",1);
+    let before;
+    if(info.k==="chk"){
+      const task=D.tasks.find(x=>x.id===info.id);if(!task||!Array.isArray(task.checklist))return;
+      before=snapshotCollection("tasks");task.checklist.splice(+info.i,1);
+    }else{
+      if(!Array.isArray(D[info.type])||!D[info.type].some(x=>x.id===info.id))return;
+      before=snapshotDelete(info.type,info.id);if(!deleteEntity(info.type,info.id))return;
+    }
+    pushUndo(before);save();render();toast("Deleted",1);
   };
   row.before(w);w.append(b,row);
 }
@@ -306,7 +311,7 @@ function edit(type,id,pre,navigation=null){
     save();closeSheet();render();
   };
   if($("#dl"))$("#dl").onclick=async()=>{
-    if(await ask("Delete this "+sc.l.toLowerCase()+"?")){pushUndo();deleteEntity(type,id);save();closeSheet();render();toast(sc.l+" deleted",1);
+    if(await ask("Delete this "+sc.l.toLowerCase()+"?")){const before=snapshotDelete(type,id);if(deleteEntity(type,id)){pushUndo(before);save();closeSheet();render();toast(sc.l+" deleted",1)}
     }
   };
   if($("#rl"))$("#rl").onclick=()=>relSheet(id);
@@ -679,7 +684,7 @@ function routineSheet(id,run){
   $("#ra").onclick=()=>{rows.insertAdjacentHTML("beforeend",row({n:"",s:3,r:10,w:""}));markSheetDirty()};
   $("#cx").onclick=tryClose;
   if($("#rp"))$("#rp").onchange=e=>{rows.innerHTML=PLANS[e.target.value].map(n=>row({n,s:3,r:10,w:""})).join("");if(!$("#rn").value)$("#rn").value=e.target.value};
-  if($("#rd"))$("#rd").onclick=async()=>{if(await ask("Delete this fitness routine? Logged workouts stay in your fitness log.")){pushUndo();deleteEntity("routines",id);save();closeSheet();render();toast("Routine deleted",1)}};
+  if($("#rd"))$("#rd").onclick=async()=>{if(await ask("Delete this fitness routine? Logged workouts stay in your fitness log.")){const before=snapshotDelete("routines",id);if(deleteEntity("routines",id)){pushUndo(before);save();closeSheet();render();toast("Routine deleted",1)}}};
   $("#sv").onclick=()=>{
     const title=$("#rn").value.trim();if(!title)return toast("Add a name");
     const ex=[...rows.querySelectorAll(".rx")].map(el=>{const o={};el.querySelectorAll("[data-k]").forEach(i=>o[i.dataset.k]=i.value.trim());return o}).filter(o=>o.n);
@@ -746,7 +751,7 @@ function workoutSheet(rid,sessionId=null){
     if(existing)Object.assign(existing,{exercise:title,date:wdate,notes:$("#wn").value.trim(),session:ents,sets:ents.reduce((a,e)=>a+e.sets.length,0),updated_at:t});else D.workouts.push({id:crypto.randomUUID(),...S.workouts.init(),exercise:title,date:wdate,routine:x.id,notes:$("#wn").value.trim(),session:ents,sets:ents.reduce((a,e)=>a+e.sets.length,0),created_at:t,updated_at:t});
     invalidateSets();save();closeSheet();render();toast(existing?"Workout updated":"Workout saved to your fitness log");
   };
-  if(existing)$("#wdel").onclick=async()=>{if(await ask("Delete this workout entry?")){pushUndo();deleteEntity("workouts",existing.id);save();closeSheet();render();toast("Workout deleted",1)}};
+  if(existing)$("#wdel").onclick=async()=>{if(await ask("Delete this workout entry?")){const before=snapshotDelete("workouts",existing.id);if(deleteEntity("workouts",existing.id)){pushUndo(before);save();closeSheet();render();toast("Workout deleted",1)}}};
 }
 const trendWeeks=end=>{const current=weekStart(end);return Array.from({length:4},(_,i)=>add(current,-21+i*7))};
 const trendLabel=start=>pd(start).toLocaleDateString("en-AU",{day:"numeric",month:"short"});
@@ -1100,12 +1105,10 @@ function render(){
   const lq=$("#lq");
   if(lq){const apply=()=>filterCards($("#main"),listQ.trim().toLowerCase(),'.it[data-search]');lq.addEventListener("input",e=>{listQ=e.target.value;apply()});apply()}
   const imp=$("#impf");
-  if(imp)imp.onchange=e=>{
-    const f=e.target.files[0];if(!f)return;
-    const rd=new FileReader();
-    rd.onload=()=>{if($("#bk"))$("#bk").value=rd.result;A.restore()};
-    rd.readAsText(f);
-  };
+  if(imp)imp.onchange=e=>readBackupFile(e.target,result=>{
+    if($("#bk"))$("#bk").value=result;
+    A.restore();
+  });
 }
 
 

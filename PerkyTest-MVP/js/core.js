@@ -23,6 +23,12 @@ const snapshotCollection=key=>{
   if(!collectionKind(D[key]))throw new TypeError("Unknown collection: "+key);
   return{key,snapshot:structuredClone(D[key])};
 };
+const CASCADE_DELETE_TYPES=new Set(["people","projects","areas","places","groups","relTypes","events","routines"]);
+const savedFiltersReference=id=>Object.values(D.settings?.lv||{}).some(state=>state&&state.f&&typeof state.f==="object"&&Object.values(state.f).some(value=>Array.isArray(value)?value.includes(id):value===id));
+const snapshotDelete=(type,id)=>{
+  const hasChildren=type==="tasks"&&D.tasks.some(task=>task.parentTask===id);
+  return CASCADE_DELETE_TYPES.has(type)||hasChildren||savedFiltersReference(id)?structuredClone(D):snapshotCollection(type);
+};
 const clearUndo=()=>{UNDO_STACK.length=0};
 const undoDepth=()=>UNDO_STACK.length;
 const popUndo=()=>{
@@ -843,4 +849,4 @@ function buildICSLines(filter={}){
 function buildSingleEventICS(eventId){return buildICSLines({eventIds:[eventId],includeBirthdays:false})}
 
 
-export { $, esc, K, DEF, D, normStore, pickStoreEntry, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, ws, weekStart, starts, occurs, eventsOn, eventsForDates, DT, DS, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, RT, RR, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, resetAreas, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setTaskFilt, setD, snapshotCollection, buildICSLines, buildSingleEventICS, undoDepth, pushUndo, popUndo, runUndoableAction, clearUndo, setUndoRestore };
+export { $, esc, K, DEF, D, normStore, pickStoreEntry, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, ws, weekStart, starts, occurs, eventsOn, eventsForDates, DT, DS, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, RT, RR, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, resetAreas, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setTaskFilt, setD, snapshotCollection, snapshotDelete, buildICSLines, buildSingleEventICS, undoDepth, pushUndo, popUndo, runUndoableAction, clearUndo, setUndoRestore };

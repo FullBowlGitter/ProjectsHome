@@ -1,4 +1,4 @@
-import { D, resetAreas, deleteEntity, taskFilt, setTaskFilt, parseQuickInput, pushUndo, popUndo, runUndoableAction, SCHEMA_VERSION, $, toast } from "./core.js";
+import { D, resetAreas, deleteEntity, taskFilt, setTaskFilt, parseQuickInput, pushUndo, popUndo, runUndoableAction, snapshotDelete, SCHEMA_VERSION, $, toast } from "./core.js";
 import { loadLocalFallback, initialiseStorage, setAfterInit, setSyncHandlers, BAD, save } from "./state.js";
 import { recovery, markSheetDirty, msRow, addIng, contactRow, quoteRow, setLogo, clearLogo, fxResize, initTheme, applyTheme, updateFab, WAKE, wakeOn, ask } from "./ui.js";
 import { render, globalSearch, capture, A, UNDO, UNDO_COLLECTIONS, SW, swMake, swReset, syncGroupOpen, lvState, toggleListFilterTarget, goTab, fabGo, addRecord, currentSub, openEntity } from "./views.js";
@@ -96,7 +96,7 @@ function init() {
       if (card.dataset.derived || card.dataset.id === "me") return;
       e.preventDefault();
       if (await ask("Delete this item?", { ok: "Delete" })) {
-        const before = structuredClone(D);
+        const before = snapshotDelete(card.dataset.type,card.dataset.id);
         if (deleteEntity(card.dataset.type, card.dataset.id)) { pushUndo(before); save(); render(); toast("Deleted", 1); }
       }
       return;

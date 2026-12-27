@@ -5,7 +5,7 @@ import {
   D, setD, fresh, today, add, diffDays, ymd, pd, weekStart,
   starts, occurs, eventsOn, eventsForDates, nextDue, taskProjectsOn, habFreq, habStreak, habDue, habitScheduledOn, isDaily, onHome,
   pubHol, dayType, graph, invalidateGraph, mergeData, diffMerge, buildICSLines, buildSingleEventICS, parseQuickInput, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, APP_VERSION,
-  normStore, pickStoreEntry, deleteEntity, cnt, normPrio, taskFilt, setTaskFilt, isLiveTask, snapshotCollection,
+  normStore, pickStoreEntry, deleteEntity, cnt, normPrio, taskFilt, setTaskFilt, isLiveTask, snapshotCollection, snapshotDelete,
   undoDepth, pushUndo, popUndo, clearUndo,
   allSets, invalidateSets, sessionVolume, scaleQuantity, recipeChecklist, prsOf, exNames, lastSets, rname,
 } from "../js/core.js";
@@ -587,6 +587,27 @@ test("object collection undo restores day overrides without replacing unrelated 
   assert.equal(popUndo(), false);
   assert.equal(Array.isArray(D.days), false);
   assert.equal(D.days[date], "Focus");
+});
+
+test("delete snapshots use leaf collections except for cascades, children, and saved filters (AUD-025)", () => {
+  D.notes.push({ id: "n1", title: "Note" });
+  D.tasks.push({ id: "parent", title: "Parent" }, { id: "child", title: "Child", parentTask: "parent" }, { id: "leaf", title: "Leaf" });
+  assert.equal(snapshotDelete("notes", "n1").key, "notes");
+  assert.equal(snapshotDelete("tasks", "leaf").key, "tasks");
+  const leafSnapshot = snapshotDelete("notes", "n1");
+  deleteEntity("notes", "n1");
+  D.tasks.find(task => task.id === "leaf").title = "Newer unrelated change";
+  pushUndo(leafSnapshot);
+  assert.equal(popUndo(), true);
+  assert.equal(D.notes[0].title, "Note");
+  assert.equal(D.tasks.find(task => task.id === "leaf").title, "Newer unrelated change");
+  for (const [type, id] of [["tasks", "parent"], ["people", "p1"], ["projects", "p1"], ["areas", "a1"], ["places", "l1"], ["groups", "g1"], ["relTypes", "rt1"], ["events", "e1"], ["routines", "r1"]]) {
+    const snapshot = snapshotDelete(type, id);
+    assert.equal(snapshot.key, undefined, type);
+    assert.notStrictEqual(snapshot, D, type);
+  }
+  D.settings.lv = { notes: { f: { status: ["n1"] } } };
+  assert.equal(snapshotDelete("notes", "n1").key, undefined);
 });
 
 test("fresh defaults and the shared live-task predicate support indexed projects (AUD-016/AUD-019)", () => {

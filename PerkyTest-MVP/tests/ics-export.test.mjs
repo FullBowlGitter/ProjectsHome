@@ -57,13 +57,15 @@ class FakeElement {
       this.append(target);
     }
     if (/<h2(?:\s[^>]*)?>/.test(target._innerHTML)) target.append(new FakeElement(this.ownerDocument, "h2"));
-    for (const match of target._innerHTML.matchAll(/<(input|button|summary)\b([^>]*)>/g)) {
+    for (const match of target._innerHTML.matchAll(/<(input|button|summary|select|textarea|div)\b([^>]*)>/g)) {
       const element = new FakeElement(this.ownerDocument, match[1]), attributes = match[2];
       const attribute = name => attributes.match(new RegExp(`\\b${name}="([^"]*)"`))?.[1];
       element.id = decode(attribute("id") || "");
       element.className = decode(attribute("class") || "");
       if (attribute("value") !== undefined) element.value = decode(attribute("value"));
       if (attribute("data-ics-kind") !== undefined) element.dataset.icsKind = decode(attribute("data-ics-kind"));
+      if (attribute("data-workout-id") !== undefined) element.dataset.workoutId = decode(attribute("data-workout-id"));
+      if (attribute("data-routine-id") !== undefined) element.dataset.routineId = decode(attribute("data-routine-id"));
       if (attribute("aria-pressed") !== undefined) element.setAttribute("aria-pressed", attribute("aria-pressed"));
       if (element.tagName === "INPUT" && /type="checkbox"/.test(attributes)) element.checked = /(?:^|\s)checked(?:\s|=|$)/.test(attributes);
       if (element.tagName === "SUMMARY") {
@@ -92,6 +94,7 @@ class FakeElement {
   }
   querySelectorAll(selector) {
     if (selector === "[data-ics-kind]") return this.descendants().filter(element => element.dataset.icsKind !== undefined);
+    if (selector === "[data-workout-id]") return this.descendants().filter(element => element.dataset.workoutId !== undefined);
     return [];
   }
   setAttribute(name, value) { this.attributes[name] = String(value); }
@@ -165,6 +168,7 @@ function withHarness(run) {
   return withGlobals({
     document: harness.doc,
     localStorage: harness.storage,
+    navigator: {},
     Blob: harness.BlobMock,
     URL: harness.url,
     setTimeout: () => 1,
@@ -286,4 +290,23 @@ test("event edit and ICS filter controls retain accessible wiring and target siz
   assert.ok(chips);
   assert.match(chips[1], /min-width:44px/);
   assert.match(chips[1], /min-height:44px/);
+});
+
+test("exercise history opens the selected workout with rest controls (AUD-027)", () => {
+  withHarness(harness => {
+    D.routines.push({ id: "r1", title: "Strength", ex: [{ n: "Squat", note: "Brace", s: 3, r: 5, w: 80 }] });
+    D.workouts.push({ id: "w1", routine: "r1", exercise: "Strength", date: "2026-01-01", session: [{ n: "Squat", note: "Felt strong", sets: [{ r: 5, w: 100 }] }] });
+    A.exh({ n: "Squat" });
+    const row = harness.doc.querySelector(".sheet").querySelectorAll("[data-workout-id]")[0];
+    assert.ok(row);
+    assert.equal(row.dataset.workoutId, "w1");
+    assert.equal(row.dataset.routineId, "r1");
+    row.click();
+    const sheet = harness.doc.querySelector(".sheet");
+    assert.ok(sheet.innerHTML.includes("Edit Strength"));
+    assert.ok(sheet.innerHTML.includes('id="rest-add"'));
+    assert.ok(sheet.innerHTML.includes('id="rest-stop"'));
+    assert.equal(typeof harness.doc.querySelector("#rest-add").onclick, "function");
+    assert.equal(typeof harness.doc.querySelector("#rest-stop").onclick, "function");
+  });
 });

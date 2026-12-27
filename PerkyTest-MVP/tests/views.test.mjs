@@ -9,7 +9,7 @@ import { groupTasks, currentTaskExportList } from "../js/task-view.js";
 import { dayFlow } from "../js/day-flow.js";
 import { evIc } from "../js/card-utils.js";
 import { recipeCard, recipeSearchText, scaleRecipe } from "../js/recipe-view.js";
-import { buildWorkoutForm } from "../js/workout.js";
+import { buildWorkoutForm, exerciseHistory } from "../js/workout.js";
 import { filterCards, filterRenderedSearch, syncGroupOpen, groupOpenState, captureFocus, restoreFocus } from "../js/view-utils.js";
 import { toggleListFilter, toggleListFilterTarget } from "../js/filters.js";
 import { setTaskQ } from "../js/view-state.js";
@@ -268,6 +268,20 @@ test("workout editing separates routine and session notes and preserves historic
   assert.equal(logging.title, "Renamed routine");
   assert.equal(logging.model[0].plan, "Brace hard");
   assert.equal(logging.model[0].note, "");
+});
+
+test("exercise history links logged workouts and preserves read-only legacy rows (AUD-027)", () => {
+  const workouts = [
+    { id: "w1", routine: "r1", date: "2026-01-01", session: [{ n: "Squat", sets: [{ r: 5, w: 100 }] }, { n: "Bench", sets: [{ r: 5, w: 80 }] }] },
+    { id: "w2", routine: "", date: "2026-01-03", exercise: "Squat", reps: 3, weight: 120, sets: 2 },
+  ];
+  const routines = [{ log: [{ d: "2026-01-02", ex: [{ n: "Squat", r: 4, w: 90 }] }] }];
+  const history = exerciseHistory(workouts, routines, "Squat");
+  assert.deepEqual(history.map(row => [row.id, row.routine, row.date]), [["w2", "", "2026-01-03"], ["", "", "2026-01-02"], ["w1", "r1", "2026-01-01"]]);
+  assert.equal(history[0].sets.length, 2);
+  assert.deepEqual(history[1].sets.map(set => [set.r, set.w]), [[4, 90]]);
+  assert.deepEqual(history[2].sets.map(set => [set.r, set.w]), [[5, 100]]);
+  assert.equal(exerciseHistory(workouts, routines, "Missing").length, 0);
 });
 
 test("Calendar keeps parked events recoverable (AUD-017)", () => {

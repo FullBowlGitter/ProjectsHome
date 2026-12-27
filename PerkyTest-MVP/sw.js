@@ -12,7 +12,7 @@ const FILES = [
   "./js/core.js", "./js/data-state.js", "./js/undo.js", "./js/toast.js",
   "./js/state.js", "./js/ui.js", "./js/backup.js",
   "./js/capture.js", "./js/trends.js", "./js/entity-view.js", "./js/recipe-view.js",
-  "./js/workout.js", "./js/search.js", "./js/data-view.js", "./js/view-state.js",
+  "./js/workout.js", "./js/rest-timer.js", "./js/search.js", "./js/data-view.js", "./js/view-state.js",
   "./js/filters.js", "./js/view-utils.js", "./js/view-indexes.js", "./js/card-utils.js",
   "./js/task-view.js", "./js/task-card.js", "./js/day-flow.js",
   "./js/views.js", "./js/app-helpers.js", "./js/app.js",

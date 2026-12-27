@@ -6,7 +6,8 @@ import { quickPreview, addCapturedRecord } from "./capture.js";
 import { reviewTrends, exerciseTrends } from "./trends.js";
 import { action, mapHref, contactActions, contactFormValue, quoteFormValue, peopleQuoteItems, detailHeading } from "./entity-view.js";
 import { recipeCard, scaleRecipe } from "./recipe-view.js";
-import { buildWorkoutForm } from "./workout.js";
+import { buildWorkoutForm, exerciseHistory } from "./workout.js";
+import { createRestTimer, prepareRestCue } from "./rest-timer.js";
 import { globalSearchText } from "./search.js";
 import { dataView } from "./data-view.js";
 import { openG, openC, taskQ, setTaskQ } from "./view-state.js";
@@ -536,12 +537,17 @@ function workoutSheet(rid,sessionId=null){
     ${x.notes?`<p class="mute">${esc(x.notes)}</p>`:""}
     <label>Keep the screen on<select id="wkw">${[[0,"Off"],[3,"3 minutes after my last tap"],[10,"10 minutes after my last tap"],[30,"30 minutes after my last tap"]].map(([v,l])=>`<option value="${v}" ${+mins===v?"selected":""}>${l}</option>`).join("")}</select></label>${exList()}
     <div id="wk"></div>
-    <label>Notes for this workout<textarea id="wn">${esc(existing?.notes||"")}</textarea></label><div class="row"><button type="button" class="sm" data-rest="60">Rest 60s</button><button type="button" class="sm" data-rest="90">Rest 90s</button><button type="button" class="sm" data-rest="120">Rest 120s</button><span id="rest-clock" class="mute" aria-live="polite"></span></div>
+    <label>Notes for this workout<textarea id="wn">${esc(existing?.notes||"")}</textarea></label><div class="row"><button type="button" class="sm" data-rest="60">Rest 60s</button><button type="button" class="sm" data-rest="90">Rest 90s</button><button type="button" class="sm" data-rest="120">Rest 120s</button><button type="button" class="sm" id="rest-add">+30s</button><button type="button" class="sm" id="rest-stop">Stop</button><span id="rest-clock" class="mute" aria-live="polite"></span></div>
     <div class="row"><button type="button" class="pri" id="sv">${existing?"Save changes":"Finish workout"}</button><button type="button" id="cx">Cancel</button>${existing?'<button type="button" class="dng" id="wdel">Delete</button>':""}</div>`);
-  let restInterval=null;
-  const stopRest=()=>{if(restInterval)clearInterval(restInterval);restInterval=null};
-  setOnSheetClose(stopRest);
-  const startRest=seconds=>{stopRest();let left=seconds;const out=$("#rest-clock");const tick=()=>{if(out)out.textContent="Rest: "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0");if(left<=0){stopRest();if(out)out.textContent="Rest complete"}left--};tick();restInterval=setInterval(tick,1000)};
+  const restTimer=createRestTimer({
+    onTick:left=>{const out=$("#rest-clock");if(out)out.textContent="Rest: "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0")},
+    onComplete:()=>{const out=$("#rest-clock");if(out)out.textContent="Rest complete"},
+    prepareCue:prepareRestCue,
+  });
+  setOnSheetClose(()=>restTimer.stop());
+  const startRest=seconds=>restTimer.start(seconds);
+  $("#rest-add").onclick=()=>restTimer.add(30);
+  $("#rest-stop").onclick=()=>{restTimer.stop();const out=$("#rest-clock");if(out)out.textContent="Rest stopped"};
   const box=$("#wk");
   const grab=()=>box.querySelectorAll("[data-i]").forEach(c=>{const e=model[+c.dataset.i];c.querySelectorAll("[data-f]").forEach(el=>{const f=el.dataset.f;if(f==="n"||f==="note")e[f]=el.value;else e.sets[+el.dataset.j][f]=el.value})});
   const updateVolume=()=>{const el=$("#wvolume");if(el)el.textContent="Volume: "+sessionVolume(model).toLocaleString("en-AU",{maximumFractionDigits:2})+" kg"};
@@ -580,12 +586,15 @@ function workoutSheet(rid,sessionId=null){
   if(existing)$("#wdel").onclick=async()=>{if(await ask("Delete this workout entry?")){const before=snapshotDelete("workouts",existing.id);if(deleteEntity("workouts",existing.id)){pushUndo(before);save();closeSheet();render();toast("Workout deleted",1)}}};
 }
 function exerciseSheet(n){
-  const m=prsOf(n),ks=Object.keys(m).map(Number).sort((a,b)=>a-b),by={};
-  allSets().filter(s=>s.n===n).forEach(s=>(by[s.d]=by[s.d]||[]).push(s));
+  const m=prsOf(n),ks=Object.keys(m).map(Number).sort((a,b)=>a-b),history=exerciseHistory(D.workouts,D.routines,n);
   sheet(`<h2>${esc(n)}</h2>${sec("4-week trends",exerciseTrends(n))}<h3>Heaviest weight at each rep count</h3>
     ${ks.map(q=>`<div class="it"><div class="tx"><b>${q} rep${q==1?"":"s"}: ${m[q].w} kg</b><small>${fmt(m[q].d)}</small></div></div>`).join("")||`<p class="mute">Nothing logged yet.</p>`}
-    <h3>History</h3>${Object.keys(by).sort().reverse().map(d=>`<div class="it"><div class="tx"><b>${fmt(d)}</b><small>${by[d].map(s=>s.r+" × "+s.w+" kg").join(" · ")}</small></div></div>`).join("")}
+    <h3>History</h3>${history.map(row=>{
+      const content=`<span class="tx"><b>${esc(fmt(row.date))}</b><small>${row.sets.map(set=>set.r+" × "+set.w+" kg").join(" · ")}</small></span>`;
+      return row.id?`<button type="button" class="it" data-workout-id="${esc(row.id)}" data-routine-id="${esc(row.routine)}">${content}</button>`:`<div class="it">${content}</div>`;
+    }).join("")||`<p class="mute">Nothing logged yet.</p>`}
     <div class="row"><button type="button" id="cx">Close</button></div>`);
+  document.querySelector(".sheet").querySelectorAll("[data-workout-id]").forEach(button=>button.onclick=()=>workoutSheet(button.dataset.routineId||null,button.dataset.workoutId));
   $("#cx").onclick=closeSheet;
 }
 const reviewView=()=>{

@@ -5,20 +5,30 @@ export const PLANS = { Blank: [], "Full body": ["Squat", "Bench press", "Bent-ov
 let setsCache = null;
 export const invalidateSets = () => { setsCache = null; };
 
+export const workoutSets = workout => {
+  const output = [];
+  (workout.session || []).forEach(exercise => (exercise.sets || []).forEach(set => output.push({ n: exercise.n, r: +set.r || 0, w: +set.w || 0, d: workout.date || "" })));
+  if (!workout.session && workout.exercise && +workout.weight > 0 && +workout.reps > 0) {
+    const sets = +workout.sets, count = Number.isFinite(sets) ? Math.max(1, Math.floor(sets)) : 1;
+    for (let index = 0; index < count; index++) output.push({ n: workout.exercise, r: +workout.reps, w: +workout.weight, d: workout.date || "" });
+  }
+  return output;
+};
+
+export const routineLogSets = log => {
+  const output = [];
+  log.ex.forEach(exercise => {
+    const sets = exercise.sets && exercise.sets.length ? exercise.sets : Array.from({ length: +exercise.s || 1 }, () => exercise);
+    sets.forEach(set => output.push({ n: exercise.n, r: +set.r || 0, w: +set.w || 0, d: log.d || "" }));
+  });
+  return output;
+};
+
 export const allSets = () => {
   if (setsCache) return setsCache;
   const output = [];
-  D.workouts.forEach(workout => {
-    (workout.session || []).forEach(exercise => (exercise.sets || []).forEach(set => output.push({ n: exercise.n, r: +set.r || 0, w: +set.w || 0, d: workout.date || "" })));
-    if (!workout.session && workout.exercise && +workout.weight > 0 && +workout.reps > 0) {
-      const sets = +workout.sets, count = Number.isFinite(sets) ? Math.max(1, Math.floor(sets)) : 1;
-      for (let index = 0; index < count; index++) output.push({ n: workout.exercise, r: +workout.reps, w: +workout.weight, d: workout.date || "" });
-    }
-  });
-  (D.routines || []).forEach(routine => (routine.log || []).forEach(log => log.ex.forEach(exercise => {
-    const sets = exercise.sets && exercise.sets.length ? exercise.sets : Array.from({ length: +exercise.s || 1 }, () => exercise);
-    sets.forEach(set => output.push({ n: exercise.n, r: +set.r || 0, w: +set.w || 0, d: log.d || "" }));
-  })));
+  D.workouts.forEach(workout => output.push(...workoutSets(workout)));
+  (D.routines || []).forEach(routine => (routine.log || []).forEach(log => output.push(...routineLogSets(log))));
   return setsCache = output.filter(set => set.w > 0 && set.r > 0);
 };
 

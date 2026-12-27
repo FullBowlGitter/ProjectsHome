@@ -1,4 +1,4 @@
-import { lastSets } from "./fitness.js";
+import { lastSets, workoutSets, routineLogSets } from "./fitness.js";
 
 export const buildWorkoutForm = (existing, routine) => {
   const value = existing ? (routine || { title: existing.exercise, notes: "", ex: existing.session || [] }) : routine;
@@ -10,4 +10,20 @@ export const buildWorkoutForm = (existing, routine) => {
     sets: (exercise.sets || (lastSets(exercise.n) || Array.from({ length: Math.max(1, +exercise.s || 1) }, () => ({ r: exercise.r, w: exercise.w })))).map(set => ({ r: set.r, w: set.w })),
   }));
   return { x: value, model, title: existing ? existing.exercise : value.title };
+};
+
+export const exerciseHistory = (workouts, routines, name) => {
+  const logged = workouts.map(workout => ({
+    id: workout.id,
+    routine: workout.routine || "",
+    date: workout.date || "",
+    sets: workoutSets(workout).filter(set => set.n === name),
+  })).filter(row => row.sets.length);
+  const legacy = (routines || []).flatMap(routine => (routine.log || []).map(log => ({
+    id: "",
+    routine: "",
+    date: log.d || "",
+    sets: routineLogSets(log).filter(set => set.n === name),
+  }))).filter(row => row.sets.length);
+  return [...logged, ...legacy].sort((a, b) => b.date.localeCompare(a.date));
 };

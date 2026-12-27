@@ -839,7 +839,7 @@ function globalSearch(){
     out.querySelectorAll("[data-gt]").forEach(x=>x.onclick=()=>x.dataset.gt==="routines"?routineSheet(x.dataset.gi):openEntity(x.dataset.gt,x.dataset.gi));
   };
   $("#gsq").addEventListener("input",run);
-  setTimeout(()=>$("#gsq").focus(),60);
+  $("#gsq").focus();
 }
 
 
@@ -879,7 +879,7 @@ function capture(){qk="Note";qp=D.settings.defPrio||"Important";
     burstEl($("#qs"),["#5b4bdb","#8f5cf0","#ffe57f"],14);
     closeSheet();render();toast("Saved as "+qk.toLowerCase());
   };
-  setTimeout(()=>$("#qx").focus(),60);
+  $("#qx").focus();
 }
 
 function dayEdit(s){

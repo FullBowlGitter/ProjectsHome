@@ -33,6 +33,9 @@ function createSheetHarness() {
     rows: Object.assign(makeControl("rows"), { querySelectorAll: selector => selector === ".rx" ? routineRows : [] }),
     gsq: Object.assign(makeControl("gsq"), { addEventListener(type, handler) { this.handler = handler; } }),
     gsr: Object.assign(makeControl("gsr"), { innerHTML: "", querySelectorAll: () => [] }),
+    qx: Object.assign(makeControl("qx"), { addEventListener(type, handler) { this.handler = handler; } }),
+    qxpreview: Object.assign(makeControl("qxpreview"), { innerHTML: "" }),
+    qh: makeControl("qh"), qpbox: makeControl("qpbox"), qs: makeControl("qs"),
   };
   const doc = {
     activeElement: null,
@@ -285,6 +288,20 @@ test("linked-task, relation, and global-search markup escapes imported IDs (fina
     const search = harness.controls.gsr.innerHTML;
     assert.equal(search.includes("<img"), false);
     assert.ok(search.includes('data-gi="bad&quot;&gt;&lt;img'));
+  });
+});
+
+test("Global Search and Quick Capture focus mounted inputs synchronously (final audit)", async () => {
+  await withSheetHarness(async harness => {
+    globalSearch();
+    assert.equal(harness.doc.activeElement, harness.controls.gsq);
+    closeSheet();
+    assert.equal(harness.current, null);
+
+    A.cap();
+    assert.equal(harness.doc.activeElement, harness.controls.qx);
+    closeSheet();
+    assert.equal(harness.current, null);
   });
 });
 

@@ -354,7 +354,6 @@ const S={
       T("nickname","Nickname (optional)","text"),
       T("birthday","Birthday (pick any year if unknown)","date"),
       T("byk","Birth year","select",["Known","Unknown"]),
-      T("sex","Gender (for names like brother or sister)","select",[["","Not set"],"Female","Male"]),
       T("groups","Groups","mref+","groups"),
       T("contacts","Contact methods","contacts"),
       T("company","Company / organisation (optional)","text"),
@@ -452,7 +451,7 @@ const RR=[["parent","parent","grandparent"],["child","child","grandchild"],["chi
 const rt=id=>D.relTypes.find(x=>x.id===id),tn=id=>rt(id)?rt(id).name:"?";
 const inv=id=>{const t=rt(id);return t&&t.mode==="Directed"&&t.inverse?t.inverse:id};
 const pn=id=>{const q=D.people.find(x=>x.id===id);return q?(q.me?"you":q.nickname||q.name):"?"};
-const rname=(id,q)=>{const t=rt(id);if(!t)return id;return(q&&q.sex==="Female"?t.fn:q&&q.sex==="Male"?t.mn:"")||t.name};
+const rname=(id,q)=>{const t=rt(id);if(!t)return id;void q;return t.name};
 
 function graph(){
   if(G)return G;
@@ -527,7 +526,7 @@ function px7Bar(h){
 }
 
 
-const APP_VERSION="v33";
+const APP_VERSION="v34";
 const WIP=4;
 
 const cnt=x=>["tasks","habits","projects","events","notes","people","areas","groups","places","recipes","workouts","routines"].reduce((s,k)=>s+(Array.isArray(x[k])?x[k].length:0),0);

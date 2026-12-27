@@ -7,7 +7,7 @@ import {
   pubHol, dayType, graph, invalidateGraph, mergeData, buildICSLines, parseQuickCapture, parseQuickInput, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, APP_VERSION,
   normStore, pickStoreEntry, deleteEntity, cnt, normPrio, taskFilt, setTaskFilt, isLiveTask, snapshotCollection,
   undoDepth, pushUndo, popUndo, clearUndo,
-  allSets, invalidateSets, sessionVolume, scaleQuantity, recipeChecklist, prsOf, exNames, lastSets,
+  allSets, invalidateSets, sessionVolume, scaleQuantity, recipeChecklist, prsOf, exNames, lastSets, rname,
 } from "../js/core.js";
 
 beforeEach(() => {
@@ -675,8 +675,31 @@ test("people and places use contact arrays and summarize the first relevant meth
   assert.ok(!placeSummary.includes("legacy"));
 });
 
+test("relationship names stay neutral without discarding legacy data (AUD-003)", () => {
+  D.relTypes = [{
+    id: "sibling", name: "Sibling", fn: "Sister", mn: "Brother",
+    inverse: "sibling", mode: "Mutual", desc: "Shares both parents.",
+  }];
+  assert.equal(rname.length, 2);
+  for (const person of [{ sex: "Female" }, { sex: "Male" }, { sex: "" }, {}, null, undefined]) {
+    assert.equal(rname("sibling", person), "Sibling");
+  }
+  assert.equal(rname("unknown", { sex: "Female" }), "unknown");
+  assert.equal(S.people.f.some(field => field.k === "sex"), false);
+
+  const person = { id: "p1", name: "Person", sex: "Female", groups: [], contacts: [] };
+  D.people.push({ id: "me", name: "Me", me: true, groups: [] }, person);
+  D.rels.push({ id: "r1", a: "p1", b: "me", type: "sibling" });
+  invalidateGraph();
+  const summary = S.people.su(person);
+  assert.ok(summary.includes("Sibling"));
+  assert.ok(!summary.includes("Sister"));
+  assert.ok(!summary.includes("Brother"));
+  assert.equal(person.sex, "Female");
+});
+
 test("APP_VERSION and the service-worker cache stay in lockstep", () => {
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.equal(APP_VERSION, "v33");
+  assert.equal(APP_VERSION, "v34");
   assert.ok(sw.includes(`const V = "perkylate-${APP_VERSION}"`));
 });

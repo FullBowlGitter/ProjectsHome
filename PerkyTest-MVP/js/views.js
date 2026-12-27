@@ -45,6 +45,15 @@ function quickGo(d){
   if(["today","cal","tasks","habits","more"].includes(d)){tab=d;sub=null}else{tab="more";sub=d}
   listQ="";render();$("#main").scrollTop=0;
 }
+const VIEW_ENTITY_MAP={tasks:"tasks",habits:"habits",cal:"events",projects:"projects",people:"people",areas:"areas",groups:"groups",places:"places",recipes:"recipes",notes:"notes",routines:"routines",workouts:"workouts"};
+const currentEntityType=()=>{
+  const type=tab==="more"&&sub?VIEW_ENTITY_MAP[sub]:VIEW_ENTITY_MAP[tab];
+  return type&&S[type]?type:null;
+};
+const createLabel=type=>{
+  const label=S[type].l.toLowerCase();
+  return `Create ${/^[aeiou]/.test(label)?"an":"a"} ${label}`;
+};
 let fabMenuAbort=null;
 function fabMenu(){
   const old=$("#fabmenu");
@@ -52,9 +61,10 @@ function fabMenu(){
   if(old){old.remove();fabMenuAbort=null;updateFab();$("#fab")?.focus({preventScroll:true});return}
   const s=D.settings,m=document.createElement("div"),lab=d=>(DEST.find(x=>x[0]===d)||[0,d])[1];
   const close=restoreFocus=>{const open=m.isConnected;m.remove();fabMenuAbort?.abort();fabMenuAbort=null;updateFab();if(restoreFocus&&open)$("#fab")?.focus({preventScroll:true})};
+  const type=currentEntityType(),create=type?`<button type="button" role="menuitem" data-new="${type}">${esc(createLabel(type))}</button>`:"";
   m.id="fabmenu";m.setAttribute("role","menu");m.setAttribute("aria-label","Quick actions");
-  m.innerHTML=`<button type="button" role="menuitem" data-note="1">⚡ Quick note</button>`+[s.qa1,s.qa2,s.qa3].map(d=>`<button type="button" role="menuitem" data-go="${d}">${esc(lab(d))}</button>`).join("");
-  m.onclick=e=>{const b=e.target.closest("button");if(!b)return;e.stopPropagation();close(true);b.dataset.note?capture():quickGo(b.dataset.go)};
+  m.innerHTML=create+`<button type="button" role="menuitem" data-note="1">⚡ Quick note</button>`+[s.qa1,s.qa2,s.qa3].map(d=>`<button type="button" role="menuitem" data-go="${d}">${esc(lab(d))}</button>`).join("");
+  m.onclick=e=>{const b=e.target.closest("button");if(!b)return;e.stopPropagation();close(true);if(b.dataset.new)A.new({type:b.dataset.new});else b.dataset.note?capture():quickGo(b.dataset.go)};
   document.body.append(m);updateFab();
   fabMenuAbort=new AbortController();const signal=fabMenuAbort.signal;
   document.addEventListener("click",e=>{if(m.isConnected&&!e.target.closest("#fabmenu,#fab"))close()},{signal});

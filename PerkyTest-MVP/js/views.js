@@ -755,7 +755,8 @@ const views={
     let list=[...D[sub]].sort(sc.sort||byText("title"));
     const st=lvState(),gOpts=gFields(sc),fOpts=fFields(sc);
     Object.entries(st.f||{}).forEach(([k,v])=>{const f=sc.f.find(x=>x.k===k),s=selOf(v);if(s.length&&f)list=list.filter(r=>fval(r,f).some(x=>s.includes(x)))});
-    const g0=st.g===undefined?(gOpts.some(f=>f.k===DEFG[sub])?DEFG[sub]:""):st.g,gk=g0==="none"?"":g0;
+    const defaultGroup=gOpts.some(f=>f.k===DEFG[sub])?DEFG[sub]:"";
+    const g0=st.g===""||st.g==="none"||gOpts.some(f=>f.k===st.g)?st.g:defaultGroup,gk=g0==="none"?"":g0;
     const row=r=>sub==="recipes"?recipeCard(r,openG):item(sub,r,sub==="projects"||sub==="groups"?`<span class="ic collection-icon" style="--c:${esc(safeColor(r.color))}">${sub==="projects"?"📁":"👥"}</span>`:"");
     let body="";
     if(!gk)body=list.map(row).join("");

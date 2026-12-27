@@ -14,6 +14,7 @@ import { filterCards, filterRenderedSearch, syncGroupOpen, groupOpenState, captu
 import { toggleListFilter, toggleListFilterTarget } from "../js/filters.js";
 import { setTaskQ } from "../js/view-state.js";
 import { dataView } from "../js/data-view.js";
+import { isValidBackup } from "../js/backup.js";
 import { detailHeading, contactActions, contactFormValue, quoteFormValue, peopleQuoteItems } from "../js/entity-view.js";
 import { quickPreview, addCapturedRecord } from "../js/capture.js";
 import { reviewTrendData, exerciseTrendData, reviewTrends, exerciseTrends } from "../js/trends.js";
@@ -82,6 +83,23 @@ test("More filter targets use data-lvf and data-tv rather than the legacy datase
   toggleListFilterTarget(state, { dataset: { lv: "mealType", tv: "Legacy" } });
   assert.equal("undefined" in state.f, false);
   assert.deepEqual(state.f.mealType, []);
+});
+
+test("More list views fall back for unknown saved grouping fields (final audit)", () => {
+  for (const group of ["not-a-field", "constructor", "__proto__"]) {
+    const data = fresh({ projects: [{ id: "p1", title: "Project", status: "Active" }], settings: { lv: { projects: { g: group, f: {} } } } });
+    assert.equal(isValidBackup(data), true, group);
+    setD(data);
+    withActionDom(({ main }) => {
+      assert.doesNotThrow(() => A.sub({ k: "projects" }), group);
+      assert.ok(main.innerHTML.includes('data-g="l:projects:status:Active"'), group);
+    }, "more");
+  }
+  setD(fresh({ projects: [{ id: "p1", title: "Project", status: "Active" }], settings: { lv: { projects: { g: "none", f: {} } } } }));
+  withActionDom(({ main }) => {
+    A.sub({ k: "projects" });
+    assert.equal(main.innerHTML.includes('data-g="l:projects:'), false);
+  }, "more");
 });
 
 test("recipe search indexes every required field and renders it on the card (AUD-007)", () => {

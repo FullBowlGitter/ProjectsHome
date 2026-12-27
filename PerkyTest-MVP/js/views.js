@@ -1087,6 +1087,7 @@ const A={
   dljson:()=>{
     const blob=new Blob([JSON.stringify(backupPayload(),null,2)],{type:"application/json"});
     const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="perkylate-backup-"+today()+".json";a.click();D.settings.lastBackup=today();save();
+    if(tab==="today"&&!sub)render();
     setTimeout(()=>URL.revokeObjectURL(a.href),1500);
     toast("Backup file downloaded");
   },

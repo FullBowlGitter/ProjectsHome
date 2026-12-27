@@ -37,13 +37,14 @@ async function withGlobalAsync(name, value, run) {
   }
 }
 
-function withActionDom(run) {
+function withActionDom(run, initialTab = "tasks") {
   const main = { scrollTop: 0, dataset: {}, children: [], innerHTML: "", contains: () => false, querySelectorAll: () => [] };
   const nav = { innerHTML: "", querySelectorAll: () => [] };
-  const doc = { activeElement: null, title: "", querySelector: selector => selector === "#main" ? main : selector === "#nav" ? nav : null };
+  const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
+  const doc = { activeElement: null, title: "", querySelector: selector => selector === "#main" ? main : selector === "#nav" ? nav : selector === "#toast" ? toastEl : null };
   const storage = { writes: 0, setItem() { this.writes++; } };
   return withGlobal("document", doc, () => withGlobal("localStorage", storage, () => {
-    goTab("tasks");
+    goTab(initialTab);
     return run({ main, nav, doc, storage });
   }));
 }
@@ -926,6 +927,25 @@ test("Home backup nudge and Calendar expose direct backup and ICS import actions
   assert.equal(clicks, 1);
   D.settings.lastBackup = today();
   assert.ok(!views.today().includes("Back up your data"));
+});
+
+test("Home backup download immediately clears the nudge (Phase 5 audit)", () => {
+  D.settings.lastBackup = add(today(), -15);
+  withActionDom(({ main, doc }) => {
+    let downloads = 0;
+    doc.createElement = () => ({ click() { downloads++; } });
+    withGlobal("Blob", class { constructor(parts) { this.parts = parts; } }, () => {
+      withGlobal("URL", { createObjectURL: () => "blob:backup", revokeObjectURL() {} }, () => {
+        withGlobal("setTimeout", () => 1, () => withGlobal("clearTimeout", () => {}, () => {
+          assert.ok(main.innerHTML.includes("Back up your data"));
+          A.dljson();
+          assert.equal(downloads, 1);
+          assert.equal(D.settings.lastBackup, today());
+          assert.ok(!main.innerHTML.includes("Back up your data"));
+        }));
+      });
+    });
+  }, "today");
 });
 
 test("Day Flow renders interactive all-day, due, timed, and habit cards in order (AUD-021)", () => {

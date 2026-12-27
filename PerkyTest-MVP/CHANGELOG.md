@@ -1,5 +1,11 @@
 # Perkylate changelog
 
+## v45
+- Final full-codebase audit fixes:
+  - Corrected captured-date habit rendering and enforced the three-priority Do next limit across every action
+  - Escaped legacy record markup, constrained inline colors and local project images, and handled invalid quick settings safely
+  - Preserved unrelated origin caches and hardened Fitness CSV and ICS exports against formula, markup, and malformed-field injection
+
 ## v44
 - Audit implementation phase 6 — new product capabilities:
   - Added optional File System Access backup linking with IndexedDB handle storage, readwrite permission checks, safe writes, and Download/Import fallbacks

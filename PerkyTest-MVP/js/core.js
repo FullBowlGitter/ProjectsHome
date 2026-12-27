@@ -9,7 +9,7 @@ const cleanEmailForMailto=v=>{
   return/^[a-z][a-z0-9+.-]*:/i.test(cleaned)?"":cleaned;
 };
 const cleanAddressForMaps=v=>String(v??"").trim();
-const SCHEMA_VERSION=3;
+const SCHEMA_VERSION=4;
 const K="perkylate-mvp-v1";
 const DEF={theme:"System",palette:"Indigo Brew",fx:"Full",weekStart:"Monday",holidayRegion:"NSW",homeFlow:"Off",defKind:"Event",defGroup:"Anytime",defPrio:"Important",energy:"Any",wakeMin:3,look:"30",taskGroup:"Project",taskSort:"Priority",qa1:"areas",qa2:"projects",qa3:"routines",schemaVersion:SCHEMA_VERSION};
 let D={areas:[],events:[],habits:[],tasks:[],projects:[],workouts:[],routines:[],people:[],groups:[],places:[],recipes:[],notes:[],days:{},rels:[],relTypes:[],relRules:[],settings:{...DEF}};
@@ -245,8 +245,20 @@ const S={
       );
     }
   },
-  tasks:{l:"Task",pl:"Tasks",req:["title"],init:()=>({done:false,priority:D.settings.defPrio||"Important",tags:[],people:[],showFromStart:false}),
-    chk:o=>o.start&&o.due&&o.start>o.due?"Suggested start date is after the due date.":"",
+  tasks:{l:"Task",pl:"Tasks",req:["title"],init:()=>({done:false,priority:D.settings.defPrio||"Important",tags:[],people:[],showFromStart:false,places:[],checklist:[],parentTask:""}),
+    chk:(o,id)=>{
+      if(o.start&&o.due&&o.start>o.due)return"Suggested start date is after the due date.";
+      if(o.parentTask){
+        if(o.parentTask===id)return"A task cannot be its own parent.";
+        let ancestor=o.parentTask,depth=0;
+        while(ancestor&&depth<100){
+          if(ancestor===id)return"A task cannot be its own ancestor.";
+          ancestor=D.tasks.find(t=>t.id===ancestor)?.parentTask;
+          depth++;
+        }
+      }
+      return"";
+    },
     f:[
       T("title","Task","text"),
       T("description","Description","area"),
@@ -258,6 +270,7 @@ const S={
       T("places","Locations","mref","places"),
       T("checklist","Checklist","checks"),
       T("project","Project","ref+","projects"),
+      T("parentTask","Parent task (optional)","ref","tasks"),
       T("start","Suggested start date (optional)","date"),
       T("showFromStart","Show on Home from start date","toggle",0,false),
       T("due","Due date (optional)","date"),
@@ -526,7 +539,7 @@ function px7Bar(h){
 }
 
 
-const APP_VERSION="v34";
+const APP_VERSION="v35";
 const WIP=4;
 
 const cnt=x=>["tasks","habits","projects","events","notes","people","areas","groups","places","recipes","workouts","routines"].reduce((s,k)=>s+(Array.isArray(x[k])?x[k].length:0),0);
@@ -566,7 +579,8 @@ function deleteEntity(type,id){
       else if(value===id)st.f[key]="";
     });
   });
-  if(type==="people"){
+  if(type==="tasks")clearRef(D.tasks,"parentTask");
+  else if(type==="people"){
     D.rels=D.rels.filter(x=>x.a!==id&&x.b!==id);
     ["tasks","events","projects","areas"].forEach(k=>clearRef(D[k],"people"));
   }else if(type==="projects"){

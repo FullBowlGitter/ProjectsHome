@@ -163,6 +163,51 @@ test("deleteEntity removes records and cascades references", () => {
   assert.equal(deleteEntity("tasks", "me"), false);
 });
 
+test("task hierarchy schema initializes child defaults and prevents circular parents (AUD-006)", () => {
+  const init = S.tasks.init();
+  assert.equal(init.done, false);
+  assert.equal(init.showFromStart, false);
+  assert.deepEqual(init.places, []);
+  assert.deepEqual(init.checklist, []);
+  assert.equal(init.parentTask, "");
+  assert.ok(S.tasks.f.some(field => field.k === "parentTask" && field.t === "ref" && field.o === "tasks"));
+
+  D.tasks.push(
+    { id: "a", title: "A", parentTask: "" },
+    { id: "b", title: "B", parentTask: "a" },
+    { id: "c", title: "C", parentTask: "b" },
+  );
+  assert.equal(S.tasks.chk({ parentTask: "a" }, "a"), "A task cannot be its own parent.");
+  assert.equal(S.tasks.chk({ parentTask: "c" }, "a"), "A task cannot be its own ancestor.");
+  assert.equal(S.tasks.chk({ parentTask: "c" }, "new"), "");
+  assert.equal(S.tasks.chk({ parentTask: "" }, "a"), "");
+  assert.equal(
+    S.tasks.chk({ start: "2026-02-02", due: "2026-01-01", parentTask: "a" }, "a"),
+    "Suggested start date is after the due date.",
+  );
+});
+
+test("deleting tasks orphans direct children without deleting descendants (AUD-006)", () => {
+  const old = "2000-01-01T00:00:00.000Z";
+  D.tasks.push(
+    { id: "parent", title: "Parent", updated_at: old },
+    { id: "child", title: "Child", parentTask: "parent", updated_at: old },
+    { id: "grandchild", title: "Grandchild", parentTask: "child", updated_at: old },
+    { id: "other", title: "Other", parentTask: "", updated_at: old },
+  );
+  assert.equal(deleteEntity("tasks", "parent"), true);
+  assert.deepEqual(D.tasks.map(task => task.id), ["child", "grandchild", "other"]);
+  assert.equal(D.tasks[0].parentTask, "");
+  assert.notEqual(D.tasks[0].updated_at, old);
+  assert.equal(D.tasks[1].parentTask, "child");
+  assert.equal(D.tasks[1].updated_at, old);
+  assert.equal(D.tasks[2].updated_at, old);
+  assert.equal(deleteEntity("tasks", "child"), true);
+  assert.equal(D.tasks[0].id, "grandchild");
+  assert.equal(D.tasks[0].parentTask, "");
+  assert.notEqual(D.tasks[0].updated_at, old);
+});
+
 test("deleteEntity relTypes cascades to rels, rules and inverses", () => {
   const old = "2000-01-01T00:00:00.000Z";
   D.relTypes.push({ id: "rt1", name: "Type", inverse: "rt2", updated_at: old }, { id: "rt2", name: "Other", inverse: "rt1", updated_at: old });
@@ -640,7 +685,7 @@ test("contact cleaning preserves display-independent dial, email, and map action
 });
 
 test("people and places use contact arrays and summarize the first relevant method", () => {
-  assert.equal(SCHEMA_VERSION, 3);
+  assert.equal(SCHEMA_VERSION, 4);
   assert.deepEqual(S.people.init().contacts, []);
   assert.deepEqual(S.places.init().contacts, []);
   for (const schema of [S.people, S.places]) {
@@ -700,6 +745,6 @@ test("relationship names stay neutral without discarding legacy data (AUD-003)",
 
 test("APP_VERSION and the service-worker cache stay in lockstep", () => {
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.equal(APP_VERSION, "v34");
+  assert.equal(APP_VERSION, "v35");
   assert.ok(sw.includes(`const V = "perkylate-${APP_VERSION}"`));
 });

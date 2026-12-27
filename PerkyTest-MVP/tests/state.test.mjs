@@ -73,6 +73,19 @@ test("seed retains the one-time legacy group migration without relation-type bac
   assert.equal(D.rels.length, 0);
 });
 
+test("seed upgrades schema-v3 task data without rewriting hierarchy links (AUD-006)", () => {
+  D.settings.schemaVersion = 3;
+  D.tasks.push(
+    { id: "parent", title: "Parent", parentTask: "", tags: [], people: [] },
+    { id: "child", title: "Child", parentTask: "parent", tags: [], people: [] },
+    { id: "legacy", title: "Legacy", tags: [], people: [] },
+  );
+  seed();
+  assert.equal(D.settings.schemaVersion, 4);
+  assert.equal(D.tasks.find(task => task.id === "child").parentTask, "parent");
+  assert.equal(D.tasks.find(task => task.id === "legacy").parentTask, undefined);
+});
+
 test("seed migrates full and partial legacy contacts for people and places exactly once", () => {
   D.settings.schemaVersion = 2;
   D.people.push({
@@ -82,7 +95,7 @@ test("seed migrates full and partial legacy contacts for people and places exact
   D.places.push({ id: "l1", name: "Place", phone: "02 1234 5678", address: "2 Second St" });
   seed();
   const person = D.people.find(p => p.id === "p1"), place = D.places.find(p => p.id === "l1");
-  assert.equal(D.settings.schemaVersion, 3);
+  assert.equal(D.settings.schemaVersion, 4);
   assert.deepEqual(person.contacts.map(c => [c.kind, c.label, c.value]), [
     ["phone", "Phone", "+61 400 000 000"],
     ["email", "Email", "person@example.com"],

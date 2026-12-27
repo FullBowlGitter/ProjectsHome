@@ -1,5 +1,11 @@
 # Perkylate changelog
 
+## v35
+- Audit phase 3 — linked navigation and task hierarchy:
+  - Made project, event, location, and people pills keyboard-accessible links outside card title buttons, with 44px hit areas and separate `data-nav-*` handling
+  - Added checklist conversion to child tasks with parent/child links, circular-reference validation, O(n) indexes, delete orphaning, and undo for conversion and checklist toggles
+  - Repeat spawning now clears `parentTask` and does not clone existing children; schema v4 blocks hierarchy-unaware cross-tab sync while older backups remain restorable
+
 ## v34
 - Audit phase 2 — neutral relationships and contextual creation:
   - Removed the People gender field so relationship labels no longer assume gender; names and options throughout the app now use neutral relation-type names

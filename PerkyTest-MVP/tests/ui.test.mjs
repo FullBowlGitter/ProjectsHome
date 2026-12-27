@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { markSheetDirty, addIng, WAKE, wakeOn, wakeStop, field, ingRow, contactRow, quoteRow, wireFormHelpers, msRow, setLogo, clearLogo, attachDialogTrap, stackDialog, sheet, updateFab } from "../js/ui.js";
+import { ask, markSheetDirty, addIng, WAKE, wakeOn, wakeStop, field, ingRow, contactRow, quoteRow, wireFormHelpers, msRow, setLogo, clearLogo, attachDialogTrap, stackDialog, sheet, updateFab } from "../js/ui.js";
 
 function withDocument(mock, run) {
   const original = Object.getOwnPropertyDescriptor(globalThis, "document");
@@ -112,6 +112,39 @@ test("FAB ARIA state tracks menu existence and modal visibility", () => {
     assert.equal(attributes.has("aria-haspopup"), false);
     assert.equal(fab.tabIndex, -1);
   });
+});
+
+test("modal focus returns to the FAB when its menu item is removed", async () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "document");
+  const body = { append() {} }, menu = {}, menuItem = { isConnected: true, closest: () => menu };
+  const fab = { isConnected: true, focus() { doc.activeElement = this; } };
+  const ay = { focus() { doc.activeElement = this; } }, an = {};
+  const dialog = {
+    style: {},
+    setAttribute() {},
+    querySelector: selector => selector === "#ay" ? ay : selector === "#an" ? an : null,
+    remove() { this.removed = true; },
+  };
+  const doc = {
+    activeElement: menuItem,
+    body,
+    createElement: () => dialog,
+    querySelector: selector => selector === "#fab" ? fab : null,
+    querySelectorAll: () => [],
+    addEventListener() {}, removeEventListener() {},
+    dispatchEvent() { menuItem.isConnected = false; doc.activeElement = body; },
+  };
+  Object.defineProperty(globalThis, "document", { configurable: true, writable: true, value: doc });
+  try {
+    const pending = ask("Continue");
+    ay.onclick();
+    assert.equal(await pending, true);
+    assert.equal(dialog.removed, true);
+    assert.equal(doc.activeElement, fab);
+  } finally {
+    if (original) Object.defineProperty(globalThis, "document", original);
+    else delete globalThis.document;
+  }
 });
 
 test("contact fields render labelled rows, suggestions, IDs, and kind-appropriate inputs", () => {

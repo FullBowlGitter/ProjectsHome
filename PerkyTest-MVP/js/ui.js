@@ -4,6 +4,7 @@ import { perkDB, BAD, setBAD, save, initialiseStorage } from "./state.js";
 const DIALOG_FOCUSABLE='input:not([type="hidden"]):not([disabled]),textarea:not([disabled]),select:not([disabled]),button:not([disabled]),summary,a[href],[tabindex="0"]';
 const LAYER={sheet:5,recovery:99,modal:100};
 const modalOpened=()=>document.dispatchEvent?.(new Event("perkylate:modalopen"));
+const logicalFocus=el=>el?.closest?.("#fabmenu")?$("#fab"):el;
 const dialogFocusable=d=>[...d.querySelectorAll(DIALOG_FOCUSABLE)].filter(x=>!x.hidden&&x.offsetParent!==null);
 const dialogZ=d=>Number(d.style?.zIndex)||(d.classList?.contains("sheet")?LAYER.sheet:0);
 const stackDialog=(d,base)=>{
@@ -33,8 +34,9 @@ function ask(msg,o={}){
     const d=document.createElement("div");
     d.id="askov";d.className="dialog-layer";d.setAttribute("role","alertdialog");d.setAttribute("aria-modal","true");d.setAttribute("aria-label","Confirmation");d.tabIndex=-1;
     d.innerHTML=`<div class="grp ask-card"><p class="ask-message">${esc(msg)}</p>${o.input?`<input id="aq" class="ask-input">`:""}<div class="row"><button type="button" class="pri" id="ay">${o.ok||(/^(Delete|Replace)/.test(msg)?msg.split(" ")[0]:"OK")}</button>${o.alt?`<button type="button" id="aa">${o.alt}</button>`:""}<button type="button" id="an">Cancel</button></div></div>`;
+    const previous=logicalFocus(document.activeElement);
     modalOpened();document.body.append(d);stackDialog(d,LAYER.modal);
-    const q=d.querySelector("#aq"),previous=document.activeElement;
+    const q=d.querySelector("#aq");
     let detach=()=>{};
     const end=v=>{detach();d.remove();if(previous&&previous.isConnected)previous.focus({preventScroll:true});res(v)};
     detach=attachDialogTrap(d,()=>end(o.input?null:false));
@@ -47,7 +49,7 @@ function ask(msg,o={}){
 function recovery(msg,raw){
   if(document.getElementById("rec"))return;
   const corrupt=BAD!==null;
-  const b=document.createElement("div"),previous=document.activeElement;
+  const b=document.createElement("div"),previous=logicalFocus(document.activeElement);
   b.id="rec";b.className="dialog-layer";b.tabIndex=-1;
   b.setAttribute("role","alertdialog");b.setAttribute("aria-modal","true");b.setAttribute("aria-labelledby","rec-title");b.setAttribute("aria-describedby","rec-message");
   b.innerHTML=`<h2 id="rec-title">Something went wrong</h2><p id="rec-message">${esc(msg)}</p><p>Your data is still on this device. Save a copy before doing anything else.</p><button type="button" class="recovery-action" id="rx">Save a backup file</button>${corrupt?`<button type="button" class="recovery-action" id="rk">Discard corrupt data and start fresh</button>`:""}<button type="button" class="recovery-action" id="rr">Reload</button><button type="button" class="recovery-action" id="rd">Dismiss</button>`;
@@ -196,7 +198,7 @@ function sheet(h,tag="",inPlace=false){
     }
     return;
   }
-  if(!cur)lastFocus=document.activeElement;
+  if(!cur)lastFocus=logicalFocus(document.activeElement);
   closeSheet(false);
   const s=document.createElement("div");
   s.className="sheet";s.dataset.tag=tag;

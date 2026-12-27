@@ -1133,6 +1133,21 @@ test("selective exporters escape content and handle empty inputs (AUD-026)", () 
   assert.equal(tasksMarkdown([]), "");
 });
 
+test("Fitness CSV neutralizes spreadsheet formulas without changing numeric cells (final audit)", () => {
+  const csv = fitnessCSV([
+    { d: "2026-01-01", n: "=1+1", r: 5, w: 100 },
+    { d: "2026-01-02", n: "  +1+1", r: 3, w: 50 },
+    { d: "2026-01-03", n: "@SUM(A1:A2)", r: 2, w: 25 },
+    { d: "2026-01-04", n: "\t=1+1", r: 1, w: 10 },
+    { d: "2026-01-05", n: "Safe", r: -5, w: -100 },
+  ]);
+  assert.ok(csv.includes("2026-01-01,'=1+1,5,100,500\r\n"));
+  assert.ok(csv.includes("2026-01-02,'  +1+1,3,50,150\r\n"));
+  assert.ok(csv.includes("2026-01-03,'@SUM(A1:A2),2,25,50\r\n"));
+  assert.ok(csv.includes("2026-01-04,'\t=1+1,1,10,10\r\n"));
+  assert.ok(csv.includes("2026-01-05,Safe,-5,-100,500\r\n"));
+});
+
 test("toast timing has no legacy undo===2 branch (AUD-018)", () => {
   const source = readFileSync(new URL("../js/toast.js", import.meta.url), "utf8");
   assert.doesNotMatch(source, /undo\s*===\s*2/);

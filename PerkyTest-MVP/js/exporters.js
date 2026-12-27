@@ -14,7 +14,8 @@ export const recipeChecklist = (recipe, factor = 1) => (recipe.ingr || [])
   .filter(item => item.t);
 
 const csvCell = value => {
-  const text = String(value ?? "");
+  let text = String(value ?? "");
+  if (typeof value === "string" && /^[\s]*[=+\-@\t\r\n]/.test(text)) text = "'" + text;
   return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
 };
 

@@ -1,5 +1,12 @@
 # Perkylate changelog
 
+## v33
+- Audit phase 1 — contact methods and action formatting:
+  - Added labelled multi-method phone, email, and address contacts for People and Locations, with idempotent legacy migration
+  - Added contact editing, detail actions, summaries, global-search indexing, and schema-v3 backups with newer-import protection
+  - Preserved raw contact display values while cleaning dial, email, and map actions and blocking URI-scheme inputs
+  - Added schema-aware cross-tab synchronization and responsive, keyboard-accessible contact rows
+
 ## v32
 - Audit phase 0 — design system foundation:
   - Added `DESIGN.md` with shared pixel-art, coffee, schnauzer, and travel/adventure guidelines

@@ -1,13 +1,13 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { D, setD, fresh, today, add, clearUndo, setTaskFilt, S, undoDepth } from "../js/core.js";
+import { D, setD, fresh, today, add, clearUndo, setTaskFilt, S, SCHEMA_VERSION, undoDepth } from "../js/core.js";
 import {
   recipeCard, recipeSearchText, buildWorkoutForm, views, filterCards, syncGroupOpen,
   toggleListFilter, toggleListFilterTarget, groupOpenState, setTaskQ, captureFocus, restoreFocus,
   taskCard, groupTasks, reviewView, dataView, detailHeading, dayFlow, quickPreview, addCapturedRecord,
   reviewTrendData, exerciseTrendData, reviewTrends, exerciseTrends, currentTaskExportList,
-  A, UNDO, UNDO_COLLECTIONS, msel,
+  A, UNDO, UNDO_COLLECTIONS, msel, contactActions, contactFormValue, globalSearchText,
 } from "../js/views.js";
 
 function withGlobal(name, value, run) {
@@ -313,6 +313,82 @@ test("cancelled async project activation does not clone or push undo (AUD-020)",
   assert.equal(D.projects.find(p => p.id === "target").status, "Parking lot");
 });
 
+test("contact form saving preserves IDs, trims values, and filters empty rows", () => {
+  const makeRow = (id, kind, label, value) => ({
+    dataset: { cid: id },
+    querySelector(selector) {
+      if (selector === '[data-c="kind"]') return { value: kind };
+      if (selector === '[data-c="label"]') return { value: label };
+      if (selector === '[data-c="value"]') return { value };
+      return null;
+    },
+  });
+  const rows = [
+    makeRow("existing", "phone", " Personal ", " +61 400 000 000 "),
+    makeRow("empty", "email", "Work", "   "),
+    makeRow("", "email", " Work ", " person@example.com "),
+  ];
+  const result = contactFormValue({ querySelectorAll: selector => selector === ".contact-row" ? rows : [] });
+  assert.equal(result.length, 2);
+  assert.deepEqual(result[0], { id: "existing", kind: "phone", label: "Personal", value: "+61 400 000 000" });
+  assert.equal(result[1].kind, "email");
+  assert.equal(result[1].label, "Work");
+  assert.equal(result[1].value, "person@example.com");
+  assert.ok(result[1].id);
+  assert.notEqual(result[1].id, "existing");
+});
+
+test("contact actions show raw values but clean hrefs and omit unsafe or unsupported methods", () => {
+  const html = contactActions({ contacts: [
+    { kind: "phone", label: "Personal", value: "+61 (400) 000-000" },
+    { kind: "email", label: "Work", value: "person @example.com" },
+    { kind: "address", label: "Home", value: " 1 Main St " },
+    { kind: "phone", label: "Bad", value: "javascript:alert(1)" },
+    { kind: "other", label: "Ignored", value: "not-an-action" },
+  ] }, "Canberra").join("");
+  assert.ok(html.includes('href="tel:+61400000000"'));
+  assert.ok(html.includes("Personal: +61 (400) 000-000"));
+  assert.ok(html.includes('href="mailto:person@example.com"'));
+  assert.ok(html.includes("Work: person @example.com"));
+  assert.ok(html.includes("1%20Main%20St%2C%20Canberra"));
+  assert.ok(html.includes("Home:  1 Main St "));
+  assert.ok(!html.includes("javascript:"));
+  assert.ok(!html.includes("not-an-action"));
+  assert.deepEqual(contactActions({ contacts: null }), []);
+  assert.deepEqual(contactActions({ contacts: [{ kind: "email", value: "java script:alert(1)" }] }), []);
+});
+
+test("global search indexes contact labels and values for people and places", () => {
+  const person = { id: "p1", name: "Person", groups: [], contacts: [
+    { kind: "phone", label: "City Office", value: "+61 400 000 000" },
+    { kind: "email", label: "Personal", value: "person@example.com" },
+  ] };
+  const personText = globalSearchText("people", person);
+  assert.ok(personText.includes("city office"));
+  assert.ok(personText.includes("+61 400 000 000"));
+  assert.ok(personText.includes("person@example.com"));
+  const placeText = globalSearchText("places", { name: "Place", contacts: [
+    { kind: "address", label: "Warehouse", value: "2 Second St" },
+  ] });
+  assert.ok(placeText.includes("warehouse"));
+  assert.ok(placeText.includes("2 second st"));
+});
+
+test("restore rejects newer or malformed schema versions before mutation", async () => {
+  const before = JSON.stringify(D), box = { value: "" };
+  const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
+  const doc = { querySelector: selector => selector === "#bk" ? box : selector === "#toast" ? toastEl : null };
+  const restore = () => withGlobalAsync("document", doc, () => withGlobalAsync("setTimeout", () => 1, () => withGlobalAsync("clearTimeout", () => {}, () => A.restore())));
+  box.value = JSON.stringify({ schema_version: SCHEMA_VERSION + 1, data: fresh({}) });
+  await restore();
+  assert.equal(JSON.stringify(D), before);
+  assert.equal(toastEl.textContent, "This backup is from a newer version of Perkylate and cannot be imported.");
+  box.value = JSON.stringify({ schema_version: "invalid", data: fresh({}) });
+  await restore();
+  assert.equal(JSON.stringify(D), before);
+  assert.equal(toastEl.textContent, "That text is not a valid backup");
+});
+
 test("Backup view stays empty and serializes only on explicit generation (AUD-020)", () => {
   D.tasks.push({ id: "t1", title: "Unique backup marker" });
   const html = withGlobal("screen", { width: 375, height: 812 }, () => withGlobal("innerWidth", 375, () => withGlobal("innerHeight", 812, () => dataView())));
@@ -324,7 +400,8 @@ test("Backup view stays empty and serializes only on explicit generation (AUD-02
   withGlobal("document", doc, () => withGlobal("setTimeout", () => 1, () => withGlobal("clearTimeout", () => {}, () => {
     A.genbk();
     const parsed = JSON.parse(box.value);
-    assert.equal(parsed.app_version, "v32");
+    assert.equal(parsed.app_version, "v33");
+    assert.equal(parsed.schema_version, SCHEMA_VERSION);
     assert.equal(parsed.data.tasks[0].title, "Unique backup marker");
     box.value = "";
     let clipboardWrites = 0;
@@ -543,4 +620,10 @@ test("interactive rows use buttons, workout sets are labelled, and core touch ru
     assert.match(rule[1], /height:44px/);
   }
   assert.match(css, /\.ck::before\{[^}]*inset:8px/);
+  const grip = css.match(/\.contact-row \.grip\{([^}]*)\}/);
+  assert.ok(grip);
+  assert.match(grip[1], /min-width:44px/);
+  assert.match(grip[1], /min-height:44px/);
+  assert.match(css, /\.contact-row \.grip:focus-visible\{outline:3px solid var\(--acc\);outline-offset:2px\}/);
+  assert.match(css, /\.contact-row button\{[^}]*min-width:44px;min-height:44px/);
 });

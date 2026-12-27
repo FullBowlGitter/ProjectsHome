@@ -1,7 +1,17 @@
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const cleanPhoneForDial=v=>{
+  const cleaned=String(v??"").trim().replace(/[\s()\-.]/g,"");
+  return/^[a-z][a-z0-9+.-]*:/i.test(cleaned)?"":cleaned;
+};
+const cleanEmailForMailto=v=>{
+  const cleaned=String(v??"").trim().replace(/\s+/g,"");
+  return/^[a-z][a-z0-9+.-]*:/i.test(cleaned)?"":cleaned;
+};
+const cleanAddressForMaps=v=>String(v??"").trim();
+const SCHEMA_VERSION=3;
 const K="perkylate-mvp-v1";
-const DEF={theme:"System",palette:"Indigo Brew",fx:"Full",weekStart:"Monday",holidayRegion:"NSW",homeFlow:"Off",defKind:"Event",defGroup:"Anytime",defPrio:"Important",energy:"Any",wakeMin:3,look:"30",taskGroup:"Project",taskSort:"Priority",qa1:"areas",qa2:"projects",qa3:"routines"};
+const DEF={theme:"System",palette:"Indigo Brew",fx:"Full",weekStart:"Monday",holidayRegion:"NSW",homeFlow:"Off",defKind:"Event",defGroup:"Anytime",defPrio:"Important",energy:"Any",wakeMin:3,look:"30",taskGroup:"Project",taskSort:"Priority",qa1:"areas",qa2:"projects",qa3:"routines",schemaVersion:SCHEMA_VERSION};
 let D={areas:[],events:[],habits:[],tasks:[],projects:[],workouts:[],routines:[],people:[],groups:[],places:[],recipes:[],notes:[],days:{},rels:[],relTypes:[],relRules:[],settings:{...DEF}};
 
 const UNDO_STACK=[];
@@ -338,7 +348,7 @@ const S={
     ti:r=>r.exercise,
     su:r=>j(fmt(r.date),r.kind,r.session?r.session.length+" exercises, "+r.sets+" sets":(r.sets&&r.reps?r.sets+" × "+r.reps:""),r.weight?r.weight+" kg":"",r.duration?r.duration+" min":"",r.distance?r.distance+" km":"",r.rpe)
   },
-  people:{l:"Person",pl:"People",req:["name"],init:()=>({groups:[]}),sort:byText("name"),
+  people:{l:"Person",pl:"People",req:["name"],init:()=>({groups:[],contacts:[]}),sort:byText("name"),
     f:[
       T("name","Name","text"),
       T("nickname","Nickname (optional)","text"),
@@ -346,21 +356,20 @@ const S={
       T("byk","Birth year","select",["Known","Unknown"]),
       T("sex","Gender (for names like brother or sister)","select",[["","Not set"],"Female","Male"]),
       T("groups","Groups","mref+","groups"),
-      T("phone","Phone","tel"),
-      T("email","Email","email"),
+      T("contacts","Contact methods","contacts"),
       T("company","Company / organisation (optional)","text"),
-      T("address","Address / suburb (optional)","text"),
       T("notes","Notes","area")
     ],
     ti:r=>r.nickname?`${r.name} “${r.nickname}”`:r.name,
     su:r=>{
       const c=graph()[r.id+"|me"];
       const gs=(r.groups||[]).map(id=>D.groups.find(g=>g.id===id)?.name).filter(Boolean);
+      const phone=(Array.isArray(r.contacts)?r.contacts:[]).find(x=>x&&x.kind==="phone"&&String(x.value??"").trim())?.value||"";
       return j(
         r.me?"You":c?rname(c.t,r):"",
         gs.length?gs.join(", "):"",
         r.birthday?"🎂 "+fmt(r.birthday).slice(0,5)+(ageNow(r)?" (age "+ageNow(r)+")":""):"",
-        r.company,r.phone
+        r.company,phone
       );
     }
   },
@@ -386,17 +395,19 @@ const S={
     ti:r=>tn(r.a)+" then "+tn(r.b)+" gives "+tn(r.c),
     su:r=>"If X is the "+tn(r.a).toLowerCase()+" of Y and Y is the "+tn(r.b).toLowerCase()+" of Z, then X is the "+tn(r.c).toLowerCase()+" of Z"
   },
-  places:{l:"Location",pl:"Locations",req:["name"],init:()=>({}),sort:byText("name"),
+  places:{l:"Location",pl:"Locations",req:["name"],init:()=>({contacts:[]}),sort:byText("name"),
     f:[
       T("name","Name","text"),
       T("category","Category","select",[["","Not set"],"Home","Work","Cafe / Restaurant","Shop","Park / Outdoors","Gym / Sport","Health","Friend / Family","Travel","Other"]),
-      T("address","Address","text"),
+      T("contacts","Contact methods","contacts"),
       T("suburb","Suburb / City","text"),
-      T("phone","Phone (optional)","tel"),
       T("url","Website / Maps link (optional)","text"),
       T("notes","Notes","area")
     ],
-    ti:r=>r.name,su:r=>j(r.category,r.address,r.suburb)
+    ti:r=>r.name,su:r=>{
+      const address=(Array.isArray(r.contacts)?r.contacts:[]).find(x=>x&&x.kind==="address"&&String(x.value??"").trim())?.value||"";
+      return j(r.category,address,r.suburb);
+    }
   },
   recipes:{l:"Recipe",pl:"Recipes",req:["title"],init:()=>({}),sort:byText("title"),
     f:[
@@ -516,7 +527,7 @@ function px7Bar(h){
 }
 
 
-const APP_VERSION="v32";
+const APP_VERSION="v33";
 const WIP=4;
 
 const cnt=x=>["tasks","habits","projects","events","notes","people","areas","groups","places","recipes","workouts","routines"].reduce((s,k)=>s+(Array.isArray(x[k])?x[k].length:0),0);
@@ -732,4 +743,4 @@ function buildICSLines(){
 }
 
 
-export { $, esc, K, DEF, D, normStore, pickStoreEntry, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, ws, weekStart, starts, occurs, eventsOn, eventsForDates, DT, DS, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickCapture, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, RT, RR, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, resetAreas, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setTaskFilt, setD, snapshotCollection, buildICSLines, undoDepth, pushUndo, popUndo, clearUndo, setUndoRestore };
+export { $, esc, K, DEF, D, normStore, pickStoreEntry, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, ws, weekStart, starts, occurs, eventsOn, eventsForDates, DT, DS, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickCapture, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, RT, RR, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, resetAreas, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setTaskFilt, setD, snapshotCollection, buildICSLines, undoDepth, pushUndo, popUndo, clearUndo, setUndoRestore };

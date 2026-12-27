@@ -1,6 +1,6 @@
-import { D, resetAreas, deleteEntity, taskFilt, setTaskFilt, snapshotCollection, parseQuickInput, pushUndo, popUndo, $, toast } from "./core.js";
+import { D, resetAreas, deleteEntity, taskFilt, setTaskFilt, snapshotCollection, parseQuickInput, pushUndo, popUndo, SCHEMA_VERSION, $, toast } from "./core.js";
 import { loadLocalFallback, initialiseStorage, setAfterInit, setSyncHandlers, BAD, save } from "./state.js";
-import { recovery, markSheetDirty, msRow, addIng, setLogo, clearLogo, fxResize, initTheme, applyTheme, updateFab, WAKE, wakeOn, ask } from "./ui.js";
+import { recovery, markSheetDirty, msRow, addIng, contactRow, setLogo, clearLogo, fxResize, initTheme, applyTheme, updateFab, WAKE, wakeOn, ask } from "./ui.js";
 import { render, globalSearch, capture, A, UNDO, UNDO_COLLECTIONS, SW, swMake, swReset, syncGroupOpen, lvState, toggleListFilterTarget, goTab, fabGo, addRecord, currentSub } from "./views.js";
 
 function isEditableTarget(el) { return !!el&&(/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)||el.isContentEditable); }
@@ -14,6 +14,14 @@ export function addQuickTask(value){
   if(!parsed.title)return false;
   addRecord("tasks",{title:parsed.title,priority:parsed.priority||D.settings.defPrio,due:parsed.date,project:parsed.project,people:[],tags:parsed.tags,done:false});
   return true;
+}
+
+export function syncSchemaAllowed(remote){
+  const remoteVersion=Number(remote?.data?.settings?.schemaVersion??1),localVersion=Number(D.settings.schemaVersion??SCHEMA_VERSION);
+  if(!Number.isInteger(remoteVersion)||remoteVersion<1){toast("Another tab saved data with an invalid schema version.");return false}
+  if(remoteVersion===localVersion)return true;
+  toast(remoteVersion>localVersion?"Another tab uses a newer Perkylate version. Reload this tab to sync safely.":"Another tab uses an older Perkylate version. Update or reload that tab before syncing.");
+  return false;
 }
 
 function init() {
@@ -125,6 +133,7 @@ function init() {
     const act = b.dataset.act;
     if (act === "add-ing") addIng(b);
     else if (act === "add-check") {b.previousElementSibling.insertAdjacentHTML("beforeend", msRow({}));markSheetDirty()}
+    else if (act === "add-contact") {b.previousElementSibling.insertAdjacentHTML("beforeend", contactRow({}));markSheetDirty()}
     else if (act === "remove-row") {b.parentNode.remove();markSheetDirty()}
     else if (act === "clear-logo") clearLogo(b);
   });
@@ -172,7 +181,8 @@ function init() {
 
   /* ---------------- Bootstrap ---------------- */
   setSyncHandlers(
-    () => {
+    remote => {
+      if (!syncSchemaAllowed(remote)) return false;
       const openSheet = document.querySelector(".sheet");
       if (openSheet?.dataset.dirty) { toast("Another tab saved. Save or close this sheet before reloading."); return false; }
       return true;

@@ -1,4 +1,4 @@
-import { $, esc, K, D, toast, p2, pd, today, fmt, add, diffDays, dname, ws, weekStart, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, S, pn, rname, graph, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setD, snapshotCollection, buildICSLines, pushUndo, clearUndo, setUndoRestore } from "./core.js";
+import { $, esc, K, D, toast, p2, pd, today, fmt, add, diffDays, dname, ws, weekStart, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, pn, rname, graph, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setD, snapshotCollection, buildICSLines, pushUndo, clearUndo, setUndoRestore } from "./core.js";
 import { setBAD, save, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport } from "./state.js";
 import { ask, PX, burstEl, field, markSheetDirty, tryClose, sheet, closeSheet, updateFab, COND, wireFormHelpers, wakeSet, applyTheme, setOnSheetClose } from "./ui.js";
 
@@ -108,6 +108,33 @@ function clearValidationError(sh,key){
     el.removeAttribute("aria-invalid");
   });
 }
+const action=(href,label)=>`<a class="sm action-link" href="${esc(href)}">${esc(label)}</a>`;
+const mapHref=query=>"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(query);
+const contactAction=(c,mapHint="")=>{
+  if(!c||typeof c!=="object")return"";
+  const raw=String(c.value??""),label=String(c.label||"").trim();
+  if(c.kind==="phone"){
+    const value=cleanPhoneForDial(raw);if(!value)return"";
+    return action("tel:"+value,`📞 ${label||"Call"}: ${raw}`);
+  }
+  if(c.kind==="email"){
+    const value=cleanEmailForMailto(raw);if(!value)return"";
+    return action("mailto:"+value,`✉️ ${label||"Email"}: ${raw}`);
+  }
+  if(c.kind==="address"){
+    const query=cleanAddressForMaps([cleanAddressForMaps(raw),cleanAddressForMaps(mapHint)].filter(Boolean).join(", "));if(!query)return"";
+    return action(mapHref(query),`📍 ${label||"Maps"}: ${raw}`);
+  }
+  return"";
+};
+const contactActions=(r,mapHint="",kinds=["phone","email","address"])=>(Array.isArray(r.contacts)?r.contacts:[]).filter(c=>c&&kinds.includes(c.kind)).map(c=>contactAction(c,mapHint)).filter(Boolean);
+const contactFormValue=el=>[...el.querySelectorAll(".contact-row")].map(row=>({
+  id:row.dataset.cid||crypto.randomUUID(),
+  kind:row.querySelector('[data-c="kind"]').value,
+  label:row.querySelector('[data-c="label"]').value.trim(),
+  value:row.querySelector('[data-c="value"]').value.trim()
+})).filter(x=>x.value);
+
 const DETAIL_TYPES=new Set(["people","projects","areas","events","places"]);
 function openEntity(type,id){if(id&&DETAIL_TYPES.has(type))detailSheet(type,id);else edit(type,id)}
 function edit(type,id,pre){
@@ -119,9 +146,8 @@ function edit(type,id,pre){
   let extra="";
   if(type==="people"){
     extra+=relFields(id);
-    if(id&&(r.phone||r.email)){
-      extra+=`<div class="row">${r.phone?`<a class="sm action-link" href="tel:${esc(r.phone)}">📞 Call</a>`:""}${r.email?`<a class="sm action-link" href="mailto:${esc(r.email)}">✉️ Email</a>`:""}</div>`;
-    }
+    const links=id?contactActions(r,"",["phone","email"]):[];
+    if(links.length)extra+=`<div class="row">${links.join("")}</div>`;
     if(id){
       const linked=D.tasks.filter(k=>!k.done&&(k.people||[]).includes(id));
       if(linked.length)extra+=`<h3>Linked open tasks (${linked.length})</h3>`+linked.map(k=>`<button type="button" class="it" data-jt="${k.id}"><span class="tx"><b>${esc(k.title)}</b><small>${esc(S.tasks.su(k))}</small></span></button>`).join("");
@@ -135,6 +161,8 @@ function edit(type,id,pre){
     extra+=`<div class="row"><button type="button" class="sm" id="n2t">→ Convert to task</button><button type="button" class="sm" id="n2e">→ Convert to event</button></div>`;
   }
   if(type==="places"&&id){
+    const links=contactActions(r,r.suburb||"");
+    if(links.length)extra+=`<div class="row">${links.join("")}</div>`;
     const l=D.tasks.filter(k=>live(k)&&(k.places||[]).includes(id));
     extra+=`<h3>Open tasks here</h3>`+(l.map(k=>`<button type="button" class="it" data-jt="${k.id}"><span class="tx"><b>${esc(k.title)}</b></span></button>`).join("")||`<p class="mute">None yet.</p>`)+`<div class="row"><button type="button" class="sm" id="plt">Add task here</button></div>`;
   }
@@ -183,6 +211,7 @@ function edit(type,id,pre){
     sc.f.forEach(f=>{
       const el=$("#f_"+f.k);
       if(f.t==="ingr")o[f.k]=[...el.querySelectorAll(".ing")].map(x=>({t:x.querySelector("[data-i=t]").value.trim(),q:x.querySelector("[data-i=q]").value,u:x.querySelector("[data-i=u]").value})).filter(x=>x.t);
+      else if(f.t==="contacts")o[f.k]=contactFormValue(el);
       else if(f.t==="checks")o[f.k]=[...el.children].map(x=>({done:x.children[1].checked,t:x.children[2].value.trim()})).filter(x=>x.t);
       else if(f.t==="days")o[f.k]=[...el.querySelectorAll(":checked")].map(c=>+c.value);
       else if(f.t==="toggle")o[f.k]=el.classList.contains("on");
@@ -245,18 +274,18 @@ const detailHeading=(type,r,title)=>`${type==="projects"&&r.img?`<img class="det
 function detailSheet(type,id){
   const r=D[type]?.find(x=>x.id===id);if(!r)return;
   const sc=S[type],title=sc.ti(r),actions=[],pre=type==="people"?{people:[id]}:type==="projects"?{project:id}:type==="areas"?{area:id}:type==="places"?{places:[id]}:type==="events"?{event:id}:{};
-  const action=(href,label)=>`<a class="sm action-link" href="${esc(href)}">${label}</a>`;
   const link=(t,x)=>`<button type="button" class="it" data-linked-type="${t}" data-linked-id="${esc(x.id)}"><span class="tx"><b>${esc(S[t].ti(x))}</b><small>${esc(S[t].su(x))}</small></span></button>`;
   const section=(title,items)=>items.length?`<h3>${title}</h3>${items.join("")}`:"";
   if(type==="people"){
-    if(r.phone)actions.push(action("tel:"+r.phone,"📞 Call"));
-    if(r.email)actions.push(action("mailto:"+r.email,"✉️ Email"));
+    actions.push(...contactActions(r));
     actions.push(`<button type="button" class="sm" id="drel">Relationships</button>`);
   }
   if(type==="places"){
-    const query=r.url||[r.address,r.suburb].filter(Boolean).join(", ");
-    if(query)actions.push(action(/^https?:\/\//i.test(query)?query:"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(query),r.url?"Website / Maps":"📍 Maps"));
-    if(r.phone)actions.push(action("tel:"+r.phone,"📞 Call"));
+    const url=cleanAddressForMaps(r.url),suburb=cleanAddressForMaps(r.suburb);
+    if(url)actions.push(action(/^https?:\/\//i.test(url)?url:mapHref(url),"Website / Maps"));
+    actions.push(...contactActions(r,suburb));
+    const hasAddress=(Array.isArray(r.contacts)?r.contacts:[]).some(c=>c&&c.kind==="address"&&cleanAddressForMaps(c.value));
+    if(!url&&!hasAddress&&suburb)actions.push(action(mapHref(suburb),"📍 Maps"));
   }
   if(type==="events"&&r.url&&/^https?:\/\//i.test(r.url))actions.push(action(r.url,"Open link"));
   actions.push(`<button type="button" class="sm pri" id="dadd">+ Add task</button>`);
@@ -1018,6 +1047,11 @@ function render(){
 
 
 /* ---------------- GLOBAL SEARCH ---------------- */
+const globalSearchText=(t,r)=>{
+  const title=t==="routines"?r.title:S[t].ti(r),summary=t==="routines"?(r.ex||[]).map(x=>x.n).join(" "):S[t].su(r);
+  const contacts=(Array.isArray(r.contacts)?r.contacts:[]).map(c=>[c?.label,c?.value].filter(Boolean).join(" ")).join(" ");
+  return [title,summary,r.nickname,r.notes,r.body,r.ingredients,(r.ingr||[]).map(x=>x.t).join(" "),(r.checklist||[]).map(x=>x.t).join(" "),parseTags(r.tags).join(" "),contacts].filter(Boolean).join(" ").toLowerCase();
+};
 function globalSearch(){
   sheet(`<h2>Search Perkylate</h2><div class="sbox"><span class="sic">${PX.search(15)}</span><input id="gsq" type="search" placeholder="Tasks, events, people, nicknames, recipes…"></div><div id="gsr" style="margin-top:12px"><p class="mute">Start typing to search across everything.</p></div><div class="row"><button type="button" id="cn">Close</button></div>`,"search");
   $("#cn").onclick=closeSheet;
@@ -1026,9 +1060,7 @@ function globalSearch(){
     if(!q){out.innerHTML=`<p class="mute">Start typing to search across everything.</p>`;return}
     const types=["tasks","events","people","projects","areas","groups","habits","notes","recipes","places","workouts","routines"],hits=[];
     types.forEach(t=>D[t].forEach(r=>{
-      const title=t==="routines"?r.title:S[t].ti(r),summary=t==="routines"?(r.ex||[]).map(x=>x.n).join(" "):S[t].su(r);
-      const hay=[title,summary,r.nickname,r.notes,r.body,r.ingredients,(r.ingr||[]).map(x=>x.t).join(" "),(r.checklist||[]).map(x=>x.t).join(" "),parseTags(r.tags).join(" ")].filter(Boolean).join(" ").toLowerCase();
-      if(hay.includes(q))hits.push({t,r});
+      if(globalSearchText(t,r).includes(q))hits.push({t,r});
     }));
     out.innerHTML=hits.length?hits.slice(0,25).map(({t,r})=>`<button type="button" class="it" data-gt="${t}" data-gi="${r.id}"><span class="tx"><b>${esc(t==="routines"?r.title:S[t].ti(r))}</b><small>${t==="routines"?"Fitness routine":S[t].l} · ${esc(t==="routines"?(r.ex||[]).map(x=>x.n).join(", "):S[t].su(r))}</small></span></button>`).join(""):`<p class="mute">No matches for “${esc(q)}”.</p>`;
     out.querySelectorAll("[data-gt]").forEach(x=>x.onclick=()=>x.dataset.gt==="routines"?routineSheet(x.dataset.gi):openEntity(x.dataset.gt,x.dataset.gi));
@@ -1108,6 +1140,7 @@ function dayEdit(s){
 const UNDO={tog:"Task updated",tunpark:"Task restored",hab:"Habit updated",hrest:"Rest day updated",tstale:"Task moved",achk:"Checklist updated",pact:"Project activated",groceries:"Ingredients added to Tasks"};
 const UNDO_COLLECTIONS={tog:"tasks",tunpark:"tasks",tstale:"tasks",hab:"habits",hrest:"habits",achk:"areas",groceries:"tasks"};
 
+const backupPayload=()=>({app:"perkylate-mvp",schema_version:SCHEMA_VERSION,app_version:APP_VERSION,exported_at:new Date().toISOString(),data:D});
 const downloadText=(content,type,filename)=>{
   const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement("a");
   a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
@@ -1188,17 +1221,22 @@ const A={
   recipesmd:()=>{if(!D.recipes.length)return toast("No recipes to export");downloadText(recipesMarkdown(D.recipes),"text/markdown;charset=utf-8","perkylate-recipes-"+today()+".md");toast("Recipes Markdown downloaded")},
   tasksmd:()=>{const tasks=currentTaskExportList();if(!tasks.length)return toast("No tasks match this filter");downloadText(tasksMarkdown(tasks),"text/markdown;charset=utf-8","perkylate-tasks-"+today()+".md");toast("Tasks Markdown downloaded")},
   dljson:()=>{
-    const blob=new Blob([JSON.stringify({app:"perkylate-mvp",schema_version:2,app_version:APP_VERSION,exported_at:new Date().toISOString(),data:D},null,2)],{type:"application/json"});
+    const blob=new Blob([JSON.stringify(backupPayload(),null,2)],{type:"application/json"});
     const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="perkylate-backup-"+today()+".json";a.click();D.settings.lastBackup=today();save();
     setTimeout(()=>URL.revokeObjectURL(a.href),1500);
     toast("Backup file downloaded");
   },
   uljson:()=>$("#impf").click(),
-  genbk:()=>{const b=$("#bk");b.value=JSON.stringify({app:"perkylate-mvp",schema_version:2,app_version:APP_VERSION,exported_at:new Date().toISOString(),data:D});toast("Text backup generated")},
+  genbk:()=>{const b=$("#bk");b.value=JSON.stringify(backupPayload());toast("Text backup generated")},
   copy:()=>{const b=$("#bk");if(!b.value.trim())return toast("Generate or paste a backup first");navigator.clipboard.writeText(b.value).then(()=>toast("Backup copied"),()=>{b.select();toast("Select the text and copy it")})},
   restore:async()=>{
     let o;
-    try{const parsed=JSON.parse($("#bk").value);o=parsed.data||parsed;if(!o||typeof o!=="object"||!Array.isArray(o.events||[]))throw 0}
+    try{
+      const parsed=JSON.parse($("#bk").value),importVersion=Number(parsed.schema_version??1);
+      if(!Number.isInteger(importVersion)||importVersion<1)throw 0;
+      if(importVersion>SCHEMA_VERSION)return toast("This backup is from a newer version of Perkylate and cannot be imported.");
+      o=parsed.data||parsed;if(!o||typeof o!=="object"||!Array.isArray(o.events||[]))throw 0
+    }
     catch{return toast("That text is not a valid backup")}
     const mode=await ask("This backup has "+cnt(o)+" items (tasks, habits, projects, events, notes and people) and you have "+cnt(D)+". How should it be imported? Merge keeps your data and adds or updates items from the backup. Replace swaps everything for the backup.",{ok:"Merge",alt:"Replace"});
     if(!mode)return;
@@ -1239,4 +1277,4 @@ const fabGo=async()=>{
 const goTab=t=>{tab=t;sub=null;listQ="";render();const m=document.querySelector("#main");if(m)m.scrollTop=0};
 
 
-export { toggleListFilter, toggleListFilterTarget, msel, lvState, SW, swReset, swMake, fabMenu, setTaskQ, taskCard, groupTasks, groupOpenState, recipeCard, recipeSearchText, dataView, detailHeading, dayFlow, quickPreview, buildWorkoutForm, reviewTrendData, exerciseTrendData, reviewTrends, exerciseTrends, reviewView, currentTaskExportList, views, captureFocus, restoreFocus, filterCards, syncGroupOpen, render, globalSearch, addRecord, addCapturedRecord, capture, UNDO, UNDO_COLLECTIONS, A, fabGo, goTab, currentSub };
+export { toggleListFilter, toggleListFilterTarget, msel, lvState, SW, swReset, swMake, fabMenu, setTaskQ, taskCard, groupTasks, groupOpenState, recipeCard, recipeSearchText, dataView, detailHeading, contactActions, contactFormValue, globalSearchText, dayFlow, quickPreview, buildWorkoutForm, reviewTrendData, exerciseTrendData, reviewTrends, exerciseTrends, reviewView, currentTaskExportList, views, captureFocus, restoreFocus, filterCards, syncGroupOpen, render, globalSearch, addRecord, addCapturedRecord, capture, UNDO, UNDO_COLLECTIONS, A, fabGo, goTab, currentSub };

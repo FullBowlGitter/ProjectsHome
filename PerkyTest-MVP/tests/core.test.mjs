@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import {
   D, setD, fresh, today, add, diffDays, ymd, pd, weekStart,
   starts, occurs, eventsOn, eventsForDates, nextDue, taskProjectsOn, habFreq, habStreak, habDue, habitScheduledOn, isDaily, onHome,
-  pubHol, dayType, graph, invalidateGraph, mergeData, buildICSLines, parseQuickCapture, parseQuickInput, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, APP_VERSION,
+  pubHol, dayType, graph, invalidateGraph, mergeData, buildICSLines, parseQuickCapture, parseQuickInput, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, APP_VERSION,
   normStore, pickStoreEntry, deleteEntity, cnt, normPrio, taskFilt, setTaskFilt, isLiveTask, snapshotCollection,
   undoDepth, pushUndo, popUndo, clearUndo,
   allSets, invalidateSets, sessionVolume, scaleQuantity, recipeChecklist, prsOf, exNames, lastSets,
@@ -627,8 +627,56 @@ test("toast timing has no legacy undo===2 branch (AUD-018)", () => {
   assert.ok(source.includes("undo?5000:2700"));
 });
 
+test("contact cleaning preserves display-independent dial, email, and map action rules", () => {
+  assert.equal(cleanPhoneForDial(" +61 (400) 000-000 "), "+61400000000");
+  assert.equal(cleanPhoneForDial("(02) 1234.5678"), "0212345678");
+  assert.equal(cleanPhoneForDial("javascript:alert(1)"), "");
+  assert.equal(cleanPhoneForDial(" java script:alert(1)"), "");
+  assert.equal(cleanEmailForMailto(" person @example.com "), "person@example.com");
+  assert.equal(cleanEmailForMailto("mailto:user@example.com"), "");
+  assert.equal(cleanEmailForMailto("java script:alert(1)"), "");
+  assert.equal(cleanAddressForMaps("  1 Main St  "), "1 Main St");
+  assert.equal(cleanAddressForMaps(null), "");
+});
+
+test("people and places use contact arrays and summarize the first relevant method", () => {
+  assert.equal(SCHEMA_VERSION, 3);
+  assert.deepEqual(S.people.init().contacts, []);
+  assert.deepEqual(S.places.init().contacts, []);
+  for (const schema of [S.people, S.places]) {
+    assert.equal(schema.f.filter(f => f.k === "contacts" && f.t === "contacts").length, 1);
+    for (const legacy of ["phone", "email", "address"]) assert.equal(schema.f.some(f => f.k === legacy), false);
+  }
+  const person = {
+    id: "p1", name: "Person", groups: [], company: "Acme", phone: "legacy",
+    contacts: [
+      { id: "c1", kind: "email", label: "Work", value: "person@example.com" },
+      { id: "c0", kind: "phone", label: "Blank", value: " \n" },
+      { id: "c2", kind: "phone", label: "Personal", value: "+61 400 000 000" },
+      { id: "c3", kind: "phone", label: "Mobile", value: "+61 499 999 999" },
+    ],
+  };
+  const personSummary = S.people.su(person);
+  assert.ok(personSummary.includes("Acme"));
+  assert.ok(personSummary.includes("+61 400 000 000"));
+  assert.ok(!personSummary.includes("+61 499 999 999"));
+  assert.ok(!personSummary.includes("legacy"));
+  const placeSummary = S.places.su({
+    category: "Work", suburb: "Canberra", address: "legacy",
+    contacts: [
+      { id: "c0", kind: "address", label: "Blank", value: "\t" },
+      { id: "c4", kind: "address", label: "Office", value: "1 First St" },
+      { id: "c5", kind: "address", label: "Warehouse", value: "2 Second St" },
+    ],
+  });
+  assert.ok(placeSummary.includes("1 First St"));
+  assert.ok(placeSummary.includes("Canberra"));
+  assert.ok(!placeSummary.includes("2 Second St"));
+  assert.ok(!placeSummary.includes("legacy"));
+});
+
 test("APP_VERSION and the service-worker cache stay in lockstep", () => {
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.equal(APP_VERSION, "v32");
+  assert.equal(APP_VERSION, "v33");
   assert.ok(sw.includes(`const V = "perkylate-${APP_VERSION}"`));
 });

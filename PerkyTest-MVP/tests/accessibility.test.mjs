@@ -17,6 +17,7 @@ test("audited controls have 44px targets and modal FAB is unreachable", () => {
     assert.match(body, /min-width:44px/, selector);
     assert.match(body, /min-height:44px/, selector);
   }
+  assert.match(rule("details summary"), /min-height:44px/);
   assert.match(rule("details.grp summary"), /min-width:44px/);
   assert.match(rule("details.grp summary"), /min-height:44px/);
   assert.match(rule(".sw"), /min-width:46px/);

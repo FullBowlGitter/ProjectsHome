@@ -208,7 +208,7 @@ fieldset.pgrid{border:0;padding:0;margin:0;min-width:0}fieldset.pgrid legend{pad
 
 /* Details / Recipes */
 details.it{display:block}
-details summary{cursor:pointer;list-style:none}
+details summary{cursor:pointer;list-style:none;min-height:44px}
 details summary::-webkit-details-marker{display:none}
 details p,details ul{margin:8px 0 0}
 details ul{padding-left:20px}

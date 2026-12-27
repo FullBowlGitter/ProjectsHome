@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { D, setD, fresh } from "../js/core.js";
-import { parseICS } from "../js/ics.js";
+import { D, setD, fresh, mergeData } from "../js/core.js";
+import { buildICSLines, parseICS } from "../js/ics.js";
 
 const calendar = lines => ["BEGIN:VCALENDAR", "VERSION:2.0", ...lines, "END:VCALENDAR", ""].join("\r\n");
 const localParts = date => ({
@@ -106,10 +106,49 @@ test("ICS import skips invalid, duplicate, cancelled, override, and unsupported-
   assert.equal(result.skipped, 9);
 });
 
+test("Perkylate ICS round-trips preserve local-only fields, place identity, and modification time (Phase 5 audit)", () => {
+  D.people.push({ id: "p1", name: "Person" });
+  D.places.push({ id: "place1", name: "Office", contacts: [] });
+  D.events.push({
+    id: "e1", title: "Meeting", date: "2026-03-02", time: "09:00", kind: "Meeting",
+    people: ["p1"], tags: ["work"], url: "https://example.com", place: "place1", notes: "Notes",
+    created_at: "2026-01-01T00:00:00.000Z", updated_at: "2026-01-02T00:00:00.000Z",
+  });
+  const exported = buildICSLines({ eventIds: ["e1"], includeBirthdays: false }).join("\r\n") + "\r\n";
+  assert.ok(exported.includes("LAST-MODIFIED:20260102T000000Z"));
+  const unchanged = parseICS(exported);
+  assert.equal(unchanged.events[0].updated_at, "2026-01-02T00:00:00.000Z");
+  assert.equal(unchanged.events[0].place, "place1");
+  assert.equal(unchanged.places.length, 0);
+  const before = JSON.stringify(D);
+  assert.deepEqual(mergeData(D, unchanged), { added: 0, updated: 0 });
+  assert.equal(JSON.stringify(D), before);
+
+  const changedText = exported.replace("SUMMARY:Meeting", "SUMMARY:Updated").replace("LAST-MODIFIED:20260102T000000Z", "LAST-MODIFIED:20260103T000000Z");
+  const changed = parseICS(changedText);
+  assert.equal(changed.events[0].kind, undefined);
+  assert.equal(changed.events[0].people, undefined);
+  assert.equal(changed.events[0].tags, undefined);
+  assert.equal(changed.events[0].url, undefined);
+  assert.equal(changed.events[0].created_at, undefined);
+  assert.deepEqual(mergeData(D, changed), { added: 0, updated: 1 });
+  assert.equal(D.events[0].title, "Updated");
+  assert.equal(D.events[0].kind, "Meeting");
+  assert.deepEqual(D.events[0].people, ["p1"]);
+  assert.deepEqual(D.events[0].tags, ["work"]);
+  assert.equal(D.events[0].url, "https://example.com");
+  assert.equal(D.events[0].created_at, "2026-01-01T00:00:00.000Z");
+  assert.equal(D.events[0].place, "place1");
+  assert.equal(D.places.length, 1);
+});
+
 test("ICS import rejects malformed calendars and preserves existing Perkylate export IDs", () => {
   assert.throws(() => parseICS("not a calendar"), /calendar/i);
   assert.throws(() => parseICS("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:x\r\nEND:VCALENDAR"), /calendar/i);
   assert.throws(() => parseICS("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:x\r\nDTSTART;VALUE=DATE:20260302\r\nEND:VEVENT"), /calendar/i);
+  assert.throws(() => parseICS("BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:outside\r\nDTSTART;VALUE=DATE:20260302\r\nEND:VEVENT"), /calendar/i);
+  assert.throws(() => parseICS("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:x\r\nDTSTART;VALUE=DATE:20260302\r\nEND:VCALENDAR\r\nEND:VEVENT"), /calendar/i);
+  assert.throws(() => parseICS("BEGIN:VCALENDAR\r\nBEGIN:VTIMEZONE\r\nBEGIN:VEVENT\r\nUID:nested\r\nDTSTART;VALUE=DATE:20260302\r\nEND:VEVENT\r\nEND:VTIMEZONE\r\nEND:VCALENDAR"), /calendar/i);
   D.events.push({ id: "local-<id>", title: "Existing" });
   const own = parseICS(calendar([
     "BEGIN:VEVENT", "UID:local-<id>@perkylate", "DTSTART;VALUE=DATE:20260302", "SUMMARY:Existing", "END:VEVENT",

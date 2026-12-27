@@ -21,13 +21,19 @@ const foldICSLine = line => {
   return output + current;
 };
 
+const icsStamp = value => {
+  if (value === undefined || value === null || value === "") return "";
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+};
+
 export function buildICSLines(filter = {}) {
   const options = filter && typeof filter === "object" ? filter : {};
   const eventIds = Array.isArray(options.eventIds) && options.eventIds.length ? options.eventIds : null;
   const kinds = Array.isArray(options.kinds) && options.kinds.length ? options.kinds : null;
   const dateFrom = typeof options.dateFrom === "string" ? options.dateFrom : "";
   const dateTo = typeof options.dateTo === "string" ? options.dateTo : "";
-  const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const stamp = icsStamp(new Date());
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Perkylate//Personal Calendar//EN", "CALSCALE:GREGORIAN"];
   const addEvent = (uid, title, start, extra = [], startTime = "", end = "", endTime = "") => {
     if (!start) return;
@@ -44,7 +50,8 @@ export function buildICSLines(filter = {}) {
     if (kinds && !kinds.includes(event.kind || "Event")) return false;
     return true;
   }).forEach(event => {
-    const extra = [], repeat = normRepeat(event.repeat);
+    const extra = [], repeat = normRepeat(event.repeat), modified = icsStamp(event.updated_at);
+    if (modified) extra.push("LAST-MODIFIED:" + modified);
     if (repeat !== "none") {
       const frequency = ({ daily: "DAILY", weekly: "WEEKLY", monthly: "MONTHLY", yearly: "YEARLY" })[repeat];
       if (frequency) {
@@ -236,6 +243,7 @@ const importEvent = properties => {
   let id;
   try { id = importedId(uid); }
   catch { return null; }
+  const existing = D.events.find(event => event.id === id) || null;
   const created = instant(first("CREATED")?.value), updated = instant(first("LAST-MODIFIED")?.value) || instant(first("DTSTAMP")?.value) || created;
   const event = {
     id, title: unescapeICS(first("SUMMARY")?.value || "").trim() || "Untitled event",
@@ -246,6 +254,13 @@ const importEvent = properties => {
     tags: properties.filter(property => property.name === "CATEGORIES").flatMap(property => categoryValues(property.value)).map(tag => unescapeICS(tag).trim()).filter(Boolean),
     created_at: created, updated_at: updated,
   };
+  if (existing) {
+    delete event.kind;
+    delete event.people;
+    if (!first("URL")) delete event.url;
+    if (!properties.some(property => property.name === "CATEGORIES")) delete event.tags;
+    if (!created) delete event.created_at;
+  }
   const endLine = first("DTEND");
   if (endLine) {
     const end = temporal(endLine);
@@ -263,9 +278,13 @@ const importEvent = properties => {
   const location = unescapeICS(first("LOCATION")?.value || "").trim();
   let place = null;
   if (location) {
-    const placeId = "ics-place-" + encodeURIComponent(uid);
-    event.place = placeId;
-    place = { id: placeId, name: location, contacts: [], created_at: created, updated_at: updated };
+    const currentPlace = existing?.place ? D.places.find(candidate => candidate.id === existing.place) : null;
+    if (currentPlace?.name === location) event.place = currentPlace.id;
+    else {
+      const placeId = "ics-place-" + encodeURIComponent(uid);
+      event.place = placeId;
+      place = { id: placeId, name: location, contacts: [], created_at: created, updated_at: updated };
+    }
   }
   return { event, place };
 };
@@ -273,10 +292,8 @@ const importEvent = properties => {
 export function parseICS(text) {
   if (typeof text !== "string") throw new Error("Invalid calendar");
   const lines = text.replace(/\r\n?/g, "\n").replace(/\n[ \t]/g, "").split("\n");
-  const upperLines = lines.map(line => line.toUpperCase());
-  if (!upperLines.includes("BEGIN:VCALENDAR") || !upperLines.includes("END:VCALENDAR")) throw new Error("Invalid calendar");
-  const events = [], places = [], seen = new Set();
-  let properties = null, nested = 0, skipped = 0, open = false;
+  const events = [], places = [], seen = new Set(), components = [], nested = [];
+  let properties = null, skipped = 0, calendar = false, calendarSeen = false;
   const finish = () => {
     let imported = null;
     try { imported = importEvent(properties); }
@@ -291,23 +308,43 @@ export function parseICS(text) {
   };
   for (const line of lines) {
     const upper = line.toUpperCase();
-    if (upper === "BEGIN:VEVENT") {
-      if (properties) throw new Error("Invalid calendar");
-      properties = []; open = true; nested = 0;
+    if (upper.startsWith("BEGIN:")) {
+      const name = upper.slice(6);
+      if (name === "VCALENDAR") {
+        if (calendar || properties || components.length) throw new Error("Invalid calendar");
+        calendar = true; calendarSeen = true;
+      } else {
+        if (!calendar) throw new Error("Invalid calendar");
+        if (properties) nested.push(name);
+        else if (name === "VEVENT") {
+          if (components.length) throw new Error("Invalid calendar");
+          properties = [];
+        } else components.push(name);
+      }
       continue;
     }
-    if (!properties) continue;
-    if (upper === "END:VEVENT") {
-      if (nested) throw new Error("Invalid calendar");
-      finish(); open = false;
+    if (upper.startsWith("END:")) {
+      const name = upper.slice(4);
+      if (name === "VCALENDAR") {
+        if (!calendar || properties || components.length) throw new Error("Invalid calendar");
+        calendar = false;
+      } else {
+        if (!calendar) throw new Error("Invalid calendar");
+        if (properties) {
+          if (name === "VEVENT") {
+            if (nested.length) throw new Error("Invalid calendar");
+            finish();
+          } else {
+            if (nested.pop() !== name) throw new Error("Invalid calendar");
+          }
+        } else if (components.pop() !== name) throw new Error("Invalid calendar");
+      }
       continue;
     }
-    if (upper.startsWith("BEGIN:")) { nested++; continue; }
-    if (upper.startsWith("END:")) { nested--; continue; }
-    if (nested) continue;
+    if (!properties || nested.length) continue;
     const parsed = contentLine(line);
     if (parsed) properties.push(parsed);
   }
-  if (open || properties) throw new Error("Invalid calendar");
+  if (!calendarSeen || calendar || properties || components.length || nested.length) throw new Error("Invalid calendar");
   return { events, places, skipped };
 }

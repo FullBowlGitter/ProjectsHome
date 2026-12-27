@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readBackupFile } from "../js/backup.js";
+import { readBackupFile, fileSystemAccessSupported, backupLinkStatus, linkBackupFile, saveLinkedBackup, unlinkBackupFile } from "../js/backup.js";
+import { today } from "../js/core.js";
 
 function withGlobals(values, run) {
   const originals = new Map();
@@ -62,4 +63,114 @@ test("backup read errors reset the input and show feedback (AUD-025)", () => {
     assert.equal(readBackupFile(input, () => {}, ThrowingReader), false);
     assert.equal(input.value, "");
   });
+});
+
+function fakeDB(initial = {}) {
+  const values = new Map(Object.entries(initial));
+  return {
+    values,
+    transaction() {
+      const tx = {
+        objectStore() {
+          return {
+            get(key) {
+              const request = { result: values.get(key) };
+              queueMicrotask(() => request.onsuccess?.());
+              return request;
+            },
+            put(value, key) { values.set(key, value); },
+            delete(key) { values.delete(key); },
+          };
+        },
+      };
+      queueMicrotask(() => tx.oncomplete?.());
+      return tx;
+    },
+  };
+}
+
+const picker = () => {};
+
+test("linked backup availability and status preserve the unsupported fallback (AUD-030)", async () => {
+  assert.equal(fileSystemAccessSupported(null), false);
+  assert.equal(fileSystemAccessSupported(picker), true);
+  assert.deepEqual(await backupLinkStatus({ db: fakeDB(), picker: null }), { supported: false, name: "", permission: "", error: false });
+  assert.deepEqual(await backupLinkStatus({ db: null, picker }), { supported: true, name: "", permission: "", error: true });
+  const handle = { name: "backup.json", queryPermission: async () => "prompt" };
+  const db = fakeDB({ "backup-handle": handle });
+  assert.deepEqual(await backupLinkStatus({ db, picker }), { supported: true, name: "backup.json", permission: "prompt", error: false });
+});
+
+test("linking a backup requests readwrite permission and stores only the handle in IndexedDB (AUD-030)", async () => {
+  const db = fakeDB(), permissions = [];
+  const handle = {
+    name: "portable.json",
+    createWritable() {},
+    queryPermission: async ({ mode }) => { permissions.push(["query", mode]); return "prompt"; },
+    requestPermission: async ({ mode }) => { permissions.push(["request", mode]); return "granted"; },
+  };
+  let options;
+  const result = await linkBackupFile({ db, picker: async value => { options = value; return handle; } });
+  assert.deepEqual(result, { status: "linked", name: "portable.json" });
+  assert.equal(db.values.get("backup-handle"), handle);
+  assert.deepEqual(permissions, [["query", "readwrite"], ["request", "readwrite"]]);
+  assert.equal(options.suggestedName, "perkylate-backup-" + today() + ".json");
+  assert.deepEqual(options.types, [{ description: "Perkylate backup", accept: { "application/json": [".json"] } }]);
+});
+
+test("link denial and picker cancellation do not persist a handle (AUD-030)", async () => {
+  const db = fakeDB();
+  const denied = { createWritable() {}, queryPermission: async () => "denied", requestPermission: async () => "denied" };
+  assert.deepEqual(await linkBackupFile({ db, picker: async () => denied }), { status: "denied" });
+  assert.equal(db.values.has("backup-handle"), false);
+  const abort = new Error("Cancelled"); abort.name = "AbortError";
+  assert.deepEqual(await linkBackupFile({ db, picker: async () => { throw abort; } }), { status: "cancelled" });
+  assert.equal(db.values.has("backup-handle"), false);
+  assert.deepEqual(await linkBackupFile({ db, picker: null }), { status: "unsupported" });
+  let called = false;
+  assert.deepEqual(await linkBackupFile({ db: null, picker: async () => { called = true; } }), { status: "error" });
+  assert.equal(called, false);
+});
+
+test("saving a linked backup uses an existing grant and closes a complete JSON write (AUD-030)", async () => {
+  const writes = [];
+  let closeCount = 0, requestCount = 0;
+  const writable = { write: async value => writes.push(value), close: async () => { closeCount++; }, abort: async () => { throw new Error("unexpected abort"); } };
+  const handle = {
+    name: "portable.json",
+    queryPermission: async () => "granted",
+    requestPermission: async () => { requestCount++; return "granted"; },
+    createWritable: async () => writable,
+  };
+  const db = fakeDB({ "backup-handle": handle });
+  const result = await saveLinkedBackup({ data: { tasks: [{ title: "One" }] } }, { db });
+  assert.deepEqual(result, { status: "saved", name: "portable.json" });
+  assert.equal(writes.length, 1);
+  assert.deepEqual(JSON.parse(writes[0]), { data: { tasks: [{ title: "One" }] } });
+  assert.equal(closeCount, 1);
+  assert.equal(requestCount, 0);
+});
+
+test("linked saves handle missing handles, denied permission, and aborted writes (AUD-030)", async () => {
+  assert.deepEqual(await saveLinkedBackup({}, { db: null }), { status: "error" });
+  assert.deepEqual(await saveLinkedBackup({}, { db: fakeDB() }), { status: "missing" });
+  let created = false;
+  const denied = { queryPermission: async () => "prompt", requestPermission: async () => "denied", createWritable: async () => { created = true; } };
+  assert.deepEqual(await saveLinkedBackup({}, { db: fakeDB({ "backup-handle": denied }) }), { status: "denied" });
+  assert.equal(created, false);
+  let aborted = false, closed = false;
+  const failing = {
+    queryPermission: async () => "granted",
+    createWritable: async () => ({ write: async () => { throw new Error("Full"); }, close: async () => { closed = true; }, abort: async () => { aborted = true; } }),
+  };
+  assert.deepEqual(await saveLinkedBackup({}, { db: fakeDB({ "backup-handle": failing }) }), { status: "error" });
+  assert.equal(aborted, true);
+  assert.equal(closed, false);
+});
+
+test("unlinking forgets only the stored handle (AUD-030)", async () => {
+  const db = fakeDB({ "backup-handle": { name: "portable.json" }, app: { data: true } });
+  assert.deepEqual(await unlinkBackupFile({ db }), { status: "unlinked" });
+  assert.equal(db.values.has("backup-handle"), false);
+  assert.deepEqual(db.values.get("app"), { data: true });
 });

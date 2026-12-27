@@ -910,6 +910,34 @@ test("Backup view stays empty and serializes only on explicit generation (AUD-02
   })));
 });
 
+test("Backup view shows linked-file controls only when the browser supports them (AUD-030)", () => {
+  const render = () => withGlobal("screen", { width: 375, height: 812 }, () => withGlobal("innerWidth", 375, () => withGlobal("innerHeight", 812, () => dataView())));
+  const unsupported = render();
+  assert.ok(!unsupported.includes("Link local backup file"));
+  assert.ok(unsupported.includes("Download .json"));
+  assert.ok(unsupported.includes("Import .json file"));
+  const supported = withGlobal("showSaveFilePicker", () => {}, render);
+  assert.ok(supported.includes("Link local backup file"));
+  assert.ok(supported.includes("Save to linked file"));
+  assert.ok(supported.includes("Unlink"));
+  assert.ok(supported.includes('id="backup-link-status"'));
+  assert.ok(supported.includes("Download .json"));
+  assert.ok(supported.includes("Import .json file"));
+});
+
+test("linked backup actions explain fallback paths when storage or permission is unavailable (AUD-030)", async () => {
+  const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
+  const doc = { querySelector: selector => selector === "#toast" ? toastEl : null };
+  await withGlobalAsync("document", doc, () => withGlobalAsync("localStorage", { setItem() {} }, () => withGlobalAsync("setTimeout", () => 1, () => withGlobalAsync("clearTimeout", () => {}, async () => {
+    await withGlobalAsync("showSaveFilePicker", undefined, () => A.linkbackup());
+    assert.equal(toastEl.textContent, "Linked files are not supported here. Use Download .json and Import .json file instead.");
+    await A.savebackup();
+    assert.equal(toastEl.textContent, "Could not save the linked file. Use Download .json instead.");
+    await A.unlinkbackup();
+    assert.equal(toastEl.textContent, "Could not unlink that file. Your backup data has not changed.");
+  }))));
+});
+
 test("Home backup nudge and Calendar expose direct backup and ICS import actions (AUD-028)", () => {
   D.settings.lastBackup = add(today(), -14);
   const home = views.today();

@@ -1,7 +1,7 @@
 import { $, esc, K, D, toast, p2, pd, today, fmt, add, diffDays, dname, ws, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, S, SCHEMA_VERSION, cleanAddressForMaps, pn, rname, graph, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, sortTasks, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, prLine, invalidateGraph, taskFilt, setD, runUndoableAction, snapshotCollection, snapshotDelete, buildICSLines, buildSingleEventICS, pushUndo, clearUndo, setUndoRestore } from "./core.js";
-import { setBAD, save, seed, setRel, delRel, saveBeforeImport, getBeforeImport, clearBeforeImport } from "./state.js";
+import { setBAD, save, seed, setRel, delRel, saveBeforeImport, getBeforeImport, clearBeforeImport, perkDB } from "./state.js";
 import { ask, PX, burstEl, field, markSheetDirty, checkProjectWip, isSheetDirty, confirmSheetDiscard, tryClose, sheet, closeSheet, updateFab, COND, wireFormHelpers, wakeSet, applyTheme, setOnSheetClose } from "./ui.js";
-import { readBackupFile } from "./backup.js";
+import { readBackupFile, backupLinkStatus, linkBackupFile, saveLinkedBackup, unlinkBackupFile } from "./backup.js";
 import { quickPreview, addCapturedRecord } from "./capture.js";
 import { reviewTrends, exerciseTrends } from "./trends.js";
 import { action, mapHref, contactActions, contactFormValue, quoteFormValue, peopleQuoteItems, detailHeading } from "./entity-view.js";
@@ -783,7 +783,7 @@ function renderNav(){
   nav.innerHTML=tabs.map(([t,l,ic])=>`<button type="button" data-t="${t}" class="${t===tab?"on":""}">${ic}${l}</button>`).join("");
 }
 
-let renderTab=null,renderSub=null;
+let renderTab=null,renderSub=null,backupStatusGeneration=0;
 function render(){
   const m=$("#main"),nav=$("#nav"),st=m.scrollTop,same=renderTab===tab&&renderSub===sub,focus=captureFocus(m),navFocus=captureFocus(nav);
   renderNav();restoreFocus(nav,navFocus);
@@ -811,6 +811,14 @@ function render(){
   });
   const icsImp=$("#icsimpf");
   if(icsImp)icsImp.onchange=e=>readBackupFile(e.target,importCalendar);
+  if($("#backup-link-status")){
+    const generation=++backupStatusGeneration;
+    backupLinkStatus({db:perkDB}).then(result=>{
+      if(generation!==backupStatusGeneration)return;
+      const output=$("#backup-link-status");if(!output)return;
+      output.textContent=result.error?"Linked file status is unavailable. Download and Import remain available.":result.name?"Linked file: "+result.name+(result.permission==="granted"?"":" (permission required)"):"No file linked. Link a local backup file for one-tap saves.";
+    });
+  }
 }
 
 
@@ -1090,6 +1098,25 @@ const A={
     if(tab==="today"&&!sub)render();
     setTimeout(()=>URL.revokeObjectURL(a.href),1500);
     toast("Backup file downloaded");
+  },
+  linkbackup:async()=>{
+    const result=await linkBackupFile({db:perkDB});
+    if(result.status==="linked"){toast("Backup file linked: "+result.name);render()}
+    else if(result.status==="denied")toast("Permission was not granted. You can still use Download .json.");
+    else if(result.status==="unsupported")toast("Linked files are not supported here. Use Download .json and Import .json file instead.");
+    else if(result.status==="error")toast("Could not link that file. Use Download .json instead.");
+  },
+  savebackup:async()=>{
+    const result=await saveLinkedBackup(backupPayload(),{db:perkDB});
+    if(result.status==="saved"){D.settings.lastBackup=today();await save();toast("Backup saved to "+result.name)}
+    else if(result.status==="missing")toast("Link a local backup file first, or use Download .json.");
+    else if(result.status==="denied")toast("Permission was not granted. Use Download .json instead.");
+    else if(result.status==="error")toast("Could not save the linked file. Use Download .json instead.");
+  },
+  unlinkbackup:async()=>{
+    const result=await unlinkBackupFile({db:perkDB});
+    if(result.status==="unlinked"){toast("Linked backup file removed");render()}
+    else toast("Could not unlink that file. Your backup data has not changed.");
   },
   uljson:()=>$("#impf").click(),
   ulics:()=>$("#icsimpf").click(),

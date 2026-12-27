@@ -324,7 +324,7 @@ test("Backup view stays empty and serializes only on explicit generation (AUD-02
   withGlobal("document", doc, () => withGlobal("setTimeout", () => 1, () => withGlobal("clearTimeout", () => {}, () => {
     A.genbk();
     const parsed = JSON.parse(box.value);
-    assert.equal(parsed.app_version, "v31");
+    assert.equal(parsed.app_version, "v32");
     assert.equal(parsed.data.tasks[0].title, "Unique backup marker");
     box.value = "";
     let clipboardWrites = 0;

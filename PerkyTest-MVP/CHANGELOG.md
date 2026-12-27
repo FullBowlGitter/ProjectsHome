@@ -1,5 +1,11 @@
 # Perkylate changelog
 
+## v32
+- Audit phase 0 — design system foundation:
+  - Added `DESIGN.md` with shared pixel-art, coffee, schnauzer, and travel/adventure guidelines
+  - Defined typography, 4px-base spacing, button and pill patterns, responsive form rows, animation, and accessibility standards
+  - Established 44×44px touch targets, 3px accent focus indicators, and a prohibition on nested interactive controls for subsequent UI phases
+
 ## v31
 - Audit phase 5 — product enhancements and new capabilities:
   - Made Home Day Flow interactive and included all-day events plus tasks due today

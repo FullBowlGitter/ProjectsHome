@@ -64,7 +64,7 @@ const birthdayKeyForYear=(birthday,year)=>{
 };
 const ageNow=p=>{if(!p.birthday||p.byk==="Unknown")return"";const t=today(),year=+t.slice(0,4);let a=year-+p.birthday.slice(0,4);if(t.slice(5)<birthdayKeyForYear(p.birthday,year))a--;return a>=0?String(a):""};
 
-const normRepeat=value=>String(value??"None").trim().toLowerCase();
+const normRepeat=value=>String(value||"None").trim().toLowerCase();
 function starts(e,s){
   if(!e.date||s<e.date||(e.until&&s>e.until))return false;
   const r=normRepeat(e.repeat);
@@ -515,17 +515,17 @@ function habStreak(h){
     return{cur,best,unit:"d",total:log.length};
   }
   const weekly=f==="Weekly",keyFor=d=>weekly?weekStart(d):d.slice(0,7),previous=key=>weekly?add(key,-7):prevMo(key),periods=new Map();
-  const period=key=>{if(!periods.has(key))periods.set(key,{done:0,rest:0});return periods.get(key)};
-  log.forEach(d=>{period(keyFor(d)).done++});rest.forEach(d=>{period(keyFor(d)).rest++});
-  const qualified=p=>!!p&&p.done+p.rest>=tgt,current=keyFor(t);
+  const period=key=>{if(!periods.has(key))periods.set(key,{done:new Set(),days:new Set()});return periods.get(key)};
+  log.forEach(d=>{const p=period(keyFor(d));p.done.add(d);p.days.add(d)});rest.forEach(d=>{period(keyFor(d)).days.add(d)});
+  const qualified=p=>!!p&&p.days.size>=tgt,current=keyFor(t);
   let cur=0,key=qualified(periods.get(current))?current:previous(current);const visited=new Set();
   while(qualified(periods.get(key))&&!visited.has(key)){
-    visited.add(key);if(periods.get(key).done>0)cur++;key=previous(key);
+    visited.add(key);if(periods.get(key).done.size>0)cur++;key=previous(key);
   }
   let best=0,run=0,prev=null;
   [...periods.keys()].sort().forEach(k=>{
     const p=periods.get(k);if(prev&&previous(k)!==prev)run=0;
-    if(!qualified(p))run=0;else if(p.done>0){run++;if(run>best)best=run}
+    if(!qualified(p))run=0;else if(p.done.size>0){run++;if(run>best)best=run}
     prev=k;
   });
   return{cur,best,unit:weekly?"w":"m",total:log.length};

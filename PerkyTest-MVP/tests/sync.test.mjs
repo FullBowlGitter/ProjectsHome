@@ -74,8 +74,11 @@ test("BroadcastChannel sync notifies saves, ignores self, applies remote state, 
     assert.equal(D.tasks[0].id, "migrated");
     assert.equal(values.has(K), false, "successful migration removes the local fallback");
     assert.equal(Object.hasOwn(D, "localOnly"), false, "hydration replaces stale local keys");
+    values.set(K, JSON.stringify({ savedAt: 0, data: fresh({ tasks: [{ id: "stale", title: "Stale" }] }) }));
     await initialiseStorage();
     assert.equal(store.writes, 1, "an unchanged restart performs no write");
+    assert.equal(values.has(K), false, "an IndexedDB winner removes an older local fallback without another write");
+    assert.equal(D.tasks[0].id, "migrated", "the newer IndexedDB envelope remains authoritative");
     const local = startSync(), notifications = [];
     assert.ok(local);
     remote = new BroadcastChannel("perkylate-sync");

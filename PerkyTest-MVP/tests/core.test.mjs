@@ -34,6 +34,10 @@ test("recurrence: daily/weekly/yearly and until", () => {
   assert.equal(starts(weekly, add(t, 1)), false);
   const bounded = { date: add(t, -10), repeat: "Daily", until: add(t, -5) };
   assert.equal(occurs(bounded, t), false);
+  for (const repeat of ["", null, undefined]) {
+    assert.equal(starts({ date: t, repeat }, t), true);
+    assert.equal(starts({ date: t, repeat }, add(t, 1)), false);
+  }
   const yearly = { date: "2020-06-15", repeat: "Yearly" };
   assert.equal(starts(yearly, "2026-06-15"), true);
   assert.equal(starts(yearly, "2026-06-16"), false);
@@ -115,6 +119,13 @@ test("weekly and monthly rest days bridge targets without inflating streaks", ()
   });
   assert.equal(monthlyRestOnly.cur, 1);
   assert.equal(monthlyRestOnly.best, 1);
+
+  const weeklyOverlap = habStreak({ freq: "Weekly", target: 2, log: [cw], rest: [cw] });
+  assert.equal(weeklyOverlap.cur, 0);
+  assert.equal(weeklyOverlap.best, 0);
+  const monthlyOverlap = habStreak({ freq: "Monthly", target: 2, log: [current + "-01"], rest: [current + "-01"] });
+  assert.equal(monthlyOverlap.cur, 0);
+  assert.equal(monthlyOverlap.best, 0);
 });
 
 test("habDue: daily habits always show", () => {

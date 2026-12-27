@@ -89,6 +89,7 @@ async function initialiseStorage(){
       const hydrated=fresh(winner.data);
       persist=winner===lsE||!idbE||JSON.stringify(hydrated)!==JSON.stringify(winner.data);
       setD(hydrated);
+      if(winner===idbE&&lsE)clearLocalFallback();
     }else persist=true;
     idbReady=true;
   }catch(e){idbFailed=true;console.warn("IndexedDB unavailable; using local storage.",e)}

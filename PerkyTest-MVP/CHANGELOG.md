@@ -1,5 +1,8 @@
 # Perkylate changelog
 
+## v48
+- Restricted backup schema detection to own collection names, preserving prototype-named custom data without inherited-schema crashes
+
 ## v47
 - Preserved supported null-as-missing legacy backup values while retaining schema-aware malformed-record rejection
 

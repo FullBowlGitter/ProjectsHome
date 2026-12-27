@@ -21,7 +21,8 @@ const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",
 const UNDO_STACK=[];
 let undoRestore=()=>{};
 const setUndoRestore=fn=>{undoRestore=fn};
-const pushUndo=(snapshot=structuredClone(D))=>{UNDO_STACK.push(snapshot);if(UNDO_STACK.length>10)UNDO_STACK.shift()};
+const fullSnapshot=()=>({key:"$full",snapshot:structuredClone(D),taskFilt:structuredClone(taskFilt)});
+const pushUndo=(snapshot=fullSnapshot())=>{UNDO_STACK.push(snapshot);if(UNDO_STACK.length>10)UNDO_STACK.shift()};
 const collectionKind=value=>Array.isArray(value)?"array":value&&typeof value==="object"?"object":"";
 const snapshotCollection=key=>{
   if(!collectionKind(D[key]))throw new TypeError("Unknown collection: "+key);
@@ -31,13 +32,16 @@ const CASCADE_DELETE_TYPES=new Set(["people","projects","areas","places","groups
 const savedFiltersReference=id=>Object.values(D.settings?.lv||{}).some(state=>state&&state.f&&typeof state.f==="object"&&Object.values(state.f).some(value=>Array.isArray(value)?value.includes(id):value===id));
 const snapshotDelete=(type,id)=>{
   const hasChildren=type==="tasks"&&D.tasks.some(task=>task.parentTask===id);
-  return CASCADE_DELETE_TYPES.has(type)||hasChildren||savedFiltersReference(id)?structuredClone(D):snapshotCollection(type);
+  return CASCADE_DELETE_TYPES.has(type)||hasChildren||savedFiltersReference(id)?fullSnapshot():snapshotCollection(type);
 };
 const clearUndo=()=>{UNDO_STACK.length=0};
 const undoDepth=()=>UNDO_STACK.length;
 const popUndo=()=>{
   const s=UNDO_STACK.pop();if(!s)return false;
-  if(s&&typeof s.key==="string"&&Object.keys(s).length===2){
+  if(s?.key==="$full"&&Object.keys(s).length===3){
+    if(collectionKind(s.snapshot)!=="object"||!Array.isArray(s.taskFilt))return false;
+    setD(structuredClone(s.snapshot));setTaskFilt(structuredClone(s.taskFilt));
+  }else if(s&&typeof s.key==="string"&&Object.keys(s).length===2){
     const kind=collectionKind(D[s.key]);
     if(!kind||collectionKind(s.snapshot)!==kind)return false;
     D[s.key]=structuredClone(s.snapshot);invalidateGraph();invalidateSets();

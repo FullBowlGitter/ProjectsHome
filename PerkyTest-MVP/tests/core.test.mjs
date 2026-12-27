@@ -603,11 +603,32 @@ test("delete snapshots use leaf collections except for cascades, children, and s
   assert.equal(D.tasks.find(task => task.id === "leaf").title, "Newer unrelated change");
   for (const [type, id] of [["tasks", "parent"], ["people", "p1"], ["projects", "p1"], ["areas", "a1"], ["places", "l1"], ["groups", "g1"], ["relTypes", "rt1"], ["events", "e1"], ["routines", "r1"]]) {
     const snapshot = snapshotDelete(type, id);
-    assert.equal(snapshot.key, undefined, type);
+    assert.equal(snapshot.key, "$full", type);
     assert.notStrictEqual(snapshot, D, type);
+    assert.notStrictEqual(snapshot.snapshot, D, type);
   }
   D.settings.lv = { notes: { f: { status: ["n1"] } } };
-  assert.equal(snapshotDelete("notes", "n1").key, undefined);
+  assert.equal(snapshotDelete("notes", "n1").key, "$full");
+});
+
+test("full delete undo restores ephemeral project and place task filters (AUD-025)", () => {
+  D.projects.push({ id: "p1", title: "Project", status: "Active" });
+  D.places.push({ id: "l1", title: "Place" });
+  setTaskFilt(["p:p1", "l:l1", "inbox"]);
+  const projectSnapshot = snapshotDelete("projects", "p1");
+  deleteEntity("projects", "p1");
+  assert.deepEqual(taskFilt, ["l:l1", "inbox"]);
+  pushUndo(projectSnapshot);
+  assert.equal(popUndo(), true);
+  assert.deepEqual(taskFilt, ["p:p1", "l:l1", "inbox"]);
+  assert.equal(D.projects[0].id, "p1");
+  const placeSnapshot = snapshotDelete("places", "l1");
+  deleteEntity("places", "l1");
+  assert.deepEqual(taskFilt, ["p:p1", "inbox"]);
+  pushUndo(placeSnapshot);
+  assert.equal(popUndo(), true);
+  assert.deepEqual(taskFilt, ["p:p1", "l:l1", "inbox"]);
+  assert.equal(D.places[0].id, "l1");
 });
 
 test("fresh defaults and the shared live-task predicate support indexed projects (AUD-016/AUD-019)", () => {

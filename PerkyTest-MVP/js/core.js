@@ -1,53 +1,26 @@
-import { SCHEMA_VERSION, K, DEF, D, replaceD, fresh, APP_VERSION, WIP } from "./model.js";
+import { SCHEMA_VERSION, K, DEF, D, fresh, APP_VERSION, WIP } from "./model.js";
 import { DT, DS, PRIO_LIST, PRIO_INFO, normPrio, PROJ_COLS, GRP_KINDS, EK, ICONS, LEADS, GR } from "./constants.js";
-import { p2, ymd, pd, today, fmt, add, diffDays, dname, j, ws, weekStart } from "./dates.js";
-import { cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps } from "./contact-utils.js";
+import { p2, ymd, pd, today, fmt, add, diffDays, dname, j, ws } from "./dates.js";
+import { cleanAddressForMaps } from "./contact-utils.js";
 import { scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown } from "./exporters.js";
-import { starts, occurs, nextDue, taskProjectsOn } from "./recurrence.js";
+import { starts, nextDue, taskProjectsOn } from "./recurrence.js";
 import { parseTags, allTags } from "./tags.js";
 import { parseQuickInput } from "./quick-input.js";
 import { ageNow, eventsOn, eventsForDates } from "./events.js";
-import { pubHol, dayType } from "./calendar.js";
-import { habFreq, habStat, habStreak, px7Bar, isDaily, habDue, habitScheduledOn, onHome } from "./habits.js";
-import { PLANS, allSets, sessionVolume, prsOf, exNames, lastSets, prLine } from "./fitness.js";
+import { dayType } from "./calendar.js";
+import { habStat, habStreak, px7Bar, isDaily, habDue, habitScheduledOn, onHome } from "./habits.js";
+import { PLANS, allSets, sessionVolume, prsOf, exNames, prLine } from "./fitness.js";
 import { RT, RR, tn, pn, rname, graph, clr } from "./relationships.js";
 import { buildICSLines, buildSingleEventICS } from "./ics.js";
 import { resetAreas } from "./areas.js";
-import { invalidateGraph, invalidateSets, invalidateAll } from "./cache.js";
+import { invalidateGraph, invalidateSets } from "./cache.js";
 import { cnt, isLiveTask, taskFilt, setTaskFilt, deleteEntity, sortTasks } from "./tasks.js";
+import { toast } from "./toast.js";
+import { setD } from "./data-state.js";
+import { pushUndo, popUndo, snapshotCollection, snapshotDelete, clearUndo, setUndoRestore } from "./undo.js";
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const UNDO_STACK=[];
-let undoRestore=()=>{};
-const setUndoRestore=fn=>{undoRestore=fn};
-const fullSnapshot=()=>({key:"$full",snapshot:structuredClone(D),taskFilt:structuredClone(taskFilt)});
-const pushUndo=(snapshot=fullSnapshot())=>{UNDO_STACK.push(snapshot);if(UNDO_STACK.length>10)UNDO_STACK.shift()};
-const collectionKind=value=>Array.isArray(value)?"array":value&&typeof value==="object"?"object":"";
-const snapshotCollection=key=>{
-  if(!collectionKind(D[key]))throw new TypeError("Unknown collection: "+key);
-  return{key,snapshot:structuredClone(D[key])};
-};
-const CASCADE_DELETE_TYPES=new Set(["people","projects","areas","places","groups","relTypes","events","routines"]);
-const savedFiltersReference=id=>Object.values(D.settings?.lv||{}).some(state=>state&&state.f&&typeof state.f==="object"&&Object.values(state.f).some(value=>Array.isArray(value)?value.includes(id):value===id));
-const snapshotDelete=(type,id)=>{
-  const hasChildren=type==="tasks"&&D.tasks.some(task=>task.parentTask===id);
-  return CASCADE_DELETE_TYPES.has(type)||hasChildren||savedFiltersReference(id)?fullSnapshot():snapshotCollection(type);
-};
-const clearUndo=()=>{UNDO_STACK.length=0};
-const undoDepth=()=>UNDO_STACK.length;
-const popUndo=()=>{
-  const s=UNDO_STACK.pop();if(!s)return false;
-  if(s?.key==="$full"&&Object.keys(s).length===3){
-    if(collectionKind(s.snapshot)!=="object"||!Array.isArray(s.taskFilt))return false;
-    setD(structuredClone(s.snapshot));setTaskFilt(structuredClone(s.taskFilt));
-  }else if(s&&typeof s.key==="string"&&Object.keys(s).length===2){
-    const kind=collectionKind(D[s.key]);
-    if(!kind||collectionKind(s.snapshot)!==kind)return false;
-    D[s.key]=structuredClone(s.snapshot);invalidateGraph();invalidateSets();
-  }else setD(structuredClone(s));
-  undoRestore();return true;
-};
 const runUndoableAction=async(action,collection,message)=>{
   let before=snapshotCollection(collection);
   const result=await action(()=>{before=snapshotCollection(collection)});
@@ -58,13 +31,6 @@ const runUndoableAction=async(action,collection,message)=>{
 const normStore=e=>e&&typeof e==="object"?(e.data&&typeof e.data==="object"?e:{savedAt:0,data:e}):null;
 const pickStoreEntry=(idbE,lsE)=>idbE&&lsE?(lsE.savedAt>idbE.savedAt?lsE:idbE):(idbE||lsE);
 
-let toastTimer;
-function toast(m,undo){
-  const t=$("#toast");t.textContent=m;t.classList.add("on");t.style.pointerEvents=undo?"auto":"";
-  if(undo){const b=document.createElement("button");b.type="button";b.className="sm";b.textContent="Undo";b.style.marginLeft="10px";
-    b.onclick=()=>{if(popUndo())t.classList.remove("on")};t.append(b)}
-  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("on"),undo?5000:2700);
-}
 
 
 /* ---------------- ENTITY SCHEMAS ---------------- */
@@ -385,6 +351,5 @@ function mergeData(L,I){
   return{added,updated};
 }
 
-const setD=v=>{replaceD(v);invalidateAll()};
 
-export { $, esc, K, DEF, D, normStore, pickStoreEntry, toast, p2, ymd, pd, today, fmt, add, diffDays, dname, ws, weekStart, starts, occurs, eventsOn, eventsForDates, DT, DS, pubHol, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, RT, RR, pn, rname, graph, clr, habFreq, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, resetAreas, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setTaskFilt, setD, snapshotCollection, snapshotDelete, buildICSLines, buildSingleEventICS, undoDepth, pushUndo, popUndo, runUndoableAction, clearUndo, setUndoRestore };
+export { $, esc, K, DEF, D, normStore, pickStoreEntry, toast, p2, pd, today, fmt, add, diffDays, dname, ws, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanAddressForMaps, RT, RR, pn, rname, graph, clr, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, resetAreas, sortTasks, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, prLine, invalidateGraph, taskFilt, setTaskFilt, setD, snapshotCollection, snapshotDelete, buildICSLines, buildSingleEventICS, pushUndo, popUndo, runUndoableAction, clearUndo, setUndoRestore };

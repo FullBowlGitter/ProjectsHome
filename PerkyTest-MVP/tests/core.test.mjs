@@ -2,13 +2,21 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  D, setD, fresh, today, add, diffDays, ymd, pd, weekStart,
-  starts, occurs, eventsOn, eventsForDates, nextDue, taskProjectsOn, habFreq, habStreak, habDue, habitScheduledOn, isDaily, onHome,
-  pubHol, dayType, graph, invalidateGraph, mergeData, diffMerge, buildICSLines, buildSingleEventICS, parseQuickInput, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, APP_VERSION,
-  normStore, pickStoreEntry, deleteEntity, cnt, normPrio, taskFilt, setTaskFilt, isLiveTask, snapshotCollection, snapshotDelete,
-  undoDepth, pushUndo, popUndo, clearUndo,
-  allSets, invalidateSets, sessionVolume, scaleQuantity, recipeChecklist, prsOf, exNames, lastSets, rname,
+  D, setD, fresh, today, add, diffDays, pd,
+  starts, eventsOn, eventsForDates, nextDue, taskProjectsOn, habStreak, habDue, habitScheduledOn, isDaily, onHome,
+  dayType, graph, invalidateGraph, mergeData, diffMerge, buildICSLines, buildSingleEventICS, parseQuickInput, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanAddressForMaps, APP_VERSION,
+  normStore, pickStoreEntry, deleteEntity, cnt, normPrio, taskFilt, setTaskFilt, snapshotCollection, snapshotDelete,
+  pushUndo, popUndo, clearUndo,
+  allSets, invalidateSets, sessionVolume, scaleQuantity, recipeChecklist, prsOf, exNames, rname,
 } from "../js/core.js";
+import { ymd, weekStart } from "../js/dates.js";
+import { occurs } from "../js/recurrence.js";
+import { pubHol } from "../js/calendar.js";
+import { cleanPhoneForDial, cleanEmailForMailto } from "../js/contact-utils.js";
+import { habFreq } from "../js/habits.js";
+import { lastSets } from "../js/fitness.js";
+import { undoDepth } from "../js/undo.js";
+import { isLiveTask } from "../js/tasks.js";
 
 beforeEach(() => {
   setD(fresh({}));
@@ -1086,9 +1094,9 @@ test("selective exporters escape content and handle empty inputs (AUD-026)", () 
 });
 
 test("toast timing has no legacy undo===2 branch (AUD-018)", () => {
-  const source = readFileSync(new URL("../js/core.js", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../js/toast.js", import.meta.url), "utf8");
   assert.doesNotMatch(source, /undo\s*===\s*2/);
-  assert.ok(source.includes("undo?5000:2700"));
+  assert.match(source, /undo\s*\?\s*5000\s*:\s*2700/);
 });
 
 test("contact cleaning preserves display-independent dial, email, and map action rules", () => {

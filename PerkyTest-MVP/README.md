@@ -23,7 +23,7 @@ python3 -m http.server 8000 --bind 127.0.0.1
 ## Project layout
 
 - `js/model.js`: application version, live data, defaults, and schema version
-- `js/core.js`: compatibility facade for schemas, merge, toast, and undo coordination, with focused domain modules beside it
+- `js/core.js`: compatibility facade for schemas, merge, storage reconciliation, and undoable-action coordination, with focused domain modules beside it
 - `js/state.js`: IndexedDB/local-storage persistence, migrations, and import safety copies
 - `js/ui.js`: dialogs, forms, theme, and wake-lock behavior
 - `js/views.js`: views, rendering, actions, and per-render entity indexes, with focused view-domain helpers beside it

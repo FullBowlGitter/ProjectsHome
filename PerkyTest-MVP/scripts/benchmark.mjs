@@ -1,5 +1,10 @@
 import { performance } from "node:perf_hooks";
-import { setD, fresh, today, add, allSets, eventsForDates, occurs } from "../js/core.js";
+import { setD } from "../js/data-state.js";
+import { fresh } from "../js/model.js";
+import { today, add } from "../js/dates.js";
+import { allSets } from "../js/fitness.js";
+import { eventsForDates } from "../js/events.js";
+import { occurs } from "../js/recurrence.js";
 import { A, goTab } from "../js/views.js";
 
 const count = 1200;

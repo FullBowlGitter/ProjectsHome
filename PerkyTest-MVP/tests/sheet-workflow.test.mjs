@@ -1,6 +1,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { D, setD, fresh, today, clearUndo, undoDepth, popUndo } from "../js/core.js";
+import { D, setD, fresh, today, clearUndo, popUndo } from "../js/core.js";
+import { undoDepth } from "../js/undo.js";
 import { A, openEntity } from "../js/views.js";
 import { closeSheet, sheetHistoryDepth } from "../js/ui.js";
 

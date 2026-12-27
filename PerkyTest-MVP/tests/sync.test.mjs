@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { D, K, fresh, setD, undoDepth, pushUndo, snapshotCollection } from "../js/core.js";
+import { D, K, fresh, setD, pushUndo, snapshotCollection } from "../js/core.js";
+import { undoDepth } from "../js/undo.js";
 import { initialiseStorage, save, setSyncHandlers, startSync } from "../js/state.js";
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));

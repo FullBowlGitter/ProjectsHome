@@ -2,7 +2,8 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { handleGlobalUndo, modalSurfaceOpen, runAction, addQuickTask, addQuote, syncSchemaAllowed, syncSheetAllowed, handleCardNavigation, handleChecklistAddKey } from "../js/app-helpers.js";
-import { D, setD, fresh, today, add, pushUndo, popUndo, runUndoableAction, clearUndo, setUndoRestore, undoDepth, SCHEMA_VERSION } from "../js/core.js";
+import { D, setD, fresh, today, add, pushUndo, popUndo, runUndoableAction, clearUndo, setUndoRestore, SCHEMA_VERSION } from "../js/core.js";
+import { undoDepth } from "../js/undo.js";
 import { A } from "../js/views.js";
 
 beforeEach(() => {

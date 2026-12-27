@@ -1,11 +1,12 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { D, setD, fresh, today, add, clearUndo, setTaskFilt, S, SCHEMA_VERSION, APP_VERSION, undoDepth, pushUndo, popUndo, snapshotCollection } from "../js/core.js";
-import {
-  views, taskCard, groupTasks, reviewView, dayFlow, currentTaskExportList,
-  A, UNDO, UNDO_COLLECTIONS, msel, goTab,
-} from "../js/views.js";
+import { D, setD, fresh, today, add, clearUndo, setTaskFilt, S, SCHEMA_VERSION, APP_VERSION, pushUndo, popUndo, snapshotCollection } from "../js/core.js";
+import { undoDepth } from "../js/undo.js";
+import { views, A, UNDO, UNDO_COLLECTIONS, goTab } from "../js/views.js";
+import { taskCard } from "../js/task-card.js";
+import { groupTasks, currentTaskExportList } from "../js/task-view.js";
+import { dayFlow } from "../js/day-flow.js";
 import { recipeCard, recipeSearchText, scaleRecipe } from "../js/recipe-view.js";
 import { buildWorkoutForm } from "../js/workout.js";
 import { filterCards, filterRenderedSearch, syncGroupOpen, groupOpenState, captureFocus, restoreFocus } from "../js/view-utils.js";
@@ -287,10 +288,16 @@ test("focus restoration matches dataset keys for actions, filters, selects, and 
 });
 
 test("More and Tasks custom filter dropdowns have labelled summaries (AUD-003)", () => {
-  const more = msel({ k: "status", l: "Status" }, [], []);
+  D.notes.push({ id: "n1", body: "First", status: "Unprocessed" }, { id: "n2", body: "Second", status: "Processed" });
+  const { more, tasks } = withActionDom(({ main }) => {
+    goTab("more");
+    A.sub({ k: "notes" });
+    const moreHtml = main.innerHTML;
+    goTab("tasks");
+    return { more: moreHtml, tasks: main.innerHTML };
+  });
   assert.ok(more.includes('<span class="lbl2" id="filter_status_lbl">Status</span>'));
   assert.ok(more.includes('<summary aria-labelledby="filter_status_lbl">'));
-  const tasks = views.tasks();
   assert.ok(tasks.includes('<span class="lbl2" id="task-filter_lbl">Show</span>'));
   assert.ok(tasks.includes('<summary aria-labelledby="task-filter_lbl">'));
 });
@@ -308,7 +315,7 @@ test("parked and dropped task cards expose Restore and tasks expose a Parked tog
 
 test("Weekly Review task titles open the task editor (AUD-023)", () => {
   D.tasks.push({ id: "t1", title: "Review this task", done: false, priority: "Important", people: [], tags: [], created_at: new Date().toISOString() });
-  const html = reviewView();
+  const html = withActionDom(({ main }) => { goTab("more"); A.sub({ k: "review" }); return main.innerHTML; });
   assert.ok(html.includes('data-a="edit" data-type="tasks" data-id="t1"'));
   assert.match(html, /<button type="button" class="card-open" data-a="edit" data-type="tasks" data-id="t1"><span class="tx"><b>Review this task<\/b><\/span><\/button>/);
 });
@@ -321,6 +328,7 @@ test("Restore clears both parked and dropped state, saves, renders, and rejects 
   let writes = 0;
   const storage = { setItem() { writes++; } };
   withGlobal("document", doc, () => withGlobal("localStorage", storage, () => {
+    goTab("tasks");
     assert.equal(A.tunpark({ id: "t1" }), true);
     assert.equal(D.tasks[0].parked, false);
     assert.equal(D.tasks[0].dropped, false);

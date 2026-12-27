@@ -98,18 +98,18 @@ const isNumberValue = value => ["string", "number"].includes(typeof value);
 const isDate = value => typeof value === "string" && add(value, 0) === value;
 const isArray = (value, predicate) => Array.isArray(value) && value.every(predicate);
 const isExercise = exercise => isRecord(exercise) && typeof exercise.n === "string" &&
-  ["note", "plan"].every(key => exercise[key] === undefined || typeof exercise[key] === "string") &&
-  ["s", "r", "w"].every(key => exercise[key] === undefined || isNumberValue(exercise[key])) &&
-  (exercise.sets === undefined || isArray(exercise.sets, set => isRecord(set) && ["r", "w"].every(key => set[key] === undefined || isNumberValue(set[key]))));
+  ["note", "plan"].every(key => exercise[key] == null || typeof exercise[key] === "string") &&
+  ["s", "r", "w"].every(key => exercise[key] == null || isNumberValue(exercise[key])) &&
+  (exercise.sets == null || isArray(exercise.sets, set => isRecord(set) && ["r", "w"].every(key => set[key] == null || isNumberValue(set[key]))));
 
 const validField = (collection, field, value) => {
   if (value === undefined || value === null || value === "") return true;
   if (field.t === "date") return isDate(value);
   if (field.t === "time") return typeof value === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
   if (field.t === "checks") return isArray(value, item => isRecord(item) && typeof item.t === "string");
-  if (field.t === "contacts") return isArray(value, item => isRecord(item) && typeof item.kind === "string" && typeof item.value === "string" && (item.label === undefined || typeof item.label === "string"));
-  if (field.t === "quotes") return isArray(value, item => isRecord(item) && typeof item.text === "string" && (item.context === undefined || typeof item.context === "string"));
-  if (field.t === "ingr") return isArray(value, item => isRecord(item) && (item.t === undefined || typeof item.t === "string") && (item.q === undefined || isNumberValue(item.q)) && (item.u === undefined || typeof item.u === "string"));
+  if (field.t === "contacts") return isArray(value, item => isRecord(item) && typeof item.kind === "string" && typeof item.value === "string" && (item.label == null || typeof item.label === "string"));
+  if (field.t === "quotes") return isArray(value, item => isRecord(item) && typeof item.text === "string" && (item.context == null || typeof item.context === "string"));
+  if (field.t === "ingr") return isArray(value, item => isRecord(item) && (item.t == null || typeof item.t === "string") && (item.q == null || isNumberValue(item.q)) && (item.u == null || typeof item.u === "string"));
   if (field.t === "mref" || field.t === "mref+") {
     if (collection === "tasks" && field.k === "people" && typeof value === "string") return true;
     return isArray(value, item => typeof item === "string");

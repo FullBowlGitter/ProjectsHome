@@ -37,6 +37,11 @@ test("backup validation accepts current data and supported legacy shapes (final 
     { events: [], routines: [{ title: "Routine", ex: [], log: null, rest: null }] },
     { events: [], tasks: [{ title: "Task", checklist: null, created_at: null }] },
     { events: [], settings: { lv: { tasks: null } } },
+    { events: [], workouts: [{ exercise: "Workout", session: [{ n: "Exercise", note: null, plan: null, sets: [{ r: null, w: null }] }] }] },
+    { events: [], routines: [{ title: "Routine", ex: [{ n: "Exercise", note: null, sets: null }] }] },
+    { events: [], recipes: [{ title: "Recipe", ingr: [{ t: null, q: null, u: null }] }] },
+    { events: [], people: [{ name: "Person", contacts: [{ kind: "phone", label: null, value: "123" }] }] },
+    { events: [], people: [{ name: "Person", quotes: [{ text: "Quote", context: null }] }] },
   ];
   for (const data of nullOptionalValues) assert.equal(isValidBackup(data), true);
   for (const key of ["__proto__", "constructor", "toString"]) {

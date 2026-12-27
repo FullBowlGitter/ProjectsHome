@@ -637,6 +637,19 @@ test("cancelled async project activation does not clone or push undo (AUD-020)",
   assert.equal(D.projects.find(p => p.id === "target").status, "Parking lot");
 });
 
+test("project activation honors the shared Parking lot decision (AUD-006)", async () => {
+  for (let i = 0; i < 4; i++) D.projects.push({ id: "active" + i, status: "Active" });
+  D.projects.push({ id: "target", title: "Target", status: "Parking lot" });
+  const main = { scrollTop: 0, dataset: {}, children: [], innerHTML: "", contains: () => false, querySelectorAll: () => [] };
+  const nav = { innerHTML: "", querySelectorAll: () => [] };
+  const doc = { activeElement: null, title: "", querySelector: selector => selector === "#main" ? main : selector === "#nav" ? nav : null };
+  await withGlobalAsync("document", doc, () => withGlobalAsync("localStorage", { setItem() {} }, async () => {
+    goTab("tasks");
+    assert.equal(await A.pact({ id: "target" }, null, async () => true), "Project moved to Parking lot");
+  }));
+  assert.equal(D.projects.find(p => p.id === "target").status, "Parking lot");
+});
+
 test("contact form saving preserves IDs, trims values, and filters empty rows", () => {
   const makeRow = (id, kind, label, value) => ({
     dataset: { cid: id },

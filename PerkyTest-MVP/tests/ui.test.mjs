@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ask, markSheetDirty, markSheetEdited, isSheetDirty, tryClose, addIng, WAKE, wakeOn, wakeStop, field, ingRow, contactRow, quoteRow, wireFormHelpers, msRow, setLogo, clearLogo, attachDialogTrap, stackDialog, sheet, updateFab } from "../js/ui.js";
+import { ask, markSheetDirty, checkProjectWip, markSheetEdited, isSheetDirty, tryClose, addIng, WAKE, wakeOn, wakeStop, field, ingRow, contactRow, quoteRow, wireFormHelpers, msRow, setLogo, clearLogo, attachDialogTrap, stackDialog, sheet, updateFab } from "../js/ui.js";
+import { D, setD, fresh, WIP } from "../js/core.js";
 
 function withDocument(mock, run) {
   const original = Object.getOwnPropertyDescriptor(globalThis, "document");
@@ -17,6 +18,24 @@ function withGlobal(name, value, run) {
   try { return run(); } finally {
     if (original) Object.defineProperty(globalThis, name, original);
     else delete globalThis[name];
+  }
+}
+
+async function withGlobalAsync(name, value, run) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, name);
+  Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+  try { return await run(); } finally {
+    if (original) Object.defineProperty(globalThis, name, original);
+    else delete globalThis[name];
+  }
+}
+
+async function withDocumentAsync(mock, run) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "document");
+  Object.defineProperty(globalThis, "document", { configurable: true, writable: true, value: mock });
+  try { return await run(); } finally {
+    if (original) Object.defineProperty(globalThis, "document", original);
+    else delete globalThis.document;
   }
 }
 
@@ -82,6 +101,115 @@ test("read-only sheets close without requesting discard confirmation (AUD-005)",
     };
     await withDocument(doc, () => tryClose());
     assert.equal(current.removed, true, tag);
+  }
+});
+
+test("project WIP decisions share capacity, parking, explicit override, and cancellation (AUD-006)", async () => {
+  const original = D;
+  try {
+    setD(fresh({}));
+    for (let i = 0; i < WIP; i++) D.projects.push({ id: "p" + i, status: "Active" });
+    let prompts = 0;
+    const confirm = async () => { prompts++; return true; };
+    assert.equal(await checkProjectWip("Parking lot", "new", confirm), "Parking lot");
+    assert.equal(await checkProjectWip("Active", "p0", confirm), "Active");
+    assert.equal(prompts, 0);
+    assert.equal(await checkProjectWip("Active", "new", confirm), "Parking lot");
+    assert.equal(await checkProjectWip("Active", "new", async () => "alt"), "Active");
+    assert.equal(await checkProjectWip("Active", "new", async () => false), null);
+    assert.equal(prompts, 1);
+    D.projects.pop();
+    assert.equal(await checkProjectWip("Active", "new", confirm), "Active");
+    assert.equal(prompts, 1);
+  } finally {
+    setD(original);
+  }
+});
+
+test("inline project creation enforces WIP, selects the record, closes its dropdown, and marks dirty (AUD-006)", async () => {
+  const original = D;
+  const button = { dataset: { qadd: "projects", for: "f_project" } };
+  const details = { open: true, querySelectorAll: () => [], querySelector: () => ({ append() {} }) };
+  const events = [], options = [];
+  const select = {
+    tagName: "SELECT",
+    closest: () => details,
+    append(option) { options.push(option); },
+    dispatchEvent(event) { events.push(event); },
+  };
+  const sheetEl = { dataset: { tag: "edit" } };
+  const toastEl = { style: {}, classList: { add() {}, remove() {} } };
+  const doc = {
+    querySelectorAll: () => [],
+    querySelector: selector => selector === "#f_project" ? select : selector === ".sheet" ? sheetEl : selector === "#toast" ? toastEl : null,
+    createElement: () => ({ dataset: {}, attributes: {}, setAttribute(name, value) { this.attributes[name] = value; } }),
+  };
+  const container = {
+    querySelectorAll: selector => selector === "[data-qadd]" ? [button] : [],
+    querySelector: () => null,
+    addEventListener() {},
+  };
+  const storage = { setItem() {} };
+  try {
+    setD(fresh({}));
+    for (let i = 0; i < WIP; i++) D.projects.push({ id: "p" + i, status: "Active" });
+    await withDocumentAsync(doc, () => withGlobalAsync("localStorage", storage, async () => {
+      wireFormHelpers(container, async () => "  New project  ", async () => true);
+      await button.onclick();
+    }));
+    assert.equal(D.projects.length, WIP + 1);
+    assert.equal(D.projects.at(-1).title, "New project");
+    assert.equal(D.projects.at(-1).status, "Parking lot");
+    assert.equal(options.length, 1);
+    assert.equal(options[0].selected, true);
+    assert.equal(details.open, false);
+    assert.equal(events.length, 1);
+    assert.equal(sheetEl.dataset.dirty, "1");
+    assert.equal(toastEl.textContent, "Project created in Parking lot");
+  } finally {
+    setD(original);
+  }
+});
+
+test("inline multi-select creation removes its empty placeholder and marks dirty (AUD-006)", async () => {
+  const original = D;
+  const button = { dataset: { qadd: "groups", for: "f_groups" } };
+  const placeholder = { remove() { this.removed = true; } };
+  const events = [];
+  let inserted;
+  const box = {
+    tagName: "DIV",
+    querySelectorAll: selector => selector === ".mute" ? [placeholder] : [],
+    insertBefore(chip, before) { inserted = { chip, before }; },
+    dispatchEvent(event) { events.push(event); },
+  };
+  const sheetEl = { dataset: { tag: "edit" } };
+  const toastEl = { style: {}, classList: { add() {}, remove() {} } };
+  const doc = {
+    querySelectorAll: () => [],
+    querySelector: selector => selector === "#f_groups" ? box : selector === ".sheet" ? sheetEl : selector === "#toast" ? toastEl : null,
+    createElement: () => ({ dataset: {}, attributes: {}, setAttribute(name, value) { this.attributes[name] = value; } }),
+  };
+  const container = {
+    querySelectorAll: selector => selector === "[data-qadd]" ? [button] : [],
+    querySelector: () => null,
+    addEventListener() {},
+  };
+  try {
+    setD(fresh({}));
+    await withDocumentAsync(doc, () => withGlobalAsync("localStorage", { setItem() {} }, async () => {
+      wireFormHelpers(container, async () => "First group");
+      await button.onclick();
+    }));
+    assert.equal(D.groups.length, 1);
+    assert.equal(placeholder.removed, true);
+    assert.equal(inserted.before, button);
+    assert.equal(inserted.chip.dataset.mid, D.groups[0].id);
+    assert.equal(inserted.chip.attributes["aria-pressed"], "true");
+    assert.equal(events.length, 1);
+    assert.equal(sheetEl.dataset.dirty, "1");
+  } finally {
+    setD(original);
   }
 });
 

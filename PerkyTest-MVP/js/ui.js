@@ -1,4 +1,4 @@
-import { $, esc, K, D, toast, today, fmt, PRIO_LIST, PRIO_INFO, normPrio, byText, parseTags, allTags, S, fresh, setD } from "./core.js";
+import { $, esc, K, D, toast, today, fmt, PRIO_LIST, PRIO_INFO, normPrio, byText, parseTags, allTags, S, fresh, setD, WIP } from "./core.js";
 import { perkDB, BAD, setBAD, save, initialiseStorage } from "./state.js";
 
 const DIALOG_FOCUSABLE='input:not([type="hidden"]):not([disabled]),textarea:not([disabled]),select:not([disabled]),button:not([disabled]),summary,a[href],[tabindex="0"]';
@@ -171,6 +171,11 @@ function field(f,v,isRequired=false){
   return `<label>${label}${i}</label>`;
 }
 
+async function checkProjectWip(status,id="",confirm=ask){
+  if(status!=="Active"||D.projects.filter(x=>x.status==="Active"&&x.id!==id).length<WIP)return status;
+  const choice=await confirm("You already have "+WIP+" active projects. Move this one to the parking lot so your focus stays small?",{ok:"Parking lot",alt:"Keep active"});
+  return choice==="alt"?"Active":choice?"Parking lot":null;
+}
 const READ_ONLY_SHEETS=new Set(["search","detail","hist","merge-preview"]);
 const isSheetDirty=s=>!!s&&!READ_ONLY_SHEETS.has(s.dataset.tag)&&s.dataset.dirty==="1";
 function markSheetDirty(s=document.querySelector(".sheet")){
@@ -317,7 +322,7 @@ function setLogo(inp){
   im.src=url;
 }
 
-function wireFormHelpers(container){
+function wireFormHelpers(container,prompt=ask,confirm=ask){
   dropdowns(container);ap();
   container.querySelectorAll(".contact-row").forEach(syncContactRow);
   container.addEventListener("change",e=>{
@@ -352,10 +357,14 @@ function wireFormHelpers(container){
   });
   container.querySelectorAll("[data-qadd]").forEach(b=>b.onclick=async()=>{
     const targetType=b.dataset.qadd,forId=b.dataset.for;
-    const nm=await ask("New "+S[targetType].l.toLowerCase()+" name:",{input:true});
+    const nm=await prompt("New "+S[targetType].l.toLowerCase()+" name:",{input:true});
     if(!nm||!nm.trim())return;
     const now=new Date().toISOString(),nid=crypto.randomUUID();
     const rec={id:nid,...S[targetType].init(),created_at:now,updated_at:now};
+    if(targetType==="projects"){
+      rec.status=await checkProjectWip(rec.status,"",confirm);
+      if(rec.status===null)return;
+    }
     rec[S[targetType].req[0]||"name"]=nm.trim();
     D[targetType].push(rec);save();
     const el=$("#"+forId);
@@ -365,14 +374,16 @@ function wireFormHelpers(container){
       if(dd){
         dd.querySelectorAll("[data-dd-value]").forEach(x=>{x.classList.remove("on");x.setAttribute("aria-pressed","false")});
         const btn=document.createElement("button");btn.type="button";btn.className="mchip on";btn.dataset.ddValue=nid;btn.textContent=nm.trim();btn.setAttribute("aria-pressed","true");
-        dd.querySelector(".mchips").append(btn);
+        dd.querySelector(".mchips").append(btn);dd.open=false;
       }
       el.append(opt);el.dispatchEvent(new Event("change",{bubbles:true}));
     } else {
+      el.querySelectorAll(".mute").forEach(x=>x.remove());
       const btn=document.createElement("button");btn.type="button";btn.className="mchip on";btn.dataset.mid=nid;btn.textContent=nm.trim();btn.setAttribute("aria-pressed","true");
       el.insertBefore(btn,b);el.dispatchEvent(new Event("change",{bubbles:true}));
     }
-    toast(S[targetType].l+" created");
+    markSheetDirty();
+    toast(S[targetType].l+(rec.status==="Parking lot"?" created in Parking lot":" created"));
   });
   if(container.querySelector("[data-cond]"))["change","input","click"].forEach(n=>container.addEventListener(n,ap));
 }
@@ -422,4 +433,4 @@ const setOnSheetClose=fn=>{onSheetClose=fn};
 const initTheme=()=>{if(!mq)mq=matchMedia("(prefers-color-scheme: dark)");mq.addEventListener("change",applyTheme);applyTheme()};
 
 
-export { ask, recovery, attachDialogTrap, stackDialog, PX, fxResize, burstEl, field, markSheetDirty, markSheetEdited, isSheetDirty, tryClose, sheet, closeSheet, updateFab, ingRow, addIng, contactRow, quoteRow, COND, msRow, setLogo, clearLogo, wireFormHelpers, WAKE, wakeOn, wakeSet, wakeStop, applyTheme, setOnSheetClose, initTheme };
+export { ask, recovery, attachDialogTrap, stackDialog, PX, fxResize, burstEl, field, markSheetDirty, checkProjectWip, markSheetEdited, isSheetDirty, tryClose, sheet, closeSheet, updateFab, ingRow, addIng, contactRow, quoteRow, COND, msRow, setLogo, clearLogo, wireFormHelpers, WAKE, wakeOn, wakeSet, wakeStop, applyTheme, setOnSheetClose, initTheme };

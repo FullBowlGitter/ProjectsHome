@@ -1,6 +1,6 @@
 import { $, esc, K, D, toast, p2, pd, today, fmt, add, diffDays, dname, ws, weekStart, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, pn, rname, graph, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setD, snapshotCollection, buildICSLines, buildSingleEventICS, pushUndo, clearUndo, setUndoRestore } from "./core.js";
 import { setBAD, save, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport } from "./state.js";
-import { ask, PX, burstEl, field, markSheetDirty, tryClose, sheet, closeSheet, updateFab, COND, wireFormHelpers, wakeSet, applyTheme, setOnSheetClose } from "./ui.js";
+import { ask, PX, burstEl, field, markSheetDirty, checkProjectWip, tryClose, sheet, closeSheet, updateFab, COND, wireFormHelpers, wakeSet, applyTheme, setOnSheetClose } from "./ui.js";
 
 setUndoRestore(()=>{save();render()});
 
@@ -234,7 +234,11 @@ function edit(type,id,pre){
   $("#cn").onclick=tryClose;
   $("#sv").onclick=async()=>{
     const o={};
-    if(type==="projects"&&$("#f_status").value==="Active"&&D.projects.filter(x=>x.status==="Active"&&x.id!==id).length>=WIP&&await ask("You already have "+WIP+" active projects. Move this one to the parking lot so your focus stays small? Cancel keeps it active."))$("#f_status").value="Parking lot";
+    if(type==="projects"){
+      const status=await checkProjectWip($("#f_status").value,id);
+      if(status===null)return;
+      $("#f_status").value=status;
+    }
     sc.f.forEach(f=>{
       const el=$("#f_"+f.k);
       if(f.t==="ingr")o[f.k]=[...el.querySelectorAll(".ing")].map(x=>({t:x.querySelector("[data-i=t]").value.trim(),q:x.querySelector("[data-i=q]").value,u:x.querySelector("[data-i=u]").value})).filter(x=>x.t);
@@ -1279,7 +1283,7 @@ const A={
     save();render();return true;
   },
   hrest:d=>{const h=D.habits.find(x=>x.id===d.id),t=today();if(!h)return false;h.rest=h.rest||[];const i=h.rest.indexOf(t);i<0?h.rest.push(t):h.rest.splice(i,1);save();render();return true},
-  pact:async(d,el,confirm=ask)=>{const x=D.projects.find(q=>q.id===d.id);if(!x)return false;if(D.projects.filter(q=>q.status==="Active").length>=WIP&&!(await confirm("You already have "+WIP+" active projects. Activate this one anyway?",{ok:"Activate"})))return false;pushUndo(snapshotCollection("projects"));x.status="Active";x.updated_at=new Date().toISOString();save();render();return true},
+  pact:async(d,el,confirm=ask)=>{const x=D.projects.find(q=>q.id===d.id);if(!x)return false;const status=await checkProjectWip("Active",x.id,confirm);if(status===null)return false;pushUndo(snapshotCollection("projects"));x.status=status;x.updated_at=new Date().toISOString();save();render();return status==="Active"?true:"Project moved to Parking lot"},
   hab:(d,el)=>{
     const h=D.habits.find(x=>x.id===d.id),t=today();if(!h)return false;
     let message=true;

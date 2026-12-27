@@ -384,3 +384,10 @@ select,input:not([type=checkbox]):not([type=radio]){min-height:46px}
 .contact-row [data-c="kind"],.contact-row [data-c="label"]{flex:1;min-width:120px}
 .contact-row [data-c="value"]{flex:2;min-width:160px}
 .contact-row button{min-width:44px;min-height:44px}
+.quote-row{flex-wrap:wrap;gap:8px}
+.quote-row .grip{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+.quote-row .grip:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.quote-row [data-q="text"],.quote-row [data-q="context"]{flex:1 1 140px;min-width:0;min-height:44px;font-size:16px}
+.quote-row button,[data-act="add-quote"]{min-width:44px;min-height:44px}
+.quote-display{border-left:3px solid var(--acc);font-style:italic;padding:8px 12px;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.quote-context{display:block;margin-top:4px;color:var(--mute);font-size:14px}

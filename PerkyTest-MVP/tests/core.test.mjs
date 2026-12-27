@@ -921,6 +921,13 @@ test("people and places use contact arrays and summarize the first relevant meth
   assert.ok(!placeSummary.includes("legacy"));
 });
 
+test("people quotes are optional schema-v4 data with an initialized empty array", () => {
+  assert.equal(SCHEMA_VERSION, 4);
+  assert.deepEqual(S.people.init().quotes, []);
+  assert.equal(S.people.f.filter(field => field.k === "quotes" && field.t === "quotes" && field.l === "Memorable quotes").length, 1);
+  assert.equal(S.places.f.some(field => field.k === "quotes"), false);
+});
+
 test("relationship names stay neutral without discarding legacy data (AUD-003)", () => {
   D.relTypes = [{
     id: "sibling", name: "Sibling", fn: "Sister", mn: "Brother",
@@ -946,6 +953,6 @@ test("relationship names stay neutral without discarding legacy data (AUD-003)",
 
 test("APP_VERSION and the service-worker cache stay in lockstep", () => {
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.equal(APP_VERSION, "v37");
+  assert.equal(APP_VERSION, "v38");
   assert.ok(sw.includes(`const V = "perkylate-${APP_VERSION}"`));
 });

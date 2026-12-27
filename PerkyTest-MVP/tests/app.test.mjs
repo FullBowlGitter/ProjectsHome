@@ -1,7 +1,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { handleGlobalUndo, modalSurfaceOpen, addQuickTask, syncSchemaAllowed, syncSheetAllowed, handleCardNavigation, handleChecklistAddKey } from "../js/app.js";
+import { handleGlobalUndo, modalSurfaceOpen, addQuickTask, addQuote, syncSchemaAllowed, syncSheetAllowed, handleCardNavigation, handleChecklistAddKey } from "../js/app.js";
 import { D, setD, fresh, today, add, pushUndo, clearUndo, setUndoRestore, undoDepth, SCHEMA_VERSION } from "../js/core.js";
 
 beforeEach(() => {
@@ -87,6 +87,23 @@ test("card navigation handles data-nav targets once and ignores detail-linked co
   assert.equal(handleCardNavigation(prevented, navigate), false);
   assert.equal(prevented.stopped, 0);
   assert.deepEqual(calls, [["tasks", "t1"]]);
+});
+
+test("add-quote uses the previous element sibling, renders a quote row, and marks the sheet dirty", () => {
+  let insertion = null;
+  const sheet = { dataset: {} };
+  const button = {
+    previousSibling: { insertAdjacentHTML() { throw new Error("Must not insert relative to a text node"); } },
+    previousElementSibling: { insertAdjacentHTML: (position, html) => { insertion = { position, html }; } },
+  };
+  withDocument({ querySelector: selector => selector === ".sheet" ? sheet : null }, () => addQuote(button));
+  assert.equal(insertion.position, "beforeend");
+  assert.ok(insertion.html.includes('class="row quote-row"'));
+  assert.ok(insertion.html.includes('data-q="text"'));
+  assert.ok(insertion.html.includes('data-q="context"'));
+  assert.equal(sheet.dataset.dirty, "1");
+  const source = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert.ok(source.includes('else if (act === "add-quote") addQuote(b);'));
 });
 
 test("cross-tab sync accepts only the current schema and explains mismatches", () => {

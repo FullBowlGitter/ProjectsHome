@@ -7,7 +7,7 @@ import {
   toggleListFilter, toggleListFilterTarget, groupOpenState, setTaskQ, captureFocus, restoreFocus,
   taskCard, groupTasks, reviewView, dataView, detailHeading, dayFlow, quickPreview, addCapturedRecord,
   reviewTrendData, exerciseTrendData, reviewTrends, exerciseTrends, currentTaskExportList,
-  A, UNDO, UNDO_COLLECTIONS, msel, contactActions, contactFormValue, globalSearchText, goTab,
+  A, UNDO, UNDO_COLLECTIONS, msel, contactActions, contactFormValue, quoteFormValue, peopleQuoteItems, globalSearchText, goTab,
 } from "../js/views.js";
 
 function withGlobal(name, value, run) {
@@ -648,6 +648,53 @@ test("contact form saving preserves IDs, trims values, and filters empty rows", 
   assert.notEqual(result[1].id, "existing");
 });
 
+test("quote form saving preserves IDs and text, creates IDs, and filters blank quotes", () => {
+  const makeRow = (id, text, context) => ({
+    dataset: { qid: id },
+    querySelector(selector) {
+      if (selector === '[data-q="text"]') return { value: text };
+      if (selector === '[data-q="context"]') return { value: context };
+      return null;
+    },
+  });
+  const result = quoteFormValue({ querySelectorAll: selector => selector === ".quote-row" ? [
+    makeRow("existing", "  Keep my exact text.  ", "  Original context  "),
+    makeRow("blank", " \n ", "Context without a quote"),
+    makeRow("", "New quote", ""),
+  ] : [] });
+  assert.equal(result.length, 2);
+  assert.deepEqual(result[0], { id: "existing", text: "  Keep my exact text.  ", context: "  Original context  " });
+  assert.equal(result[1].text, "New quote");
+  assert.equal(result[1].context, "");
+  assert.ok(result[1].id);
+  assert.notEqual(result[1].id, "existing");
+  const source = readFileSync(new URL("../js/views.js", import.meta.url), "utf8");
+  assert.ok(source.includes('else if(f.t==="quotes")o[f.k]=quoteFormValue(el);'));
+  assert.ok(source.includes("wireFormHelpers(sh);"));
+});
+
+test("people quote details escape text and context and tolerate malformed optional data", () => {
+  const html = peopleQuoteItems({ quotes: [
+    { id: "q1", text: "  <Be curious>  ", context: "A & B\nWorkshop" },
+    { id: "q2", text: "No context", context: "  " },
+    { id: "blank", text: " \n ", context: "Hidden" },
+    null,
+    "malformed",
+  ] }).join("");
+  assert.ok(html.includes('class="quote-display"'));
+  assert.ok(html.includes("  &lt;Be curious&gt;  "));
+  assert.ok(html.includes("A &amp; B\nWorkshop"));
+  assert.ok(html.includes("No context"));
+  assert.ok(!html.includes("Hidden"));
+  assert.ok(!html.includes("<Be curious>"));
+  assert.equal((html.match(/class="quote-display"/g) || []).length, 2);
+  assert.deepEqual(peopleQuoteItems({}), []);
+  assert.deepEqual(peopleQuoteItems({ quotes: "malformed" }), []);
+  assert.deepEqual(peopleQuoteItems(null), []);
+  const source = readFileSync(new URL("../js/views.js", import.meta.url), "utf8");
+  assert.ok(source.includes('type==="people"?section("Memorable quotes",peopleQuoteItems(r)):""'));
+});
+
 test("contact actions show raw values but clean hrefs and omit unsafe or unsupported methods", () => {
   const html = contactActions({ contacts: [
     { kind: "phone", label: "Personal", value: "+61 (400) 000-000" },
@@ -668,20 +715,34 @@ test("contact actions show raw values but clean hrefs and omit unsafe or unsuppo
   assert.deepEqual(contactActions({ contacts: [{ kind: "email", value: "java script:alert(1)" }] }), []);
 });
 
-test("global search indexes contact labels and values for people and places", () => {
+test("global search indexes contacts and people quotes without adding quotes to task cards", () => {
   const person = { id: "p1", name: "Person", groups: [], contacts: [
     { kind: "phone", label: "City Office", value: "+61 400 000 000" },
     { kind: "email", label: "Personal", value: "person@example.com" },
+  ], quotes: [
+    { id: "q1", text: "Quote Needle", context: "Context Needle" },
+    null,
+    "malformed",
   ] };
   const personText = globalSearchText("people", person);
   assert.ok(personText.includes("city office"));
   assert.ok(personText.includes("+61 400 000 000"));
   assert.ok(personText.includes("person@example.com"));
+  assert.ok(personText.includes("quote needle"));
+  assert.ok(personText.includes("context needle"));
   const placeText = globalSearchText("places", { name: "Place", contacts: [
     { kind: "address", label: "Warehouse", value: "2 Second St" },
-  ] });
+  ], quotes: [{ text: "Not a people quote" }] });
   assert.ok(placeText.includes("warehouse"));
   assert.ok(placeText.includes("2 second st"));
+  assert.ok(!placeText.includes("not a people quote"));
+  D.people.push(person);
+  const task = { id: "t1", title: "Task", done: false, priority: "Important", people: ["p1"], tags: [], checklist: [] };
+  D.tasks.push(task);
+  const card = taskCard(task);
+  assert.ok(!card.includes("quote needle"));
+  assert.ok(!card.includes("context needle"));
+  assert.ok(!globalSearchText("tasks", { ...task, quotes: person.quotes }).includes("quote needle"));
 });
 
 test("restore rejects newer or malformed schema versions before mutation", async () => {
@@ -710,7 +771,7 @@ test("Backup view stays empty and serializes only on explicit generation (AUD-02
   withGlobal("document", doc, () => withGlobal("setTimeout", () => 1, () => withGlobal("clearTimeout", () => {}, () => {
     A.genbk();
     const parsed = JSON.parse(box.value);
-    assert.equal(parsed.app_version, "v37");
+    assert.equal(parsed.app_version, "v38");
     assert.equal(parsed.schema_version, SCHEMA_VERSION);
     assert.equal(parsed.data.tasks[0].title, "Unique backup marker");
     box.value = "";
@@ -975,4 +1036,29 @@ test("checklist quick-add controls meet touch, text, and focus rules (AUD-010)",
   assert.match(button[1], /min-width:44px/);
   assert.match(button[1], /min-height:44px/);
   assert.match(css, /\.cl-add-input:focus-visible\{outline:3px solid var\(--acc\);outline-offset:2px;border-color:var\(--acc\)\}/);
+});
+
+test("quote controls and detail display meet responsive touch, text, and focus rules", () => {
+  const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+  const row = css.match(/\.quote-row\{([^}]*)\}/);
+  const grip = css.match(/\.quote-row \.grip\{([^}]*)\}/);
+  const inputs = css.match(/\.quote-row \[data-q="text"\],\.quote-row \[data-q="context"\]\{([^}]*)\}/);
+  const buttons = css.match(/\.quote-row button,\[data-act="add-quote"\]\{([^}]*)\}/);
+  const display = css.match(/\.quote-display\{([^}]*)\}/);
+  assert.ok(row && grip && inputs && buttons && display);
+  assert.match(row[1], /flex-wrap:wrap/);
+  assert.match(row[1], /gap:8px/);
+  assert.match(grip[1], /min-width:44px/);
+  assert.match(grip[1], /min-height:44px/);
+  assert.match(inputs[1], /flex:1 1 140px/);
+  assert.match(inputs[1], /min-width:0/);
+  assert.match(inputs[1], /min-height:44px/);
+  assert.match(inputs[1], /font-size:16px/);
+  assert.match(buttons[1], /min-width:44px/);
+  assert.match(buttons[1], /min-height:44px/);
+  assert.match(css, /\.quote-row \.grip:focus-visible\{outline:3px solid var\(--acc\);outline-offset:2px\}/);
+  assert.match(display[1], /border-left:3px solid var\(--acc\)/);
+  assert.match(display[1], /font-style:italic/);
+  assert.match(display[1], /white-space:pre-wrap/);
+  assert.match(display[1], /overflow-wrap:anywhere/);
 });

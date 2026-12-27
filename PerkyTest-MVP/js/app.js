@@ -1,6 +1,6 @@
 import { D, resetAreas, deleteEntity, taskFilt, setTaskFilt, snapshotCollection, parseQuickInput, pushUndo, popUndo, SCHEMA_VERSION, $, toast } from "./core.js";
 import { loadLocalFallback, initialiseStorage, setAfterInit, setSyncHandlers, BAD, save } from "./state.js";
-import { recovery, markSheetDirty, msRow, addIng, contactRow, setLogo, clearLogo, fxResize, initTheme, applyTheme, updateFab, WAKE, wakeOn, ask } from "./ui.js";
+import { recovery, markSheetDirty, msRow, addIng, contactRow, quoteRow, setLogo, clearLogo, fxResize, initTheme, applyTheme, updateFab, WAKE, wakeOn, ask } from "./ui.js";
 import { render, globalSearch, capture, A, UNDO, UNDO_COLLECTIONS, SW, swMake, swReset, syncGroupOpen, lvState, toggleListFilterTarget, goTab, fabGo, addRecord, currentSub, openEntity } from "./views.js";
 
 function isEditableTarget(el) { return !!el&&(/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)||el.isContentEditable); }
@@ -34,6 +34,11 @@ export function handleChecklistAddKey(e){
   e.preventDefault();
   button.click();
   return true;
+}
+
+export function addQuote(button){
+  button.previousElementSibling.insertAdjacentHTML("beforeend",quoteRow({}));
+  markSheetDirty();
 }
 
 export function syncSchemaAllowed(remote){
@@ -160,6 +165,7 @@ function init() {
     if (act === "add-ing") addIng(b);
     else if (act === "add-check") {b.previousElementSibling.insertAdjacentHTML("beforeend", msRow({}));markSheetDirty()}
     else if (act === "add-contact") {b.previousElementSibling.insertAdjacentHTML("beforeend", contactRow({}));markSheetDirty()}
+    else if (act === "add-quote") addQuote(b);
     else if (act === "remove-row") {b.parentNode.remove();markSheetDirty()}
     else if (act === "clear-logo") clearLogo(b);
   });

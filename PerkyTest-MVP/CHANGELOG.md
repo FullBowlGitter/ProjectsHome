@@ -1,5 +1,8 @@
 # Perkylate changelog
 
+## v49
+- Preserved null-as-missing values in nested legacy exercises, ingredients, contacts, and quotes without relaxing required-field validation
+
 ## v48
 - Restricted backup schema detection to own collection names, preserving prototype-named custom data without inherited-schema crashes
 

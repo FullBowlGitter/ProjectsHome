@@ -25,6 +25,8 @@ test("audited controls have 44px targets and modal FAB is unreachable", () => {
   assert.equal(26 + 2 * 9, 44);
   assert.match(rule(".grid"), /repeat\(7,minmax\(44px,1fr\)\)/);
   assert.match(rule(".grid"), /overflow-x:auto/);
+  assert.match(rule(".sheet-back"), /min-height:44px/);
+  assert.match(ui, /data-sheet-back/);
   const modalFab = rule("body.sh #fab");
   assert.match(modalFab, /visibility:hidden/);
   assert.match(modalFab, /pointer-events:none/);

@@ -185,22 +185,43 @@ function markSheetDirty(s=document.querySelector(".sheet")){
 function markSheetEdited(s,e){
   if(e.target.type!=="search")markSheetDirty(s);
 }
-async function tryClose(){
+const sheetStack=[];
+const sheetHistoryDepth=()=>sheetStack.length;
+function confirmSheetDiscard(){
   const s=document.querySelector(".sheet");
-  if(isSheetDirty(s)&&!(await ask("Discard your changes?",{ok:"Discard"})))return false;
+  return isSheetDirty(s)?ask("Discard your changes?",{ok:"Discard"}):true;
+}
+async function tryClose(){
+  const confirmation=confirmSheetDiscard();
+  if(confirmation!==true&&!await confirmation)return false;
   closeSheet();return true;
+}
+async function trySheetBack(){
+  const confirmation=confirmSheetDiscard();
+  if(confirmation!==true&&!await confirmation)return false;
+  const parent=sheetStack.pop();
+  if(!parent){closeSheet();return true}
+  if(await parent.reopen({type:"pop"})===false){closeSheet();return true}
+  return true;
+}
+function sheetBackMarkup(){
+  const parent=sheetStack.at(-1);
+  return parent?`<div class="row sheet-nav"><button type="button" class="sm sheet-back" data-sheet-back>‹ Back to ${esc(parent.title)}</button></div>`:"";
+}
+function wireSheetBack(s){
+  const b=s.querySelector("[data-sheet-back]");if(b)b.onclick=trySheetBack;
 }
 function syncSheetTitle(s){
   const title=s.querySelector("h2");
   if(title){if(!title.id)title.id="sheet-title";s.setAttribute("aria-labelledby",title.id)}
   else s.removeAttribute("aria-labelledby");
 }
-function sheet(h,tag="",inPlace=false){
+function sheet(h,tag="",inPlace=false,navigation=null){
   const cur=document.querySelector(".sheet");
   if(inPlace&&cur&&cur.dataset.tag===tag){
     const active=document.activeElement,hadFocus=cur.contains(active)&&active!==cur,focusId=active?.id||"";
-    cur.firstElementChild.innerHTML=h;
-    syncSheetTitle(cur);
+    cur.firstElementChild.innerHTML=sheetBackMarkup()+h;
+    syncSheetTitle(cur);wireSheetBack(cur);
     if(hadFocus&&!cur.contains(active)){
       const replacement=focusId?[...cur.querySelectorAll("[id]")].find(x=>x.id===focusId):null;
       const target=replacement||dialogFocusable(cur)[0]||cur.firstElementChild;
@@ -209,12 +230,15 @@ function sheet(h,tag="",inPlace=false){
     return;
   }
   if(!cur)lastFocus=logicalFocus(document.activeElement);
-  closeSheet(false);
+  closeSheet(false,true);
+  if(!cur)sheetStack.length=0;
+  else if(navigation?.type==="push"&&navigation.entry)sheetStack.push(navigation.entry);
+  else if(navigation?.type!=="pop")sheetStack.length=0;
   const s=document.createElement("div");
   s.className="sheet";s.dataset.tag=tag;
   s.setAttribute("role","dialog");s.setAttribute("aria-modal","true");
-  s.innerHTML="<div>"+h+"</div>";
-  syncSheetTitle(s);
+  s.innerHTML="<div>"+sheetBackMarkup()+h+"</div>";
+  syncSheetTitle(s);wireSheetBack(s);
   s.onclick=e=>{if(e.target===s)tryClose()};
   s.addEventListener("input",e=>markSheetEdited(s,e));
   s.addEventListener("change",e=>markSheetEdited(s,e));
@@ -225,7 +249,8 @@ function sheet(h,tag="",inPlace=false){
   s.firstElementChild.tabIndex=-1;s.firstElementChild.focus({preventScroll:true});
 }
 let lastFocus=null,onSheetClose=null,sheetTrapCleanup=null;
-function closeSheet(restoreFocus=true){wakeStop();
+function closeSheet(restoreFocus=true,preserveStack=false){wakeStop();
+  if(!preserveStack)sheetStack.length=0;
   if(sheetTrapCleanup){sheetTrapCleanup();sheetTrapCleanup=null}
   if(onSheetClose){onSheetClose();onSheetClose=null}
   const s=document.querySelector(".sheet");
@@ -434,4 +459,4 @@ const setOnSheetClose=fn=>{onSheetClose=fn};
 const initTheme=()=>{if(!mq)mq=matchMedia("(prefers-color-scheme: dark)");mq.addEventListener("change",applyTheme);applyTheme()};
 
 
-export { ask, recovery, attachDialogTrap, stackDialog, PX, fxResize, burstEl, field, markSheetDirty, checkProjectWip, markSheetEdited, isSheetDirty, tryClose, sheet, closeSheet, updateFab, ingRow, addIng, contactRow, quoteRow, COND, msRow, setLogo, clearLogo, wireFormHelpers, WAKE, wakeOn, wakeSet, wakeStop, applyTheme, setOnSheetClose, initTheme };
+export { ask, recovery, attachDialogTrap, stackDialog, PX, fxResize, burstEl, field, markSheetDirty, checkProjectWip, markSheetEdited, isSheetDirty, confirmSheetDiscard, sheetHistoryDepth, tryClose, sheet, closeSheet, updateFab, ingRow, addIng, contactRow, quoteRow, COND, msRow, setLogo, clearLogo, wireFormHelpers, WAKE, wakeOn, wakeSet, wakeStop, applyTheme, setOnSheetClose, initTheme };

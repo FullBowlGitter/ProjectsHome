@@ -1,6 +1,6 @@
 import { $, esc, K, D, toast, p2, pd, today, fmt, add, diffDays, dname, ws, weekStart, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, GR, byText, parseTags, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, S, SCHEMA_VERSION, cleanPhoneForDial, cleanEmailForMailto, cleanAddressForMaps, pn, rname, graph, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, sortTasks, isLiveTask, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, lastSets, prLine, invalidateGraph, taskFilt, setD, runUndoableAction, buildICSLines, buildSingleEventICS, pushUndo, clearUndo, setUndoRestore } from "./core.js";
 import { setBAD, save, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport } from "./state.js";
-import { ask, PX, burstEl, field, markSheetDirty, checkProjectWip, tryClose, sheet, closeSheet, updateFab, COND, wireFormHelpers, wakeSet, applyTheme, setOnSheetClose } from "./ui.js";
+import { ask, PX, burstEl, field, markSheetDirty, checkProjectWip, isSheetDirty, confirmSheetDiscard, tryClose, sheet, closeSheet, updateFab, COND, wireFormHelpers, wakeSet, applyTheme, setOnSheetClose } from "./ui.js";
 
 setUndoRestore(()=>{
   save();render();
@@ -166,8 +166,18 @@ const quoteFormValue=el=>[...el.querySelectorAll(".quote-row")].map(row=>({
 const peopleQuoteItems=r=>(Array.isArray(r?.quotes)?r.quotes:[]).filter(q=>q&&typeof q==="object"&&String(q.text??"").trim()).map(q=>`<div class="quote-display"><div>${esc(q.text)}</div>${String(q.context??"").trim()?`<small class="quote-context">${esc(q.context)}</small>`:""}</div>`);
 
 const DETAIL_TYPES=new Set(["people","projects","areas","events","places"]);
-function openEntity(type,id){if(id&&DETAIL_TYPES.has(type))detailSheet(type,id);else edit(type,id)}
-function edit(type,id,pre){
+function openEntity(type,id,options={}){
+  if(id&&(!Array.isArray(D[type])||!D[type].some(x=>x.id===id)))return false;
+  const{mode="",pre=null,confirmed=false}=options;let navigation=options.navigation||null;
+  const cur=document.querySelector(".sheet");
+  if(!navigation&&!confirmed&&isSheetDirty(cur))return confirmSheetDiscard().then(ok=>ok?openEntity(type,id,{...options,confirmed:true}):false);
+  const parent=!navigation&&cur?.sheetContext;
+  if(parent)navigation={type:"push",entry:{title:parent.title,reopen:nav=>openEntity(parent.type,parent.id,{mode:parent.mode,pre:parent.pre,navigation:nav,confirmed:true})}};
+  if(mode==="edit"){edit(type,id,pre,navigation);return true}
+  if(id&&DETAIL_TYPES.has(type)){detailSheet(type,id,navigation);return true}
+  edit(type,id,pre,navigation);return true;
+}
+function edit(type,id,pre,navigation=null){
   if(type==="workouts"&&id){
     const w=D.workouts.find(x=>x.id===id);
     if(w&&w.session){workoutSheet(w.routine||null,id);return}
@@ -214,8 +224,9 @@ function edit(type,id,pre){
     extra+=`<label>Members in this group<div class="mchips" id="grp_mem">${D.people.map(p=>`<button type="button" class="mchip ${mem.some(m=>m.id===p.id)?"on":""}" data-mid="${p.id}">${esc(p.me?"You":p.nickname||p.name)}</button>`).join("")}</div></label>`;
   }
 
-  sheet(`<h2>${id?"Edit":"New"} ${sc.l.toLowerCase()}</h2>${sc.f.map(f=>{const h=field(f,r[f.k],sc.req.includes(f.k)),c=COND[type+"."+f.k];return c?`<div data-cond="${c[0]}" data-in="${c[1]}">${h}</div>`:h}).join("")}${extra}<div class="row"><button type="button" class="pri" id="sv">Save</button><button type="button" id="cn">Cancel</button>${id&&id!=="me"?'<button type="button" class="dng" id="dl">Delete</button>':""}</div>`,"edit");
+  sheet(`<h2>${id?"Edit":"New"} ${sc.l.toLowerCase()}</h2>${sc.f.map(f=>{const h=field(f,r[f.k],sc.req.includes(f.k)),c=COND[type+"."+f.k];return c?`<div data-cond="${c[0]}" data-in="${c[1]}">${h}</div>`:h}).join("")}${extra}<div class="row"><button type="button" class="pri" id="sv">Save</button><button type="button" id="cn">Cancel</button>${id&&id!=="me"?'<button type="button" class="dng" id="dl">Delete</button>':""}</div>`,"edit",false,navigation);
   const sh=$(".sheet");
+  sh.sheetContext={type,id:id||null,mode:"edit",pre:pre||null,title:id?sc.ti(r):"New "+sc.l.toLowerCase()};
   wireFormHelpers(sh);
   const clearOnEdit=e=>{
     const target=e.target,tag=target.closest("[data-tagpick]"),dd=target.closest("[data-dd-for],[data-dd-multi]");
@@ -233,7 +244,7 @@ function edit(type,id,pre){
     if(valid)clearValidationError(sh,key);
   };
   sh.addEventListener("input",clearOnEdit);sh.addEventListener("change",clearOnEdit);
-  sh.querySelectorAll("[data-jt]").forEach(x=>x.onclick=()=>edit("tasks",x.dataset.jt));
+  sh.querySelectorAll("[data-jt]").forEach(x=>x.onclick=()=>openEntity("tasks",x.dataset.jt));
   if($("#grp_mem"))$("#grp_mem").addEventListener("click",e=>{const b=e.target.closest(".mchip[data-mid]");if(b){b.classList.toggle("on");markSheetDirty()}});
   $("#cn").onclick=tryClose;
   $("#sv").onclick=async()=>{
@@ -294,22 +305,18 @@ function edit(type,id,pre){
   };
   if($("#rl"))$("#rl").onclick=()=>relSheet(id);
   if($("#ap"))$("#ap").onclick=()=>{const a=D.areas.find(x=>x.id===id),full=D.projects.filter(x=>x.status==="Active").length>=WIP,n=new Date().toISOString();D.projects.push({id:crypto.randomUUID(),...S.projects.init(),title:a.title,logo:a.logo||"",area:id,status:full?"Parking lot":"Active",created_at:n,updated_at:n});save();closeSheet();render();toast(full?"Created in the parking lot: "+WIP+" projects are already active":"Project created")};
-  if($("#plt"))$("#plt").onclick=()=>edit("tasks",null,{places:[id]});
-  if($("#pt"))$("#pt").onclick=()=>edit("tasks",null,{project:id});
+  if($("#plt"))$("#plt").onclick=()=>openEntity("tasks",null,{pre:{places:[id]}});
+  if($("#pt"))$("#pt").onclick=()=>openEntity("tasks",null,{pre:{project:id}});
   if($("#hh"))$("#hh").onclick=()=>habHistSheet(id,today().slice(0,7));
   if($("#icsone"))$("#icsone").onclick=()=>exportSingleEventICS(id);
-  if($("#n2t"))$("#n2t").onclick=()=>{
-    edit("tasks",null,{title:r.title||r.body.split("\n")[0].slice(0,80),notes:r.body,tags:parseTags(r.tags),_fromNote:r.id});
-  };
-  if($("#n2e"))$("#n2e").onclick=()=>{
-    edit("events",null,{title:r.title||r.body.split("\n")[0].slice(0,80),notes:r.body,date:today(),_fromNote:r.id});
-  };
+  if($("#n2t"))$("#n2t").onclick=()=>openEntity("tasks",null,{pre:{title:r.title||r.body.split("\n")[0].slice(0,80),notes:r.body,tags:parseTags(r.tags),_fromNote:r.id}});
+  if($("#n2e"))$("#n2e").onclick=()=>openEntity("events",null,{pre:{title:r.title||r.body.split("\n")[0].slice(0,80),notes:r.body,date:today(),_fromNote:r.id}});
 }
 
 
 const detailHeading=(type,r,title)=>`${type==="projects"&&r.img?`<img class="detail-logo" alt="" width="48" height="48" src="${esc(r.img)}">`:""}${esc(title)}`;
-function detailSheet(type,id){
-  const r=D[type]?.find(x=>x.id===id);if(!r)return;
+function detailSheet(type,id,navigation=null){
+  const r=D[type]?.find(x=>x.id===id);if(!r)return false;
   const sc=S[type],title=sc.ti(r),actions=[],pre=type==="people"?{people:[id]}:type==="projects"?{project:id}:type==="areas"?{area:id}:type==="places"?{places:[id]}:type==="events"?{event:id}:{};
   const link=(t,x)=>`<button type="button" class="it" data-linked-type="${t}" data-linked-id="${esc(x.id)}"><span class="tx"><b>${esc(S[t].ti(x))}</b><small>${esc(S[t].su(x))}</small></span></button>`;
   const section=(title,items)=>items.length?`<h3>${title}</h3>${items.join("")}`:"";
@@ -338,14 +345,16 @@ function detailSheet(type,id){
     const other=D.people.find(p=>p.id===e.b);if(!other)return"";
     return `<button type="button" class="it" data-linked-type="people" data-linked-id="${esc(other.id)}"><span class="tx"><b>${esc(rname(e.t,r))} · ${esc(pn(other.id))}</b><small>${e.s==="you"?"Set by you":"Inherited"}</small></span></button>`;
   }).filter(Boolean);
-  sheet(`<div class="hd"><h2>${detailHeading(type,r,title)}</h2><button type="button" class="sm pri" id="de">Edit</button></div><p class="mute">${esc(sc.su(r))}</p><div class="row">${actions.join("")}</div>${note?`<h3>Notes</h3><p class="pre-wrap">${esc(note)}</p>`:""}${type==="people"?section("Memorable quotes",peopleQuoteItems(r)):""}${section("Open tasks",linkedTasks.map(k=>link("tasks",k)))}${section("Linked events",linkedEvents.map(e=>link("events",e)))}${section("Relationships",relationshipLinks)}${section("Projects",relatedProjects.map(p=>link("projects",p)))}${section("Habits",relatedHabits.map(h=>link("habits",h)))}${parent?section(parentType==="areas"?"Area":"Location",[link(parentType,parent)]):""}<div class="row"><button type="button" id="dc">Close</button></div>`,"detail");
+  sheet(`<div class="hd"><h2>${detailHeading(type,r,title)}</h2><button type="button" class="sm pri" id="de">Edit</button></div><p class="mute">${esc(sc.su(r))}</p><div class="row">${actions.join("")}</div>${note?`<h3>Notes</h3><p class="pre-wrap">${esc(note)}</p>`:""}${type==="people"?section("Memorable quotes",peopleQuoteItems(r)):""}${section("Open tasks",linkedTasks.map(k=>link("tasks",k)))}${section("Linked events",linkedEvents.map(e=>link("events",e)))}${section("Relationships",relationshipLinks)}${section("Projects",relatedProjects.map(p=>link("projects",p)))}${section("Habits",relatedHabits.map(h=>link("habits",h)))}${parent?section(parentType==="areas"?"Area":"Location",[link(parentType,parent)]):""}<div class="row"><button type="button" id="dc">Close</button></div>`,"detail",false,navigation);
   const sh=$(".sheet");
-  $("#de").onclick=()=>edit(type,id);
+  sh.sheetContext={type,id,mode:"detail",pre:null,title};
+  $("#de").onclick=()=>openEntity(type,id,{mode:"edit"});
   $("#dc").onclick=closeSheet;
   if($("#drel"))$("#drel").onclick=()=>relSheet(id);
-  $("#dadd").onclick=()=>edit("tasks",null,pre);
+  $("#dadd").onclick=()=>openEntity("tasks",null,{pre});
   if($("#icsone"))$("#icsone").onclick=()=>exportSingleEventICS(id);
   sh.querySelectorAll("[data-linked-type]").forEach(b=>b.onclick=()=>openEntity(b.dataset.linkedType,b.dataset.linkedId));
+  return true;
 }
 
 /* ---------------- HABIT HISTORY CALENDAR SHEET ---------------- */

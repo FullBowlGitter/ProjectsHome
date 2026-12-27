@@ -94,13 +94,14 @@ export async function unlinkBackupFile({ db = null } = {}) {
 
 const isRecord = value => !!value && typeof value === "object" && !Array.isArray(value);
 const isText = (value, allowEmpty = true) => typeof value === "string" && (allowEmpty || !!value.trim());
-const isNumberValue = value => ["string", "number"].includes(typeof value);
+const isNumberValue = value => typeof value === "number" ? Number.isFinite(value) : typeof value === "string";
+const isFiniteNumberValue = value => isNumberValue(value) && (value === "" || Number.isFinite(Number(value)));
 const isDate = value => typeof value === "string" && add(value, 0) === value;
 const isArray = (value, predicate) => Array.isArray(value) && value.every(predicate);
 const isExercise = exercise => isRecord(exercise) && typeof exercise.n === "string" &&
   ["note", "plan"].every(key => exercise[key] == null || typeof exercise[key] === "string") &&
-  ["s", "r", "w"].every(key => exercise[key] == null || isNumberValue(exercise[key])) &&
-  (exercise.sets == null || isArray(exercise.sets, set => isRecord(set) && ["r", "w"].every(key => set[key] == null || isNumberValue(set[key]))));
+  ["s", "r", "w"].every(key => exercise[key] == null || isFiniteNumberValue(exercise[key])) &&
+  (exercise.sets == null || isArray(exercise.sets, set => isRecord(set) && ["r", "w"].every(key => set[key] == null || isFiniteNumberValue(set[key]))));
 
 const validField = (collection, field, value) => {
   if (value === undefined || value === null || value === "") return true;
@@ -117,7 +118,7 @@ const validField = (collection, field, value) => {
   if (field.t === "days") return isArray(value, item => Number.isInteger(item) && item >= 0 && item <= 6);
   if (field.t === "tags") return typeof value === "string" || isArray(value, item => typeof item === "string");
   if (["text", "area", "select", "ref", "ref+", "prio", "img"].includes(field.t)) return typeof value === "string";
-  if (field.t === "number") return isNumberValue(value);
+  if (field.t === "number") return isFiniteNumberValue(value);
   if (field.t === "toggle") return ["boolean", "string", "number"].includes(typeof value);
   return true;
 };

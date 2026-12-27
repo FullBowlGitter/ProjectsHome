@@ -4,12 +4,16 @@ export const PLANS = { Blank: [], "Full body": ["Squat", "Bench press", "Bent-ov
 
 let setsCache = null;
 export const invalidateSets = () => { setsCache = null; };
+export const setCount = value => {
+  const count = Number(value);
+  return Number.isFinite(count) ? Math.max(1, Math.floor(count)) : 1;
+};
 
 export const workoutSets = workout => {
   const output = [];
   (workout.session || []).forEach(exercise => (exercise.sets || []).forEach(set => output.push({ n: exercise.n, r: +set.r || 0, w: +set.w || 0, d: workout.date || "" })));
   if (!workout.session && workout.exercise && +workout.weight > 0 && +workout.reps > 0) {
-    const sets = +workout.sets, count = Number.isFinite(sets) ? Math.max(1, Math.floor(sets)) : 1;
+    const count = setCount(workout.sets);
     for (let index = 0; index < count; index++) output.push({ n: workout.exercise, r: +workout.reps, w: +workout.weight, d: workout.date || "" });
   }
   return output;
@@ -18,7 +22,7 @@ export const workoutSets = workout => {
 export const routineLogSets = log => {
   const output = [];
   log.ex.forEach(exercise => {
-    const sets = exercise.sets && exercise.sets.length ? exercise.sets : Array.from({ length: +exercise.s || 1 }, () => exercise);
+    const sets = exercise.sets && exercise.sets.length ? exercise.sets : Array.from({ length: setCount(exercise.s) }, () => exercise);
     sets.forEach(set => output.push({ n: exercise.n, r: +set.r || 0, w: +set.w || 0, d: log.d || "" }));
   });
   return output;

@@ -22,9 +22,9 @@ test("backup validation accepts current data and supported legacy shapes (final 
   const legacy = fresh({
     areas: [{ id: "area", name: "Legacy area" }],
     tasks: [{ id: "task", title: "Legacy task", tags: "one, two", people: "person" }],
-    recipes: [{ id: "recipe", title: "Legacy recipe", ingredients: "Flour\nSugar" }],
+    recipes: [{ id: "recipe", title: "Legacy recipe", ingredients: "Flour\nSugar" }, { id: "recipe-2", title: "Freeform recipe", ingr: [{ t: "Salt", q: "to taste", u: "" }] }],
     workouts: [{ id: "workout", exercise: "Legacy workout", routine: "routine", reps: "5", weight: "100", sets: "2" }],
-    routines: [{ id: "routine", title: "Routine", ex: [{ n: "Squat", s: 3, r: 5, w: 80 }] }],
+    routines: [{ id: "routine", title: "Routine", ex: [{ n: "Squat", s: 3, r: 5, w: 80 }, { n: "Legacy exercise", s: "2", r: "5", w: "80" }] }],
     rels: [{ id: "rel", a: "person", b: "me", grp: "Family", type: "familygroup" }],
   });
   assert.equal(isValidBackup(legacy), true);
@@ -66,12 +66,20 @@ test("backup validation rejects malformed records and nested fields before resto
     data => { data.habits = [{ title: "Habit", log: {} }]; },
     data => { data.tasks = [{ title: "Task", created_at: {} }]; },
     data => { data.tasks = {}; },
+    data => { data.workouts = [{ exercise: "Workout", weight: 1e309 }]; },
+    data => { data.workouts = [{ exercise: "Workout", weight: "Infinity" }]; },
+    data => { data.routines = [{ title: "Routine", ex: [{ n: "Squat", s: 1e309 }] }]; },
+    data => { data.routines = [{ title: "Routine", ex: [{ n: "Squat", r: "not-a-number" }] }]; },
+    data => { data.recipes = [{ title: "Recipe", serves: 1e309 }]; },
   ];
   for (const mutate of mutations) {
     const data = fresh({});
     mutate(data);
     assert.equal(isValidBackup(data), false);
   }
+  const parsedInfinity = JSON.parse('{"events":[],"routines":[{"title":"Routine","ex":[{"n":"Squat","s":1e309}]}]}');
+  assert.equal(Number.isFinite(parsedInfinity.routines[0].ex[0].s), false);
+  assert.equal(isValidBackup(parsedInfinity), false);
 });
 
 test("backup file reads reset the input before restore and allow the same file again (AUD-025)", () => {

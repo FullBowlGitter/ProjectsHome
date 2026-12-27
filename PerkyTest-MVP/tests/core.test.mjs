@@ -19,6 +19,8 @@ import { undoDepth } from "../js/undo.js";
 import { isLiveTask } from "../js/tasks.js";
 import { resetAreas } from "../js/areas.js";
 import { syncGroupMembership } from "../js/relationships.js";
+import { buildWorkoutForm } from "../js/workout.js";
+import { exerciseTrends } from "../js/trends.js";
 
 beforeEach(() => {
   setD(fresh({}));
@@ -1098,6 +1100,24 @@ test("standalone strength workouts contribute sets and personal bests (AUD-014)"
   D.workouts[0].weight = 120;
   invalidateSets();
   assert.equal(prsOf("Squat")[5].w, 120);
+});
+
+test("non-finite legacy routine counts use one safe set in forms history and trends (final audit)", () => {
+  for (const value of [1e309, "Infinity"]) {
+    const exercise = { n: "Squat", s: value, r: 5, w: 20 };
+    D.routines = [{ id: "r1", title: "Routine", ex: [exercise], log: [] }];
+    invalidateSets();
+    const form = buildWorkoutForm(null, D.routines[0]);
+    assert.equal(form.model[0].sets.length, 1);
+    assert.deepEqual(form.model[0].sets[0], { r: 5, w: 20 });
+
+    D.routines[0].log = [{ d: "2026-01-01", ex: [exercise] }];
+    invalidateSets();
+    assert.equal(allSets().length, 1);
+    assert.equal(allSets()[0].r, 5);
+    assert.equal(allSets()[0].w, 20);
+    assert.doesNotMatch(exerciseTrends("Squat"), /NaN|Infinity/);
+  }
 });
 
 test("parseQuickInput extracts tags, priority, dates, and fuzzy active projects (AUD-025)", () => {

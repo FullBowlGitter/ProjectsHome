@@ -95,7 +95,7 @@ function fabMenu(){
   m.onclick=e=>{const b=e.target.closest("button");if(!b)return;e.stopPropagation();close(true);if(b.dataset.new)A.new({type:b.dataset.new});else b.dataset.note?capture():quickGo(b.dataset.go)};
   document.body.append(m);updateFab();
   fabMenuAbort=new AbortController();const signal=fabMenuAbort.signal;
-  document.addEventListener("perkylate:modalopen",()=>close(false),{signal});
+  document.addEventListener("perkylater:modalopen",()=>close(false),{signal});
   document.addEventListener("click",e=>{if(m.isConnected&&!e.target.closest("#fabmenu,#fab"))close()},{signal});
   document.addEventListener("keydown",e=>{
     if(!m.isConnected)return;
@@ -791,7 +791,7 @@ function render(){
   const m=$("#main"),nav=$("#nav"),st=m.scrollTop,same=renderTab===tab&&renderSub===sub,focus=captureFocus(m),navFocus=captureFocus(nav);
   renderNav();restoreFocus(nav,navFocus);
   renderTab=tab;renderSub=sub;
-  document.title="Perkylate · "+tab[0].toUpperCase()+tab.slice(1);
+  document.title="PerkyLater · "+tab[0].toUpperCase()+tab.slice(1);
   m.dataset.tab=tab;m.dataset.sub=sub||"";
   setRenderIndexes(buildViewIndexes());
   try{m.innerHTML=views[tab]()}finally{setRenderIndexes(null)}
@@ -827,7 +827,7 @@ function render(){
 
 /* ---------------- GLOBAL SEARCH ---------------- */
 function globalSearch(){
-  sheet(`<h2>Search Perkylate</h2><div class="sbox"><span class="sic">${PX.search(15)}</span><input id="gsq" type="search" placeholder="Tasks, events, people, nicknames, recipes…"></div><div id="gsr"><p class="mute">Start typing to search across everything.</p></div><div class="row"><button type="button" id="cn">Close</button></div>`,"search");
+  sheet(`<h2>Search PerkyLater</h2><div class="sbox"><span class="sic">${PX.search(15)}</span><input id="gsq" type="search" placeholder="Tasks, events, people, nicknames, recipes…"></div><div id="gsr"><p class="mute">Start typing to search across everything.</p></div><div class="row"><button type="button" id="cn">Close</button></div>`,"search");
   $("#cn").onclick=closeSheet;
   const run=()=>{
     const q=$("#gsq").value.trim().toLowerCase(),out=$("#gsr");
@@ -907,7 +907,7 @@ const checklistIndex=value=>{
   return Number.isSafeInteger(index)&&index>=0&&String(index)===String(value)?index:-1;
 };
 
-const backupPayload=()=>({app:"perkylate-mvp",schema_version:SCHEMA_VERSION,app_version:APP_VERSION,exported_at:new Date().toISOString(),data:D});
+const backupPayload=()=>({app:"perkylater-mvp",schema_version:SCHEMA_VERSION,app_version:APP_VERSION,exported_at:new Date().toISOString(),data:D});
 const downloadText=(content,type,filename)=>{
   const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement("a");
   a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
@@ -915,7 +915,7 @@ const downloadText=(content,type,filename)=>{
 function exportSingleEventICS(eventId){
   const lines=buildSingleEventICS(eventId);
   if(!lines.includes("BEGIN:VEVENT"))return toast("No exportable event was found");
-  downloadText(lines.join("\r\n")+"\r\n","text/calendar;charset=utf-8","perkylate-event.ics");toast("Event export downloaded");
+  downloadText(lines.join("\r\n")+"\r\n","text/calendar;charset=utf-8","perkylater-event.ics");toast("Event export downloaded");
 }
 function exportCalendarSheet(){
   const saved=D.settings.icsExport||{},kinds=Object.keys(EK).filter(k=>k!=="Birthday");
@@ -949,7 +949,7 @@ function exportCalendarSheet(){
     persist();
     const lines=buildICSLines({dateFrom:state.dateFrom,dateTo:state.dateTo,kinds:[...state.kinds],includeBirthdays:state.includeBirthdays});
     if(!lines.includes("BEGIN:VEVENT"))return toast("No events match these filters");
-    downloadText(lines.join("\r\n")+"\r\n","text/calendar;charset=utf-8","perkylate-calendar.ics");closeSheet();toast("Calendar export downloaded");
+    downloadText(lines.join("\r\n")+"\r\n","text/calendar;charset=utf-8","perkylater-calendar.ics");closeSheet();toast("Calendar export downloaded");
   };
 }
 function mergePreviewSheet(o){
@@ -1146,12 +1146,12 @@ const A={
   snooze:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;const base=k.due||today();if(typeof base!=="string"||add(base,0)!==base){toast("Set a valid due date before snoozing");return false}k.due=add(base,7);k.updated_at=new Date().toISOString();save();render();return "Snoozed 1 week"},
   tstale:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;if(d.v==="do"){if(!k.next&&D.tasks.filter(x=>live(x)&&x.next).length>=3){toast("Choose up to 3 Do next priorities");return false}k.next=true}else if(d.v==="park")k.parked=true;else k.dropped=true;k.updated_at=new Date().toISOString();save();render();return true},
   tunpark:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k||(!k.parked&&!k.dropped))return false;k.parked=false;k.dropped=false;k.updated_at=new Date().toISOString();save();render();return true},
-  fitnesscsv:()=>{const sets=allSets();if(!sets.length)return toast("No fitness sets to export");downloadText(fitnessCSV(sets),"text/csv;charset=utf-8","perkylate-fitness-"+today()+".csv");toast("Fitness CSV downloaded")},
-  recipesmd:()=>{if(!D.recipes.length)return toast("No recipes to export");downloadText(recipesMarkdown(D.recipes),"text/markdown;charset=utf-8","perkylate-recipes-"+today()+".md");toast("Recipes Markdown downloaded")},
-  tasksmd:()=>{const tasks=currentTaskExportList();if(!tasks.length)return toast("No tasks match this filter");downloadText(tasksMarkdown(tasks),"text/markdown;charset=utf-8","perkylate-tasks-"+today()+".md");toast("Tasks Markdown downloaded")},
+  fitnesscsv:()=>{const sets=allSets();if(!sets.length)return toast("No fitness sets to export");downloadText(fitnessCSV(sets),"text/csv;charset=utf-8","perkylater-fitness-"+today()+".csv");toast("Fitness CSV downloaded")},
+  recipesmd:()=>{if(!D.recipes.length)return toast("No recipes to export");downloadText(recipesMarkdown(D.recipes),"text/markdown;charset=utf-8","perkylater-recipes-"+today()+".md");toast("Recipes Markdown downloaded")},
+  tasksmd:()=>{const tasks=currentTaskExportList();if(!tasks.length)return toast("No tasks match this filter");downloadText(tasksMarkdown(tasks),"text/markdown;charset=utf-8","perkylater-tasks-"+today()+".md");toast("Tasks Markdown downloaded")},
   dljson:()=>{
     const blob=new Blob([JSON.stringify(backupPayload(),null,2)],{type:"application/json"});
-    const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="perkylate-backup-"+today()+".json";a.click();D.settings.lastBackup=today();save();
+    const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="perkylater-backup-"+today()+".json";a.click();D.settings.lastBackup=today();save();
     if(tab==="today"&&!sub)render();
     setTimeout(()=>URL.revokeObjectURL(a.href),1500);
     toast("Backup file downloaded");
@@ -1190,7 +1190,7 @@ const A={
     try{
       const parsed=JSON.parse($("#bk").value),importVersion=Number(parsed.schema_version??1);
       if(!Number.isInteger(importVersion)||importVersion<1)throw 0;
-      if(importVersion>SCHEMA_VERSION)return toast("This backup is from a newer version of Perkylate and cannot be imported.");
+      if(importVersion>SCHEMA_VERSION)return toast("This backup is from a newer version of PerkyLater and cannot be imported.");
       o=parsed.data||parsed;if(!isValidBackup(o))throw 0
     }
     catch{return toast("That text is not a valid backup")}
@@ -1213,7 +1213,7 @@ const A={
     setD(fresh(o));clearUndo();seed();applyTheme();save();render();toast("Previous data restored");
   },
   wipe:async()=>{
-    if(await ask("Delete all Perkylate data on this device? This cannot be undone.")){
+    if(await ask("Delete all PerkyLater data on this device? This cannot be undone.")){
       setD(fresh({}));clearUndo();setBAD(null);clearBeforeImport();try{localStorage.removeItem(K+"-corrupt")}catch(e){console.warn("Could not clear recovery data",e)}
       seed();applyTheme();save();render();toast("All data deleted");
     }

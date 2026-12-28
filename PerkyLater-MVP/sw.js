@@ -1,9 +1,9 @@
-/* Perkylate service worker: network-first with cache fallback for offline support.
+/* PerkyLater service worker: network-first with cache fallback for offline support.
    The cache name is stable and decoupled from APP_VERSION — code updates are picked
    up from the network automatically, so shipping a fix never requires a version bump
    just to bust the cache. APP_VERSION follows semantic versioning (MAJOR.MINOR.PATCH)
    and only changes for user-facing releases. */
-const V = "perkylate-runtime";
+const V = "perkylater-runtime";
 const FILES = [
   "./", "./index.html", "./styles.css", "./manifest.webmanifest",
   "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png",
@@ -28,7 +28,7 @@ self.addEventListener("install", e => {
 self.addEventListener("activate", e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k.startsWith("perkylate-") && k !== V).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k.startsWith("perkylater-") && k !== V).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

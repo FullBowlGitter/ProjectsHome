@@ -4,7 +4,7 @@ import { safeImageSrc } from "./entity-view.js";
 
 const DIALOG_FOCUSABLE='input:not([type="hidden"]):not([disabled]),textarea:not([disabled]),select:not([disabled]),button:not([disabled]),summary,a[href],[tabindex="0"]';
 const LAYER={sheet:5,recovery:99,modal:100};
-const modalOpened=()=>document.dispatchEvent?.(new Event("perkylate:modalopen"));
+const modalOpened=()=>document.dispatchEvent?.(new Event("perkylater:modalopen"));
 const logicalFocus=el=>el?.closest?.("#fabmenu")?$("#fab"):el;
 const dialogFocusable=d=>[...d.querySelectorAll(DIALOG_FOCUSABLE)].filter(x=>!x.hidden&&x.offsetParent!==null);
 const dialogZ=d=>Number(d.style?.zIndex)||(d.classList?.contains("sheet")?LAYER.sheet:0);
@@ -58,7 +58,7 @@ function recovery(msg,raw){
   let detach=()=>{};
   const close=()=>{detach();b.remove();if(previous&&previous.isConnected)previous.focus({preventScroll:true})};
   detach=attachDialogTrap(b,close);
-  b.querySelector("#rx").onclick=()=>{const u=URL.createObjectURL(new Blob([raw??localStorage.getItem(K)??JSON.stringify(D)],{type:"application/json"})),a=document.createElement("a");a.href=u;a.download="perkylate-recovery.json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)};
+  b.querySelector("#rx").onclick=()=>{const u=URL.createObjectURL(new Blob([raw??localStorage.getItem(K)??JSON.stringify(D)],{type:"application/json"})),a=document.createElement("a");a.href=u;a.download="perkylater-recovery.json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)};
   if(corrupt)b.querySelector("#rk").onclick=async()=>{if(!await ask("Discard all saved data and start fresh? This cannot be undone.",{ok:"Discard"}))return;setBAD(null);setD(fresh({}));try{localStorage.removeItem(K);localStorage.removeItem(K+"-corrupt")}catch(e){console.warn("Could not clear corrupt data",e)}try{if(perkDB){const tx=perkDB.transaction("state","readwrite");tx.objectStore("state").delete("app")}}catch(e){console.warn("Could not clear IndexedDB data",e)}close();initialiseStorage();};
   b.querySelector("#rr").onclick=()=>location.reload();
   b.querySelector("#rd").onclick=close;

@@ -106,7 +106,7 @@ test("ICS import skips invalid, duplicate, cancelled, override, and unsupported-
   assert.equal(result.skipped, 9);
 });
 
-test("Perkylate ICS round-trips preserve local-only fields, place identity, and modification time (Phase 5 audit)", () => {
+test("PerkyLater ICS round-trips preserve local-only fields, place identity, and modification time (Phase 5 audit)", () => {
   D.people.push({ id: "p1", name: "Person" });
   D.places.push({ id: "place1", name: "Office", contacts: [] });
   D.events.push({
@@ -142,7 +142,7 @@ test("Perkylate ICS round-trips preserve local-only fields, place identity, and 
   assert.equal(D.places.length, 1);
 });
 
-test("ICS import rejects malformed calendars and preserves existing Perkylate export IDs", () => {
+test("ICS import rejects malformed calendars and preserves existing PerkyLater export IDs", () => {
   assert.throws(() => parseICS("not a calendar"), /calendar/i);
   assert.throws(() => parseICS("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:x\r\nEND:VCALENDAR"), /calendar/i);
   assert.throws(() => parseICS("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:x\r\nDTSTART;VALUE=DATE:20260302\r\nEND:VEVENT"), /calendar/i);
@@ -151,7 +151,7 @@ test("ICS import rejects malformed calendars and preserves existing Perkylate ex
   assert.throws(() => parseICS("BEGIN:VCALENDAR\r\nBEGIN:VTIMEZONE\r\nBEGIN:VEVENT\r\nUID:nested\r\nDTSTART;VALUE=DATE:20260302\r\nEND:VEVENT\r\nEND:VTIMEZONE\r\nEND:VCALENDAR"), /calendar/i);
   D.events.push({ id: "local-<id>", title: "Existing" });
   const own = parseICS(calendar([
-    "BEGIN:VEVENT", "UID:local-<id>@perkylate", "DTSTART;VALUE=DATE:20260302", "SUMMARY:Existing", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:local-<id>@perkylater", "DTSTART;VALUE=DATE:20260302", "SUMMARY:Existing", "END:VEVENT",
   ]));
   assert.equal(own.events[0].id, "local-<id>");
   const external = parseICS(calendar([

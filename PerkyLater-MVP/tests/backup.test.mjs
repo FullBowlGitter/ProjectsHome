@@ -214,8 +214,8 @@ test("linking a backup requests readwrite permission and stores only the handle 
   assert.deepEqual(result, { status: "linked", name: "portable.json" });
   assert.equal(db.values.get("backup-handle"), handle);
   assert.deepEqual(permissions, [["query", "readwrite"], ["request", "readwrite"]]);
-  assert.equal(options.suggestedName, "perkylate-backup-" + today() + ".json");
-  assert.deepEqual(options.types, [{ description: "Perkylate backup", accept: { "application/json": [".json"] } }]);
+  assert.equal(options.suggestedName, "perkylater-backup-" + today() + ".json");
+  assert.deepEqual(options.types, [{ description: "PerkyLater backup", accept: { "application/json": [".json"] } }]);
 });
 
 test("link denial and picker cancellation do not persist a handle (AUD-030)", async () => {

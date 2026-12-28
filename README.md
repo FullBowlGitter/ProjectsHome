@@ -8,9 +8,9 @@ Each subfolder is an independent project that can be opened directly in a browse
 
 ## Sub-projects
 
-### PerkyTest-MVP — Perkylate (MVP)
+### PerkyLater-MVP — PerkyLater (MVP)
 
-Perkylate is an offline-first personal workspace app. This folder holds the current MVP: a
+PerkyLater is an offline-first personal workspace app. This folder holds the current MVP: a
 prototype implementation used to understand the feature set and data structure before building a
 proper version 1.
 
@@ -33,7 +33,7 @@ as one JSON document with collections for `tasks`, `habits`, `projects`,
 - `js/views.js` — views, rendering and actions
 - `js/app.js` — entry point and event wiring
 - `styles.css` — app styles
-- `sw.js` — the service worker that caches the app shell so Perkylate loads offline (network-first,
+- `sw.js` — the service worker that caches the app shell so PerkyLater loads offline (network-first,
   falling back to the cache). Bump the cache name in this file whenever the app files change.
 - `CHANGELOG.md` — version history for the app.
 - `tests/core.test.mjs` — regression tests for the domain logic. Run with `node --test tests/core.test.mjs`

@@ -19,12 +19,12 @@ test("bundle integrity accepts the complete application precache (AUD-019)", () 
 });
 
 test("bundle integrity reports non-semver versions, missing assets, bare imports, and stale entries (AUD-019)", t => {
-  const root = mkdtempSync(join(tmpdir(), "perkylate-bundle-"));
+  const root = mkdtempSync(join(tmpdir(), "perkylater-bundle-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(root, "js"), { recursive: true });
   mkdirSync(join(root, "icons"), { recursive: true });
   writeFileSync(join(root, "js/model.js"), 'export ' + 'const APP_VERSION = "v42";\n');
-  writeFileSync(join(root, "sw.js"), 'const V = "perkylate-runtime";\nconst FILES = ["./", "./index.html", "./styles.css", "./js/app.js", "./js/stale.js"];\n');
+  writeFileSync(join(root, "sw.js"), 'const V = "perkylater-runtime";\nconst FILES = ["./", "./index.html", "./styles.css", "./js/app.js", "./js/stale.js"];\n');
   writeFileSync(join(root, "index.html"), '<link rel="stylesheet" href="styles.css">\n<link rel="icon" href="icons/icon.png">\n<script type="module" src="js/app.js"></script>\n');
   writeFileSync(join(root, "styles.css"), "");
   writeFileSync(join(root, "icons/icon.png"), "icon");

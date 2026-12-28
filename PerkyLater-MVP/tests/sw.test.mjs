@@ -51,11 +51,11 @@ function createHarness() {
   };
 }
 
-test("activation removes only outdated Perkylate caches and preserves other origin projects", async () => {
+test("activation removes only outdated PerkyLater caches and preserves other origin projects", async () => {
   const harness = createHarness(), active = source.match(/\bconst V = "([^"]+)"/)[1];
-  harness.cacheNames.push(active, "perkylate-v54", "perkylate-previous", "other-app-v1", "unrelated");
+  harness.cacheNames.push(active, "perkylater-v54", "perkylater-previous", "other-app-v1", "unrelated");
   await harness.activate();
-  assert.deepEqual(harness.deletedCaches, ["perkylate-v54", "perkylate-previous"]);
+  assert.deepEqual(harness.deletedCaches, ["perkylater-v54", "perkylater-previous"]);
 });
 
 test("network-first serves fresh responses and updates the cache in the background", async () => {

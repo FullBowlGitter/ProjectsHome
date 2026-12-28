@@ -97,7 +97,7 @@ function init() {
     }
     SW.on = false;
   });
-  document.addEventListener("click", e => { if (SW.moved) { e.stopPropagation(); e.preventDefault(); SW.moved = false; } }, true);
+  document.addEventListener("click", e => { if (!SW.moved) return; SW.moved = false; if (SW.cur && SW.cur.contains(e.target)) { e.stopPropagation(); e.preventDefault(); } }, true);
 
   /* ---------------- Details open state ---------------- */
   document.addEventListener("toggle", e => syncGroupOpen(e.target), true);

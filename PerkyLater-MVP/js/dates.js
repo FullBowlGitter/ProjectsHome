@@ -7,6 +7,7 @@ export const pd = value => {
   return new Date(year, month - 1, day);
 };
 export const today = () => ymd(new Date());
+export const fileStamp = (date = new Date()) => ymd(date) + "_" + p2(date.getHours()) + "-" + p2(date.getMinutes()) + "-" + p2(date.getSeconds());
 export const fmt = value => {
   if (!value) return "";
   const [year, month, day] = value.split("-");

@@ -36,7 +36,7 @@ test("local-storage fallback saves notify peers and apply the latest remote enve
     assert.equal(hasPrev(), true, "local fallback reloads the pre-import safety copy");
     const local = startSync(), notifications = [];
     assert.ok(local);
-    remote = new BroadcastChannel("perkylate-sync");
+    remote = new BroadcastChannel("perkylater-sync");
     remote.onmessage = event => notifications.push(event.data);
 
     D.tasks.push({ id: "local", title: "Local" });

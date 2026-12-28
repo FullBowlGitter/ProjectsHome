@@ -1,6 +1,6 @@
-# Perkylate
+# PerkyLater
 
-Perkylate is a local-first, zero-dependency personal organization PWA. The application uses native ES modules and stores data on the current device. There is no build step or runtime package installation. Verification uses Node.js built-ins plus a pinned ESLint version executed by `npx`; ESLint is not an application dependency.
+PerkyLater is a local-first, zero-dependency personal organization PWA. The application uses native ES modules and stores data on the current device. There is no build step or runtime package installation. Verification uses Node.js built-ins plus a pinned ESLint version executed by `npx`; ESLint is not an application dependency.
 
 ## Included workflows
 
@@ -60,7 +60,7 @@ The benchmark creates 1,200 tasks and 1,200 workouts (2,400 sets), then measures
 
 Download `.json` remains the primary backup path and is always available. The Backup text area is empty on opening and accepts pasted restore data. **Generate text backup** serializes the current database only when explicitly requested; **Copy backup** requires generated or pasted text.
 
-On browsers with the File System Access API, **Link local backup file** stores only the selected file handle in IndexedDB under `perkylate-storage`; application data and localStorage never contain the handle. **Save to linked file** rechecks `readwrite` permission and writes a complete JSON backup through a closable writable stream. **Unlink** forgets the handle without deleting the file. Unsupported browsers, denied permission, and storage failures retain the Download/Import fallback.
+On browsers with the File System Access API, **Link local backup file** stores only the selected file handle in IndexedDB under `perkylater-storage`; application data and localStorage never contain the handle. **Save to linked file** rechecks `readwrite` permission and writes a complete JSON backup through a closable writable stream. **Unlink** forgets the handle without deleting the file. Unsupported browsers, denied permission, and storage failures retain the Download/Import fallback.
 
 ## Release checklist
 
@@ -70,7 +70,7 @@ On browsers with the File System Access API, **Link local backup file** stores o
 - **MINOR** (0.1.x → 0.2.0): new backwards-compatible features
 - **MAJOR** (0.x.x → 1.0.0): first stable release, or breaking changes after 1.0
 
-The service worker uses network-first with a stable cache name (`perkylate-runtime`), so code changes are picked up automatically — no version bump is needed for cache busting.
+The service worker uses network-first with a stable cache name (`perkylater-runtime`), so code changes are picked up automatically — no version bump is needed for cache busting.
 
 1. Bump `APP_VERSION` in `js/model.js` according to the semvar rules above.
 2. Add a release entry to `CHANGELOG.md` describing only the included changes.

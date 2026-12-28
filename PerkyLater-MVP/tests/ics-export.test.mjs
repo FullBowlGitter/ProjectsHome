@@ -217,12 +217,12 @@ test("bulk ICS sheet persists filters, preserves chip focus, and downloads only 
     assert.deepEqual(D.settings.icsExport, { dateFrom: "2026-03-01", dateTo: "2026-03-05", kinds: ["Meeting"], includeBirthdays: false });
     harness.doc.querySelector("#ics-download").click();
     assert.equal(harness.downloads.length, 1);
-    assert.equal(harness.downloads[0].filename, "perkylate-calendar.ics");
+    assert.equal(harness.downloads[0].filename, "perkylater-calendar.ics");
     const text = downloadedText(harness.downloads[0]);
-    assert.ok(text.includes("UID:e1@perkylate"));
-    assert.ok(!text.includes("UID:e2@perkylate"));
-    assert.ok(!text.includes("UID:e3@perkylate"));
-    assert.ok(!text.includes("UID:birthday-p1@perkylate"));
+    assert.ok(text.includes("UID:e1@perkylater"));
+    assert.ok(!text.includes("UID:e2@perkylater"));
+    assert.ok(!text.includes("UID:e3@perkylater"));
+    assert.ok(!text.includes("UID:birthday-p1@perkylater"));
     assert.ok(text.endsWith("\r\n"));
     assert.equal(harness.doc.querySelector(".sheet"), null);
     A.ics();
@@ -267,11 +267,11 @@ test("event detail exports one stable UID and refuses an empty parked export (AU
     assert.ok(harness.doc.querySelector(".sheet").innerHTML.includes("Export .ics"));
     harness.doc.querySelector("#icsone").click();
     assert.equal(harness.downloads.length, 1);
-    assert.equal(harness.downloads[0].filename, "perkylate-event.ics");
+    assert.equal(harness.downloads[0].filename, "perkylater-event.ics");
     const text = downloadedText(harness.downloads[0]);
-    assert.ok(text.includes("UID:e1@perkylate"));
-    assert.ok(!text.includes("UID:e2@perkylate"));
-    assert.ok(!text.includes("UID:birthday-p1@perkylate"));
+    assert.ok(text.includes("UID:e1@perkylater"));
+    assert.ok(!text.includes("UID:e2@perkylater"));
+    assert.ok(!text.includes("UID:birthday-p1@perkylater"));
     closeSheet();
     D.events[0].parked = true;
     openEntity("events", "e1");
@@ -302,7 +302,7 @@ test("ICS export omits malformed temporal fields instead of emitting injected li
   );
   D.people.push({ id: "bad-birthday", name: "Bad", birthday: "2026-02-30" });
   const lines = buildICSLines({ includeBirthdays: true });
-  assert.deepEqual(lines.filter(line => line.startsWith("UID:")), ["UID:good@perkylate"]);
+  assert.deepEqual(lines.filter(line => line.startsWith("UID:")), ["UID:good@perkylater"]);
   assert.equal(lines.some(line => line.includes("X-INJECTED")), false);
 });
 

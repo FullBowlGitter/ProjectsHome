@@ -74,8 +74,8 @@ export function syncSchemaAllowed(remote) {
   }
   if (remoteVersion === localVersion) return true;
   toast(remoteVersion > localVersion
-    ? "Another tab uses a newer Perkylate version. Reload this tab to sync safely."
-    : "Another tab uses an older Perkylate version. Update or reload that tab before syncing.");
+    ? "Another tab uses a newer PerkyLater version. Reload this tab to sync safely."
+    : "Another tab uses an older PerkyLater version. Update or reload that tab before syncing.");
   return false;
 }
 

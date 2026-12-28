@@ -49,8 +49,8 @@ export async function linkBackupFile({ db = null, picker = globalThis.showSaveFi
   if (!db) return { status: "error" };
   try {
     const handle = await picker({
-      suggestedName: "perkylate-backup-" + today() + ".json",
-      types: [{ description: "Perkylate backup", accept: { "application/json": [".json"] } }],
+      suggestedName: "perkylater-backup-" + today() + ".json",
+      types: [{ description: "PerkyLater backup", accept: { "application/json": [".json"] } }],
     });
     if (!handle || typeof handle.createWritable !== "function") throw new Error("Invalid file handle");
     if (!await grantWritePermission(handle)) return { status: "denied" };

@@ -69,7 +69,7 @@ test("remote sync retries overlapping local saves and aborts after total persist
     await delay(20);
     const local = startSync();
     assert.ok(local);
-    remote = new BroadcastChannel("perkylate-sync");
+    remote = new BroadcastChannel("perkylater-sync");
 
     const remoteOld = structuredClone(D);
     remoteOld.tasks = [{ id: "remote-old", title: "Remote old" }];

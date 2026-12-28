@@ -1,5 +1,5 @@
 export const SCHEMA_VERSION = 4;
-export const K = "perkylate-mvp-v1";
+export const K = "perkylater-mvp-v1";
 export const APP_VERSION = "0.1.0";
 export const WIP = 4;
 

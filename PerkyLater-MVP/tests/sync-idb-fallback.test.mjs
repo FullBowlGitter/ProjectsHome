@@ -64,7 +64,7 @@ test("failed IndexedDB writes notify peers and sync selects the newer local back
     await initialiseStorage();
     const local = startSync(), notifications = [];
     assert.ok(local);
-    remote = new BroadcastChannel("perkylate-sync");
+    remote = new BroadcastChannel("perkylater-sync");
     remote.onmessage = event => notifications.push(event.data);
     await delay(30);
     notifications.length = 0;

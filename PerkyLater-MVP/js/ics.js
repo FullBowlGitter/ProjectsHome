@@ -44,13 +44,13 @@ export function buildICSLines(filter = {}) {
   const dateFrom = typeof options.dateFrom === "string" ? options.dateFrom : "";
   const dateTo = typeof options.dateTo === "string" ? options.dateTo : "";
   const stamp = icsStamp(new Date());
-  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Perkylate//Personal Calendar//EN", "CALSCALE:GREGORIAN"];
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//PerkyLater//Personal Calendar//EN", "CALSCALE:GREGORIAN"];
   const addEvent = (uid, title, start, extra = [], startTime = "", end = "", endTime = "") => {
     if (!String(uid ?? "") || !validExportDate(start) || !validExportTime(startTime) || (end && !validExportDate(end)) || !validExportTime(endTime)) return;
     const dateTime = (date, time) => date.replace(/-/g, "") + (time ? "T" + time.replace(/:/g, "") + "00" : "");
     const startLine = startTime ? "DTSTART:" + dateTime(start, startTime) : "DTSTART;VALUE=DATE:" + dateTime(start, "");
     const endLine = end ? (startTime ? "DTEND:" + dateTime(end, endTime || "23:59") : "DTEND;VALUE=DATE:" + dateTime(end, "")) : "";
-    lines.push("BEGIN:VEVENT", "UID:" + icsEscape(uid) + "@perkylate", "DTSTAMP:" + stamp, startLine, ...(endLine ? [endLine] : []), "SUMMARY:" + icsEscape(title), ...extra, "END:VEVENT");
+    lines.push("BEGIN:VEVENT", "UID:" + icsEscape(uid) + "@perkylater", "DTSTAMP:" + stamp, startLine, ...(endLine ? [endLine] : []), "SUMMARY:" + icsEscape(title), ...extra, "END:VEVENT");
   };
   D.events.filter(event => {
     if (event.parked) return false;
@@ -217,7 +217,7 @@ const instant = value => {
 };
 
 const importedId = uid => {
-  const own = uid.endsWith("@perkylate") ? uid.slice(0, -"@perkylate".length) : "";
+  const own = uid.endsWith("@perkylater") ? uid.slice(0, -"@perkylater".length) : "";
   if (own && D.events.some(event => event.id === own)) return own;
   return "ics-" + encodeURIComponent(uid);
 };

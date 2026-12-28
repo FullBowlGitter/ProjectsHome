@@ -1,13 +1,13 @@
-# Perkylate Design System
+# PerkyLater Design System
 
 - **Status:** Phase 0 foundation for all subsequent UI work
 - **Scope:** Visual language, component patterns, interaction, motion, and accessibility
 
-This document is the design contract for Perkylate. It preserves the app's practical, local-first character while giving it a recognizable handmade personality. New UI must follow these standards; existing screens should converge on them when those screens are next changed. This document does not itself implement later-phase features.
+This document is the design contract for PerkyLater. It preserves the app's practical, local-first character while giving it a recognizable handmade personality. New UI must follow these standards; existing screens should converge on them when those screens are next changed. This document does not itself implement later-phase features.
 
 ## Philosophy
 
-Perkylate should feel like a well-used personal notebook: calm, capable, warm, and slightly playful. The interface helps someone capture a thought, make a plan, and return to it later without friction.
+PerkyLater should feel like a well-used personal notebook: calm, capable, warm, and slightly playful. The interface helps someone capture a thought, make a plan, and return to it later without friction.
 
 - **Content and tasks before decoration.** Clear hierarchy, readable text, and reliable workflows take priority over thematic artwork.
 - **Handmade, not noisy.** Small pixel-art details and tactile controls provide character without turning every screen into a game.
@@ -26,7 +26,7 @@ The default visual language combines soft rounded surfaces, compact pixel detail
 
 ## Pixel Art Guidelines
 
-Pixel art is Perkylate's primary illustrative voice.
+Pixel art is PerkyLater's primary illustrative voice.
 
 - Use handcrafted inline SVG or canvas rectangles on an integer grid. Keep `shape-rendering="crispEdges"` and `image-rendering:pixelated` where applicable.
 - Build icons from deliberate square or rectangular clusters rather than smoothly scaled bitmap artwork. Avoid blurry resampling, fractional coordinates, and excessive detail at small sizes.
@@ -65,7 +65,7 @@ Travel artwork expresses wayfinding, exploration, and making progress beyond the
 
 Use travel motifs for Places, journeys, upcoming adventures, linked destinations, and occasional empty-state illustrations. Navigation should borrow the clarity of a good map: clear labels, predictable hierarchy, visible current location, and obvious routes back.
 
-Do not turn routine task lists, settings, backup tools, or forms into decorative travel scenes. Adventure imagery must never imply that data is synced or available remotely; Perkylate remains local-first.
+Do not turn routine task lists, settings, backup tools, or forms into decorative travel scenes. Adventure imagery must never imply that data is synced or available remotely; PerkyLater remains local-first.
 
 ## Typography
 
@@ -97,7 +97,7 @@ Use a **4px base unit** for new layout work. Preferred spacing steps are 4, 8, 1
 
 ### Touch Targets
 
-Every new or modified interactive control must have a target of at least **44×44 CSS px**, retaining Perkylate's v29 standard. This intentionally exceeds WCAG 2.2 AA's 24×24 CSS px minimum while following its target-size and spacing guidance.
+Every new or modified interactive control must have a target of at least **44×44 CSS px**, retaining PerkyLater's v29 standard. This intentionally exceeds WCAG 2.2 AA's 24×24 CSS px minimum while following its target-size and spacing guidance.
 
 - Measure the actual hit area, not only the visible icon or text.
 - Inputs, selects, textareas, buttons, clickable pills, add/remove controls, and reorder grips must meet the minimum in both dimensions.

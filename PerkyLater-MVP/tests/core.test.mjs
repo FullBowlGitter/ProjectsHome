@@ -439,7 +439,7 @@ test("buildICSLines exports events and birthdays", () => {
   assert.ok(lines.includes("BEGIN:VCALENDAR"));
   assert.ok(lines.includes("END:VCALENDAR"));
   assert.ok(lines.some(l => l.startsWith("DTSTART:20260301T100000")));
-  assert.ok(lines.some(l => l.includes("UID:birthday-p1@perkylate")));
+  assert.ok(lines.some(l => l.includes("UID:birthday-p1@perkylater")));
   assert.ok(lines.some(l => l.includes("RRULE:FREQ=YEARLY")));
 });
 
@@ -450,7 +450,7 @@ test("buildICSLines normalizes recurrence and omits unknown rules", () => {
   );
   const lines = buildICSLines({ includeBirthdays: false });
   assert.ok(lines.includes("RRULE:FREQ=WEEKLY;UNTIL=20260401"));
-  const unknownStart = lines.indexOf("UID:unknown@perkylate");
+  const unknownStart = lines.indexOf("UID:unknown@perkylater");
   const unknownEnd = lines.indexOf("END:VEVENT", unknownStart);
   assert.ok(unknownStart >= 0 && unknownEnd > unknownStart);
   assert.equal(lines.slice(unknownStart, unknownEnd).some(line => line.startsWith("RRULE:")), false);
@@ -469,7 +469,7 @@ test("buildICSLines filters inclusively by start date and kind without mutating 
   const beforeD = structuredClone(D), beforeFilter = structuredClone(filter), lines = buildICSLines(filter);
   assert.deepEqual(D, beforeD);
   assert.deepEqual(filter, beforeFilter);
-  const uid = id => lines.some(line => line.includes(`UID:${id}@perkylate`));
+  const uid = id => lines.some(line => line.includes(`UID:${id}@perkylater`));
   assert.equal(uid("e1"), true);
   assert.equal(uid("e2"), true);
   for (const id of ["e3", "e4", "e5", "e6"]) assert.equal(uid(id), false, id);
@@ -484,8 +484,8 @@ test("buildICSLines filters recurring events by start date rather than occurrenc
     { id: "inside", title: "March weekly", date: "2026-03-10", kind: "Meeting", repeat: "Weekly" },
   );
   const lines = buildICSLines({ dateFrom: "2026-03-01", dateTo: "2026-03-31", includeBirthdays: false });
-  assert.equal(lines.some(line => line.includes("UID:old@perkylate")), false);
-  assert.equal(lines.some(line => line.includes("UID:inside@perkylate")), true);
+  assert.equal(lines.some(line => line.includes("UID:old@perkylater")), false);
+  assert.equal(lines.some(line => line.includes("UID:inside@perkylater")), true);
 });
 
 test("single-event ICS keeps UID, suppresses birthdays, and preserves filtered folding (AUD-009)", () => {
@@ -495,20 +495,20 @@ test("single-event ICS keeps UID, suppresses birthdays, and preserves filtered f
   );
   D.people.push({ id: "p1", name: "Sam", birthday: "1990-05-20" });
   const single = buildSingleEventICS("e1");
-  assert.equal(single.some(line => line.includes("UID:e1@perkylate")), true);
-  assert.equal(single.some(line => line.includes("UID:e2@perkylate")), false);
-  assert.equal(single.some(line => line.includes("UID:birthday-p1@perkylate")), false);
+  assert.equal(single.some(line => line.includes("UID:e1@perkylater")), true);
+  assert.equal(single.some(line => line.includes("UID:e2@perkylater")), false);
+  assert.equal(single.some(line => line.includes("UID:birthday-p1@perkylater")), false);
   const physical = single.join("\r\n").split("\r\n"), encoder = new TextEncoder();
   assert.ok(physical.every(line => encoder.encode(line).length <= 75));
   assert.ok(single.join("\r\n").includes("\r\n "));
   const forced = buildICSLines({ eventIds: ["e1"], includeBirthdays: true });
-  assert.equal(forced.some(line => line.includes("UID:birthday-p1@perkylate")), false);
+  assert.equal(forced.some(line => line.includes("UID:birthday-p1@perkylater")), false);
   const emptyFilters = buildICSLines({ eventIds: [], kinds: [], includeBirthdays: true });
-  for (const id of ["e1", "e2", "birthday-p1"]) assert.equal(emptyFilters.some(line => line.includes(`UID:${id}@perkylate`)), true, id);
+  for (const id of ["e1", "e2", "birthday-p1"]) assert.equal(emptyFilters.some(line => line.includes(`UID:${id}@perkylater`)), true, id);
   const independentBirthdays = buildICSLines({ dateFrom: "2026-01-01", dateTo: "2026-01-31", kinds: ["Meeting"], includeBirthdays: true });
-  assert.equal(independentBirthdays.some(line => line.includes("UID:e1@perkylate")), false);
-  assert.equal(independentBirthdays.some(line => line.includes("UID:birthday-p1@perkylate")), true);
-  assert.equal(buildICSLines({ includeBirthdays: false }).some(line => line.includes("UID:birthday-p1@perkylate")), false);
+  assert.equal(independentBirthdays.some(line => line.includes("UID:e1@perkylater")), false);
+  assert.equal(independentBirthdays.some(line => line.includes("UID:birthday-p1@perkylater")), true);
+  assert.equal(buildICSLines({ includeBirthdays: false }).some(line => line.includes("UID:birthday-p1@perkylater")), false);
 });
 
 test("storage entry normalization and newest-wins", () => {
@@ -985,8 +985,8 @@ test("parked events are hidden from queries, day types, and iCalendar (AUD-017)"
   assert.equal(dayType(date).t, "Work day");
   assert.equal(dayType(date, [D.events[1]]).t, "Work day");
   const lines = buildICSLines();
-  assert.ok(lines.includes("UID:active@perkylate"));
-  assert.ok(!lines.includes("UID:parked@perkylate"));
+  assert.ok(lines.includes("UID:active@perkylater"));
+  assert.ok(!lines.includes("UID:parked@perkylater"));
   D.events.push({ id: "vacation", title: "Vacation", date: "2026-01-06", kind: "Vacation", repeat: "None" });
   assert.equal(dayType("2026-01-06").t, "Day off");
 });

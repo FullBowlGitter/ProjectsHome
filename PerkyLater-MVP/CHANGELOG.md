@@ -1,8 +1,8 @@
-# Perkylate changelog
+# PerkyLater changelog
 
 ## 0.1.0
 - Switched to semantic versioning (MAJOR.MINOR.PATCH, currently 0.x while in MVP); the old `v54` integer counter is retired
-- Service worker now uses network-first with a stable cache name (`perkylate-runtime`), so code fixes are picked up automatically without version bumps for cache busting
+- Service worker now uses network-first with a stable cache name (`perkylater-runtime`), so code fixes are picked up automatically without version bumps for cache busting
 - Version bumps are now only for user-facing releases: PATCH for bug fixes, MINOR for features, MAJOR for breaking changes
 - Scoped the swipe-to-delete click interceptor to the swiped row so it no longer blocks FAB and nav clicks
 
@@ -237,7 +237,7 @@
 
 ## v7
 - UI/UX & pixel art refresh:
-  - Added handcrafted inline pixel-art SVG icons across the app (bottom navigation bar, animated steaming Perkylate coffee mug hero mascot with time-of-day pixel sun/moon & twinkling stars, pixel plus and lightning bolt FAB, red overdue pennant flag, animated streak flame, history calendar, search magnifying glass, and empty-state pixel art).
+  - Added handcrafted inline pixel-art SVG icons across the app (bottom navigation bar, animated steaming PerkyLater coffee mug hero mascot with time-of-day pixel sun/moon & twinkling stars, pixel plus and lightning bolt FAB, red overdue pennant flag, animated streak flame, history calendar, search magnifying glass, and empty-state pixel art).
   - Added a segmented pixel "Daily Perk Meter" in the Home hero card tracking combined daily tasks and habits progress.
   - Added a lightweight Canvas pixel-confetti/sparkle burst effect when completing tasks, logging habits, or hitting streak milestones (respects OS reduced motion and adds a Pixel particle effects toggle in Settings).
   - Added 4 selectable colour palettes in Settings (Indigo Brew, Matcha Cafe, Sunset Arcade, Midnight Mocha), each with full Light and Dark mode support.
@@ -269,7 +269,7 @@
   - Global Search overlay accessible from the Home hero (searches across all entities including nicknames and tags).
   - Calendar: Added "Jump to today" button, subtle due-task indicator dots, shows tasks due on the selected day alongside events, and lets you add either an Event or a Task due on that day.
   - Backup & data: Added one-tap Download .json backup and Import .json file alongside text copy/restore; backup schema includes projects and groups.
-  - Service worker cache bumped to perkylate-v7 in sw.js.
+  - Service worker cache bumped to perkylater-v7 in sw.js.
 
 ## v6
 - Birthdays show an age ("Turns 46") when the birth year is known. Each person has a Birth year setting (Known or Unknown); with Unknown only the day and month are used and no age is shown.

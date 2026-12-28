@@ -19,7 +19,7 @@ const setAfterInit=fn=>{afterInit=fn};
 const setBAD=v=>{BAD=v};
 const openPerkDB=()=>new Promise((resolve,reject)=>{
   if(!("indexedDB" in window)){reject(new Error("IndexedDB unavailable"));return}
-  const req=indexedDB.open("perkylate-storage",1);
+  const req=indexedDB.open("perkylater-storage",1);
   req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("state"))req.result.createObjectStore("state")};
   req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error("IndexedDB open failed"));
 });
@@ -57,7 +57,7 @@ const receiveSync=message=>{
 const startSync=()=>{
   if(syncChannel||typeof window==="undefined"||!("BroadcastChannel" in window))return syncChannel;
   try{
-    syncChannel=new BroadcastChannel("perkylate-sync");
+    syncChannel=new BroadcastChannel("perkylater-sync");
     syncChannel.onmessage=e=>receiveSync(e.data);
   }catch(e){syncChannel=null;console.warn("Cross-tab synchronisation is unavailable.",e)}
   return syncChannel;

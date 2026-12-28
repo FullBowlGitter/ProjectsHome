@@ -968,7 +968,7 @@ test("restore rejects newer schemas and malformed data before mutation", async (
   box.value = JSON.stringify({ schema_version: SCHEMA_VERSION + 1, data: fresh({}) });
   await restore();
   assert.equal(JSON.stringify(D), before);
-  assert.equal(toastEl.textContent, "This backup is from a newer version of Perkylate and cannot be imported.");
+  assert.equal(toastEl.textContent, "This backup is from a newer version of PerkyLater and cannot be imported.");
   box.value = JSON.stringify({ schema_version: "invalid", data: fresh({}) });
   await restore();
   assert.equal(JSON.stringify(D), before);

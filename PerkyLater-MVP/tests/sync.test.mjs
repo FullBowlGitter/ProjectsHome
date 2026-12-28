@@ -82,7 +82,7 @@ test("BroadcastChannel sync notifies saves, ignores self, applies remote state, 
     assert.equal(D.tasks[0].id, "migrated", "the newer IndexedDB envelope remains authoritative");
     const local = startSync(), notifications = [];
     assert.ok(local);
-    remote = new BroadcastChannel("perkylate-sync");
+    remote = new BroadcastChannel("perkylater-sync");
     remote.onmessage = event => notifications.push(event.data);
     await delay(20);
     assert.equal(notifications.length, 0, "startup does not broadcast");

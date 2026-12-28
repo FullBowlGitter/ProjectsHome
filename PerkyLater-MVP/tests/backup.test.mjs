@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readBackupFile, fileSystemAccessSupported, backupLinkStatus, linkBackupFile, saveLinkedBackup, unlinkBackupFile, isValidBackup } from "../js/backup.js";
-import { today, fresh } from "../js/core.js";
+import { today, fileStamp, fresh } from "../js/core.js";
 
 function withGlobals(values, run) {
   const originals = new Map();
@@ -201,6 +201,12 @@ test("linked backup availability and status preserve the unsupported fallback (A
   assert.deepEqual(await backupLinkStatus({ db, picker }), { supported: true, name: "backup.json", permission: "prompt", error: false });
 });
 
+test("backup filenames include local time with seconds so same-day backups do not collide", () => {
+  assert.equal(fileStamp(new Date(2026, 11, 28, 14, 30, 45)), "2026-12-28_14-30-45");
+  assert.equal(fileStamp(new Date(2026, 0, 2, 3, 4, 5)), "2026-01-02_03-04-05");
+  assert.notEqual(fileStamp(new Date(2026, 11, 28, 14, 30, 45)), fileStamp(new Date(2026, 11, 28, 14, 30, 46)));
+});
+
 test("linking a backup requests readwrite permission and stores only the handle in IndexedDB (AUD-030)", async () => {
   const db = fakeDB(), permissions = [];
   const handle = {
@@ -214,7 +220,7 @@ test("linking a backup requests readwrite permission and stores only the handle 
   assert.deepEqual(result, { status: "linked", name: "portable.json" });
   assert.equal(db.values.get("backup-handle"), handle);
   assert.deepEqual(permissions, [["query", "readwrite"], ["request", "readwrite"]]);
-  assert.equal(options.suggestedName, "perkylater-backup-" + today() + ".json");
+  assert.match(options.suggestedName, /^perkylater-backup-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.json$/);
   assert.deepEqual(options.types, [{ description: "PerkyLater backup", accept: { "application/json": [".json"] } }]);
 });
 

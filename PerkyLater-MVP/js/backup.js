@@ -1,4 +1,4 @@
-import { toast, today, S, add, DT } from "./core.js";
+import { toast, fileStamp, S, add, DT } from "./core.js";
 
 const HANDLE_KEY = "backup-handle";
 
@@ -49,7 +49,7 @@ export async function linkBackupFile({ db = null, picker = globalThis.showSaveFi
   if (!db) return { status: "error" };
   try {
     const handle = await picker({
-      suggestedName: "perkylater-backup-" + today() + ".json",
+      suggestedName: "perkylater-backup-" + fileStamp() + ".json",
       types: [{ description: "PerkyLater backup", accept: { "application/json": [".json"] } }],
     });
     if (!handle || typeof handle.createWritable !== "function") throw new Error("Invalid file handle");

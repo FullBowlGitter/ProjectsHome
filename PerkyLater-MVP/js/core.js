@@ -1,6 +1,6 @@
 import { SCHEMA_VERSION, K, DEF, D, fresh, APP_VERSION, WIP } from "./model.js";
 import { DT, DS, PRIO_LIST, PRIO_INFO, normPrio, PROJ_COLS, GRP_KINDS, EK, eventKind, ICONS, LEADS, GR } from "./constants.js";
-import { p2, ymd, pd, today, fmt, add, diffDays, dname, j, ws } from "./dates.js";
+import { p2, ymd, pd, today, fileStamp, fmt, add, diffDays, dname, j, ws } from "./dates.js";
 import { cleanAddressForMaps } from "./contact-utils.js";
 import { scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown } from "./exporters.js";
 import { starts, nextDue, taskProjectsOn } from "./recurrence.js";
@@ -359,4 +359,4 @@ function mergeData(L,I){
 }
 
 
-export { $, esc, K, DEF, D, normStore, pickStoreEntry, toast, p2, pd, today, fmt, add, diffDays, dname, ws, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, eventKind, GR, byText, parseTags, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanAddressForMaps, RT, RR, pn, rname, graph, clr, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, resetAreas, sortTasks, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, prLine, invalidateGraph, taskFilt, setTaskFilt, setD, snapshotCollection, snapshotDelete, buildICSLines, buildSingleEventICS, pushUndo, popUndo, runUndoableAction, clearUndo, setUndoRestore };
+export { $, esc, K, DEF, D, normStore, pickStoreEntry, toast, p2, pd, today, fileStamp, fmt, add, diffDays, dname, ws, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, eventKind, GR, byText, parseTags, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanAddressForMaps, RT, RR, pn, rname, graph, clr, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, resetAreas, sortTasks, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, prLine, invalidateGraph, taskFilt, setTaskFilt, setD, snapshotCollection, snapshotDelete, buildICSLines, buildSingleEventICS, pushUndo, popUndo, runUndoableAction, clearUndo, setUndoRestore };

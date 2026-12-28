@@ -16,10 +16,10 @@ function findBundleIssues(projectRoot = defaultRoot) {
   const version = model.match(/\bAPP_VERSION\s*=\s*["']([^"']+)["']/)?.[1];
   const cache = worker.match(/\bconst\s+V\s*=\s*["']([^"']+)["']/)?.[1];
   if (!version) issues.push("js/model.js: APP_VERSION could not be read");
-  if (!cache) issues.push("sw.js: cache version V could not be read");
-  if (version && cache && cache !== `perkylate-${version}`) {
-    issues.push(`Version mismatch: js/model.js has ${version}, but sw.js has ${cache}; expected perkylate-${version}`);
+  if (version && !/^\d+\.\d+\.\d+$/.test(version)) {
+    issues.push(`js/model.js: APP_VERSION must be semantic (MAJOR.MINOR.PATCH), got "${version}"`);
   }
+  if (!cache) issues.push("sw.js: cache name V could not be read");
 
   const list = worker.match(/\bconst\s+FILES\s*=\s*\[([\s\S]*?)\]\s*;/)?.[1];
   if (list === undefined) issues.push("sw.js: FILES array could not be read");
@@ -88,7 +88,7 @@ if (invokedPath === fileURLToPath(import.meta.url)) {
       console.error(`Bundle integrity failed with ${issues.length} finding(s).`);
       process.exitCode = 1;
     } else {
-      console.log(`Bundle integrity passed: ${version} matches ${cache}; ${required.size} referenced assets and ${precached.size} precached files verified.`);
+      console.log(`Bundle integrity passed: APP_VERSION ${version} (semver), cache ${cache}; ${required.size} referenced assets and ${precached.size} precached files verified.`);
     }
   } catch (error) {
     console.error(`Bundle integrity could not run: ${error.message}`);

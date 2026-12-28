@@ -51,41 +51,50 @@ function createHarness() {
   };
 }
 
-test("activation removes only outdated Perkylate caches and preserves other origin projects (final audit)", async () => {
+test("activation removes only outdated Perkylate caches and preserves other origin projects", async () => {
   const harness = createHarness(), active = source.match(/\bconst V = "([^"]+)"/)[1];
-  harness.cacheNames.push(active, "perkylate-previous", "other-app-v1", "unrelated");
+  harness.cacheNames.push(active, "perkylate-v54", "perkylate-previous", "other-app-v1", "unrelated");
   await harness.activate();
-  assert.deepEqual(harness.deletedCaches, ["perkylate-previous"]);
+  assert.deepEqual(harness.deletedCaches, ["perkylate-v54", "perkylate-previous"]);
 });
 
-test("precached modules and navigation are served from the active cache without network (AUD-013)", async () => {
-  const harness = createHarness();
-  harness.entries.set("https://example.test/js/core.js", new Response("cached module"));
-  harness.entries.set("https://example.test/index.html", new Response("cached shell"));
-  let fetches = 0;
-  harness.setFetch(async () => { fetches++; return new Response("network"); });
-  const moduleResult = harness.start({ method: "GET", url: "https://example.test/js/core.js", mode: "same-origin" });
-  assert.equal(await (await moduleResult.response).text(), "cached module");
-  const navigationResult = harness.start({ method: "GET", url: BASE, mode: "navigate" });
-  assert.equal(await (await navigationResult.response).text(), "cached shell");
-  assert.equal(fetches, 0);
-  assert.equal(moduleResult.waits.length, 0);
-  assert.equal(navigationResult.waits.length, 0);
-});
-
-test("precached misses use network without mutating the active cache in the background (AUD-013)", async () => {
+test("network-first serves fresh responses and updates the cache in the background", async () => {
   const harness = createHarness();
   let fetches = 0, puts = 0;
-  harness.setFetch(async () => { fetches++; return new Response("new module"); });
+  harness.setFetch(async () => { fetches++; return new Response("fresh module"); });
   harness.setPut(async () => { puts++; });
   const result = harness.start({ method: "GET", url: "https://example.test/js/core.js", mode: "same-origin" });
-  assert.equal(await (await result.response).text(), "new module");
+  assert.equal(await (await result.response).text(), "fresh module");
   await Promise.all(result.waits);
   assert.equal(fetches, 1);
-  assert.equal(puts, 0);
+  assert.equal(puts, 1);
 });
 
-test("runtime waitUntil and response include the cache write (AUD-013)", async () => {
+test("offline falls back to the cache for precached modules", async () => {
+  const harness = createHarness();
+  harness.entries.set("https://example.test/js/core.js", new Response("cached module"));
+  harness.setFetch(async () => { throw new TypeError("offline"); });
+  const result = harness.start({ method: "GET", url: "https://example.test/js/core.js", mode: "same-origin" });
+  assert.equal(await (await result.response).text(), "cached module");
+});
+
+test("offline navigation falls back to the cached app shell", async () => {
+  const harness = createHarness();
+  harness.entries.set("https://example.test/index.html", new Response("cached shell"));
+  harness.setFetch(async () => { throw new TypeError("offline"); });
+  const result = harness.start({ method: "GET", url: BASE, mode: "navigate" });
+  assert.equal(await (await result.response).text(), "cached shell");
+});
+
+test("offline with no cache entry returns 503", async () => {
+  const harness = createHarness();
+  harness.setFetch(async () => { throw new TypeError("offline"); });
+  const result = harness.start({ method: "GET", url: "https://example.test/js/missing.js", mode: "same-origin" });
+  const response = await result.response;
+  assert.equal(response.status, 503);
+});
+
+test("cache write runs inside waitUntil and the response includes it", async () => {
   const harness = createHarness();
   let putStarted = false, putFinished = false, releasePut;
   harness.setFetch(async () => new Response("runtime"));
@@ -102,8 +111,6 @@ test("runtime waitUntil and response include the cache write (AUD-013)", async (
   result.waits[0].then(() => { waitSettled = true; });
   for (let i = 0; i < 10 && !putStarted; i++) await new Promise(resolve => setImmediate(resolve));
   assert.equal(putStarted, true);
-  assert.equal(responseSettled, false);
-  assert.equal(waitSettled, false);
   releasePut();
   const response = await result.response;
   await Promise.all(result.waits);

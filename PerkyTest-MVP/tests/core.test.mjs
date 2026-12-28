@@ -1356,8 +1356,6 @@ test("relationship names stay neutral without discarding legacy data (AUD-003)",
   assert.equal(person.sex, "Female");
 });
 
-test("APP_VERSION and the service-worker cache stay in lockstep", () => {
-  const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.equal(APP_VERSION, "v54");
-  assert.ok(sw.includes(`const V = "perkylate-${APP_VERSION}"`));
+test("APP_VERSION follows semantic versioning (MAJOR.MINOR.PATCH)", () => {
+  assert.match(APP_VERSION, /^\d+\.\d+\.\d+$/);
 });

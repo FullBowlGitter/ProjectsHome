@@ -50,7 +50,7 @@ node -e 'import("./js/app.js").then(() => console.log("App import passed"))'
 node scripts/benchmark.mjs
 ```
 
-ESLint enforces `no-undef` and `no-unused-vars` across application, service-worker, test, and script modules, with browser, worker, and Node/test globals scoped separately. The zero-dependency module linter separately checks unconsumed exports, missing export bindings, and application-module loading. The bundle-integrity check compares `APP_VERSION` with the service-worker cache name, resolves HTML assets and application ES imports, and rejects missing or stale precache entries. The test suite uses Node's built-in test runner and does not require browser packages.
+ESLint enforces `no-undef` and `no-unused-vars` across application, service-worker, test, and script modules, with browser, worker, and Node/test globals scoped separately. The zero-dependency module linter separately checks unconsumed exports, missing export bindings, and application-module loading. The bundle-integrity check validates that `APP_VERSION` is semantic, resolves HTML assets and application ES imports, and rejects missing or stale precache entries. The test suite uses Node's built-in test runner and does not require browser packages.
 
 The contrast script evaluates 330 text, filled-control, gradient, badge, and UI-token pairs across all ten light/dark palette combinations. It requires 4.5:1 for normal text and 3:1 for the checked UI boundary.
 
@@ -64,10 +64,16 @@ On browsers with the File System Access API, **Link local backup file** stores o
 
 ## Release checklist
 
-1. Update `APP_VERSION` in `js/model.js`.
-2. Update `V` in `sw.js` to `perkylate-<same-version>` so old caches are replaced.
-3. Update the expected version in `tests/core.test.mjs`; the parity test compares it with the service-worker cache name.
-4. Add a release entry to `CHANGELOG.md` describing only the included changes.
-5. Run every verification command above and inspect the complete diff, including untracked files.
+`APP_VERSION` follows semantic versioning (MAJOR.MINOR.PATCH). The app is pre-1.0 (MVP), so the major version stays at `0` until the first stable release. Bump it only for user-facing releases:
 
-Do not change only one of `APP_VERSION` and `V`: HTML, modules, styles, and offline cache entries must move to the same version together.
+- **PATCH** (0.1.0 → 0.1.1): bug fixes, no new features
+- **MINOR** (0.1.x → 0.2.0): new backwards-compatible features
+- **MAJOR** (0.x.x → 1.0.0): first stable release, or breaking changes after 1.0
+
+The service worker uses network-first with a stable cache name (`perkylate-runtime`), so code changes are picked up automatically — no version bump is needed for cache busting.
+
+1. Bump `APP_VERSION` in `js/model.js` according to the semvar rules above.
+2. Add a release entry to `CHANGELOG.md` describing only the included changes.
+3. Run every verification command above and inspect the complete diff, including untracked files.
+
+Internal-only changes (refactoring, test updates, CI) do not require a version bump.

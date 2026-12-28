@@ -1,7 +1,9 @@
-/* Perkylate service worker: caches the app shell and serves it offline.
-   Navigation and precached files come from the active version so HTML and modules
-   cannot mix versions. Change V whenever the cached files change. */
-const V = "perkylate-v54";
+/* Perkylate service worker: network-first with cache fallback for offline support.
+   The cache name is stable and decoupled from APP_VERSION — code updates are picked
+   up from the network automatically, so shipping a fix never requires a version bump
+   just to bust the cache. APP_VERSION follows semantic versioning (MAJOR.MINOR.PATCH)
+   and only changes for user-facing releases. */
+const V = "perkylate-runtime";
 const FILES = [
   "./", "./index.html", "./styles.css", "./manifest.webmanifest",
   "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png",
@@ -18,7 +20,6 @@ const FILES = [
   "./js/views.js", "./js/app-helpers.js", "./js/app.js",
 ];
 const APP_SHELL = new URL("./index.html", self.location.href).href;
-const PRECACHE_PATHS = new Set(FILES.map(f => new URL(f, self.location.href).pathname));
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting()));
@@ -35,23 +36,6 @@ self.addEventListener("activate", e => {
 self.addEventListener("fetch", e => {
   const r = e.request, url = new URL(r.url);
   if (r.method !== "GET" || url.origin !== location.origin) return;
-  if (r.mode === "navigate" || PRECACHE_PATHS.has(url.pathname)) {
-    e.respondWith((async () => {
-      try {
-        const c = await caches.open(V), key = r.mode === "navigate" ? APP_SHELL : r;
-        const hit = await c.match(key, { ignoreSearch: true });
-        if (hit) return hit;
-        if (r.mode === "navigate") {
-          const root = await c.match("./", { ignoreSearch: true });
-          if (root) return root;
-        }
-        return await fetch(r);
-      } catch {
-        return new Response("Offline", { status: 503 });
-      }
-    })());
-    return;
-  }
   const net = fetch(r).then(async res => {
     if (res.ok) {
       const c = await caches.open(V);
@@ -61,11 +45,16 @@ self.addEventListener("fetch", e => {
   }).catch(() => null);
   e.waitUntil(net);
   e.respondWith((async () => {
+    const fresh = await net;
+    if (fresh) return fresh;
     try {
       const c = await caches.open(V);
-      return (await c.match(r, { ignoreSearch: true })) || (await net) || new Response("Offline", { status: 503 });
+      if (r.mode === "navigate") {
+        return (await c.match(APP_SHELL, { ignoreSearch: true })) || (await c.match("./", { ignoreSearch: true })) || new Response("Offline", { status: 503 });
+      }
+      return (await c.match(r, { ignoreSearch: true })) || new Response("Offline", { status: 503 });
     } catch {
-      return (await net) || new Response("Offline", { status: 503 });
+      return new Response("Offline", { status: 503 });
     }
   })());
 });

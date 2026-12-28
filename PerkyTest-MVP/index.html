@@ -1,8 +1,8 @@
 <!doctype html>
 <!--
 PERKYLATE MVP — see CHANGELOG.md for version history.
-Keep APP_VERSION (js/model.js) in step with the cache name in sw.js, and bump the
-cache name whenever the app files change.
+APP_VERSION (js/model.js) follows semantic versioning. The service worker uses
+network-first with a stable cache name, so code changes need no cache busting.
 -->
 <html lang="en-AU">
 <head>

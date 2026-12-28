@@ -1,5 +1,11 @@
 # Perkylate changelog
 
+## 0.1.0
+- Switched to semantic versioning (MAJOR.MINOR.PATCH, currently 0.x while in MVP); the old `v54` integer counter is retired
+- Service worker now uses network-first with a stable cache name (`perkylate-runtime`), so code fixes are picked up automatically without version bumps for cache busting
+- Version bumps are now only for user-facing releases: PATCH for bug fixes, MINOR for features, MAJOR for breaking changes
+- Scoped the swipe-to-delete click interceptor to the swiped row so it no longer blocks FAB and nav clicks
+
 ## v54
 - Added type validation for known backup settings while preserving nulls, legacy strings, numeric compatibility, and unknown custom settings
 

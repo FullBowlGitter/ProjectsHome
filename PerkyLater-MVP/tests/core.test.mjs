@@ -674,6 +674,104 @@ test("popUndo waits for restore persistence and reports failure (PL-005)", async
   } finally { setUndoRestore(() => {}); }
 });
 
+test("popUndo serializes rapid restorations in invocation order (P2-AUD-002)", async () => {
+  D.tasks.push({ id: "t1", title: "one" });
+  pushUndo();
+  D.tasks[0].title = "two";
+  pushUndo();
+  D.tasks[0].title = "current";
+  const resolvers = [], completions = [];
+  const flush = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
+  setUndoRestore(() => new Promise(resolve => resolvers.push(resolve)));
+  const first = popUndo().then(result => completions.push({ call: "first", result }));
+  const second = popUndo().then(result => completions.push({ call: "second", result }));
+  try {
+    await flush();
+    assert.equal(resolvers.length, 1);
+    assert.equal(D.tasks[0].title, "two");
+    resolvers[0](true);
+    await first;
+    await flush();
+    assert.equal(resolvers.length, 2);
+    assert.equal(D.tasks[0].title, "one");
+    resolvers[1](true);
+    await second;
+    assert.deepEqual(completions, [{ call: "first", result: true }, { call: "second", result: true }]);
+    assert.equal(D.tasks[0].title, "one");
+  } finally {
+    resolvers.forEach(resolve => resolve(true));
+    await Promise.allSettled([first, second]);
+    setUndoRestore(() => {});
+  }
+});
+
+test("clearUndo cancels queued restorations but lets the running restoration finish (P2-AUD-002)", async () => {
+  D.tasks.push({ id: "t1", title: "one" });
+  pushUndo();
+  D.tasks[0].title = "two";
+  pushUndo();
+  D.tasks[0].title = "current";
+  const resolvers = [];
+  const flush = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
+  setUndoRestore(() => new Promise(resolve => resolvers.push(resolve)));
+  const first = popUndo(), second = popUndo();
+  try {
+    await flush();
+    assert.equal(resolvers.length, 1);
+    clearUndo();
+    resolvers[0](true);
+    assert.equal(await first, true);
+    assert.equal(await second, false);
+    assert.equal(resolvers.length, 1);
+    assert.equal(D.tasks[0].title, "two");
+    assert.equal(undoDepth(), 0);
+  } finally {
+    resolvers.forEach(resolve => resolve(true));
+    await Promise.allSettled([first, second]);
+    setUndoRestore(() => {});
+  }
+});
+
+test("a failed restoration cancels Undo calls queued behind it (P2-AUD-001/P2-AUD-002)", async () => {
+  D.tasks.push({ id: "t1", title: "one" });
+  pushUndo();
+  D.tasks[0].title = "two";
+  pushUndo();
+  D.tasks[0].title = "current";
+  const resolvers = [];
+  const flush = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
+  setUndoRestore(() => new Promise(resolve => resolvers.push(resolve)));
+  const first = popUndo(), second = popUndo();
+  try {
+    await flush();
+    assert.equal(resolvers.length, 1);
+    resolvers[0](false);
+    assert.equal(await first, false);
+    assert.equal(await second, false);
+    assert.equal(resolvers.length, 1);
+    assert.equal(D.tasks[0].title, "two");
+  } finally {
+    resolvers.forEach(resolve => resolve(true));
+    await Promise.allSettled([first, second]);
+    setUndoRestore(() => {});
+  }
+});
+
+test("a rejected restoration releases the Undo queue for later calls (P2-AUD-002)", async () => {
+  D.tasks.push({ id: "t1", title: "one" });
+  pushUndo(structuredClone(D));
+  setUndoRestore(() => Promise.reject(new Error("restore failed")));
+  try {
+    await assert.rejects(popUndo(), /restore failed/);
+    setUndoRestore(() => true);
+    D.tasks[0].title = "two";
+    pushUndo(structuredClone(D));
+    D.tasks[0].title = "three";
+    assert.equal(await popUndo(), true);
+    assert.equal(D.tasks[0].title, "two");
+  } finally { setUndoRestore(() => {}); }
+});
+
 test("collection undo patches restore only their target and remain isolated (AUD-020)", async () => {
   D.tasks.push({ id: "t1", title: "Before" });
   D.habits.push({ id: "h1", title: "Keep this habit" });

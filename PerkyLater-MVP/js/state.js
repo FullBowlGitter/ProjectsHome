@@ -19,10 +19,10 @@ function loadLocalFallback(){
   }
 }
 let perkDB=null,idbReady=false,idbFailed=false,storageInitialised=false;
-let BAD=null,badPreserved=false;
+let BAD=null,badPreserved=false,badSchema=null;
 let afterInit=null;
 const setAfterInit=fn=>{afterInit=fn};
-const setBAD=v=>{BAD=v;if(v===null)badPreserved=false};
+const setBAD=v=>{BAD=v;if(v===null){badPreserved=false;badSchema=null}};
 const openPerkDB=()=>new Promise((resolve,reject)=>{
   if(!("indexedDB" in window)){reject(new Error("IndexedDB unavailable"));return}
   const req=indexedDB.open("perkylater-storage",1);
@@ -38,6 +38,9 @@ const savedAtOf=entry=>Number.isFinite(entry?.savedAt)?entry.savedAt:0;
 class StoredDataError extends Error {
   constructor(backend,raw,cause){super("Invalid stored application data",{cause});this.name="StoredDataError";this.backend=backend;this.raw=raw}
 }
+class SchemaVersionError extends StoredDataError {
+  constructor(backend,raw,version){super(backend,raw,new Error("Newer schema versions require an app update"));this.name="SchemaVersionError";this.schemaVersion=version}
+}
 
 const rawText=value=>typeof value==="string"?value:JSON.stringify(value)??String(value);
 const parseStoreEntry=(value,backend,raw=value)=>{
@@ -50,6 +53,8 @@ const parseStoreEntry=(value,backend,raw=value)=>{
     if(enveloped&&!Number.isFinite(entry.savedAt))throw new Error("The stored envelope has an invalid timestamp");
     if(enveloped&&entry.revision!==undefined&&(!Number.isSafeInteger(entry.revision)||entry.revision<0))throw new Error("The stored envelope has an invalid revision");
     if(!isValidBackup(entry.data))throw new Error("The stored application data is malformed");
+    const schemaVersion=Number(entry.data.settings?.schemaVersion??1);
+    if(schemaVersion>SCHEMA_VERSION)throw new SchemaVersionError(backend,raw,schemaVersion);
     return entry;
   }catch(e){throw e instanceof StoredDataError?e:new StoredDataError(backend,raw,e)}
 };
@@ -61,13 +66,16 @@ const parseLocalEntry=raw=>{
 };
 const preserveCorrupt=async error=>{
   const first=BAD===null;
-  if(first){BAD=rawText(error.raw);badPreserved=false}
+  if(first){BAD=rawText(error.raw);badPreserved=false;badSchema=error instanceof SchemaVersionError?error.schemaVersion:null}
   let preserved=false;
   if(error.backend==="idb"&&perkDB)try{await idbPut("app-corrupt",error.raw);preserved=true}catch(e){console.warn("Could not preserve corrupt IndexedDB data.",e)}
   else if(error.backend==="local")try{localStorage.setItem(K+"-corrupt",error.raw);preserved=true}catch(e){console.warn("Could not preserve corrupt local data.",e)}
   badPreserved=first?preserved:badPreserved&&preserved;
   return preserved;
 };
+const savePauseMessage=()=>badSchema!==null
+  ?`Saving is paused. Update PerkyLater to open data using schema ${badSchema}.`
+  :"Saving is paused until you restore or wipe the corrupt data.";
 
 let saveChain=Promise.resolve(),syncChain=Promise.resolve(),syncChannel=null,saveVersion=0,savePending=0;
 let baseData=null,baseRevision=0,baseSavedAt=0,currentRevision=0;
@@ -210,7 +218,7 @@ const commitWithStorage=async(storage,localSnapshot,baseSnapshot,options)=>{
         try{await acceptOutcome(outcome,localSnapshot,options)}catch(e){e.committed=true;throw e}
       });
     }catch(e){
-      if(e instanceof StoredDataError){await preserveCorrupt(e);toast("Saving is paused until you restore or wipe the corrupt data.");return false}
+      if(e instanceof StoredDataError){await preserveCorrupt(e);toast(savePauseMessage());return false}
       if(e.committed)throw e;
       if(!(e instanceof SyncConflict))throw e;
       try{resolution=await resolveConflict(e.details,options)}catch(resolutionError){
@@ -287,7 +295,7 @@ const startSync=()=>{
 const save=(options={})=>{
   invalidateTags();
   saveVersion++;
-  if(BAD!==null){toast("Saving is paused until you restore or wipe the corrupt data.");return Promise.resolve(false)}
+  if(BAD!==null){toast(savePauseMessage());return Promise.resolve(false)}
   const localSnapshot=copy(D),baseSnapshot={data:copy(baseData||D),revision:baseRevision,savedAt:baseSavedAt};
   savePending++;
   const finish=promise=>{
@@ -304,7 +312,7 @@ const save=(options={})=>{
       return saveChain;
     }catch(e){
       if(e instanceof StoredDataError){
-        preserveCorrupt(e);toast("Saving is paused until you restore or wipe the corrupt data.");
+        preserveCorrupt(e);toast(savePauseMessage());
         return finish(Promise.resolve(false));
       }
       if(!(e instanceof SyncConflict)){
@@ -372,6 +380,8 @@ async function initialiseStorage(){
 }
 
 function seed(){
+  const schemaVersion=Number(D.settings?.schemaVersion??1);
+  if(!Number.isInteger(schemaVersion)||schemaVersion<1||schemaVersion>SCHEMA_VERSION)throw new RangeError("Unsupported PerkyLater schema version: "+schemaVersion);
   const before=JSON.stringify(D);
   ["areas","events","habits","tasks","projects","workouts","routines","people","groups","places","recipes","notes","rels","relTypes","relRules"].forEach(k=>{if(!Array.isArray(D[k]))D[k]=[]});
   if(!D.days||typeof D.days!=="object")D.days={};
@@ -443,4 +453,4 @@ const getBeforeImport=async()=>{
 };
 const clearBeforeImport=()=>{beforeImport=null;if(idbReady)try{const tx=perkDB.transaction("state","readwrite");tx.objectStore("state").delete("before-import");tx.onerror=()=>console.warn("Could not clear the IndexedDB pre-import snapshot.",tx.error);tx.onabort=()=>console.warn("Clearing the IndexedDB pre-import snapshot was aborted.",tx.error)}catch(e){console.warn("Could not clear the IndexedDB pre-import snapshot.",e)}try{localStorage.removeItem(K+"-before-import")}catch(e){console.warn("Could not clear the local pre-import snapshot.",e)}};
 
-export { loadLocalFallback, perkDB, BAD, badPreserved, setAfterInit, setBAD, setSyncHandlers, setConflictHandler, startSync, resumeSync, save, initialiseStorage, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport };
+export { loadLocalFallback, perkDB, BAD, badPreserved, badSchema, setAfterInit, setBAD, setSyncHandlers, setConflictHandler, startSync, resumeSync, save, initialiseStorage, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport };

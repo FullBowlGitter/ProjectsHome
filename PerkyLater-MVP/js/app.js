@@ -1,5 +1,5 @@
-import { D, resetAreas, deleteEntity, taskFilt, setTaskFilt, pushUndo, snapshotDelete, $, toast } from "./core.js";
-import { loadLocalFallback, initialiseStorage, setAfterInit, setSyncHandlers, setConflictHandler, resumeSync, BAD, badPreserved, save } from "./state.js";
+import { D, resetAreas, deleteEntity, taskFilt, setTaskFilt, pushUndo, snapshotDelete, $, toast, SCHEMA_VERSION } from "./core.js";
+import { loadLocalFallback, initialiseStorage, setAfterInit, setSyncHandlers, setConflictHandler, resumeSync, BAD, badPreserved, badSchema, save } from "./state.js";
 import { recovery, markSheetDirty, msRow, addIng, contactRow, setLogo, clearLogo, fxResize, initTheme, applyTheme, updateFab, WAKE, wakeOn, ask } from "./ui.js";
 import { render, globalSearch, capture, A, SW, swMake, swReset, lvState, goTab, fabGo, currentSub, openEntity } from "./views.js";
 import { syncGroupOpen } from "./view-utils.js";
@@ -184,6 +184,10 @@ function init() {
   initialiseStorage().then(() => {
     if (BAD === null) return;
     applyTheme(); updateFab(); render();
+    if (badSchema !== null) {
+      recovery(`This data uses schema ${badSchema}, but this app supports schema ${SCHEMA_VERSION} and earlier. Update PerkyLater before opening or syncing it. ${badPreserved ? "A copy of it has been kept." : "A durable recovery copy could not be written; use Save a backup file first."}`, BAD, false);
+      return;
+    }
     recovery(badPreserved
       ? "Your saved data could not be read. A copy of it has been kept."
       : "Your saved data could not be read and a durable recovery copy could not be written. Use Save a backup file before restoring or wiping.", BAD);

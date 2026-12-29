@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { D, K, fresh, setD } from "../js/core.js";
-import { BAD, badPreserved, initialiseStorage, loadLocalFallback, save, setBAD } from "../js/state.js";
+import { BAD, badPreserved, badSchema, initialiseStorage, loadLocalFallback, save, setBAD } from "../js/state.js";
 import { storageMock } from "./storage-mock.mjs";
 
 const sentinel = () => fresh({ tasks: [{ id: "sentinel", title: "Sentinel" }] });
@@ -65,7 +65,27 @@ test("local startup preserves and refuses malformed stored data without saving o
     assert.equal(await save(), false);
     storage.setItem = setItem;
 
-    for (const data of [fresh({ tasks: [{ id: "current", title: "Current" }] }), fresh({ tasks: [{ id: "legacy", title: "Legacy", tags: "one, two" }] })]) {
+    setBAD(null);
+    setD(sentinel());
+    storage.values.clear();
+    messages.length = 0;
+    const newerRaw = JSON.stringify({ savedAt: 1, revision: 7, data: fresh({ settings: { schemaVersion: 999 } }) });
+    storage.values.set(K, newerRaw);
+    loadLocalFallback();
+    await initialiseStorage();
+    assert.notEqual(BAD, null);
+    assert.equal(badSchema, 999);
+    assert.equal(storage.values.get(K), newerRaw);
+    assert.equal(storage.values.get(K + "-corrupt"), newerRaw);
+    assert.equal(messages.length, 0);
+    assert.equal(await save(), false);
+    assert.equal(storage.values.get(K), newerRaw);
+
+    for (const data of [
+      fresh({ tasks: [{ id: "current", title: "Current" }] }),
+      fresh({ tasks: [{ id: "legacy", title: "Legacy", tags: "one, two" }] }),
+      fresh({ settings: { schemaVersion: 2 }, tasks: [{ id: "older", title: "Older", tags: "one, two" }] }),
+    ]) {
       setBAD(null);
       setD(sentinel());
       storage.values.clear();
@@ -73,8 +93,14 @@ test("local startup preserves and refuses malformed stored data without saving o
       loadLocalFallback();
       await initialiseStorage();
       assert.equal(BAD, null);
+      assert.equal(badSchema, null);
+      assert.equal(D.settings.schemaVersion, 4);
       assert.equal(D.tasks[0].title, data.tasks[0].title);
       assert.equal(JSON.parse(storage.values.get(K)).data.tasks[0].id, data.tasks[0].id);
+      const writeCount = storage.writes;
+      loadLocalFallback();
+      await initialiseStorage();
+      assert.equal(storage.writes, writeCount, "a supported migration is idempotent on restart");
     }
   } finally {
     setBAD(null);

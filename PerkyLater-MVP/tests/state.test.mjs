@@ -219,3 +219,12 @@ test("Merge cannot mutate the pre-import snapshot and restores are isolated (AUD
   assert.equal(again.tasks[0].title, "Before");
   assert.equal(again.tasks.length, 1);
 });
+
+test("seed refuses newer and unknown schema versions before mutation", () => {
+  for (const schemaVersion of [5, 999, 0, -1, 1.5, "invalid"]) {
+    setD(fresh({ settings: { schemaVersion }, tasks: [{ id: "safe", title: "Safe" }] }));
+    const before = JSON.stringify(D);
+    assert.throws(() => seed(), /schema/i);
+    assert.equal(JSON.stringify(D), before);
+  }
+});

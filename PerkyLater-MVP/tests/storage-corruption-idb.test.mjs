@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { D, K, fresh, setD } from "../js/core.js";
-import { BAD, badPreserved, initialiseStorage, loadLocalFallback, save, setBAD } from "../js/state.js";
+import { BAD, badPreserved, badSchema, initialiseStorage, loadLocalFallback, save, setBAD } from "../js/state.js";
 import { storageMock } from "./storage-mock.mjs";
 
 const sentinel = () => fresh({ tasks: [{ id: "sentinel", title: "Sentinel" }] });
@@ -99,9 +99,25 @@ test("IndexedDB startup preserves and refuses malformed stored data without savi
     assert.equal(writes.some(write => write.key === "app"), false);
     assert.equal(messages.length, 0);
 
+    setBAD(null);
+    setD(sentinel());
+    records.clear(); writes.length = 0; messages.length = 0; storage.values.clear();
+    const newer = { savedAt: 1, revision: 7, data: fresh({ settings: { schemaVersion: 999 } }) };
+    records.set("app", structuredClone(newer));
+    loadLocalFallback();
+    await initialiseStorage();
+    assert.notEqual(BAD, null);
+    assert.equal(badSchema, 999);
+    assert.deepEqual(records.get("app"), newer);
+    assert.deepEqual(records.get("app-corrupt"), newer);
+    assert.equal(writes.some(write => write.key === "app"), false);
+    assert.equal(messages.length, 0);
+    assert.equal(await save(), false);
+
     const valid = [
       fresh({ tasks: [{ id: "legacy", title: "Legacy", tags: "one, two" }] }),
       { savedAt: 10, revision: 3, data: fresh({ tasks: [{ id: "current", title: "Current" }] }) },
+      { savedAt: 5, revision: 1, data: fresh({ settings: { schemaVersion: 3 }, tasks: [{ id: "older", title: "Older", tags: "one, two" }] }) },
     ];
     for (const raw of valid) {
       setBAD(null);
@@ -111,6 +127,8 @@ test("IndexedDB startup preserves and refuses malformed stored data without savi
       loadLocalFallback();
       await initialiseStorage();
       assert.equal(BAD, null);
+      assert.equal(badSchema, null);
+      assert.equal(D.settings.schemaVersion, 4);
       assert.equal(D.tasks[0].title, raw.data?.tasks?.[0]?.title || raw.tasks[0].title);
       assert.equal(records.get("app").data.tasks[0].id, raw.data?.tasks?.[0]?.id || raw.tasks[0].id);
       const writeCount = writes.length;

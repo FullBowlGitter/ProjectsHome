@@ -47,9 +47,9 @@ function ask(msg,o={}){
     if(q){q.setAttribute("aria-label",msg);q.focus();q.onkeydown=e=>{if(e.key==="Enter")d.querySelector("#ay").click()}}else d.querySelector("#ay").focus();
   });
 }
-function recovery(msg,raw){
+function recovery(msg,raw,allowWipe=BAD!==null){
   if(document.getElementById("rec"))return;
-  const corrupt=BAD!==null;
+  const corrupt=allowWipe;
   const b=document.createElement("div"),previous=logicalFocus(document.activeElement);
   b.id="rec";b.className="dialog-layer";b.tabIndex=-1;
   b.setAttribute("role","alertdialog");b.setAttribute("aria-modal","true");b.setAttribute("aria-labelledby","rec-title");b.setAttribute("aria-describedby","rec-message");

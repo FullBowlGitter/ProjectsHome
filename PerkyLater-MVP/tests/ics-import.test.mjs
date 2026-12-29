@@ -49,6 +49,7 @@ test("ICS import supports floating times and simple recurrence (AUD-028)", () =>
   const result = parseICS(calendar([
     "BEGIN:VEVENT",
     "UID:weekly@example.com",
+    "DTSTAMP:20260301T120000Z",
     "DTSTART:20260302T093000",
     "DTEND:20260302T103000",
     "RRULE:FREQ=WEEKLY;INTERVAL=1;UNTIL=20260430",
@@ -69,12 +70,14 @@ test("ICS import converts UTC and named-timezone times to local wall time (AUD-0
   const result = parseICS(calendar([
     "BEGIN:VEVENT",
     "UID:utc@example.com",
+    "DTSTAMP:20260301T120000Z",
     "DTSTART:20260302T093000Z",
     "DTEND:20260302T103000Z",
     "SUMMARY:UTC",
     "END:VEVENT",
     "BEGIN:VEVENT",
     "UID:sydney@example.com",
+    "DTSTAMP:20260301T120000Z",
     "DTSTART;TZID=Australia/Sydney:20260302T093000",
     "DTEND;TZID=Australia/Sydney:20260302T103000",
     "SUMMARY:Sydney",
@@ -91,16 +94,16 @@ test("ICS import converts UTC and named-timezone times to local wall time (AUD-0
 
 test("ICS import skips invalid, duplicate, cancelled, override, and unsupported-recurrence events (AUD-028)", () => {
   const result = parseICS(calendar([
-    "BEGIN:VEVENT", "UID:valid@example.com", "DTSTART:20260302T090000", "SUMMARY:Valid", "END:VEVENT",
-    "BEGIN:VEVENT", "UID:valid@example.com", "DTSTART:20260303T090000", "SUMMARY:Duplicate", "END:VEVENT",
-    "BEGIN:VEVENT", "UID:bad-date@example.com", "DTSTART:20260230T090000", "SUMMARY:Bad date", "END:VEVENT",
-    "BEGIN:VEVENT", "UID:no-start@example.com", "SUMMARY:No start", "END:VEVENT",
-    "BEGIN:VEVENT", "DTSTART:20260302T090000", "SUMMARY:No UID", "END:VEVENT",
-    "BEGIN:VEVENT", "UID:cancelled@example.com", "DTSTART:20260302T090000", "STATUS:CANCELLED", "SUMMARY:Cancelled", "END:VEVENT",
-    "BEGIN:VEVENT", "UID:override@example.com", "RECURRENCE-ID:20260302T090000", "DTSTART:20260302T100000", "SUMMARY:Override", "END:VEVENT",
-    "BEGIN:VEVENT", "UID:count@example.com", "DTSTART:20260302T090000", "RRULE:FREQ=DAILY;COUNT=3", "SUMMARY:Count", "END:VEVENT",
-    "BEGIN:VEVENT", "UID:interval@example.com", "DTSTART:20260302T090000", "RRULE:FREQ=DAILY;INTERVAL=2", "SUMMARY:Interval", "END:VEVENT",
-    "BEGIN:VEVENT", "UID:timezone@example.com", "DTSTART;TZID=Not/AZone:20260302T090000", "SUMMARY:Timezone", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:valid@example.com", "DTSTAMP:20260301T120000Z", "DTSTART:20260302T090000", "SUMMARY:Valid", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:valid@example.com", "DTSTAMP:20260301T120000Z", "DTSTART:20260303T090000", "SUMMARY:Duplicate", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:bad-date@example.com", "DTSTAMP:20260301T120000Z", "DTSTART:20260230T090000", "SUMMARY:Bad date", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:no-start@example.com", "DTSTAMP:20260301T120000Z", "SUMMARY:No start", "END:VEVENT",
+    "BEGIN:VEVENT", "DTSTAMP:20260301T120000Z", "DTSTART:20260302T090000", "SUMMARY:No UID", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:cancelled@example.com", "DTSTAMP:20260301T120000Z", "DTSTART:20260302T090000", "STATUS:CANCELLED", "SUMMARY:Cancelled", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:override@example.com", "DTSTAMP:20260301T120000Z", "RECURRENCE-ID:20260302T090000", "DTSTART:20260302T100000", "SUMMARY:Override", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:count@example.com", "DTSTAMP:20260301T120000Z", "DTSTART:20260302T090000", "RRULE:FREQ=DAILY;COUNT=3", "SUMMARY:Count", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:interval@example.com", "DTSTAMP:20260301T120000Z", "DTSTART:20260302T090000", "RRULE:FREQ=DAILY;INTERVAL=2", "SUMMARY:Interval", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:timezone@example.com", "DTSTAMP:20260301T120000Z", "DTSTART;TZID=Not/AZone:20260302T090000", "SUMMARY:Timezone", "END:VEVENT",
   ]));
   assert.deepEqual(result.events.map(event => event.title), ["Valid"]);
   assert.equal(result.skipped, 9);
@@ -142,6 +145,39 @@ test("PerkyLater ICS round-trips preserve local-only fields, place identity, and
   assert.equal(D.places.length, 1);
 });
 
+test("ICS import skips missing and invalid modification timestamps but accepts each supported alternative (PL-007)", () => {
+  const result = parseICS(calendar([
+    "BEGIN:VEVENT", "UID:missing@example.com", "DTSTART:20260302T090000", "SUMMARY:Missing", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:invalid@example.com", "DTSTAMP:not-a-time", "DTSTART:20260302T090000", "SUMMARY:Invalid", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:created@example.com", "CREATED:20260301T120000Z", "DTSTART:20260302T090000", "SUMMARY:Created", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:modified@example.com", "LAST-MODIFIED:20260302T120000Z", "DTSTART:20260302T090000", "SUMMARY:Modified", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:stamp@example.com", "DTSTAMP:20260303T120000Z", "DTSTART:20260302T090000", "SUMMARY:Stamp", "END:VEVENT",
+  ]));
+  assert.equal(result.skipped, 2);
+  assert.deepEqual(result.events.map(event => [event.title, event.updated_at]), [
+    ["Created", "2026-03-01T12:00:00.000Z"],
+    ["Modified", "2026-03-02T12:00:00.000Z"],
+    ["Stamp", "2026-03-03T12:00:00.000Z"],
+  ]);
+});
+
+test("timestamp-less same-UID changes are explicitly skipped while timestamped updates still merge (PL-007)", () => {
+  D.events.push({ id: "e1", title: "Original", date: "2026-03-02", time: "09:00", updated_at: "2026-01-01T00:00:00.000Z" });
+  const changed = parseICS(calendar([
+    "BEGIN:VEVENT", "UID:e1@perkylater", "DTSTART:20260302T090000", "SUMMARY:Changed without a timestamp", "END:VEVENT",
+  ]));
+  assert.equal(changed.skipped, 1);
+  assert.equal(changed.events.length, 0);
+  assert.deepEqual(mergeData(D, changed), { added: 0, updated: 0 });
+  assert.equal(D.events[0].title, "Original");
+  const valid = parseICS(calendar([
+    "BEGIN:VEVENT", "UID:e1@perkylater", "LAST-MODIFIED:20260103T000000Z", "DTSTART:20260302T090000", "SUMMARY:Updated", "END:VEVENT",
+  ]));
+  assert.equal(valid.skipped, 0);
+  assert.deepEqual(mergeData(D, valid), { added: 0, updated: 1 });
+  assert.equal(D.events[0].title, "Updated");
+});
+
 test("ICS import rejects malformed calendars and preserves existing PerkyLater export IDs", () => {
   assert.throws(() => parseICS("not a calendar"), /calendar/i);
   assert.throws(() => parseICS("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:x\r\nEND:VCALENDAR"), /calendar/i);
@@ -151,11 +187,11 @@ test("ICS import rejects malformed calendars and preserves existing PerkyLater e
   assert.throws(() => parseICS("BEGIN:VCALENDAR\r\nBEGIN:VTIMEZONE\r\nBEGIN:VEVENT\r\nUID:nested\r\nDTSTART;VALUE=DATE:20260302\r\nEND:VEVENT\r\nEND:VTIMEZONE\r\nEND:VCALENDAR"), /calendar/i);
   D.events.push({ id: "local-<id>", title: "Existing" });
   const own = parseICS(calendar([
-    "BEGIN:VEVENT", "UID:local-<id>@perkylater", "DTSTART;VALUE=DATE:20260302", "SUMMARY:Existing", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:local-<id>@perkylater", "DTSTAMP:20260301T120000Z", "DTSTART;VALUE=DATE:20260302", "SUMMARY:Existing", "END:VEVENT",
   ]));
   assert.equal(own.events[0].id, "local-<id>");
   const external = parseICS(calendar([
-    "BEGIN:VEVENT", "UID:\"><img src=x onerror=alert(1)>", "DTSTART;VALUE=DATE:20260302", "SUMMARY:Safe", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:\"><img src=x onerror=alert(1)>", "DTSTAMP:20260301T120000Z", "DTSTART;VALUE=DATE:20260302", "SUMMARY:Safe", "END:VEVENT",
   ]));
   assert.match(external.events[0].id, /^ics-[A-Za-z0-9%._~!$&'()*+,;=:-]+$/);
   assert.ok(!external.events[0].id.includes("<"));

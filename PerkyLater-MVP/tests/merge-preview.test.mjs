@@ -300,8 +300,10 @@ test("calendar import previews events and places before one confirmed safety-cop
       "UID:calendar@example.com", "DTSTAMP:20260301T120000Z",
       "DTSTART:20260302T093000", "DTEND:20260302T103000",
       "SUMMARY:<img src=x onerror=alert(1)>", "LOCATION:Room\\, A",
-      "END:VEVENT", "BEGIN:VEVENT", "UID:unsupported@example.com",
+      "END:VEVENT", "BEGIN:VEVENT", "UID:unsupported@example.com", "DTSTAMP:20260301T120000Z",
       "DTSTART:20260302T090000", "RRULE:FREQ=DAILY;COUNT=2", "SUMMARY:Skip",
+      "END:VEVENT", "BEGIN:VEVENT", "UID:timestamp-less@example.com",
+      "DTSTART:20260302T090000", "SUMMARY:No modification timestamp",
       "END:VEVENT", "END:VCALENDAR", "",
     ].join("\r\n");
     assert.equal(importCalendar(text), true);
@@ -310,7 +312,7 @@ test("calendar import previews events and places before one confirmed safety-cop
     assert.ok(preview.innerHTML.includes("Added (2)"));
     assert.ok(preview.innerHTML.includes("&lt;img src=x onerror=alert(1)&gt;"));
     assert.ok(!preview.innerHTML.includes("<img src=x"));
-    assert.equal(harness.toast.textContent, "1 invalid or unsupported calendar event was skipped");
+    assert.equal(harness.toast.textContent, "2 invalid or unsupported calendar events were skipped");
     assert.equal(JSON.stringify(D), before);
     assert.equal(harness.writes.length, 0);
     await harness.doc.querySelector("#sv").onclick();
@@ -335,9 +337,20 @@ test("calendar import rejects malformed and empty files without opening a merge 
     importCalendar("BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n");
     assert.equal(harness.doc.querySelector(".sheet"), null);
     assert.equal(harness.toast.textContent, "No valid events were found in that calendar");
-    importCalendar(["BEGIN:VCALENDAR", "BEGIN:VEVENT", "UID:boundary@example.com", "DTSTART;VALUE=DATE:01000101", "SUMMARY:Boundary", "END:VEVENT", "END:VCALENDAR", ""].join("\r\n"));
+    importCalendar(["BEGIN:VCALENDAR", "BEGIN:VEVENT", "UID:boundary@example.com", "DTSTAMP:20260301T120000Z", "DTSTART;VALUE=DATE:01000101", "SUMMARY:Boundary", "END:VEVENT", "END:VCALENDAR", ""].join("\r\n"));
     assert.equal(harness.doc.querySelector(".sheet"), null);
     assert.equal(harness.toast.textContent, "That calendar contains unsupported event data");
+    assert.equal(JSON.stringify(D), before);
+    assert.equal(harness.writes.length, 0);
+  });
+});
+
+test("calendar import reports the skipped count when every event lacks a modification timestamp (PL-007)", async () => {
+  await withHarness(async harness => {
+    const before = JSON.stringify(D);
+    importCalendar(["BEGIN:VCALENDAR", "BEGIN:VEVENT", "UID:timestamp-less@example.com", "DTSTART:20260302T090000", "SUMMARY:No timestamp", "END:VEVENT", "END:VCALENDAR", ""].join("\r\n"));
+    assert.equal(harness.doc.querySelector(".sheet"), null);
+    assert.equal(harness.toast.textContent, "1 invalid or unsupported calendar event was skipped");
     assert.equal(JSON.stringify(D), before);
     assert.equal(harness.writes.length, 0);
   });

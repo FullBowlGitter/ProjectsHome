@@ -256,6 +256,7 @@ const importEvent = properties => {
   catch { return null; }
   const existing = D.events.find(event => event.id === id) || null;
   const created = instant(first("CREATED")?.value), updated = instant(first("LAST-MODIFIED")?.value) || instant(first("DTSTAMP")?.value) || created;
+  if (!updated) return null;
   const event = {
     id, title: unescapeICS(first("SUMMARY")?.value || "").trim() || "Untitled event",
     date: start.date, time: start.time, edate: "", etime: "",

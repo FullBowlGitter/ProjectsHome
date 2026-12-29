@@ -331,7 +331,7 @@ async function initialiseStorage(){
     }
     return;
   }
-  let persist=false,idbE=null,lsE=null,idbAvailable=false;
+  let persist=false,idbE=null,lsE=null,idbAvailable=false,retainLocal=false;
   try{
     perkDB=await openPerkDB();
     idbE=parseStoreEntry(await idbGet("app"),"idb");
@@ -351,8 +351,9 @@ async function initialiseStorage(){
     persist=idbAvailable&&(winner===lsE||!idbE||JSON.stringify(hydrated)!==JSON.stringify(winner.data));
     setD(hydrated);
     baseData=copy(winner.data);baseRevision=revisionOf(winner);baseSavedAt=savedAtOf(winner);currentRevision=baseRevision;
-    if(idbAvailable&&winner===idbE&&lsE)clearLocalFallback();
+    if(idbAvailable&&winner===idbE&&lsE)retainLocal=!clearLocalFallback(lsE,true);
   }else persist=true;
+  if(BAD!==null)return;
   idbReady=idbAvailable;
   await loadBeforeImport();
   const changed=seed();
@@ -361,6 +362,8 @@ async function initialiseStorage(){
   if(BAD!==null)return;
   storageInitialised=true;
   startSync();
+  if(retainLocal)await queueSync();
+  if(BAD!==null)return;
   if(afterInit)afterInit();
   if(idbFailed&&navigator.storage?.estimate){navigator.storage.estimate().then(x=>console.info("Storage estimate",x)).catch(e=>console.warn("Storage estimate unavailable.",e))}
 }

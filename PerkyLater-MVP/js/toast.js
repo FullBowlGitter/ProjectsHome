@@ -13,7 +13,15 @@ export function toast(message, undo) {
     button.className = "sm";
     button.textContent = "Undo";
     button.style.marginLeft = "10px";
-    button.onclick = () => { if (popUndo()) element.classList.remove("on"); };
+    button.onclick = async () => {
+      if (button.disabled) return false;
+      button.disabled = true;
+      try {
+        const restored = await popUndo();
+        if (restored) element.classList.remove("on");
+        return restored;
+      } finally { button.disabled = false; }
+    };
     element.append(button);
   }
   clearTimeout(toastTimer);

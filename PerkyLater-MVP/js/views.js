@@ -23,12 +23,12 @@ import { MORNING_ENERGY_LEVELS, MORNING_OVERDUE_ACTIONS, morningStepModel } from
 import { syncGroupMembership } from "./relationships.js";
 
 let morningBrewRefresh=null;
-setUndoRestore(()=>{
-  save();render();
+setUndoRestore(()=>persist({onSaved:()=>{
+  render();
   const sh=$(".sheet");
   if(sh?.dataset.tag==="hist"&&sh.dataset.histId&&sh.dataset.histYm)habHistSheet(sh.dataset.histId,sh.dataset.histYm,true);
   if(sh?.dataset.tag==="morning-brew")morningBrewRefresh?.();
-});
+}}));
 
 const selOf=x=>Array.isArray(x)?x:(x?[x]:[]);
 const msel=(f,opts,sel)=>{

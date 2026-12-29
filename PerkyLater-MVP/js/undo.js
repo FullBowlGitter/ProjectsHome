@@ -30,7 +30,7 @@ export const snapshotDelete = (type, id) => {
 export const clearUndo = () => { UNDO_STACK.length = 0; };
 export const undoDepth = () => UNDO_STACK.length;
 
-export const popUndo = () => {
+export const popUndo = async () => {
   const snapshot = UNDO_STACK.pop();
   if (!snapshot) return false;
   if (snapshot?.key === "$full" && Object.keys(snapshot).length === 3) {
@@ -44,6 +44,5 @@ export const popUndo = () => {
     invalidateGraph();
     invalidateSets();
   } else setD(structuredClone(snapshot));
-  undoRestore();
-  return true;
+  return (await undoRestore()) !== false;
 };

@@ -142,7 +142,7 @@ test("confirmed delete retries one attempt and records Undo only after persisten
     assert.equal(undoDepth(), 1);
     assert.equal(body.children.length, 0);
     assert.deepEqual(JSON.parse(storage.values.get(K)).data.tasks, []);
-    assert.equal(popUndo(), true);
+    assert.equal(await popUndo(), true);
     assert.equal(D.tasks[0].id, "delete-me");
   });
 });

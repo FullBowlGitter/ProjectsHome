@@ -154,10 +154,10 @@ test("habit history day toggles share undo feedback and refresh after each resto
     assert.equal(await button.onclick(), "Habit day reopened");
     assert.deepEqual(D.habits[0].log, []);
     assert.equal(undoDepth(), 2);
-    assert.equal(popUndo(), true);
+    assert.equal(await popUndo(), true);
     assert.deepEqual(D.habits[0].log, [date]);
     assert.ok(harness.current.firstElementChild.innerHTML.includes("hdone"));
-    assert.equal(popUndo(), true);
+    assert.equal(await popUndo(), true);
     assert.deepEqual(D.habits[0].log, []);
     assert.equal(harness.current.firstElementChild.innerHTML.includes("hdone"), false);
     assert.equal(undoDepth(), 0);
@@ -356,7 +356,7 @@ test("day overrides use object-scoped undo and skip invalid or unchanged saves (
     assert.equal(D.days[date], "Day off");
     assert.equal(undoDepth(), 1);
     assert.equal(harness.current, null);
-    assert.equal(popUndo(), true);
+    assert.equal(await popUndo(), true);
     assert.equal(D.days[date], undefined);
 
     A.dtype({ d: date });
@@ -408,7 +408,7 @@ test("Morning Brew refreshes the current step after undo (AUD-031)", async () =>
     await harness.current.querySelector("#triage-action-0-0").onclick();
     assert.equal(D.tasks[0].due, date);
     assert.equal(harness.current.innerHTML.includes("No overdue tasks"), true);
-    assert.equal(popUndo(), true);
+    assert.equal(await popUndo(), true);
     assert.equal(D.tasks[0].due, old);
     assert.equal(harness.current.dataset.tag, "morning-brew");
     assert.ok(harness.current.innerHTML.includes("Undo me"));

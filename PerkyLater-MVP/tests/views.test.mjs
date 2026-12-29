@@ -567,7 +567,7 @@ test("checklist quick-add validates input, saves, and restores through task undo
     assert.notEqual(D.tasks[0].updated_at, "2000-01-01T00:00:00.000Z");
     assert.ok(storage.writes > 0);
     pushUndo(before);
-    assert.equal(popUndo(), true);
+    assert.equal(await popUndo(), true);
     assert.deepEqual(D.tasks[0].checklist, []);
     const unchanged = JSON.stringify(D.tasks);
     input.value = "   ";
@@ -743,14 +743,14 @@ test("conversion and checklist toggles restore through tasks collection undo (AU
     assert.equal(await A.chk2task({ id: "undo-parent", i: "0" }), true);
     assert.equal(D.tasks.length, 2);
     pushUndo(before);
-    assert.equal(popUndo(), true);
+    assert.equal(await popUndo(), true);
     assert.deepEqual(D.tasks, original);
 
     before = snapshotCollection("tasks");
     assert.equal(await A.tchk({ id: "undo-parent", i: "0" }), true);
     assert.equal(D.tasks[0].checklist[0].done, true);
     pushUndo(before);
-    assert.equal(popUndo(), true);
+    assert.equal(await popUndo(), true);
     assert.deepEqual(D.tasks, original);
     assert.equal(await A.tchk({ id: "undo-parent", i: "1e0" }), false);
     assert.equal(await A.tchk({ id: "undo-parent", i: "99" }), false);

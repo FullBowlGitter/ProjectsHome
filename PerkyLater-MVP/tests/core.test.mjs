@@ -6,7 +6,7 @@ import {
   starts, eventsOn, eventsForDates, nextDue, taskProjectsOn, habStreak, habDue, habitScheduledOn, isDaily, onHome,
   dayType, graph, invalidateGraph, mergeData, diffMerge, buildICSLines, buildSingleEventICS, parseQuickInput, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanAddressForMaps, APP_VERSION,
   normStore, pickStoreEntry, deleteEntity, cnt, normPrio, taskFilt, setTaskFilt, snapshotCollection, snapshotDelete,
-  pushUndo, popUndo, clearUndo,
+  pushUndo, popUndo, clearUndo, setUndoRestore,
   allSets, invalidateSets, sessionVolume, scaleQuantity, recipeChecklist, prsOf, exNames, rname,
 } from "../js/core.js";
 import { ymd, weekStart } from "../js/dates.js";
@@ -646,17 +646,35 @@ test("task defaults normalize malformed priority settings (final audit)", () => 
   assert.equal(S.tasks.init().priority, "Essential");
 });
 
-test("undo restores structured snapshots and keeps ten entries (AUD-025)", () => {
+test("undo restores structured snapshots and keeps ten entries (AUD-025)", async () => {
   D.tasks.push({ id: "t1", title: "Before" });
   pushUndo();
   D.tasks[0].title = "After";
-  assert.equal(popUndo(), true);
+  assert.equal(await popUndo(), true);
   assert.equal(D.tasks[0].title, "Before");
   for (let i = 0; i < 12; i++) pushUndo();
   assert.equal(undoDepth(), 10);
 });
 
-test("collection undo patches restore only their target and remain isolated (AUD-020)", () => {
+test("popUndo waits for restore persistence and reports failure (PL-005)", async () => {
+  D.tasks.push({ id: "t1", title: "Before" });
+  pushUndo();
+  D.tasks[0].title = "After";
+  let release;
+  setUndoRestore(() => new Promise(resolve => { release = resolve; }));
+  try {
+    const restoring = popUndo();
+    let settled = false;
+    restoring.then(() => { settled = true; });
+    await Promise.resolve();
+    assert.equal(settled, false);
+    assert.equal(D.tasks[0].title, "Before");
+    release(false);
+    assert.equal(await restoring, false);
+  } finally { setUndoRestore(() => {}); }
+});
+
+test("collection undo patches restore only their target and remain isolated (AUD-020)", async () => {
   D.tasks.push({ id: "t1", title: "Before" });
   D.habits.push({ id: "h1", title: "Keep this habit" });
   const patch = snapshotCollection("tasks");
@@ -665,18 +683,18 @@ test("collection undo patches restore only their target and remain isolated (AUD
   D.habits[0].title = "Newer unrelated change";
   assert.equal(patch.snapshot[0].title, "Before");
   pushUndo(patch);
-  assert.equal(popUndo(), true);
+  assert.equal(await popUndo(), true);
   assert.equal(D.tasks[0].title, "Before");
   assert.equal(D.habits[0].title, "Newer unrelated change");
   pushUndo({ key: "missing", snapshot: [] });
-  assert.equal(popUndo(), false);
+  assert.equal(await popUndo(), false);
   assert.throws(() => snapshotCollection("missing"), TypeError);
   pushUndo({ key: "tasks", snapshot: null });
-  assert.equal(popUndo(), false);
+  assert.equal(await popUndo(), false);
   assert.equal(Array.isArray(D.tasks), true);
 });
 
-test("object collection undo restores day overrides without replacing unrelated state (AUD-007)", () => {
+test("object collection undo restores day overrides without replacing unrelated state (AUD-007)", async () => {
   const date = today();
   D.days[date] = "Focus";
   D.tasks.push({ id: "keep", title: "Unrelated" });
@@ -684,16 +702,16 @@ test("object collection undo restores day overrides without replacing unrelated 
   D.days[date] = "Admin";
   D.tasks[0].title = "Newer unrelated change";
   pushUndo(patch);
-  assert.equal(popUndo(), true);
+  assert.equal(await popUndo(), true);
   assert.equal(D.days[date], "Focus");
   assert.equal(D.tasks[0].title, "Newer unrelated change");
   pushUndo({ key: "days", snapshot: [] });
-  assert.equal(popUndo(), false);
+  assert.equal(await popUndo(), false);
   assert.equal(Array.isArray(D.days), false);
   assert.equal(D.days[date], "Focus");
 });
 
-test("delete snapshots use leaf collections except for cascades, children, and saved filters (AUD-025)", () => {
+test("delete snapshots use leaf collections except for cascades, children, and saved filters (AUD-025)", async () => {
   D.notes.push({ id: "n1", title: "Note" });
   D.tasks.push({ id: "parent", title: "Parent" }, { id: "child", title: "Child", parentTask: "parent" }, { id: "leaf", title: "Leaf" });
   assert.equal(snapshotDelete("notes", "n1").key, "notes");
@@ -702,7 +720,7 @@ test("delete snapshots use leaf collections except for cascades, children, and s
   deleteEntity("notes", "n1");
   D.tasks.find(task => task.id === "leaf").title = "Newer unrelated change";
   pushUndo(leafSnapshot);
-  assert.equal(popUndo(), true);
+  assert.equal(await popUndo(), true);
   assert.equal(D.notes[0].title, "Note");
   assert.equal(D.tasks.find(task => task.id === "leaf").title, "Newer unrelated change");
   for (const [type, id] of [["tasks", "parent"], ["people", "p1"], ["projects", "p1"], ["areas", "a1"], ["places", "l1"], ["groups", "g1"], ["relTypes", "rt1"], ["events", "e1"], ["routines", "r1"]]) {
@@ -715,7 +733,7 @@ test("delete snapshots use leaf collections except for cascades, children, and s
   assert.equal(snapshotDelete("notes", "n1").key, "$full");
 });
 
-test("full delete undo restores ephemeral project and place task filters (AUD-025)", () => {
+test("full delete undo restores ephemeral project and place task filters (AUD-025)", async () => {
   D.projects.push({ id: "p1", title: "Project", status: "Active" });
   D.places.push({ id: "l1", title: "Place" });
   setTaskFilt(["p:p1", "l:l1", "inbox"]);
@@ -723,14 +741,14 @@ test("full delete undo restores ephemeral project and place task filters (AUD-02
   deleteEntity("projects", "p1");
   assert.deepEqual(taskFilt, ["l:l1", "inbox"]);
   pushUndo(projectSnapshot);
-  assert.equal(popUndo(), true);
+  assert.equal(await popUndo(), true);
   assert.deepEqual(taskFilt, ["p:p1", "l:l1", "inbox"]);
   assert.equal(D.projects[0].id, "p1");
   const placeSnapshot = snapshotDelete("places", "l1");
   deleteEntity("places", "l1");
   assert.deepEqual(taskFilt, ["p:p1", "inbox"]);
   pushUndo(placeSnapshot);
-  assert.equal(popUndo(), true);
+  assert.equal(await popUndo(), true);
   assert.deepEqual(taskFilt, ["p:p1", "l:l1", "inbox"]);
   assert.equal(D.places[0].id, "l1");
 });

@@ -56,7 +56,7 @@ function init() {
       const saveBtn = sheetEl.querySelector("#sv,#qs");
       if (saveBtn) { e.preventDefault(); saveBtn.click(); return; }
     }
-    if (handleGlobalUndo(e,sheetEl)) return;
+    if (await handleGlobalUndo(e,sheetEl)) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     // 6. Global shortcuts
     if (isEditableTarget(document.activeElement) || modalSurfaceOpen(sheetEl)) return;

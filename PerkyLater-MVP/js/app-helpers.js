@@ -18,10 +18,10 @@ export async function runAction(name, data, element) {
   return action(data, element);
 }
 
-export function handleGlobalUndo(event, sheetElement) {
+export async function handleGlobalUndo(event, sheetElement) {
   if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey || event.key?.toLowerCase() !== "z" || modalSurfaceOpen(sheetElement) || isEditableTarget(event.target) || isEditableTarget(document.activeElement)) return false;
   event.preventDefault();
-  popUndo();
+  await popUndo();
   return true;
 }
 

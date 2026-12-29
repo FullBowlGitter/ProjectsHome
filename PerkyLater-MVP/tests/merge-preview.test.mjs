@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test, beforeEach } from "node:test";
-import { D, setD, fresh, clearUndo, SCHEMA_VERSION, K } from "../js/core.js";
+import { D, setD, fresh, clearUndo, pushUndo, SCHEMA_VERSION, K } from "../js/core.js";
 import { A, goTab, importCalendar } from "../js/views.js";
 import { saveBeforeImport, getBeforeImport } from "../js/state.js";
+import { undoDepth } from "../js/undo.js";
 
 class FakeElement {
   constructor(doc, tagName, parseHTML = false) {
@@ -242,11 +243,39 @@ test("merge confirmation takes one safety copy, prevents duplicate submission, a
     assert.deepEqual(harness.writes, [K + "-before-import"]);
     await Promise.all([first, second]);
     assert.deepEqual(harness.writes, [K + "-before-import", K]);
-    assert.deepEqual(harness.operations, ["safety-copy", "theme", "save", "sheet-close", "render", "toast"]);
+    assert.deepEqual(harness.operations, ["safety-copy", "save", "theme", "sheet-close", "render", "toast"]);
     assert.deepEqual(D.tasks.map(task => task.id), ["local", "incoming"]);
     assert.equal(harness.doc.querySelector(".sheet"), null);
     assert.equal(JSON.parse(harness.values.get(K + "-before-import")).data.tasks.length, 1);
     assert.deepEqual(JSON.parse(harness.values.get(K)).data.tasks.map(task => task.id), ["local", "incoming"]);
+    assert.match(harness.toast.textContent, /Merged: 1 added, 0 updated/);
+  });
+});
+
+test("merge confirmation holds success and avoids duplicate work when the main save fails (PL-005)", async () => {
+  await withHarness(async harness => {
+    D.tasks.push({ id: "local", title: "Local", done: false, updated_at: "2026-01-01" });
+    const incoming = fresh({ tasks: [{ id: "incoming", title: "Incoming", done: false, updated_at: "2026-01-01" }] });
+    await openMergePreview(harness, incoming);
+    const confirm = harness.doc.querySelector("#sv"), cancel = harness.doc.querySelector("#cn"), preview = harness.doc.querySelector(".sheet");
+    const original = rejectMainSave(harness);
+    assert.equal(await confirm.onclick(), false);
+    assert.deepEqual(D.tasks.map(task => task.id), ["local", "incoming"]);
+    assert.equal(harness.values.has(K), false);
+    assert.equal(harness.values.has(K + "-before-import"), true);
+    assert.equal(harness.doc.querySelector(".sheet"), preview);
+    assert.equal(preview.dataset.saving, undefined);
+    assert.equal(confirm.disabled, false);
+    assert.equal(cancel.disabled, false);
+    assert.ok(harness.doc.querySelector("#unsaved"));
+    assert.equal(harness.toast.textContent.startsWith("Merged:"), false);
+    assert.deepEqual(harness.writes, [K + "-before-import"]);
+    harness.storage.setItem = original;
+    assert.equal(await confirm.onclick(), true);
+    assert.deepEqual(harness.writes, [K + "-before-import", K]);
+    assert.deepEqual(D.tasks.map(task => task.id), ["local", "incoming"]);
+    assert.equal(harness.doc.querySelector(".sheet"), null);
+    assert.equal(harness.doc.querySelector("#unsaved"), null);
     assert.match(harness.toast.textContent, /Merged: 1 added, 0 updated/);
   });
 });
@@ -325,6 +354,15 @@ function rejectSafetyCopy(harness) {
   return original;
 }
 
+function rejectMainSave(harness) {
+  const original = harness.storage.setItem;
+  harness.storage.setItem = function (key, value) {
+    if (key === K) throw new Error("Quota exceeded");
+    return original.call(this, key, value);
+  };
+  return original;
+}
+
 async function confirmReplace(harness, incoming) {
   harness.box.value = JSON.stringify({ schema_version: SCHEMA_VERSION, data: incoming });
   const restoring = A.restore();
@@ -379,6 +417,31 @@ test("replace restore aborts before mutation when its safety copy fails (PL-004)
   });
 });
 
+test("replace holds success and recovery cleanup until the main save commits (PL-005)", async () => {
+  await withHarness(async harness => {
+    D.tasks.push({ id: "local", title: "Local", done: false });
+    pushUndo();
+    harness.values.set(K + "-corrupt", "raw corrupt data");
+    const original = rejectMainSave(harness);
+    assert.equal(await confirmReplace(harness, fresh({ tasks: [{ id: "incoming", title: "Incoming", done: false }] })), false);
+    assert.deepEqual(D.tasks.map(task => task.id), ["incoming"]);
+    assert.equal(harness.values.has(K), false);
+    assert.equal(JSON.parse(harness.values.get(K + "-before-import")).data.tasks[0].id, "local");
+    assert.equal(harness.values.get(K + "-corrupt"), "raw corrupt data");
+    assert.equal(undoDepth(), 1);
+    assert.ok(harness.doc.querySelector("#unsaved"));
+    assert.equal(harness.toast.textContent.startsWith("Backup restored."), false);
+    harness.storage.setItem = original;
+    await harness.doc.querySelector("#unsaved").children[1].children[0].onclick();
+    assert.deepEqual(JSON.parse(harness.values.get(K)).data.tasks.map(task => task.id), ["incoming"]);
+    assert.equal(JSON.parse(harness.values.get(K + "-before-import")).data.tasks[0].id, "local");
+    assert.equal(harness.values.has(K + "-corrupt"), false);
+    assert.equal(undoDepth(), 0);
+    assert.equal(harness.doc.querySelector("#unsaved"), null);
+    assert.equal(harness.toast.textContent, "Backup restored. Your previous data was kept as a safety copy.");
+  });
+});
+
 test("previous restore aborts and retains the earlier safety copy when a new copy fails (PL-004)", async () => {
   await withHarness(async harness => {
     D.tasks.push({ id: "previous", title: "Previous", done: false });
@@ -396,6 +459,59 @@ test("previous restore aborts and retains the earlier safety copy when a new cop
     assert.equal(harness.values.has(K), false);
     assert.equal(harness.toast.textContent, recoveryCopyError);
     assert.equal((await getBeforeImport()).tasks[0].id, "previous");
+  });
+});
+
+test("previous restore holds success and Undo cleanup until the main save commits (PL-005)", async () => {
+  await withHarness(async harness => {
+    D.tasks.push({ id: "previous", title: "Previous", done: false });
+    await saveBeforeImport();
+    D.tasks.push({ id: "current", title: "Current", done: false });
+    pushUndo();
+    const original = rejectMainSave(harness), restoring = A.prev();
+    await Promise.resolve();
+    const confirmation = harness.doc.querySelector("#askov");
+    confirmation.querySelector("#ay").click();
+    assert.equal(await restoring, false);
+    assert.deepEqual(D.tasks.map(task => task.id), ["previous"]);
+    assert.equal(harness.values.has(K), false);
+    assert.deepEqual(JSON.parse(harness.values.get(K + "-before-import")).data.tasks.map(task => task.id), ["previous", "current"]);
+    assert.equal(undoDepth(), 1);
+    assert.notEqual(harness.toast.textContent, "Previous data restored");
+    harness.storage.setItem = original;
+    await harness.doc.querySelector("#unsaved").children[1].children[0].onclick();
+    assert.deepEqual(JSON.parse(harness.values.get(K)).data.tasks.map(task => task.id), ["previous"]);
+    assert.equal(undoDepth(), 0);
+    assert.equal(harness.toast.textContent, "Previous data restored");
+  });
+});
+
+test("wipe preserves recovery evidence and Undo until the main save commits (PL-005)", async () => {
+  await withHarness(async harness => {
+    D.tasks.push({ id: "local", title: "Local", done: false });
+    await saveBeforeImport();
+    pushUndo();
+    harness.values.set(K + "-corrupt", "raw corrupt data");
+    const original = rejectMainSave(harness), wiping = A.wipe();
+    await Promise.resolve();
+    const confirmation = harness.doc.querySelector("#askov");
+    confirmation.querySelector("#ay").click();
+    assert.equal(await wiping, false);
+    assert.equal(D.tasks.length, 0);
+    assert.equal(harness.values.has(K), false);
+    assert.equal(JSON.parse(harness.values.get(K + "-before-import")).data.tasks[0].id, "local");
+    assert.equal(harness.values.get(K + "-corrupt"), "raw corrupt data");
+    assert.equal(undoDepth(), 1);
+    assert.ok(harness.doc.querySelector("#unsaved"));
+    assert.notEqual(harness.toast.textContent, "All data deleted");
+    harness.storage.setItem = original;
+    await harness.doc.querySelector("#unsaved").children[1].children[0].onclick();
+    assert.deepEqual(JSON.parse(harness.values.get(K)).data.tasks, []);
+    assert.equal(harness.values.has(K + "-before-import"), false);
+    assert.equal(harness.values.has(K + "-corrupt"), false);
+    assert.equal(undoDepth(), 0);
+    assert.equal(harness.doc.querySelector("#unsaved"), null);
+    assert.equal(harness.toast.textContent, "All data deleted");
   });
 });
 

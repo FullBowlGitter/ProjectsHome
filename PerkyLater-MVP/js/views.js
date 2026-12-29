@@ -1157,25 +1157,32 @@ function mergePreviewSheet(o){
     return `<section><h3>${title} (${items.length})</h3>${rows?`<ul>${rows}</ul>`:'<p class="mute">None</p>'}${items.length>20?`<p class="mute">…and ${items.length-20} more</p>`:""}</section>`;
   };
   sheet(`<h2>Preview merge</h2><p class="mute">Review the changes before merging this backup.</p>${section("Added",diff.added)}${section("Updated",diff.updated,true)}${section("Log Merged",diff.logMerged,true)}<p class="mute">${diff.unchanged.length} unchanged. Merge does not delete records.</p><div class="row"><button type="button" class="pri" id="sv">Confirm merge</button><button type="button" id="cn">Cancel</button></div>`,"merge-preview");
-  const sheetEl=document.querySelector(".sheet");
-  let confirming=false;
-  $("#cn").onclick=closeSheet;
-  $("#sv").onclick=async()=>{
-    if(confirming)return;
-    confirming=true;
-    $("#sv").disabled=true;
-    $("#cn").disabled=true;
-    const saved=await saveBeforeImport();
-    if(document.querySelector(".sheet")!==sheetEl)return;
-    if(!saved){
-      confirming=false;
-      $("#sv").disabled=false;
-      $("#cn").disabled=false;
-      toast(recoveryCopyError);
-      return;
+  const sheetEl=document.querySelector(".sheet"),confirm=$("#sv"),cancel=$("#cn");
+  let confirming=false,merged=false,result;
+  cancel.onclick=closeSheet;
+  confirm.onclick=async()=>{
+    if(confirming)return false;
+    confirming=true;sheetEl.dataset.saving="1";
+    confirm.disabled=true;cancel.disabled=true;
+    if(!merged){
+      const copied=await saveBeforeImport();
+      if(document.querySelector(".sheet")!==sheetEl)return false;
+      if(!copied){
+        confirming=false;delete sheetEl.dataset.saving;
+        confirm.disabled=false;cancel.disabled=false;
+        toast(recoveryCopyError);
+        return false;
+      }
+      result=mergeData(D,o);seed();merged=true;
     }
-    const r=mergeData(D,o);
-    seed();applyTheme();save();closeSheet();render();toast("Merged: "+r.added+" added, "+r.updated+" updated");
+    const saved=await persist({sheet:sheetEl,message:"Merged data is not saved. Retry or export a backup before closing.",onSaved:()=>{
+      delete sheetEl.dataset.saving;
+      applyTheme();
+      if(document.querySelector(".sheet")===sheetEl)closeSheet();
+      render();toast("Merged: "+result.added+" added, "+result.updated+" updated");
+    }});
+    if(!saved){confirming=false;delete sheetEl.dataset.saving;confirm.disabled=false;cancel.disabled=false}
+    return saved;
   };
 }
 
@@ -1428,8 +1435,11 @@ const A={
       const w=await ask("Last check. Type REPLACE to swap all your data for the backup.",{input:true,ok:"Replace everything"});
       if(!w||w.trim().toUpperCase()!=="REPLACE")return toast("Nothing was changed");
       if(!await saveBeforeImport())return toast(recoveryCopyError);
-      setD(fresh(o));clearUndo();setBAD(null);try{localStorage.removeItem(K+"-corrupt")}catch(e){console.warn("Could not clear corrupt backup marker",e)}
-      seed();applyTheme();save();render();toast("Backup restored. Your previous data was kept as a safety copy.");
+      setD(fresh(o));setBAD(null);seed();
+      return persist({onSaved:()=>{
+        clearUndo();try{localStorage.removeItem(K+"-corrupt")}catch(e){console.warn("Could not clear corrupt backup marker",e)}
+        applyTheme();render();toast("Backup restored. Your previous data was kept as a safety copy.");
+      }});
     }else mergePreviewSheet(o);
   },
   prev:async()=>{
@@ -1437,13 +1447,16 @@ const A={
     if(!o||typeof o!=="object")return toast("No earlier copy was found");
     if(!await ask("Restore the data you had before the last import? What is on this device now will be swapped out, and kept as a new safety copy.",{ok:"Restore"}))return;
     if(!await saveBeforeImport())return toast(recoveryCopyError);
-    setD(fresh(o));clearUndo();seed();applyTheme();save();render();toast("Previous data restored");
+    setD(fresh(o));seed();
+    return persist({onSaved:()=>{clearUndo();applyTheme();render();toast("Previous data restored")}});
   },
   wipe:async()=>{
-    if(await ask("Delete all PerkyLater data on this device? This cannot be undone.")){
-      setD(fresh({}));clearUndo();setBAD(null);clearBeforeImport();try{localStorage.removeItem(K+"-corrupt")}catch(e){console.warn("Could not clear recovery data",e)}
-      seed();applyTheme();save();render();toast("All data deleted");
-    }
+    if(!await ask("Delete all PerkyLater data on this device? This cannot be undone."))return false;
+    setD(fresh({}));setBAD(null);seed();
+    return persist({onSaved:()=>{
+      clearUndo();clearBeforeImport();try{localStorage.removeItem(K+"-corrupt")}catch(e){console.warn("Could not clear recovery data",e)}
+      applyTheme();render();toast("All data deleted");
+    }});
   }
 };
 

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ask, markSheetDirty, checkProjectWip, markSheetEdited, isSheetDirty, tryClose, addIng, WAKE, wakeOn, wakeStop, field, ingRow, contactRow, quoteRow, wireFormHelpers, msRow, setLogo, clearLogo, attachDialogTrap, stackDialog, sheet, updateFab, burstEl } from "../js/ui.js";
+import { ask, markSheetDirty, checkProjectWip, markSheetEdited, isSheetDirty, tryClose, setBeforeSheetClose, addIng, WAKE, wakeOn, wakeStop, field, ingRow, contactRow, quoteRow, wireFormHelpers, msRow, setLogo, clearLogo, attachDialogTrap, stackDialog, sheet, updateFab, burstEl } from "../js/ui.js";
 import { D, setD, fresh, WIP } from "../js/core.js";
 import { storageMock } from "./storage-mock.mjs";
 
@@ -103,6 +103,33 @@ test("read-only sheets close without requesting discard confirmation (AUD-005)",
     await withDocument(doc, () => tryClose());
     assert.equal(current.removed, true, tag);
   }
+});
+
+test("pre-close hooks delay closing and veto on failure (PL-005)", async () => {
+  const current = { dataset: { tag: "edit" }, remove() { this.removed = true; } };
+  const fab = { innerHTML: "", setAttribute() {}, removeAttribute() {} };
+  const doc = {
+    querySelector: selector => selector === ".sheet" ? current : selector === "#fab" ? fab : null,
+    body: { classList: { contains: () => false, add() {}, remove() {} } },
+    contains: () => false,
+  };
+  try {
+    await withDocumentAsync(doc, async () => {
+      let release;
+      setBeforeSheetClose(() => new Promise(resolve => { release = resolve; }));
+      const closing = tryClose();
+      await Promise.resolve();
+      assert.equal(current.removed, undefined);
+      release(false);
+      assert.equal(await closing, false);
+      assert.equal(current.removed, undefined);
+    });
+    await withDocumentAsync(doc, async () => {
+      setBeforeSheetClose(async () => { await Promise.resolve(); return true; });
+      assert.equal(await tryClose(), true);
+      assert.equal(current.removed, true);
+    });
+  } finally { setBeforeSheetClose(null); }
 });
 
 test("project WIP decisions share capacity, parking, explicit override, and cancellation (AUD-006)", async () => {

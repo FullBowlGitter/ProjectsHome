@@ -1,6 +1,6 @@
 import { $, esc, K, D, toast, p2, pd, today, fileStamp, fmt, add, diffDays, dname, ws, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, eventKind, GR, byText, parseTags, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, S, SCHEMA_VERSION, cleanAddressForMaps, pn, rname, graph, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, fresh, mergeData, diffMerge, sortTasks, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, prLine, invalidateGraph, taskFilt, setD, runUndoableAction, snapshotCollection, buildICSLines, buildSingleEventICS, pushUndo, clearUndo, setUndoRestore } from "./core.js";
-import { setBAD, save, seed, setRel, delRel, saveBeforeImport, getBeforeImport, clearBeforeImport, perkDB } from "./state.js";
-import { ask, PX, burstEl, field, markSheetDirty, checkProjectWip, isSheetDirty, confirmSheetDiscard, tryClose, sheet, closeSheet, updateFab, COND, wireFormHelpers, wakeSet, applyTheme, setOnSheetClose } from "./ui.js";
+import { setBAD, seed, setRel, delRel, saveBeforeImport, getBeforeImport, clearBeforeImport, perkDB } from "./state.js";
+import { ask, PX, burstEl, field, markSheetDirty, checkProjectWip, isSheetDirty, confirmSheetDiscard, tryClose, sheet, closeSheet, updateFab, COND, wireFormHelpers, wakeSet, applyTheme, setOnSheetClose, setBeforeSheetClose } from "./ui.js";
 import { readBackupFile, backupLinkStatus, linkBackupFile, saveLinkedBackup, unlinkBackupFile, isValidBackup } from "./backup.js";
 import { quickPreview, addCapturedRecord } from "./capture.js";
 import { confirmSave, persist, persistDelete, clearUnsaved } from "./persistence.js";
@@ -1200,9 +1200,28 @@ function importCalendar(text){
 
 function morningBrewSheet(){
   const date=today();if(D.settings.lastTriage===date)return false;
-  let step=1,open=true;
+  let step=1,open=true,finishing=false;
+  const complete=async message=>{
+    if(!open||finishing)return false;
+    const sheetEl=document.querySelector(".sheet"),controls=[...sheetEl.querySelectorAll("button,input,select,textarea")];
+    finishing=true;sheetEl.dataset.saving="1";sheetEl.dataset.dirty="1";controls.forEach(control=>control.disabled=true);
+    D.settings.lastTriage=date;
+    const options={sheet:sheetEl,message:"Morning Brew status is not saved. Retry or export a backup before closing.",onSaved:()=>{
+      delete sheetEl.dataset.saving;
+      const ownsSheet=document.querySelector(".sheet")===sheetEl;
+      if(ownsSheet&&message){const finish=sheetEl.querySelector("#triage-finish");if(finish)burstEl(finish,["#f97316","#eab308","#22c55e","#3b82f6","#ec4899"],18)}
+      if(ownsSheet)closeSheet();
+      render();
+      if(ownsSheet)document.querySelector('[data-a="cap"]')?.focus({preventScroll:true});
+      if(message)toast(message);
+    }};
+    options.retry=()=>document.querySelector(".sheet")===sheetEl?complete(message):persist(options);
+    const saved=await persist(options);
+    if(!saved){finishing=false;delete sheetEl.dataset.saving;controls.forEach(control=>control.disabled=false)}
+    return saved;
+  };
   const draw=()=>{
-    if(!open)return;
+    if(!open||finishing)return;
     const model=morningStepModel(step,date);
     sheet(model.html,"morning-brew",true);
     if(step===1)model.tasks.forEach((task,index)=>MORNING_OVERDUE_ACTIONS.forEach((name,actionIndex)=>{
@@ -1239,22 +1258,27 @@ function morningBrewSheet(){
         };
       });
     }
-    const dismiss=$("#triage-dismiss");if(dismiss)dismiss.onclick=()=>closeSheet();
-    const back=$("#triage-back");if(back)back.onclick=()=>{step=Math.max(1,step-1);draw()};
+    const dismiss=$("#triage-dismiss");if(dismiss)dismiss.onclick=()=>complete();
+    const back=$("#triage-back");if(back)back.onclick=()=>{if(finishing)return;step=Math.max(1,step-1);draw()};
     const next=$("#triage-next");if(next)next.onclick=()=>{
+      if(finishing)return;
       if(step===2&&model.selected>3){toast(`Remove ${model.selected-3} Do next ${model.selected-3===1?"priority":"priorities"} to continue`);return}
       step=Math.min(3,step+1);draw();
     };
-    const finish=$("#triage-finish");if(finish)finish.onclick=()=>{if(!open)return;burstEl(finish,["#f97316","#eab308","#22c55e","#3b82f6","#ec4899"],18);closeSheet();toast("Your day is ready")};
+    const finish=$("#triage-finish");if(finish)finish.onclick=()=>complete("Your day is ready");
   };
   draw();
   morningBrewRefresh=draw;
+  setBeforeSheetClose(()=>complete());
   setOnSheetClose(()=>{
-    open=false;
+    open=false;finishing=false;
     if(morningBrewRefresh===draw)morningBrewRefresh=null;
     if(D.settings.lastTriage===today())return;
-    D.settings.lastTriage=today();save();render();
-    document.querySelector('[data-a="cap"]')?.focus({preventScroll:true});
+    D.settings.lastTriage=today();
+    return persist({onSaved:()=>{
+      render();
+      if(!document.querySelector(".sheet"))document.querySelector('[data-a="cap"]')?.focus({preventScroll:true});
+    }});
   });
   return true;
 }

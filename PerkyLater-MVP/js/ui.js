@@ -200,14 +200,17 @@ function confirmSheetDiscard(){
 async function tryClose(){
   const confirmation=confirmSheetDiscard();
   if(confirmation!==true&&!await confirmation)return false;
-  closeSheet();return true;
+  if(beforeSheetClose&&!await beforeSheetClose())return false;
+  if(document.querySelector(".sheet"))await closeSheet();
+  return true;
 }
 async function trySheetBack(){
   const confirmation=confirmSheetDiscard();
   if(confirmation!==true&&!await confirmation)return false;
+  if(beforeSheetClose&&!await beforeSheetClose())return false;
   const parent=sheetStack.pop();
-  if(!parent){closeSheet();return true}
-  if(await parent.reopen({type:"pop"})===false){closeSheet();return true}
+  if(!parent){if(document.querySelector(".sheet"))await closeSheet();return true}
+  if(await parent.reopen({type:"pop"})===false){if(document.querySelector(".sheet"))await closeSheet();return true}
   return true;
 }
 function sheetBackMarkup(){
@@ -254,17 +257,20 @@ function sheet(h,tag="",inPlace=false,navigation=null){
   sheetTrapCleanup=attachDialogTrap(s,tryClose);
   s.firstElementChild.tabIndex=-1;s.firstElementChild.focus({preventScroll:true});
 }
-let lastFocus=null,onSheetClose=null,sheetTrapCleanup=null;
+let lastFocus=null,onSheetClose=null,beforeSheetClose=null,sheetTrapCleanup=null;
 function closeSheet(restoreFocus=true,preserveStack=false){wakeStop();
   if(!preserveStack)sheetStack.length=0;
   if(sheetTrapCleanup){sheetTrapCleanup();sheetTrapCleanup=null}
-  if(onSheetClose){onSheetClose();onSheetClose=null}
+  let closing;
+  beforeSheetClose=null;
+  if(onSheetClose){closing=onSheetClose();onSheetClose=null}
   const s=document.querySelector(".sheet");
   if(s)s.remove();
   document.body.classList.remove("sh");
   updateFab();
   if(restoreFocus&&lastFocus){if(document.contains(lastFocus))lastFocus.focus({preventScroll:true});lastFocus=null}
   if(s&&!preserveStack)resumeSync();
+  return closing;
 }
 function updateFab(){
   const f=$("#fab"),sh=document.body.classList.contains("sh"),menu=$("#fabmenu");
@@ -484,8 +490,9 @@ const applyTheme=()=>{
 
 
 const setOnSheetClose=fn=>{onSheetClose=fn};
+const setBeforeSheetClose=fn=>{beforeSheetClose=fn};
 
 const initTheme=()=>{if(!mq)mq=matchMedia("(prefers-color-scheme: dark)");mq.addEventListener("change",applyTheme);applyTheme()};
 
 
-export { ask, recovery, attachDialogTrap, stackDialog, PX, fxResize, burstEl, field, markSheetDirty, checkProjectWip, markSheetEdited, isSheetDirty, confirmSheetDiscard, sheetHistoryDepth, tryClose, sheet, closeSheet, updateFab, ingRow, addIng, contactRow, quoteRow, COND, msRow, setLogo, clearLogo, wireFormHelpers, WAKE, wakeOn, wakeSet, wakeStop, applyTheme, setOnSheetClose, initTheme };
+export { ask, recovery, attachDialogTrap, stackDialog, PX, fxResize, burstEl, field, markSheetDirty, checkProjectWip, markSheetEdited, isSheetDirty, confirmSheetDiscard, sheetHistoryDepth, tryClose, sheet, closeSheet, updateFab, ingRow, addIng, contactRow, quoteRow, COND, msRow, setLogo, clearLogo, wireFormHelpers, WAKE, wakeOn, wakeSet, wakeStop, applyTheme, setOnSheetClose, setBeforeSheetClose, initTheme };

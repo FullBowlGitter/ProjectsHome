@@ -124,7 +124,7 @@ async function withSheetHarness(run) {
     originals.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
   }
-  closeSheet();
+  await closeSheet();
   try { return await run(harness); } finally {
     for (const [name, original] of originals) {
       if (original) Object.defineProperty(globalThis, name, original);
@@ -223,7 +223,7 @@ test("Back honors dirty cancellation and explicit full close clears entity histo
 
     openEntity("tasks", "t1");
     assert.equal(sheetHistoryDepth(), 1);
-    closeSheet();
+    await closeSheet();
     assert.equal(harness.current, null);
     assert.equal(sheetHistoryDepth(), 0);
   });
@@ -296,12 +296,12 @@ test("Global Search and Quick Capture focus mounted inputs synchronously (final 
   await withSheetHarness(async harness => {
     globalSearch();
     assert.equal(harness.doc.activeElement, harness.controls.gsq);
-    closeSheet();
+    await closeSheet();
     assert.equal(harness.current, null);
 
     A.cap();
     assert.equal(harness.doc.activeElement, harness.controls.qx);
-    closeSheet();
+    await closeSheet();
     assert.equal(harness.current, null);
   });
 });
@@ -390,7 +390,7 @@ test("Morning Brew completes all three steps with undoable tasks and a daily fin
     assert.ok(harness.current.innerHTML.includes("Coffee &lt;Chat&gt;"));
     assert.ok(harness.current.innerHTML.includes("Read"));
     assert.ok(harness.current.innerHTML.includes("1 Do next priority"));
-    harness.current.querySelector("#triage-finish").onclick();
+    await harness.current.querySelector("#triage-finish").onclick();
     assert.equal(harness.current, null);
     assert.equal(D.settings.lastTriage, date);
     assert.equal(harness.toastEl.textContent, "Your day is ready");
@@ -412,7 +412,7 @@ test("Morning Brew refreshes the current step after undo (AUD-031)", async () =>
     assert.equal(D.tasks[0].due, old);
     assert.equal(harness.current.dataset.tag, "morning-brew");
     assert.ok(harness.current.innerHTML.includes("Undo me"));
-    closeSheet();
+    await closeSheet();
   });
 });
 
@@ -424,14 +424,14 @@ test("Morning Brew overdue actions preserve snooze, park, and repeating Done beh
     A.triage();
     await harness.current.querySelector("#triage-action-0-1").onclick();
     assert.equal(D.tasks[0].due, add(old, 7));
-    closeSheet();
+    await closeSheet();
 
     setD(fresh({}));
     D.tasks.push({ id: "park", title: "Park", done: false, due: old, priority: "Important" });
     A.triage();
     await harness.current.querySelector("#triage-action-0-2").onclick();
     assert.equal(D.tasks[0].parked, true);
-    closeSheet();
+    await closeSheet();
 
     setD(fresh({}));
     D.settings.fx = "Off";
@@ -443,7 +443,7 @@ test("Morning Brew overdue actions preserve snooze, park, and repeating Done beh
     assert.equal(D.tasks.length, 2);
     assert.equal(D.tasks[1].due, add(date, 1));
     assert.equal(D.tasks[1].done, false);
-    closeSheet();
+    await closeSheet();
   });
 });
 
@@ -463,7 +463,7 @@ test("Morning Brew enforces three Do next picks and filters candidates by energy
     await harness.current.querySelector("#triage-next-0").onclick();
     assert.equal(D.tasks.filter(task => task.next).length, 2);
     assert.equal(undoDepth(), 4);
-    closeSheet();
+    await closeSheet();
 
     setD(fresh({}));
     D.tasks.push(
@@ -476,7 +476,7 @@ test("Morning Brew enforces three Do next picks and filters candidates by energy
     assert.equal(D.settings.energy, "Low energy");
     assert.ok(harness.current.innerHTML.includes("Low task"));
     assert.ok(!harness.current.innerHTML.includes("Quick task"));
-    closeSheet();
+    await closeSheet();
   });
 });
 
@@ -495,7 +495,7 @@ test("Morning Brew requires recovery from existing over-selection before advanci
     assert.equal(D.tasks.filter(task => task.next).length, 3);
     harness.current.querySelector("#triage-next").onclick();
     assert.ok(harness.current.innerHTML.includes("Step 3 of 3"));
-    closeSheet();
+    await closeSheet();
   });
 });
 
@@ -504,7 +504,7 @@ test("Morning Brew Not now and close-during-action dismiss once without reopenin
   await withSheetHarness(async harness => {
     D.tasks.push({ id: "t1", title: "Task", done: false, due: add(date, -1), priority: "Important" });
     A.triage();
-    harness.current.querySelector("#triage-dismiss").onclick();
+    await harness.current.querySelector("#triage-dismiss").onclick();
     assert.equal(harness.current, null);
     assert.equal(D.settings.lastTriage, date);
 
@@ -512,7 +512,7 @@ test("Morning Brew Not now and close-during-action dismiss once without reopenin
     D.tasks.push({ id: "t2", title: "Async", done: false, due: add(date, -1), priority: "Important" });
     A.triage();
     const pending = harness.current.querySelector("#triage-action-0-0").onclick();
-    closeSheet();
+    await closeSheet();
     await pending;
     assert.equal(harness.current, null);
     assert.equal(D.settings.lastTriage, date);

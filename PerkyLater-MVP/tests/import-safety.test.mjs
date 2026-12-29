@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { D, K, fresh, setD } from "../js/core.js";
-import { initialiseStorage, saveBeforeImport, getBeforeImport, clearBeforeImport, clearRecoveryData, startSync } from "../js/state.js";
+import { initialiseStorage, saveBeforeImport, getBeforeImport, clearBeforeImport, clearRecoveryData, clearAllData, startSync } from "../js/state.js";
 import { idbMock, lockMock } from "./idb-mock.mjs";
 import { storageMock } from "./storage-mock.mjs";
 
@@ -138,9 +138,23 @@ test("recovery cleanup verifies every backend and preserves partial remnants for
     for (const key of ["before-import", "app-corrupt", "sync-conflict"]) assert.equal(store.records.has(key), false, key);
     for (const key of [K + "-before-import", K + "-corrupt", K + "-sync-conflict"]) assert.equal(storage.values.has(key), false, key);
     assert.equal(await getBeforeImport(), null);
+    store.records.set("app", { savedAt: 1, data: fresh({}) });
+    storage.setItem(K, "main data");
+    store.control.abortKeys.add("app");
+    storage.removeItem = function (key) {
+      if (key === K) throw new Error("Denied");
+      return removeItem.call(this, key);
+    };
+    assert.equal(await clearAllData(), false);
+    assert.equal(store.records.has("app"), true);
+    assert.equal(storage.values.get(K), "main data");
+    store.control.abortKeys.clear();storage.removeItem = removeItem;
+    assert.equal(await clearAllData(), true);
+    assert.equal(store.records.has("app"), false);
+    assert.equal(storage.values.has(K), false);
   } finally {
     store.control.abortKeys.clear();store.control.keepKeys.clear();storage.removeItem = removeItem;
-    await clearRecoveryData();
+    await clearAllData();
     startSync()?.close();
     for (const [name, descriptor] of descriptors) {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);

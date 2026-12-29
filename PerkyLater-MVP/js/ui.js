@@ -1,5 +1,5 @@
 import { $, esc, K, D, toast, today, fmt, PRIO_LIST, PRIO_INFO, normPrio, byText, parseTags, allTags, S, fresh, setD, WIP } from "./core.js";
-import { perkDB, BAD, setBAD, initialiseStorage, resumeSync } from "./state.js";
+import { BAD, setBAD, initialiseStorage, resumeSync, clearAllData } from "./state.js";
 import { safeImageSrc } from "./entity-view.js";
 import { persist } from "./persistence.js";
 
@@ -60,7 +60,19 @@ function recovery(msg,raw,allowWipe=BAD!==null){
   const close=()=>{detach();b.remove();if(previous&&previous.isConnected)previous.focus({preventScroll:true})};
   detach=attachDialogTrap(b,close);
   b.querySelector("#rx").onclick=()=>{const u=URL.createObjectURL(new Blob([raw??localStorage.getItem(K)??JSON.stringify(D)],{type:"application/json"})),a=document.createElement("a");a.href=u;a.download="perkylater-recovery.json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)};
-  if(corrupt)b.querySelector("#rk").onclick=async()=>{if(!await ask("Discard all saved data and start fresh? This cannot be undone.",{ok:"Discard"}))return;setBAD(null);setD(fresh({}));try{localStorage.removeItem(K);localStorage.removeItem(K+"-corrupt")}catch(e){console.warn("Could not clear corrupt data",e)}try{if(perkDB){const tx=perkDB.transaction("state","readwrite"),store=tx.objectStore("state");store.delete("app");store.delete("app-corrupt")}}catch(e){console.warn("Could not clear IndexedDB data",e)}close();initialiseStorage();};
+  if(corrupt){
+    const button=b.querySelector("#rk");
+    button.onclick=async()=>{
+      if(button.disabled)return false;
+      button.disabled=true;
+      if(!await ask("Discard all saved data and start fresh? This cannot be undone.",{ok:"Discard"})){button.disabled=false;return false}
+      const controls=[...b.querySelectorAll("button")];controls.forEach(control=>control.disabled=true);
+      let cleaned=false;
+      try{cleaned=await clearAllData()}catch(e){console.warn("Could not verify data cleanup.",e)}
+      if(!cleaned){controls.forEach(control=>control.disabled=false);toast("Some data could not be deleted or verified. Retry or save a backup before reloading.");return false}
+      setBAD(null);setD(fresh({}));close();await initialiseStorage();return true;
+    };
+  }
   b.querySelector("#rr").onclick=()=>location.reload();
   b.querySelector("#rd").onclick=close;
   b.querySelector("#rd").focus({preventScroll:true});

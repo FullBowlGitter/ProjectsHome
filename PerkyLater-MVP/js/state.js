@@ -499,5 +499,9 @@ const clearRecoveryData=async()=>{
   beforeImport=await readBeforeImport();
   return results.every(Boolean);
 };
+const clearAllData=async()=>{
+  const results=await Promise.all([clearStoredKey("app",K),clearRecoveryData()]);
+  return results.every(Boolean);
+};
 
-export { loadLocalFallback, perkDB, BAD, badPreserved, badSchema, setAfterInit, setBAD, setSyncHandlers, setConflictHandler, startSync, resumeSync, save, initialiseStorage, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport, clearRecoveryData };
+export { loadLocalFallback, perkDB, BAD, badPreserved, badSchema, setAfterInit, setBAD, setSyncHandlers, setConflictHandler, startSync, resumeSync, save, initialiseStorage, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport, clearRecoveryData, clearAllData };

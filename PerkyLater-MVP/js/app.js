@@ -5,9 +5,12 @@ import { render, globalSearch, capture, A, SW, swMake, swReset, lvState, goTab, 
 import { syncGroupOpen } from "./view-utils.js";
 import { toggleListFilterTarget } from "./filters.js";
 import { isEditableTarget, modalSurfaceOpen, runAction, handleGlobalUndo, addQuickTask, handleCardNavigation, handleChecklistAddKey, addQuote, syncSchemaAllowed, syncSheetAllowed, serviceWorkerAllowed } from "./app-helpers.js";
-import { confirmSave, persist, persistDelete } from "./persistence.js";
+import { confirmSave, persist, persistDelete, containUnsavedInteraction, unsavedResolutionActive, setUnsavedResolutionHandler } from "./persistence.js";
 
 function init() {
+  for(const type of ["pointerdown","mousedown","click","keydown","beforeinput","input","change","submit","touchstart","touchmove","touchend","drop"])
+    document.addEventListener(type,containUnsavedInteraction,{capture:true,passive:false});
+
   /* ---------------- Global error recovery ---------------- */
   window.addEventListener("error", e => recovery(e.message || "An unexpected error stopped the app."));
   window.addEventListener("unhandledrejection", e => recovery(String(e.reason && e.reason.message || e.reason || "An unexpected error stopped the app.")));
@@ -105,14 +108,23 @@ function init() {
   document.addEventListener("toggle", e => syncGroupOpen(e.target), true);
 
   /* ---------------- Visibility / wake lock (merged listeners, AUD-019) ---------------- */
-  document.addEventListener("visibilitychange", async () => {
-    if (document.hidden) return;
+  let visibilityPending=false;
+  const handleVisibility=async()=>{
+    if(document.hidden)return;
+    if(unsavedResolutionActive()){visibilityPending=true;return}
+    visibilityPending=false;
     const resume=()=>{if (WAKE.min && Date.now() < WAKE.until) wakeOn();resumeSync()};
     if (resetAreas()) {
       await persist({onSaved:()=>{render();resume()}});
       return;
     }
     resume();
+  };
+  document.addEventListener("visibilitychange",handleVisibility);
+  setUnsavedResolutionHandler(async()=>{
+    if(!visibilityPending||document.hidden)return;
+    visibilityPending=false;
+    await handleVisibility();
   });
   document.addEventListener("pointerdown", () => { if (WAKE.min) { WAKE.until = Date.now() + WAKE.min * 60000; wakeOn(); } }, true);
 

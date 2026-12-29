@@ -80,6 +80,10 @@ export function syncSchemaAllowed(remote) {
 }
 
 export function syncSheetAllowed(openSheet) {
+  if (typeof document !== "undefined" && document.body?.dataset.unsaved) {
+    toast("Resolve the unsaved change before accepting another tab's update.");
+    return false;
+  }
   if (openSheet?.dataset.dirty) {
     toast("Another tab saved. Save or close this sheet before reloading.");
     return false;

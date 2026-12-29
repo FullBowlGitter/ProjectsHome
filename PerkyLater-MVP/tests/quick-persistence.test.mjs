@@ -19,6 +19,7 @@ class FakeElement {
     this.disabled = false;
     this.parentNode = null;
     this.isConnected = false;
+    this.listeners = {};
     const classes = new Set();
     this.classList = { add: (...names) => names.forEach(name => classes.add(name)), remove: (...names) => names.forEach(name => classes.delete(name)), contains: name => classes.has(name) };
   }
@@ -30,11 +31,17 @@ class FakeElement {
     this.parentNode = null; this.isConnected = false;
   }
   setAttribute(name, value) { this.attributes[name] = String(value); }
+  addEventListener(type, callback) { (this.listeners[type] ||= []).push(callback); }
+  contains(node) {
+    for (let current = node; current; current = current.parentNode) if (current === this) return true;
+    return false;
+  }
+  focus() { globalThis.document.activeElement = this; }
 }
 
 async function withHarness(run) {
   const main = { scrollTop: 0, dataset: {}, children: [], innerHTML: "", contains: () => false, querySelectorAll: () => [] };
-  const nav = { innerHTML: "", querySelectorAll: () => [] };
+  const nav = { innerHTML: "", contains: () => false, querySelectorAll: () => [] };
   const toastEl = new FakeElement("div"), body = new FakeElement("body"), storage = storageMock();
   const document = {
     body, activeElement: null, title: "",

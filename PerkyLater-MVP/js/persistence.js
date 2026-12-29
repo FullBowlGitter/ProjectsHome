@@ -1,12 +1,37 @@
 import { D, SCHEMA_VERSION, APP_VERSION, fileStamp, toast, deleteEntity as deleteRecord, snapshotDelete, pushUndo } from "./core.js";
 import { save } from "./state.js";
 
-let unsavedPanel=null;
+let unsavedPanel=null,unsavedFocus=null,unsavedButtons=[],resolutionDepth=0,unsavedResolutionHandler=()=>{};
+
+export const setUnsavedResolutionHandler=handler=>{unsavedResolutionHandler=typeof handler==="function"?handler:()=>{}};
 
 export const clearUnsaved=()=>{
+  const previous=unsavedFocus;
   unsavedPanel?.remove();
-  unsavedPanel=null;
+  unsavedPanel=null;unsavedFocus=null;unsavedButtons=[];
   if(typeof document!=="undefined"&&document.body?.dataset)delete document.body.dataset.unsaved;
+  if(previous?.isConnected&&typeof previous.focus==="function")previous.focus({preventScroll:true});
+};
+
+export const unsavedResolutionActive=()=>Boolean(unsavedPanel);
+
+function trapUnsavedKey(event){
+  if(event.key!=="Tab")return;
+  const buttons=unsavedButtons.filter(button=>!button.disabled),first=buttons[0],last=buttons[buttons.length-1];
+  if(!first){event.preventDefault();unsavedPanel?.focus();return}
+  if(event.shiftKey&&(document.activeElement===first||document.activeElement===unsavedPanel)){event.preventDefault();last.focus()}
+  else if(!event.shiftKey&&(document.activeElement===last||document.activeElement===unsavedPanel)){event.preventDefault();first.focus()}
+}
+
+export const containUnsavedInteraction=event=>{
+  if(!unsavedPanel)return false;
+  if(event.target&&(event.target===unsavedPanel||unsavedPanel.contains?.(event.target))){
+    if(event.type==="keydown"){event.stopImmediatePropagation?.();trapUnsavedKey(event)}
+    return false;
+  }
+  event.preventDefault?.();event.stopImmediatePropagation?.();
+  if(event.type==="pointerdown"||event.type==="keydown")toast("Resolve the unsaved change before continuing.","warn");
+  return true;
 };
 
 const exportUnsaved=()=>{
@@ -20,26 +45,38 @@ const exportUnsaved=()=>{
 const offerUnsaved=(retry,message)=>{
   clearUnsaved();
   if(typeof document==="undefined"||!document.body)return;
-  const panel=document.createElement("section"),text=document.createElement("p"),actions=document.createElement("div"),retryButton=document.createElement("button"),exportButton=document.createElement("button");
-  panel.id="unsaved";panel.className="grp unsaved";panel.setAttribute("role","alert");
-  text.textContent=message||"Unsaved changes are kept in memory. Retry or export a backup before reloading.";
+  const panel=document.createElement("section"),text=document.createElement("p"),actions=document.createElement("div");
+  const retryButton=document.createElement("button"),exportButton=document.createElement("button"),reloadButton=document.createElement("button");
+  panel.id="unsaved";panel.className="grp unsaved";panel.tabIndex=-1;panel.setAttribute("role","alertdialog");
+  panel.setAttribute("aria-modal","true");panel.setAttribute("aria-labelledby","unsaved-message");
+  text.id="unsaved-message";
+  text.textContent=(message||"Unsaved changes are kept in memory.")+" Retry, export a backup, or reload before continuing.";
   actions.className="row";
   retryButton.type="button";retryButton.className="pri";retryButton.textContent="Retry save";
   retryButton.onclick=async()=>{
-    retryButton.disabled=true;
-    try{await retry()}finally{retryButton.disabled=false}
+    resolutionDepth++;retryButton.disabled=true;exportButton.disabled=true;reloadButton.disabled=true;
+    try{await retry()}finally{
+      resolutionDepth--;retryButton.disabled=false;exportButton.disabled=false;reloadButton.disabled=false;
+    }
   };
   exportButton.type="button";exportButton.textContent="Export backup";exportButton.onclick=exportUnsaved;
-  actions.append(retryButton,exportButton);panel.append(text,actions);document.body.append(panel);
-  document.body.dataset.unsaved="1";
-  unsavedPanel=panel;
+  reloadButton.type="button";reloadButton.textContent="Reload app";
+  reloadButton.onclick=()=>{
+    if(typeof globalThis.confirm!=="function"||globalThis.confirm("Reload and discard the unsaved change? Export a backup first if you need it."))globalThis.location.reload();
+  };
+  actions.append(retryButton,exportButton,reloadButton);panel.append(text,actions);
+  panel.addEventListener("keydown",trapUnsavedKey);
+  document.body.append(panel);document.body.dataset.unsaved="1";
+  unsavedFocus=document.activeElement;unsavedPanel=panel;unsavedButtons=[retryButton,exportButton,reloadButton];retryButton.focus();
 };
 
 export const confirmSave=async(promise,options={})=>{
   const saved=await promise;
   if(saved){
+    const resolved=unsavedResolutionActive();
     clearUnsaved();
     if(options.onSaved)await options.onSaved();
+    if(resolved)await unsavedResolutionHandler();
     return true;
   }
   offerUnsaved(options.retry||(()=>persist(options)),options.message);
@@ -49,6 +86,10 @@ export const confirmSave=async(promise,options={})=>{
 export const persist=options=>confirmSave(save(),options);
 
 export const persistDelete=async(type,id,options={})=>{
+  if(unsavedPanel&&!resolutionDepth){
+    toast("Retry, export, or reload before starting another change.","warn");
+    return false;
+  }
   const before=snapshotDelete(type,id);
   if(!deleteRecord(type,id))return false;
   return persist({ ...options, onSaved:async()=>{

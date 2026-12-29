@@ -281,6 +281,17 @@ test("cross-tab sync preserves clean and dirty sheet behavior and guards stale w
   })));
 });
 
+test("cross-tab sync pauses while an unsaved resolution panel is active (P2-AUD-001)", () => {
+  const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
+  const doc = { body: { dataset: { unsaved: "1" } }, querySelector: selector => selector === "#toast" ? toastEl : null };
+  withDocument(doc, () => {
+    assert.equal(syncSheetAllowed({ dataset: {} }), false);
+    assert.match(toastEl.textContent, /unsaved|Retry|export/i);
+    delete doc.body.dataset.unsaved;
+    assert.equal(syncSheetAllowed({ dataset: {} }), true);
+  });
+});
+
 test("checklist quick-add Enter uses the delegated button before form-row handling (AUD-010)", () => {
   let clicks = 0;
   const button = { click() { clicks++; } };

@@ -2,7 +2,7 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { D, setD, fresh, today, add, clearUndo, popUndo, diffMerge, mergeData } from "../js/core.js";
 import { undoDepth } from "../js/undo.js";
-import { A, openEntity, globalSearch, views } from "../js/views.js";
+import { A, openEntity, globalSearch, views, refreshEditorSheets } from "../js/views.js";
 import { closeSheet, sheetHistoryDepth, tryClose } from "../js/ui.js";
 import { storageMock } from "./storage-mock.mjs";
 
@@ -253,6 +253,45 @@ test("Back closes cleanly when its parent was deleted and forward dirty jumps co
     await harness.current.querySelector("[data-sheet-back]").onclick();
     assert.equal(harness.current, null);
     assert.equal(sheetHistoryDepth(), 0);
+  });
+});
+
+test("editor save rejects a same-ID remote replacement without a refresh notification (PL-006)", async () => {
+  const old = "2000-01-01T00:00:00.000Z";
+  D.notes.push({ id: "n1", title: "Original", body: "Original body", category: "", tags: [], status: "Unprocessed", pinned: "No", created_at: old, updated_at: old });
+  await withSheetHarness(async harness => {
+    const values = { f_title: "Original", f_body: "Original body", f_category: "", f_tags: "", f_status: "Unprocessed", f_pinned: "No" };
+    for (const [id, value] of Object.entries(values)) harness.controls[id] = { value, dataset: {}, classList: { contains: () => false } };
+    openEntity("notes", "n1", { mode: "edit" });
+    const remote = { ...D.notes[0], title: "Remote", body: "Remote body", updated_at: "2099-01-01T00:00:00.000Z" };
+    D.notes = [remote];
+    harness.controls.f_title.value = "Local stale";
+    const before = JSON.stringify(D.notes);
+    assert.equal(await harness.controls.sv.onclick(), false);
+    assert.equal(JSON.stringify(D.notes), before);
+    assert.equal(D.notes[0], remote);
+    assert.equal(harness.current.dataset.stale, "1");
+    assert.match(harness.toastEl.textContent, /changed or was removed in another tab/);
+  });
+});
+
+test("remote refresh marks only affected editors and reopening uses a fresh baseline (PL-006)", async () => {
+  D.notes.push(
+    { id: "n1", title: "Original", body: "Original body", category: "", tags: [], status: "Unprocessed", pinned: "No" },
+    { id: "n2", title: "Unrelated", body: "Unrelated body", category: "", tags: [], status: "Unprocessed", pinned: "No" },
+  );
+  await withSheetHarness(async harness => {
+    openEntity("notes", "n1", { mode: "edit" });
+    D.notes.push({ id: "n3", title: "Addition", body: "Addition body", category: "", tags: [], status: "Unprocessed", pinned: "No" });
+    refreshEditorSheets();
+    assert.equal(harness.current.dataset.stale, undefined);
+    D.notes = [{ ...D.notes[0], title: "Remote", updated_at: "2099-01-01T00:00:00.000Z" }, D.notes[1], D.notes[2]];
+    refreshEditorSheets();
+    assert.equal(harness.current.dataset.stale, "1");
+    await closeSheet();
+    openEntity("notes", "n1", { mode: "edit" });
+    refreshEditorSheets();
+    assert.equal(harness.current.dataset.stale, undefined);
   });
 });
 

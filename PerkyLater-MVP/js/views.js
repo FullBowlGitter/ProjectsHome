@@ -23,6 +23,47 @@ import { MORNING_ENERGY_LEVELS, MORNING_OVERDUE_ACTIONS, morningStepModel } from
 import { syncGroupMembership } from "./relationships.js";
 
 let morningBrewRefresh=null;
+const openEditors=new Set(),staleEditorMessage="This record changed or was removed in another tab. Close this sheet and reopen it before saving.";
+const editorRevision=record=>JSON.stringify(record);
+const trackEditor=(sh,type,id)=>{
+  if(!id)return null;
+  const record=D[type]?.find(item=>item.id===id);
+  if(!record)return null;
+  const entry={sheet:sh,type,id,revision:editorRevision(record)};
+  openEditors.add(entry);
+  sh.editorEntry=entry;
+  sh.editorCleanup=()=>{openEditors.delete(entry);if(sh.editorEntry===entry)delete sh.editorEntry};
+  return entry;
+};
+const stampEditor=(entry,record)=>{if(entry)entry.revision=editorRevision(record)};
+const markStaleEditor=entry=>{
+  if(!entry||entry.sheet.dataset.stale==="1")return;
+  const sh=entry.sheet;
+  sh.dataset.stale="1";
+  sh.querySelectorAll("#sv,#dl,#rd,#wdel,#ap,#wkw").forEach(control=>control.disabled=true);
+  const content=sh.firstElementChild;
+  if(content&&!content.querySelector?.("#stale-editor")){
+    const warning=document.createElement("p");
+    warning.id="stale-editor";warning.className="err";warning.setAttribute("role","alert");warning.textContent=staleEditorMessage;
+    if(content.prepend)content.prepend(warning);
+    else content.insertAdjacentHTML?.("afterbegin",`<p id="stale-editor" class="err" role="alert">${esc(staleEditorMessage)}</p>`);
+  }
+  toast(staleEditorMessage,"warn");
+};
+const checkEditor=entry=>{
+  if(!entry)return null;
+  const record=D[entry.type]?.find(item=>item.id===entry.id);
+  if(record&&editorRevision(record)===entry.revision)return record;
+  markStaleEditor(entry);
+  return null;
+};
+const refreshEditorSheets=()=>{
+  for(const entry of [...openEditors]){
+    if(entry.sheet.isConnected===false){openEditors.delete(entry);continue}
+    const record=D[entry.type]?.find(item=>item.id===entry.id);
+    if(!record||editorRevision(record)!==entry.revision)markStaleEditor(entry);
+  }
+};
 setUndoRestore(()=>persist({onSaved:()=>{
   render();
   const sh=$(".sheet");
@@ -206,6 +247,7 @@ function edit(type,id,pre,navigation=null){
   sheet(`<h2>${id?"Edit":"New"} ${sc.l.toLowerCase()}</h2>${sc.f.map(f=>{const h=field(f,r[f.k],sc.req.includes(f.k)),c=COND[type+"."+f.k];return c?`<div data-cond="${c[0]}" data-in="${c[1]}">${h}</div>`:h}).join("")}${extra}<div class="row"><button type="button" class="pri" id="sv">Save</button><button type="button" id="cn">Cancel</button>${id&&id!=="me"?'<button type="button" class="dng" id="dl">Delete</button>':""}</div>`,"edit",false,navigation);
   const sh=$(".sheet");
   sh.sheetContext={type,id:id||null,mode:"edit",pre:pre||null,title:id?sc.ti(r):"New "+sc.l.toLowerCase()};
+  const editorEntry=trackEditor(sh,type,id);
   wireFormHelpers(sh);
   const clearOnEdit=e=>{
     const target=e.target,tag=target.closest("[data-tagpick]"),dd=target.closest("[data-dd-for],[data-dd-multi]");
@@ -229,6 +271,7 @@ function edit(type,id,pre,navigation=null){
   $("#cn").onclick=tryClose;
   const saveEntity=async()=>{
     if(sh.dataset.saving==="1")return false;
+    if(sh.dataset.stale==="1"){toast(staleEditorMessage,"warn");return false}
     const o={};
     if(type==="projects"){
       const status=await checkProjectWip($("#f_status").value,id||saveId);
@@ -264,14 +307,15 @@ function edit(type,id,pre,navigation=null){
     const er=sc.chk&&sc.chk(o,id||saveId);if(er)return toast(er);
     const now=new Date().toISOString(),nid=saveId||id||crypto.randomUUID(),fromNote=r?._fromNote;
     if(id){
-      r=D[type].find(x=>x.id===id);
-      if(!r)return toast("This record no longer exists. Close this sheet before retrying.");
+      r=editorEntry?checkEditor(editorEntry):D[type].find(x=>x.id===id);
+      if(!r){if(!editorEntry)toast("This record no longer exists. Close this sheet before retrying.");return false}
       Object.assign(r,o,{updated_at:now});
     }else{
       r=D[type].find(x=>x.id===nid);
       if(r)Object.assign(r,o,{updated_at:now});
       else{r={id:nid,...sc.init(),...o,created_at:now,updated_at:now};D[type].push(r)}
     }
+    stampEditor(editorEntry,r);
     saveId=nid;
     if(type==="people"&&$("#f__rel")){const q=$("#f__rel"),v=q.value;if(v!==q.dataset.was){if(v)setRel(nid,"me",v,false);else delRel(nid,"me",false)}}
     if(type==="groups"&&$("#grp_mem")){
@@ -296,7 +340,9 @@ function edit(type,id,pre,navigation=null){
   $("#sv").onclick=saveEntity;
   if($("#dl"))$("#dl").onclick=async()=>{
     if(sh.dataset.saving==="1")return false;
+    if(sh.dataset.stale==="1"){toast(staleEditorMessage,"warn");return false}
     if(!await ask("Delete this "+sc.l.toLowerCase()+"?"))return false;
+    if(!checkEditor(editorEntry))return false;
     const button=$("#sv"),cancel=$("#cn"),remove=$("#dl");
     sh.dataset.saving="1";button.disabled=true;cancel.disabled=true;remove.disabled=true;
     const options={onSaved:()=>{
@@ -312,7 +358,8 @@ function edit(type,id,pre,navigation=null){
   if($("#ap")){
     const promote=async()=>{
       if(sh.dataset.saving==="1")return false;
-      const a=D.areas.find(x=>x.id===id);if(!a)return false;
+      if(sh.dataset.stale==="1"){toast(staleEditorMessage,"warn");return false}
+      const a=checkEditor(editorEntry);if(!a)return false;
       const full=D.projects.filter(x=>x.status==="Active"&&x.id!==promotionId).length>=WIP,n=new Date().toISOString(),nid=promotionId||crypto.randomUUID(),button=$("#ap"),cancel=$("#cn"),saveButton=$("#sv"),remove=$("#dl");
       const project={id:nid,...S.projects.init(),title:a.title,logo:a.logo||"",area:id,status:full?"Parking lot":"Active",created_at:n,updated_at:n},existing=D.projects.find(x=>x.id===nid);
       if(existing)Object.assign(existing,project,{created_at:existing.created_at});else D.projects.push(project);
@@ -333,8 +380,12 @@ function edit(type,id,pre,navigation=null){
   if($("#pt"))$("#pt").onclick=()=>openEntity("tasks",null,{pre:{project:id}});
   if($("#hh"))$("#hh").onclick=()=>habHistSheet(id,today().slice(0,7));
   if($("#icsone"))$("#icsone").onclick=()=>exportSingleEventICS(id);
-  if($("#n2t"))$("#n2t").onclick=()=>openEntity("tasks",null,{pre:{title:r.title||r.body.split("\n")[0].slice(0,80),notes:r.body,tags:parseTags(r.tags),_fromNote:r.id}});
-  if($("#n2e"))$("#n2e").onclick=()=>openEntity("events",null,{pre:{title:r.title||r.body.split("\n")[0].slice(0,80),notes:r.body,date:today(),_fromNote:r.id}});
+  const conversionSource=()=>{
+    if(sh.dataset.stale==="1"){toast(staleEditorMessage,"warn");return null}
+    return editorEntry?checkEditor(editorEntry):r;
+  };
+  if($("#n2t"))$("#n2t").onclick=()=>{const n=conversionSource();if(n)openEntity("tasks",null,{pre:{title:n.title||n.body.split("\n")[0].slice(0,80),notes:n.body,tags:parseTags(n.tags),_fromNote:n.id}})};
+  if($("#n2e"))$("#n2e").onclick=()=>{const n=conversionSource();if(n)openEntity("events",null,{pre:{title:n.title||n.body.split("\n")[0].slice(0,80),notes:n.body,date:today(),_fromNote:n.id}})};
 }
 
 
@@ -580,15 +631,17 @@ function routineSheet(id,run){
     <div id="rows">${x.ex.map(row).join("")}</div>
     <div class="row"><button type="button" id="ra">Add exercise</button></div>
     <div class="row"><button type="button" class="pri" id="sv">Save</button><button type="button" id="cx">Cancel</button>${id?`<button type="button" class="dng" id="rd">Delete</button>`:""}</div>`);
-  const sh=$(".sheet"),rows=$("#rows");
+  const sh=$(".sheet"),rows=$("#rows"),editorEntry=trackEditor(sh,"routines",id);
   $("#ra").onclick=()=>{rows.insertAdjacentHTML("beforeend",row({n:"",s:3,r:10,w:""}));markSheetDirty()};
   $("#cx").onclick=tryClose;
   if($("#rp"))$("#rp").onchange=e=>{rows.innerHTML=PLANS[e.target.value].map(n=>row({n,s:3,r:10,w:""})).join("");if(!$("#rn").value)$("#rn").value=e.target.value};
   if($("#rd"))$("#rd").onclick=async()=>{
     const button=$("#sv"),cancel=$("#cx"),remove=$("#rd");
     if(sh.dataset.saving==="1"||document.querySelector(".sheet")!==sh)return false;
+    if(sh.dataset.stale==="1"){toast(staleEditorMessage,"warn");return false}
     if(!await ask("Delete this fitness routine? Logged workouts stay in your fitness log."))return false;
     if(sh.dataset.saving==="1"||document.querySelector(".sheet")!==sh)return false;
+    if(!checkEditor(editorEntry))return false;
     sh.dataset.saving="1";button.disabled=true;cancel.disabled=true;remove.disabled=true;
     const options={onSaved:()=>{
       delete sh.dataset.saving;
@@ -601,13 +654,20 @@ function routineSheet(id,run){
   };
   const saveRoutine=async()=>{
     if(sh.dataset.saving==="1")return false;
+    if(sh.dataset.stale==="1"){toast(staleEditorMessage,"warn");return false}
     const title=$("#rn").value.trim();if(!title)return toast("Add a name");
     const ex=[...rows.querySelectorAll(".rx")].map(el=>{const o={};el.querySelectorAll("[data-k]").forEach(i=>o[i.dataset.k]=i.value.trim());return o}).filter(o=>o.n);
     const now=new Date().toISOString(),nid=saveId||id||crypto.randomUUID();
-    x=D.routines.find(q=>q.id===nid);
-    if((id||saveId)&&!x)return toast("This routine no longer exists. Close this sheet before retrying.");
+    if(id){
+      x=editorEntry?checkEditor(editorEntry):D.routines.find(q=>q.id===nid);
+      if(!x){if(!editorEntry)toast("This routine no longer exists. Close this sheet before retrying.");return false}
+    }else{
+      x=D.routines.find(q=>q.id===nid);
+      if(saveId&&!x)return toast("This routine no longer exists. Close this sheet before retrying.");
+    }
     if(x)Object.assign(x,{title,notes:$("#rnt").value.trim(),ex,updated_at:now});
     else{x={id:nid,title,notes:$("#rnt").value.trim(),ex,created_at:now,updated_at:now};D.routines.push(x)}
+    stampEditor(editorEntry,x);
     saveId=nid;invalidateSets();
     const button=$("#sv"),cancel=$("#cx"),remove=$("#rd");
     sh.dataset.saving="1";button.disabled=true;cancel.disabled=true;if(remove)remove.disabled=true;
@@ -636,7 +696,7 @@ function workoutSheet(rid,sessionId=null){
     <div id="wk"></div>
     <label>Notes for this workout<textarea id="wn">${esc(existing?.notes||"")}</textarea></label><div class="row"><button type="button" class="sm" data-rest="60">Rest 60s</button><button type="button" class="sm" data-rest="90">Rest 90s</button><button type="button" class="sm" data-rest="120">Rest 120s</button><button type="button" class="sm" id="rest-add">+30s</button><button type="button" class="sm" id="rest-stop">Stop</button><span id="rest-clock" class="mute" aria-live="polite"></span></div>
     <div class="row"><button type="button" class="pri" id="sv">${existing?"Save changes":"Finish workout"}</button><button type="button" id="cx">Cancel</button>${existing?'<button type="button" class="dng" id="wdel">Delete</button>':""}</div>`);
-  const sh=$(".sheet");
+  const sh=$(".sheet"),editorEntry=trackEditor(sh,sessionId?"workouts":"routines",sessionId||rid);
   const restTimer=createRestTimer({
     onTick:left=>{const out=$("#rest-clock");if(out)out.textContent="Rest: "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0")},
     onComplete:()=>{const out=$("#rest-clock");if(out)out.textContent="Rest complete"},
@@ -672,6 +732,7 @@ function workoutSheet(rid,sessionId=null){
   };
   const saveWake=async()=>{
     if(sh.dataset.saving==="1")return false;
+    if(sh.dataset.stale==="1"){toast(staleEditorMessage,"warn");return false}
     const select=$("#wkw"),controls=[select,$("#sv"),$("#cx"),$("#wdel")].filter(Boolean);
     D.settings.wakeMin=+select.value;sh.dataset.saving="1";controls.forEach(x=>x.disabled=true);
     const options={onSaved:()=>{
@@ -687,18 +748,29 @@ function workoutSheet(rid,sessionId=null){
   $("#cx").onclick=tryClose;
   const saveWorkout=async()=>{
     if(sh.dataset.saving==="1")return false;
+    if(sh.dataset.stale==="1"){toast(staleEditorMessage,"warn");return false}
     grab();
     const ents=model.filter(e=>e.n.trim()).map(e=>({n:e.n.trim(),note:e.note.trim(),sets:e.sets.filter(s=>+s.r||+s.w).map(s=>({r:s.r,w:s.w}))})).filter(e=>e.sets.length);
     if(!ents.length)return toast("Add reps or weight for at least one set");
     const now=new Date().toISOString(),wdate=$("#wd").value||today(),nid=saveId||sessionId||crypto.randomUUID();
-    existing=D.workouts.find(q=>q.id===nid);
-    if((sessionId||saveId)&&!existing){toast("This workout changed elsewhere. Close this sheet and reopen it.","warn");return false}
+    let source;
+    if(sessionId){
+      existing=editorEntry?checkEditor(editorEntry):D.workouts.find(q=>q.id===nid);
+      if(!existing){if(!editorEntry)toast("This workout changed elsewhere. Close this sheet and reopen it.","warn");return false}
+      source=existing;
+    }else{
+      source=editorEntry?checkEditor(editorEntry):D.routines.find(q=>q.id===rid);
+      if(!source){if(!editorEntry)toast("This workout changed elsewhere. Close this sheet and reopen it.","warn");return false}
+      existing=D.workouts.find(q=>q.id===nid);
+      if(saveId&&!existing){toast("This workout changed elsewhere. Close this sheet and reopen it.","warn");return false}
+    }
     const values={exercise:title,date:wdate,notes:$("#wn").value.trim(),session:ents,sets:ents.reduce((a,e)=>a+e.sets.length,0),updated_at:now};
     if(existing)Object.assign(existing,values);
     else{
-      existing={id:nid,...S.workouts.init(),...values,routine:x.id,created_at:now};
+      existing={id:nid,...S.workouts.init(),...values,routine:source.id,created_at:now};
       D.workouts.push(existing);
     }
+    stampEditor(editorEntry,source);
     saveId=nid;invalidateSets();
     const controls=[$("#sv"),$("#cx"),$("#wdel"),$("#wkw")].filter(Boolean);
     sh.dataset.saving="1";controls.forEach(control=>control.disabled=true);
@@ -717,8 +789,10 @@ function workoutSheet(rid,sessionId=null){
   if(existing)$("#wdel").onclick=async()=>{
     const controls=[$("#sv"),$("#cx"),$("#wdel"),$("#wkw")].filter(Boolean),id=existing.id;
     if(sh.dataset.saving==="1"||document.querySelector(".sheet")!==sh)return false;
+    if(sh.dataset.stale==="1"){toast(staleEditorMessage,"warn");return false}
     if(!await ask("Delete this workout entry?"))return false;
     if(sh.dataset.saving==="1"||document.querySelector(".sheet")!==sh)return false;
+    if(!checkEditor(editorEntry))return false;
     sh.dataset.saving="1";controls.forEach(control=>control.disabled=true);
     const saved=await persistDelete("workouts",id,{sheet:sh,message:"Workout deletion is not saved. Retry or export a backup before closing.",onSaved:()=>{
       delete sh.dataset.saving;
@@ -1493,4 +1567,4 @@ const fabGo=async()=>{
 const goTab=t=>{tab=t;sub=null;listQ="";render();const m=document.querySelector("#main");if(m)m.scrollTop=0};
 
 
-export { lvState, SW, swReset, swMake, views, render, globalSearch, capture, UNDO, UNDO_COLLECTIONS, A, fabGo, goTab, currentSub, openEntity, importCalendar };
+export { lvState, SW, swReset, swMake, views, render, globalSearch, capture, UNDO, UNDO_COLLECTIONS, A, fabGo, goTab, currentSub, openEntity, importCalendar, refreshEditorSheets };

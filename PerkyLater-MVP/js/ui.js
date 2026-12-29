@@ -265,6 +265,7 @@ function closeSheet(restoreFocus=true,preserveStack=false){wakeStop();
   beforeSheetClose=null;
   if(onSheetClose){closing=onSheetClose();onSheetClose=null}
   const s=document.querySelector(".sheet");
+  if(s?.editorCleanup){s.editorCleanup();s.editorCleanup=null}
   if(s)s.remove();
   document.body.classList.remove("sh");
   updateFab();

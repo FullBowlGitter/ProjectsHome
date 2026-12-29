@@ -1,7 +1,7 @@
 import { D, resetAreas, taskFilt, setTaskFilt, $, toast, SCHEMA_VERSION } from "./core.js";
 import { loadLocalFallback, initialiseStorage, setAfterInit, setSyncHandlers, setConflictHandler, resumeSync, BAD, badPreserved, badSchema } from "./state.js";
 import { recovery, markSheetDirty, msRow, addIng, contactRow, setLogo, clearLogo, fxResize, initTheme, applyTheme, updateFab, WAKE, wakeOn, ask } from "./ui.js";
-import { render, globalSearch, capture, A, SW, swMake, swReset, lvState, goTab, fabGo, currentSub, openEntity } from "./views.js";
+import { render, globalSearch, capture, A, SW, swMake, swReset, lvState, goTab, fabGo, currentSub, openEntity, refreshEditorSheets } from "./views.js";
 import { syncGroupOpen } from "./view-utils.js";
 import { toggleListFilterTarget } from "./filters.js";
 import { isEditableTarget, modalSurfaceOpen, runAction, handleGlobalUndo, addQuickTask, handleCardNavigation, handleChecklistAddKey, addQuote, syncSchemaAllowed, syncSheetAllowed, serviceWorkerAllowed } from "./app-helpers.js";
@@ -213,7 +213,7 @@ function init() {
       const openSheet = document.querySelector(".sheet");
       return syncSheetAllowed(openSheet);
     },
-    () => { applyTheme(); updateFab(); render(); },
+    () => { refreshEditorSheets(); applyTheme(); updateFab(); render(); },
   );
   loadLocalFallback();
   setAfterInit(() => { applyTheme(); updateFab(); render(); });

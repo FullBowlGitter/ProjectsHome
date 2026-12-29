@@ -438,8 +438,8 @@ function seed(){
 }
 
 
-function setRel(a,b,type){clr(a,b);const now=new Date().toISOString();D.rels.push({id:crypto.randomUUID(),a,b,type:type==="-"?"":type,created_at:now,updated_at:now});save()}
-function delRel(a,b){clr(a,b);save()}
+function setRel(a,b,type,persist=true){clr(a,b);const now=new Date().toISOString();D.rels.push({id:crypto.randomUUID(),a,b,type:type==="-"?"":type,created_at:now,updated_at:now});return persist?save():true}
+function delRel(a,b,persist=true){clr(a,b);return persist?save():true}
 
 let beforeImport=null;
 const hasPrev=()=>!!beforeImport;

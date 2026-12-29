@@ -1,4 +1,4 @@
-import { D, SCHEMA_VERSION, APP_VERSION, fileStamp, toast } from "./core.js";
+import { D, SCHEMA_VERSION, APP_VERSION, fileStamp, toast, deleteEntity as deleteRecord, snapshotDelete, pushUndo } from "./core.js";
 import { save } from "./state.js";
 
 let unsavedPanel=null;
@@ -47,3 +47,12 @@ export const confirmSave=async(promise,options={})=>{
 };
 
 export const persist=options=>confirmSave(save(),options);
+
+export const persistDelete=async(type,id,options={})=>{
+  const before=snapshotDelete(type,id);
+  if(!deleteRecord(type,id))return false;
+  return persist({ ...options, onSaved:async()=>{
+    pushUndo(before);
+    if(options.onSaved)await options.onSaved();
+  } });
+};

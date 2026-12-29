@@ -1,6 +1,7 @@
 import { $, esc, K, D, toast, today, fmt, PRIO_LIST, PRIO_INFO, normPrio, byText, parseTags, allTags, S, fresh, setD, WIP } from "./core.js";
-import { perkDB, BAD, setBAD, save, initialiseStorage, resumeSync } from "./state.js";
+import { perkDB, BAD, setBAD, initialiseStorage, resumeSync } from "./state.js";
 import { safeImageSrc } from "./entity-view.js";
+import { persist } from "./persistence.js";
 
 const DIALOG_FOCUSABLE='input:not([type="hidden"]):not([disabled]),textarea:not([disabled]),select:not([disabled]),button:not([disabled]),summary,a[href],[tabindex="0"]';
 const LAYER={sheet:5,recovery:99,modal:100};
@@ -388,34 +389,56 @@ function wireFormHelpers(container,prompt=ask,confirm=ask){
     });
   });
   container.querySelectorAll("[data-qadd]").forEach(b=>b.onclick=async()=>{
-    const targetType=b.dataset.qadd,forId=b.dataset.for;
-    const nm=await prompt("New "+S[targetType].l.toLowerCase()+" name:",{input:true});
-    if(!nm||!nm.trim())return;
-    const now=new Date().toISOString(),nid=crypto.randomUUID();
-    const rec={id:nid,...S[targetType].init(),created_at:now,updated_at:now};
-    if(targetType==="projects"){
-      rec.status=await checkProjectWip(rec.status,"",confirm);
-      if(rec.status===null)return;
-    }
-    rec[S[targetType].req[0]||"name"]=nm.trim();
-    D[targetType].push(rec);save();
-    const el=$("#"+forId);
-    if(el.tagName==="SELECT"){
-      const opt=document.createElement("option");opt.value=nid;opt.textContent=nm.trim();opt.selected=true;
-      const dd=el.closest("details.dd[data-dd-for]");
-      if(dd){
-        dd.querySelectorAll("[data-dd-value]").forEach(x=>{x.classList.remove("on");x.setAttribute("aria-pressed","false")});
-        const btn=document.createElement("button");btn.type="button";btn.className="mchip on";btn.dataset.ddValue=nid;btn.textContent=nm.trim();btn.setAttribute("aria-pressed","true");
-        dd.querySelector(".mchips").append(btn);dd.open=false;
+    if(b.dataset.saving==="1")return false;
+    const targetType=b.dataset.qadd,forId=b.dataset.for,sh=document.querySelector(".sheet");
+    b.dataset.saving="1";b.disabled=true;
+    try{
+      const nm=await prompt("New "+S[targetType].l.toLowerCase()+" name:",{input:true});
+      if(!nm||!nm.trim())return false;
+      const now=new Date().toISOString(),nid=b.dataset.unsavedId||crypto.randomUUID();
+      b.dataset.unsavedId=nid;
+      const rec={id:nid,...S[targetType].init(),created_at:now,updated_at:now};
+      if(targetType==="projects"){
+        rec.status=await checkProjectWip(rec.status,nid,confirm);
+        if(rec.status===null)return false;
       }
-      el.append(opt);el.dispatchEvent(new Event("change",{bubbles:true}));
-    } else {
-      el.querySelectorAll(".mute").forEach(x=>x.remove());
-      const btn=document.createElement("button");btn.type="button";btn.className="mchip on";btn.dataset.mid=nid;btn.textContent=nm.trim();btn.setAttribute("aria-pressed","true");
-      el.insertBefore(btn,b);el.dispatchEvent(new Event("change",{bubbles:true}));
+      rec[S[targetType].req[0]||"name"]=nm.trim();
+      const existing=D[targetType].find(x=>x.id===nid);
+      if(existing)Object.assign(existing,rec,{created_at:existing.created_at});
+      else D[targetType].push(rec);
+      if(sh)sh.dataset.saving="1";
+      const options={onSaved:()=>{
+        delete b.dataset.unsavedId;
+        const el=document.querySelector(".sheet")===sh?$("#"+forId):null,savedRecord=D[targetType].find(x=>x.id===nid)||rec;
+        if(el){
+          if(el.tagName==="SELECT"){
+            const opt=document.createElement("option");opt.value=nid;opt.textContent=nm.trim();opt.selected=true;
+            const dd=el.closest("details.dd[data-dd-for]");
+            if(dd){
+              dd.querySelectorAll("[data-dd-value]").forEach(x=>{x.classList.remove("on");x.setAttribute("aria-pressed","false")});
+              const btn=document.createElement("button");btn.type="button";btn.className="mchip on";btn.dataset.ddValue=nid;btn.textContent=nm.trim();btn.setAttribute("aria-pressed","true");
+              dd.querySelector(".mchips").append(btn);dd.open=false;
+            }
+            el.append(opt);el.dispatchEvent(new Event("change",{bubbles:true}));
+          } else {
+            el.querySelectorAll(".mute").forEach(x=>x.remove());
+            const btn=document.createElement("button");btn.type="button";btn.className="mchip on";btn.dataset.mid=nid;btn.textContent=nm.trim();btn.setAttribute("aria-pressed","true");
+            el.insertBefore(btn,b);el.dispatchEvent(new Event("change",{bubbles:true}));
+          }
+          if(document.querySelector(".sheet")===sh)markSheetDirty();
+        }
+        toast(S[targetType].l+(savedRecord.status==="Parking lot"?" created in Parking lot":" created"));
+      }};
+      const retry=async()=>{
+        if(sh)sh.dataset.saving="1";
+        try{return await persist(options)}finally{if(sh)delete sh.dataset.saving}
+      };
+      options.retry=retry;
+      return await retry();
+    }finally{
+      if(sh)delete sh.dataset.saving;
+      delete b.dataset.saving;b.disabled=false;
     }
-    markSheetDirty();
-    toast(S[targetType].l+(rec.status==="Parking lot"?" created in Parking lot":" created"));
   });
   if(container.querySelector("[data-cond]"))["change","input","click"].forEach(n=>container.addEventListener(n,ap));
 }

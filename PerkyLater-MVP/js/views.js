@@ -3,7 +3,7 @@ import { setBAD, save, seed, setRel, delRel, saveBeforeImport, getBeforeImport, 
 import { ask, PX, burstEl, field, markSheetDirty, checkProjectWip, isSheetDirty, confirmSheetDiscard, tryClose, sheet, closeSheet, updateFab, COND, wireFormHelpers, wakeSet, applyTheme, setOnSheetClose } from "./ui.js";
 import { readBackupFile, backupLinkStatus, linkBackupFile, saveLinkedBackup, unlinkBackupFile, isValidBackup } from "./backup.js";
 import { quickPreview, addCapturedRecord } from "./capture.js";
-import { confirmSave, persist, clearUnsaved } from "./persistence.js";
+import { confirmSave, persist, persistDelete, clearUnsaved } from "./persistence.js";
 import { reviewTrends, exerciseTrends } from "./trends.js";
 import { action, mapHref, contactActions, contactFormValue, quoteFormValue, peopleQuoteItems, detailHeading, safeImageSrc } from "./entity-view.js";
 import { recipeCard, scaleRecipe } from "./recipe-view.js";
@@ -54,16 +54,14 @@ function swMake(row){
   w.className="swrap";b.type="button";b.className="swdel";b.textContent="Delete";b.setAttribute("aria-label","Delete");
   const info={k:k?"chk":"ent",type:row.dataset.type,id:row.dataset.id,i:row.dataset.i};if(info.k==="ent"&&info.id==="me"){b.disabled=true;return;}
   b.onclick=async()=>{
-    if(info.k==="ent"&&!["tasks","notes","habits"].includes(info.type)&&!(await ask("Delete this "+(S[info.type]?.l||"item").toLowerCase()+"?",{ok:"Delete"})))return;
-    let before;
+    if(info.k==="ent"&&!["tasks","notes","habits"].includes(info.type)&&!(await ask("Delete this "+(S[info.type]?.l||"item").toLowerCase()+"?",{ok:"Delete"})))return false;
     if(info.k==="chk"){
-      const task=D.tasks.find(x=>x.id===info.id);if(!task||!Array.isArray(task.checklist))return;
-      before=snapshotCollection("tasks");task.checklist.splice(+info.i,1);task.updated_at=new Date().toISOString();
-    }else{
-      if(!Array.isArray(D[info.type])||!D[info.type].some(x=>x.id===info.id))return;
-      before=snapshotDelete(info.type,info.id);if(!deleteEntity(info.type,info.id))return;
+      const task=D.tasks.find(x=>x.id===info.id);if(!task||!Array.isArray(task.checklist))return false;
+      const before=snapshotCollection("tasks");task.checklist.splice(+info.i,1);task.updated_at=new Date().toISOString();
+      pushUndo(before);save();render();toast("Deleted",1);return true;
     }
-    pushUndo(before);save();render();toast("Deleted",1);
+    if(!Array.isArray(D[info.type])||!D[info.type].some(x=>x.id===info.id))return false;
+    return persistDelete(info.type,info.id,{onSaved:()=>{render();toast("Deleted",1)}});
   };
   row.before(w);w.append(b,row);
 }
@@ -158,7 +156,8 @@ function edit(type,id,pre,navigation=null){
     const w=D.workouts.find(x=>x.id===id);
     if(w&&w.session){workoutSheet(w.routine||null,id);return}
   }
-  const sc=S[type],r=id?D[type].find(x=>x.id===id):{...(pre||{})};
+  const sc=S[type];
+  let r=id?D[type].find(x=>x.id===id):{...(pre||{})},saveId=id||"",promotionId="";
   let extra="";
   if(type==="tasks"&&id){
     const linked=D.people.filter(p=>Array.isArray(r.people)&&r.people.includes(p.id));
@@ -228,10 +227,11 @@ function edit(type,id,pre,navigation=null){
   sh.querySelectorAll("[data-jt]").forEach(x=>x.onclick=()=>openEntity("tasks",x.dataset.jt));
   if($("#grp_mem"))$("#grp_mem").addEventListener("click",e=>{const b=e.target.closest(".mchip[data-mid]");if(b){b.classList.toggle("on");markSheetDirty()}});
   $("#cn").onclick=tryClose;
-  $("#sv").onclick=async()=>{
+  const saveEntity=async()=>{
+    if(sh.dataset.saving==="1")return false;
     const o={};
     if(type==="projects"){
-      const status=await checkProjectWip($("#f_status").value,id);
+      const status=await checkProjectWip($("#f_status").value,id||saveId);
       if(status===null)return;
       $("#f_status").value=status;
     }
@@ -261,26 +261,74 @@ function edit(type,id,pre,navigation=null){
       const fc=validationControl($("#f_"+mf[0].k));if(fc?.focus)fc.focus({preventScroll:true});
       return;
     }
-    const er=sc.chk&&sc.chk(o,id);if(er)return toast(er);
-    const now=new Date().toISOString(),nid=id||crypto.randomUUID();
-    if(id)Object.assign(r,o,{updated_at:now});
-    else D[type].push({id:nid,...sc.init(),...o,created_at:now,updated_at:now});
-    if(type==="people"&&$("#f__rel")){const q=$("#f__rel"),v=q.value;if(v!==q.dataset.was){if(v)setRel(nid,"me",v);else delRel(nid,"me")}}
+    const er=sc.chk&&sc.chk(o,id||saveId);if(er)return toast(er);
+    const now=new Date().toISOString(),nid=saveId||id||crypto.randomUUID(),fromNote=r?._fromNote;
+    if(id){
+      r=D[type].find(x=>x.id===id);
+      if(!r)return toast("This record no longer exists. Close this sheet before retrying.");
+      Object.assign(r,o,{updated_at:now});
+    }else{
+      r=D[type].find(x=>x.id===nid);
+      if(r)Object.assign(r,o,{updated_at:now});
+      else{r={id:nid,...sc.init(),...o,created_at:now,updated_at:now};D[type].push(r)}
+    }
+    saveId=nid;
+    if(type==="people"&&$("#f__rel")){const q=$("#f__rel"),v=q.value;if(v!==q.dataset.was){if(v)setRel(nid,"me",v,false);else delRel(nid,"me",false)}}
     if(type==="groups"&&$("#grp_mem")){
       const chosen=new Set([...$("#grp_mem").querySelectorAll(".mchip.on[data-mid]")].map(b=>b.dataset.mid));
       syncGroupMembership(nid,chosen,now);
     }
-    if(r._fromNote){const n=D.notes.find(x=>x.id===r._fromNote);if(n){n.status="Processed";n.updated_at=now}}
+    if(fromNote){const n=D.notes.find(x=>x.id===fromNote);if(n){n.status="Processed";n.updated_at=now}}
     if(["people","events","rels","relTypes","relRules"].includes(type))invalidateGraph();
     if(["workouts","routines"].includes(type))invalidateSets();
-    save();closeSheet();render();
+    const button=$("#sv"),cancel=$("#cn"),remove=$("#dl");
+    sh.dataset.saving="1";button.disabled=true;cancel.disabled=true;if(remove)remove.disabled=true;
+    const options={onSaved:()=>{
+      delete sh.dataset.saving;
+      if(document.querySelector(".sheet")===sh)closeSheet();
+      render();
+    }};
+    options.retry=()=>document.querySelector(".sheet")===sh?saveEntity():persist(options);
+    const saved=await persist(options);
+    if(!saved){delete sh.dataset.saving;button.disabled=false;cancel.disabled=false;if(remove)remove.disabled=false}
+    return saved;
   };
+  $("#sv").onclick=saveEntity;
   if($("#dl"))$("#dl").onclick=async()=>{
-    if(await ask("Delete this "+sc.l.toLowerCase()+"?")){const before=snapshotDelete(type,id);if(deleteEntity(type,id)){pushUndo(before);save();closeSheet();render();toast(sc.l+" deleted",1)}
-    }
+    if(sh.dataset.saving==="1")return false;
+    if(!await ask("Delete this "+sc.l.toLowerCase()+"?"))return false;
+    const button=$("#sv"),cancel=$("#cn"),remove=$("#dl");
+    sh.dataset.saving="1";button.disabled=true;cancel.disabled=true;remove.disabled=true;
+    const options={onSaved:()=>{
+      delete sh.dataset.saving;
+      if(document.querySelector(".sheet")===sh)closeSheet();
+      render();toast(sc.l+" deleted",1);
+    }};
+    const saved=await persistDelete(type,id,options);
+    if(!saved){delete sh.dataset.saving;button.disabled=false;cancel.disabled=false;remove.disabled=false}
+    return saved;
   };
   if($("#rl"))$("#rl").onclick=()=>relSheet(id);
-  if($("#ap"))$("#ap").onclick=()=>{const a=D.areas.find(x=>x.id===id),full=D.projects.filter(x=>x.status==="Active").length>=WIP,n=new Date().toISOString();D.projects.push({id:crypto.randomUUID(),...S.projects.init(),title:a.title,logo:a.logo||"",area:id,status:full?"Parking lot":"Active",created_at:n,updated_at:n});save();closeSheet();render();toast(full?"Created in the parking lot: "+WIP+" projects are already active":"Project created")};
+  if($("#ap")){
+    const promote=async()=>{
+      if(sh.dataset.saving==="1")return false;
+      const a=D.areas.find(x=>x.id===id);if(!a)return false;
+      const full=D.projects.filter(x=>x.status==="Active"&&x.id!==promotionId).length>=WIP,n=new Date().toISOString(),nid=promotionId||crypto.randomUUID(),button=$("#ap"),cancel=$("#cn"),saveButton=$("#sv"),remove=$("#dl");
+      const project={id:nid,...S.projects.init(),title:a.title,logo:a.logo||"",area:id,status:full?"Parking lot":"Active",created_at:n,updated_at:n},existing=D.projects.find(x=>x.id===nid);
+      if(existing)Object.assign(existing,project,{created_at:existing.created_at});else D.projects.push(project);
+      promotionId=nid;sh.dataset.saving="1";button.disabled=true;cancel.disabled=true;saveButton.disabled=true;if(remove)remove.disabled=true;
+      const options={onSaved:()=>{
+        delete sh.dataset.saving;
+        if(document.querySelector(".sheet")===sh)closeSheet();
+        render();toast(full?"Created in the parking lot: "+WIP+" projects are already active":"Project created");
+      }};
+      options.retry=()=>persist(options);
+      const saved=await persist(options);
+      if(!saved){delete sh.dataset.saving;button.disabled=false;cancel.disabled=false;saveButton.disabled=false;if(remove)remove.disabled=false}
+      return saved;
+    };
+    $("#ap").onclick=promote;
+  }
   if($("#plt"))$("#plt").onclick=()=>openEntity("tasks",null,{pre:{places:[id]}});
   if($("#pt"))$("#pt").onclick=()=>openEntity("tasks",null,{pre:{project:id}});
   if($("#hh"))$("#hh").onclick=()=>habHistSheet(id,today().slice(0,7));
@@ -410,13 +458,27 @@ function relEdit(pid,oid){
   const opts=D.relTypes.filter(t=>t.mode!=="Group").map(t=>`<option value="${esc(t.id)}" ${cur&&cur.t===t.id?"selected":""}>${esc(rname(t.id,q))}</option>`).join("");
   sheet(`<h2>${oid?"Change":"Add"} relationship</h2>${oid?`<p class="mute">${esc(q.me?"You":q.name)} and ${esc(pn(oid))}</p>`:`<label>Other person<select id="ro"><option value="">Choose person</option>${D.people.filter(x=>x.id!==pid).map(x=>`<option value="${esc(x.id)}">${esc(x.me?"You":S.people.ti(x))}</option>`).join("")}</select></label>`}<label>${q.me?"You are":esc(q.name)+" is"} the…<select id="rt"><option value="">Choose a type</option>${opts}<option value="-">Not related (hide inherited link)</option></select></label><div class="row"><button type="button" class="pri" id="rs">Save</button><button type="button" id="rc">Cancel</button>${cur&&cur.s==="you"?`<button type="button" class="dng" id="rd">Remove my setting</button>`:""}</div>${cur&&cur.s!=="you"?`<p class="mute">This link is inherited. Saving a choice replaces it for this pair only.</p>`:""}`,"rel",true);
   $("#rc").onclick=()=>relSheet(pid);
-  $("#rs").onclick=()=>{
+  $("#rs").onclick=async()=>{
+    const sh=$(".sheet");if(sh.dataset.saving==="1")return false;
     const o=oid||$("#ro").value,t=$("#rt").value;
     if(!t)return toast("Choose a type");
     if(!o)return toast("Choose the other person");
-    setRel(pid,o,t);relSheet(pid);
+    const saveButton=$("#rs"),cancel=$("#rc"),remove=$("#rd");
+    sh.dataset.saving="1";saveButton.disabled=true;cancel.disabled=true;if(remove)remove.disabled=true;
+    const options={onSaved:()=>{delete sh.dataset.saving;relSheet(pid)}};
+    const saved=await confirmSave(setRel(pid,o,t),options);
+    if(!saved){delete sh.dataset.saving;saveButton.disabled=false;cancel.disabled=false;if(remove)remove.disabled=false}
+    return saved;
   };
-  if($("#rd"))$("#rd").onclick=()=>{delRel(pid,oid);relSheet(pid)};
+  if($("#rd"))$("#rd").onclick=async()=>{
+    const sh=$(".sheet");if(sh.dataset.saving==="1")return false;
+    const saveButton=$("#rs"),cancel=$("#rc"),remove=$("#rd");
+    sh.dataset.saving="1";saveButton.disabled=true;cancel.disabled=true;remove.disabled=true;
+    const options={onSaved:()=>{delete sh.dataset.saving;relSheet(pid)}};
+    const saved=await confirmSave(delRel(pid,oid),options);
+    if(!saved){delete sh.dataset.saving;saveButton.disabled=false;cancel.disabled=false;remove.disabled=false}
+    return saved;
+  };
 }
 
 

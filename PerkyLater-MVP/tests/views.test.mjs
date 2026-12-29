@@ -644,9 +644,9 @@ test("task export shares hierarchy indexes instead of rebuilding them per task (
   }
 });
 
-test("task editor passes the edited ID into hierarchy validation (AUD-006)", () => {
+test("task editor passes the edited or retry ID into hierarchy validation (AUD-006)", () => {
   const source = readFileSync(new URL("../js/views.js", import.meta.url), "utf8");
-  assert.ok(source.includes("const er=sc.chk&&sc.chk(o,id);if(er)return toast(er);"));
+  assert.ok(source.includes("const er=sc.chk&&sc.chk(o,id||saveId);if(er)return toast(er);"));
 });
 
 test("checklist conversion creates an isolated child and removes only the selected item (AUD-006)", () => {

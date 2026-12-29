@@ -1,11 +1,11 @@
-import { D, resetAreas, deleteEntity, taskFilt, setTaskFilt, pushUndo, snapshotDelete, $, toast, SCHEMA_VERSION } from "./core.js";
+import { D, resetAreas, taskFilt, setTaskFilt, $, toast, SCHEMA_VERSION } from "./core.js";
 import { loadLocalFallback, initialiseStorage, setAfterInit, setSyncHandlers, setConflictHandler, resumeSync, BAD, badPreserved, badSchema, save } from "./state.js";
 import { recovery, markSheetDirty, msRow, addIng, contactRow, setLogo, clearLogo, fxResize, initTheme, applyTheme, updateFab, WAKE, wakeOn, ask } from "./ui.js";
 import { render, globalSearch, capture, A, SW, swMake, swReset, lvState, goTab, fabGo, currentSub, openEntity } from "./views.js";
 import { syncGroupOpen } from "./view-utils.js";
 import { toggleListFilterTarget } from "./filters.js";
 import { isEditableTarget, modalSurfaceOpen, runAction, handleGlobalUndo, addQuickTask, handleCardNavigation, handleChecklistAddKey, addQuote, syncSchemaAllowed, syncSheetAllowed, serviceWorkerAllowed } from "./app-helpers.js";
-import { confirmSave } from "./persistence.js";
+import { confirmSave, persistDelete } from "./persistence.js";
 
 function init() {
   /* ---------------- Global error recovery ---------------- */
@@ -42,10 +42,11 @@ function init() {
     if (card && e.key === "Delete" && !/INPUT|TEXTAREA/.test(e.target.tagName)) {
       if (card.dataset.derived || card.dataset.id === "me") return;
       e.preventDefault();
-      if (await ask("Delete this item?", { ok: "Delete" })) {
-        const before = snapshotDelete(card.dataset.type,card.dataset.id);
-        if (deleteEntity(card.dataset.type, card.dataset.id)) { pushUndo(before); save(); render(); toast("Deleted", 1); }
-      }
+      if (card.dataset.saving === "1") return;
+      card.dataset.saving = "1";
+      try {
+        if (await ask("Delete this item?", { ok: "Delete" })) await persistDelete(card.dataset.type, card.dataset.id, { onSaved: () => { render(); toast("Deleted", 1); } });
+      } finally { delete card.dataset.saving; }
       return;
     }
     const cl = e.target.closest(".clr,[data-cl] .clr");

@@ -156,6 +156,15 @@ test("inline project creation enforces WIP, selects the record, closes its dropd
     for (let i = 0; i < WIP; i++) D.projects.push({ id: "p" + i, status: "Active" });
     await withDocumentAsync(doc, () => withGlobalAsync("localStorage", storage, async () => {
       wireFormHelpers(container, async () => "  New project  ", async () => true);
+      const setItem = storage.setItem;
+      storage.setItem = () => { throw new Error("Quota exceeded"); };
+      await button.onclick();
+      assert.equal(D.projects.length, WIP + 1);
+      assert.equal(options.length, 0);
+      assert.equal(sheetEl.dataset.dirty, undefined);
+      assert.notEqual(toastEl.textContent, "Project created in Parking lot");
+      assert.equal(button.disabled, false);
+      storage.setItem = setItem;
       await button.onclick();
     }));
     assert.equal(D.projects.length, WIP + 1);

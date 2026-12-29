@@ -1,7 +1,8 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { D, K, fresh, setD } from "../js/core.js";
-import { confirmSave, clearUnsaved } from "../js/persistence.js";
+import { D, K, fresh, setD, clearUndo, popUndo } from "../js/core.js";
+import { confirmSave, persistDelete, clearUnsaved } from "../js/persistence.js";
+import { undoDepth } from "../js/undo.js";
 import { storageMock } from "./storage-mock.mjs";
 
 class FakeElement {
@@ -71,6 +72,7 @@ async function withDom(run) {
 
 beforeEach(() => {
   setD(fresh({}));
+  clearUndo();
   clearUnsaved();
 });
 
@@ -119,5 +121,28 @@ test("default Retry persists current data before clearing the panel and running 
     assert.equal(successCalls, 1);
     assert.equal(body.children.length, 0);
     assert.equal(JSON.parse(storage.values.get(K)).data.tasks[0].title, "Retry me");
+  });
+});
+
+test("confirmed delete retries one attempt and records Undo only after persistence (PL-005)", async () => {
+  await withDom(async ({ body, storage }) => {
+    D.tasks.push({ id: "delete-me", title: "Delete me" });
+    const setItem = storage.setItem;
+    let successCalls = 0;
+    storage.setItem = () => { throw new Error("Quota exceeded"); };
+    assert.equal(await persistDelete("tasks", "delete-me", { onSaved: () => { successCalls++; } }), false);
+    assert.equal(D.tasks.length, 0);
+    assert.equal(successCalls, 0);
+    assert.equal(undoDepth(), 0);
+    assert.equal(body.children.length, 1);
+    storage.setItem = setItem;
+    const retry = body.children[0].children[1].children[0];
+    await retry.onclick();
+    assert.equal(successCalls, 1);
+    assert.equal(undoDepth(), 1);
+    assert.equal(body.children.length, 0);
+    assert.deepEqual(JSON.parse(storage.values.get(K)).data.tasks, []);
+    assert.equal(popUndo(), true);
+    assert.equal(D.tasks[0].id, "delete-me");
   });
 });

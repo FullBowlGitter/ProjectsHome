@@ -58,7 +58,7 @@ function swMake(row){
     if(info.k==="chk"){
       const task=D.tasks.find(x=>x.id===info.id);if(!task||!Array.isArray(task.checklist))return false;
       const before=snapshotCollection("tasks");task.checklist.splice(+info.i,1);task.updated_at=new Date().toISOString();
-      pushUndo(before);save();render();toast("Deleted",1);return true;
+      return persist({onSaved:()=>{pushUndo(before);render();toast("Deleted",1)}});
     }
     if(!Array.isArray(D[info.type])||!D[info.type].some(x=>x.id===info.id))return false;
     return persistDelete(info.type,info.id,{onSaved:()=>{render();toast("Deleted",1)}});
@@ -417,16 +417,19 @@ function habHistSheet(id,ym,inPlace=false){
   `,"hist",inPlace);
   const sh=$(".sheet");
   sh.dataset.histId=id;sh.dataset.histYm=ym;
-  sh.querySelectorAll("[data-hd]").forEach(b=>b.onclick=()=>runUndoableAction(()=>{
+  sh.querySelectorAll("[data-hd]").forEach(b=>b.onclick=()=>runUndoableAction(async(snapshot,complete)=>{
     const habit=D.habits.find(x=>x.id===id);if(!habit)return false;
     const d=b.dataset.hd;
     if(!Array.isArray(habit.log))habit.log=[];
     const i=habit.log.indexOf(d),added=i<0;
-    if(added){habit.log.push(d);burstEl(b,["#1fa463","#5ef2a4","#ffe57f"],12)}
-    else habit.log.splice(i,1);
+    if(added)habit.log.push(d);else habit.log.splice(i,1);
     habit.updated_at=new Date().toISOString();
-    save();render();habHistSheet(id,ym,true);
-    return added?"Habit day completed":"Habit day reopened";
+    const result=added?"Habit day completed":"Habit day reopened";
+    const saved=await persist({onSaved:()=>{
+      if(added&&b.isConnected)burstEl(b,["#1fa463","#5ef2a4","#ffe57f"],12);
+      render();if(document.querySelector(".sheet")===sh)habHistSheet(id,ym,true);complete(result);
+    }});
+    return saved?result:false;
   },"habits","Habit history updated"));
   $("#hprev").onclick=()=>{const n=new Date(y,m-2,1);habHistSheet(id,n.getFullYear()+"-"+p2(n.getMonth()+1),true)};
   $("#hnext").onclick=()=>{const n=new Date(y,m,1);habHistSheet(id,n.getFullYear()+"-"+p2(n.getMonth()+1),true)};
@@ -465,7 +468,7 @@ function relEdit(pid,oid){
     if(!o)return toast("Choose the other person");
     const saveButton=$("#rs"),cancel=$("#rc"),remove=$("#rd");
     sh.dataset.saving="1";saveButton.disabled=true;cancel.disabled=true;if(remove)remove.disabled=true;
-    const options={onSaved:()=>{delete sh.dataset.saving;relSheet(pid)}};
+    const options={onSaved:()=>{delete sh.dataset.saving;if(document.querySelector(".sheet")===sh)relSheet(pid);else render()}};
     const saved=await confirmSave(setRel(pid,o,t),options);
     if(!saved){delete sh.dataset.saving;saveButton.disabled=false;cancel.disabled=false;if(remove)remove.disabled=false}
     return saved;
@@ -474,7 +477,7 @@ function relEdit(pid,oid){
     const sh=$(".sheet");if(sh.dataset.saving==="1")return false;
     const saveButton=$("#rs"),cancel=$("#rc"),remove=$("#rd");
     sh.dataset.saving="1";saveButton.disabled=true;cancel.disabled=true;remove.disabled=true;
-    const options={onSaved:()=>{delete sh.dataset.saving;relSheet(pid)}};
+    const options={onSaved:()=>{delete sh.dataset.saving;if(document.querySelector(".sheet")===sh)relSheet(pid);else render()}};
     const saved=await confirmSave(delRel(pid,oid),options);
     if(!saved){delete sh.dataset.saving;saveButton.disabled=false;cancel.disabled=false;remove.disabled=false}
     return saved;
@@ -975,15 +978,20 @@ function capture(){qk="Note";qp=normPrio(D.settings.defPrio);
 function dayEdit(s){
   const t=dayType(s);
   sheet(`<h2>${dname(s)}</h2><p class="mute">Currently ${esc(t.t.toLowerCase())}${t.why?" ("+esc(t.why)+")":""}.</p><label>Day type<select id="dt"><option value="">Automatic</option>${DT.map(o=>`<option ${D.days[s]===o?"selected":""}>${o}</option>`).join("")}</select></label><div class="row"><button type="button" class="pri" id="sv">Save</button><button type="button" id="cn">Cancel</button></div>`,"day");
+  const sh=$(".sheet");
   $("#cn").onclick=tryClose;
-  $("#sv").onclick=()=>{
+  $("#sv").onclick=async()=>{
+    if(sh.dataset.saving==="1")return false;
     const v=$("#dt").value;
     if(v&&!DT.includes(v))return toast("Choose a valid day type");
-    if(v===(D.days[s]||"")){closeSheet();return}
-    return runUndoableAction(()=>{
+    if(v===(D.days[s]||"")){closeSheet();return true}
+    return runUndoableAction(async(snapshot,complete)=>{
       if(v)D.days[s]=v;else delete D.days[s];
-      save();closeSheet();render();
-      return v?"Day type updated":"Day override cleared";
+      const result=v?"Day type updated":"Day override cleared",button=$("#sv"),cancel=$("#cn");
+      sh.dataset.saving="1";button.disabled=true;cancel.disabled=true;
+      const saved=await persist({onSaved:()=>{delete sh.dataset.saving;if(document.querySelector(".sheet")===sh)closeSheet();render();complete(result)}});
+      if(!saved){delete sh.dataset.saving;button.disabled=false;cancel.disabled=false}
+      return saved?result:false;
     },"days","Day type updated");
   };
 }
@@ -994,6 +1002,13 @@ const checklistIndex=value=>{
   if(!["string","number"].includes(typeof value))return-1;
   const index=Number(value);
   return Number.isSafeInteger(index)&&index>=0&&String(index)===String(value)?index:-1;
+};
+const persistRender=async(result=true,complete=null)=>{
+  const saved=await persist({onSaved:()=>{
+    render();
+    if(complete)complete(result);
+  }});
+  return saved?result:false;
 };
 
 const backupPayload=()=>({app:"perkylater-mvp",schema_version:SCHEMA_VERSION,app_version:APP_VERSION,exported_at:new Date().toISOString(),data:D});
@@ -1095,19 +1110,35 @@ function morningBrewSheet(){
     if(step===1)model.tasks.forEach((task,index)=>MORNING_OVERDUE_ACTIONS.forEach((name,actionIndex)=>{
       const button=$(`#triage-action-${index}-${actionIndex}`);if(!button)return;
       button.onclick=async()=>{
-        const data=name==="tstale"?{id:task.id,v:"park"}:{id:task.id};
-        await runUndoableAction(()=>A[name](data,null),UNDO_COLLECTIONS[name],UNDO[name]);
-        if(step===1)draw();
+        const data=name==="tstale"?{id:task.id,v:"park"}:{id:task.id};let drawn=false;
+        await runUndoableAction((snapshot,complete)=>A[name](data,null,null,snapshot,result=>{
+          const outcome=complete(result);
+          if(outcome&&!drawn){drawn=true;if(step===1)draw()}
+          return outcome;
+        }),UNDO_COLLECTIONS[name],UNDO[name]);
       };
     }));
     if(step===2){
       model.tasks.forEach((task,index)=>{
         const button=$(`#triage-next-${index}`);if(!button)return;
-        button.onclick=async()=>{await runUndoableAction(()=>A.trnext({id:task.id}),"tasks",UNDO.trnext);if(step===2)draw()};
+        button.onclick=async()=>{
+          let drawn=false;
+          await runUndoableAction((snapshot,complete)=>A.trnext({id:task.id},null,null,snapshot,result=>{
+            const outcome=complete(result);
+            if(outcome&&!drawn){drawn=true;if(step===2)draw()}
+            return outcome;
+          }),"tasks",UNDO.trnext);
+        };
       });
       MORNING_ENERGY_LEVELS.forEach((value,index)=>{
         const button=$(`#triage-energy-${index}`);if(!button)return;
-        button.onclick=()=>{A.ten({v:value});if(step===2)draw()};
+        button.onclick=async()=>{
+          let drawn=false;
+          await A.ten({v:value},null,result=>{
+            if(result&&!drawn){drawn=true;if(step===2)draw()}
+            return result;
+          });
+        };
       });
     }
     const dismiss=$("#triage-dismiss");if(dismiss)dismiss.onclick=()=>closeSheet();
@@ -1140,10 +1171,10 @@ const A={
   notes:()=>{tab="more";sub="notes";listQ="";render()},
   edit:d=>openEntity(d.type,d.id),
   new:d=>edit(d.type,null,d.date?{date:d.date}:d.due?{due:d.due}:null),
-  tog:(d,el)=>{
+  tog:async(d,el,confirm,snapshot,complete)=>{
     const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;
     k.done=!k.done;k.updated_at=new Date().toISOString();k.doneOn=k.done?today():"";
-    if(k.done)burstEl(el,[PRIO_INFO[normPrio(k.priority)].hex,"#ffe57f","#ffffff"],18);
+    const completed=k.done;let result=true;
     if(k.done&&k.repeat&&k.repeat!=="None"&&k.due&&!k.spawned){
       const n=nextDue(k.due,k.repeat);
       if(n){
@@ -1151,27 +1182,32 @@ const A={
         const c=structuredClone(k);
         Object.assign(c,{id:crypto.randomUUID(),done:false,spawned:false,parentTask:"",due:n,start:k.start?add(n,-off):k.start,created_at:now,updated_at:now});
         (c.checklist||[]).forEach(x=>x.done=false);c.doneOn="";
-        k.spawned=true;D.tasks.push(c);
-        save();render();return "Repeats: next due "+fmt(n);
+        k.spawned=true;D.tasks.push(c);result="Repeats: next due "+fmt(n);
       }
     }
-    save();render();return true;
+    const saved=await persist({onSaved:()=>{
+      if(completed)burstEl(el,[PRIO_INFO[normPrio(k.priority)].hex,"#ffe57f","#ffffff"],18);
+      render();if(complete)complete(result);
+    }});
+    return saved?result:false;
   },
-  hrest:d=>{const h=D.habits.find(x=>x.id===d.id),t=today();if(!h)return false;h.rest=h.rest||[];const i=h.rest.indexOf(t);i<0?h.rest.push(t):h.rest.splice(i,1);h.updated_at=new Date().toISOString();save();render();return true},
-  pact:async(d,el,confirm=ask,snapshot=()=>{})=>{let x=D.projects.find(q=>q.id===d.id);if(!x)return false;const status=await checkProjectWip("Active",x.id,confirm,x.status);if(status===null)return false;x=D.projects.find(q=>q.id===d.id);if(!x||x.status===status)return false;snapshot();x.status=status;x.updated_at=new Date().toISOString();save();render();return status==="Active"?true:"Project moved to Parking lot"},
-  hab:(d,el)=>{
+  hrest:async(d,el,confirm,snapshot,complete)=>{const h=D.habits.find(x=>x.id===d.id),t=today();if(!h)return false;h.rest=h.rest||[];const i=h.rest.indexOf(t);i<0?h.rest.push(t):h.rest.splice(i,1);h.updated_at=new Date().toISOString();return persistRender(true,complete)},
+  pact:async(d,el,confirm=ask,snapshot=()=>{},complete)=>{let x=D.projects.find(q=>q.id===d.id);if(!x)return false;const status=await checkProjectWip("Active",x.id,confirm,x.status);if(status===null)return false;x=D.projects.find(q=>q.id===d.id);if(!x||x.status===status)return false;snapshot();x.status=status;x.updated_at=new Date().toISOString();return persistRender(status==="Active"?true:"Project moved to Parking lot",complete)},
+  hab:async(d,el,confirm,snapshot,complete)=>{
     const h=D.habits.find(x=>x.id===d.id),t=today();if(!h)return false;
-    let message=true;
+    let message=true,added=false,big=false;
     h.log=h.log||[];const i=h.log.indexOf(t);
     if(i<0){
-      h.log.push(t);
-      const st=habStreak(h);
-      const big=[3,7,14,21,30,50,100].includes(st.cur);
-      burstEl(el,big?["#f97316","#eab308","#22c55e","#3b82f6","#ec4899"]:["#1fa463","#5ef2a4","#ffe57f"],big?28:16);
+      added=true;h.log.push(t);
+      const st=habStreak(h);big=[3,7,14,21,30,50,100].includes(st.cur);
       if(big)message=`🔥 ${st.cur}${st.unit} streak on ${h.title}!`;
     } else h.log.splice(i,1);
     h.updated_at=new Date().toISOString();
-    save();render();return message;
+    const saved=await persist({onSaved:()=>{
+      if(added)burstEl(el,big?["#f97316","#eab308","#22c55e","#3b82f6","#ec4899"]:["#1fa463","#5ef2a4","#ffe57f"],big?28:16);
+      render();if(complete)complete(message);
+    }});
+    return saved?message:false;
   },
   hhist:d=>habHistSheet(d.id,today().slice(0,7)),
   day:d=>{sel=d.d;render()},
@@ -1180,9 +1216,9 @@ const A={
   mo:d=>{const[y,m]=cm.split("-").map(Number),n=new Date(y,m-1+Number(d.n),1);cm=n.getFullYear()+"-"+p2(n.getMonth()+1);render()},
   sub:d=>{sub=d.k||null;listQ="";render();$("#main").scrollTop=0},
   rt:d=>routineSheet(d.id,d.run),
-  achk:d=>{const area=D.areas.find(q=>q.id===d.id),x=area?.checklist?.[+d.i];if(!x)return false;x.done=!x.done;area.updated_at=new Date().toISOString();save();render();return true},
+  achk:async(d,el,confirm,snapshot,complete)=>{const area=D.areas.find(q=>q.id===d.id),x=area?.checklist?.[+d.i];if(!x)return false;x.done=!x.done;area.updated_at=new Date().toISOString();return persistRender(true,complete)},
   tcl:d=>{openC.has(d.id)?openC.delete(d.id):openC.add(d.id);render()},
-  chk2task:d=>{
+  chk2task:async(d,el,confirm,snapshot,complete)=>{
     const parent=D.tasks.find(q=>q.id===d.id);
     if(!parent||!Array.isArray(parent.checklist))return false;
     const index=checklistIndex(d.i);
@@ -1197,16 +1233,16 @@ const A={
       tags:parseTags(parent.tags),parentTask:parent.id,checklist:[],created_at:now,updated_at:now
     };
     parent.checklist.splice(index,1);parent.updated_at=now;D.tasks.push(child);
-    save();render();return true;
+    return persistRender(true,complete);
   },
-  tchk:d=>{
+  tchk:async(d,el,confirm,snapshot,complete)=>{
     const parent=D.tasks.find(q=>q.id===d.id);
     if(!parent||!Array.isArray(parent.checklist))return false;
     const index=checklistIndex(d.i),x=parent.checklist[index];
     if(index<0||!x)return false;
-    x.done=!x.done;parent.updated_at=new Date().toISOString();save();render();return true;
+    x.done=!x.done;parent.updated_at=new Date().toISOString();return persistRender(true,complete);
   },
-  cladd:(d,el)=>{
+  cladd:async(d,el,confirm,snapshot,complete)=>{
     const k=D.tasks.find(x=>x.id===d?.id);
     if(!k)return false;
     const input=el?.closest?.(".cl")?.querySelector(".cl-add-input");
@@ -1216,11 +1252,11 @@ const A={
     k.checklist=k.checklist||[];
     k.checklist.push({done:false,t:text});
     k.updated_at=new Date().toISOString();
-    save();render();return true;
+    return persistRender(true,complete);
   },
   exh:d=>exerciseSheet(d.n),
   rscale:d=>{scaleRecipe(d.id,d.v);render()},
-  groceries:d=>{
+  groceries:async(d,el,confirm,snapshot,complete)=>{
     const r=D.recipes.find(x=>x.id===d.id);if(!r)return false;
     const items=recipeChecklist(r,scaleRecipe(r.id));if(!items.length){toast("Add ingredients first");return false}
     const title="Groceries: "+r.title,now=new Date().toISOString();
@@ -1231,18 +1267,18 @@ const A={
       if(!additions.length){toast("Ingredients already added");return false}
       task.checklist.push(...additions);task.updated_at=now;
     }else D.tasks.push({id:crypto.randomUUID(),...S.tasks.init(),title,done:false,priority:normPrio(D.settings.defPrio),tags:["groceries"],people:[],checklist:items,created_at:now,updated_at:now});
-    save();render();return true;
+    return persistRender(true,complete);
   },
-  ten:d=>{D.settings.energy=d.v;save();render()},
-  trtoday:d=>{const k=D.tasks.find(x=>x.id===d.id&&live(x));if(!k||k.due===today())return false;k.due=today();k.updated_at=new Date().toISOString();save();render();return "Task moved to today"},
-  trnext:d=>{
+  ten:async(d,el,complete)=>{D.settings.energy=d.v;return persistRender(true,complete)},
+  trtoday:async(d,el,confirm,snapshot,complete)=>{const k=D.tasks.find(x=>x.id===d.id&&live(x));if(!k||k.due===today())return false;k.due=today();k.updated_at=new Date().toISOString();return persistRender("Task moved to today",complete)},
+  trnext:async(d,el,confirm,snapshot,complete)=>{
     const k=D.tasks.find(x=>x.id===d.id&&live(x));if(!k)return false;
     if(!k.next&&D.tasks.filter(x=>live(x)&&x.next).length>=3){toast("Choose up to 3 Do next priorities");return false}
-    k.next=!k.next;k.updated_at=new Date().toISOString();save();render();return k.next?"Added to Do next":"Removed from Do next";
+    k.next=!k.next;k.updated_at=new Date().toISOString();return persistRender(k.next?"Added to Do next":"Removed from Do next",complete);
   },
-  snooze:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;const base=k.due||today();if(typeof base!=="string"||add(base,0)!==base){toast("Set a valid due date before snoozing");return false}k.due=add(base,7);k.updated_at=new Date().toISOString();save();render();return "Snoozed 1 week"},
-  tstale:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;if(d.v==="do"){if(!k.next&&D.tasks.filter(x=>live(x)&&x.next).length>=3){toast("Choose up to 3 Do next priorities");return false}k.next=true}else if(d.v==="park")k.parked=true;else k.dropped=true;k.updated_at=new Date().toISOString();save();render();return true},
-  tunpark:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k||(!k.parked&&!k.dropped))return false;k.parked=false;k.dropped=false;k.updated_at=new Date().toISOString();save();render();return true},
+  snooze:async(d,el,confirm,snapshot,complete)=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;const base=k.due||today();if(typeof base!=="string"||add(base,0)!==base){toast("Set a valid due date before snoozing");return false}k.due=add(base,7);k.updated_at=new Date().toISOString();return persistRender("Snoozed 1 week",complete)},
+  tstale:async(d,el,confirm,snapshot,complete)=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;if(d.v==="do"){if(!k.next&&D.tasks.filter(x=>live(x)&&x.next).length>=3){toast("Choose up to 3 Do next priorities");return false}k.next=true}else if(d.v==="park")k.parked=true;else k.dropped=true;k.updated_at=new Date().toISOString();return persistRender(true,complete)},
+  tunpark:async(d,el,confirm,snapshot,complete)=>{const k=D.tasks.find(x=>x.id===d.id);if(!k||(!k.parked&&!k.dropped))return false;k.parked=false;k.dropped=false;k.updated_at=new Date().toISOString();return persistRender(true,complete)},
   fitnesscsv:()=>{const sets=allSets();if(!sets.length)return toast("No fitness sets to export");downloadText(fitnessCSV(sets),"text/csv;charset=utf-8","perkylater-fitness-"+today()+".csv");toast("Fitness CSV downloaded")},
   recipesmd:()=>{if(!D.recipes.length)return toast("No recipes to export");downloadText(recipesMarkdown(D.recipes),"text/markdown;charset=utf-8","perkylater-recipes-"+today()+".md");toast("Recipes Markdown downloaded")},
   tasksmd:()=>{const tasks=currentTaskExportList();if(!tasks.length)return toast("No tasks match this filter");downloadText(tasksMarkdown(tasks),"text/markdown;charset=utf-8","perkylater-tasks-"+today()+".md");toast("Tasks Markdown downloaded")},

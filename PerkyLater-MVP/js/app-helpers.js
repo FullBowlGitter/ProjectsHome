@@ -14,7 +14,7 @@ export async function runAction(name, data, element) {
   const action = A[name];
   if (!action) return false;
   const message = UNDO[name], collection = UNDO_COLLECTIONS[name];
-  if (message && collection) return runUndoableAction(snapshot => action(data, element, ask, snapshot), collection, message);
+  if (message && collection) return runUndoableAction((snapshot, complete) => action(data, element, ask, snapshot, complete), collection, message);
   return action(data, element);
 }
 

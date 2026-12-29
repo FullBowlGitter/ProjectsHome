@@ -472,7 +472,7 @@ test("Morning Brew enforces three Do next picks and filters candidates by energy
     );
     A.triage();
     harness.current.querySelector("#triage-next").onclick();
-    harness.current.querySelector("#triage-energy-2").onclick();
+    await harness.current.querySelector("#triage-energy-2").onclick();
     assert.equal(D.settings.energy, "Low energy");
     assert.ok(harness.current.innerHTML.includes("Low task"));
     assert.ok(!harness.current.innerHTML.includes("Quick task"));

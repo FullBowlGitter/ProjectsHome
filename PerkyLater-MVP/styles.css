@@ -323,6 +323,7 @@ input[type=number]{font-variant-numeric:tabular-nums}
 button,input,select,summary,.it,.clr{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
 .req{color:var(--p-ess,#d33);font-weight:800}
+.field-requirement{display:block;margin-top:4px;font-size:13px}
 .err{display:block;color:var(--p-ess,#d33);font-size:13px;font-weight:700;margin-top:4px}
 input[aria-invalid=true],select[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--p-ess,#d33)}
 .dd:has([aria-invalid=true]) summary{border-color:var(--p-ess,#d33)}

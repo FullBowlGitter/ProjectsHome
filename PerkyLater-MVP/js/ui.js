@@ -18,7 +18,10 @@ function attachDialogTrap(dialogEl,onEscape){
   const keyHandler=e=>{
     if(topDialog()!==dialogEl)return;
     if(e.key==="Escape"){
-      e.preventDefault();e.stopPropagation();if(onEscape)onEscape();return;
+      const dropdown=e.target?.closest?.("details.dd[open]");
+      e.preventDefault();e.stopPropagation();
+      if(dropdown){dropdown.open=false;const summary=dropdown.querySelector("summary");if(summary?.hasAttribute("aria-expanded"))summary.setAttribute("aria-expanded","false");summary?.focus({preventScroll:true});return}
+      if(onEscape)onEscape();return;
     }
     if(e.key!=="Tab")return;
     const f=dialogFocusable(dialogEl);
@@ -140,7 +143,7 @@ function burstEl(el,col,count=16){
 
 /* ---------------- FORM SHEET ENGINE ---------------- */
 function field(f,v,isRequired=false){
-  const id="f_"+f.k,label=f.l+(isRequired?' <span class="req" aria-hidden="true">*</span>':"");let val=v!=null?v:(typeof f.d==="function"?f.d():f.d);
+  const id="f_"+f.k,label=f.l+(isRequired?' <span class="req" aria-hidden="true">*</span>':""),requirement=isRequired?`<small class="req field-requirement" id="${id}_req">Required</small>`:"",required=isRequired?" required":"",describedBy=isRequired?` aria-describedby="${id}_req"`:"";let val=v!=null?v:(typeof f.d==="function"?f.d():f.d);
   if(f.t==="prio"){
     const cur=normPrio(val);
     return `<div class="lab"><input type="hidden" id="${id}" value="${cur}"><fieldset class="pgrid" data-pgrid="${id}"><legend>${label}</legend>${PRIO_LIST.map(p=>`<button type="button" class="pbtn ${cur===p?"on":""}" data-pv="${p}" aria-pressed="${cur===p}"><span class="pdot"></span>${p}</button>`).join("")}</fieldset><div class="pdesc" id="${id}_d" data-p="${cur}">${esc(PRIO_INFO[cur].desc)}</div></div>`;
@@ -172,19 +175,21 @@ function field(f,v,isRequired=false){
   }
   if(val==null)val="";
   let i;
-  if(f.t==="area")i=`<textarea id="${id}" rows="4">${esc(val)}</textarea>`;
-  else if(f.t==="select")i=`<select id="${id}">${f.o.map(o=>{const[ov,ol]=Array.isArray(o)?o:[o,o];return `<option value="${esc(ov)}" ${String(ov)===String(val)?"selected":""}>${esc(ol)}</option>`}).join("")}</select>`;
+  if(f.t==="area")i=`<textarea id="${id}" rows="4"${required}${describedBy}>${esc(val)}</textarea>`;
+  else if(f.t==="select")i=`<select id="${id}"${required}${describedBy}>${f.o.map(o=>{const[ov,ol]=Array.isArray(o)?o:[o,o];return `<option value="${esc(ov)}" ${String(ov)===String(val)?"selected":""}>${esc(ol)}</option>`}).join("")}</select>`;
   else if(f.t==="ref"||f.t==="ref+"){
     const list=[...D[f.o]].sort(S[f.o].sort||((a,b)=>String(S[f.o].ti(a)).localeCompare(String(S[f.o].ti(b)))));
     const choices=[["","None"],...list.map(r=>[r.id,S[f.o].ti(r)+(f.o==="events"&&r.date?" ("+fmt(r.date)+")":"")])];
     const selected=choices.find(x=>x[0]===val);
-    const dd=`<details class="dd single" data-dd-for="${id}"><summary aria-labelledby="${id}_lbl">${esc(selected?selected[1]:"Choose")}</summary><input type="search" placeholder="Search" aria-label="Search options"><div class="mchips">${choices.map(([value,text])=>`<button type="button" class="mchip ${value===val?"on":""}" data-dd-value="${esc(value)}" aria-pressed="${value===val}">${esc(text)}</button>`).join("")}</div><select id="${id}" data-find hidden>${choices.map(([value,text])=>`<option value="${esc(value)}" ${value===val?"selected":""}>${esc(text)}</option>`).join("")}</select></details>`;
-    if(f.t==="ref+")return `<div class="inl-row"><span class="lbl" id="${id}_lbl">${label}</span><div class="ctl">${dd}<button type="button" class="sm" data-qadd="${f.o}" data-for="${id}">+ New</button></div></div>`;
-    return `<div class="lab"><span class="lbl" id="${id}_lbl">${label}</span>${dd}</div>`;
+    const customRequired=isRequired?` role="combobox" aria-required="true" aria-expanded="false" aria-controls="${id}_options"${describedBy}`:"",listbox=isRequired?` id="${id}_options" role="listbox" aria-labelledby="${id}_lbl"`:"";
+    const dd=`<details class="dd single" data-dd-for="${id}"><summary aria-labelledby="${id}_lbl"${customRequired}>${esc(selected?selected[1]:"Choose")}</summary><input type="search" placeholder="Search" aria-label="Search options"><div class="mchips"${listbox}>${choices.map(([value,text])=>`<button type="button" class="mchip ${value===val?"on":""}" data-dd-value="${esc(value)}" ${isRequired?`role="option" aria-selected="${value===val}"`:`aria-pressed="${value===val}"`}>${esc(text)}</button>`).join("")}</div><select id="${id}" data-find hidden>${choices.map(([value,text])=>`<option value="${esc(value)}" ${value===val?"selected":""}>${esc(text)}</option>`).join("")}</select></details>`;
+    if(f.t==="ref+")return `<div class="inl-row"><span class="lbl" id="${id}_lbl">${label}</span><div class="ctl">${dd}<button type="button" class="sm" data-qadd="${f.o}" data-for="${id}">+ New</button></div>${requirement}</div>`;
+    return `<div class="lab"><span class="lbl" id="${id}_lbl">${label}</span>${dd}${requirement}</div>`;
   }
-  else if(f.t==="date"||f.t==="time")i=`<div class="ctl"><input id="${id}" type="${f.t}" value="${esc(val)}"><button type="button" class="sm" data-clear="${id}" aria-label="Clear this value" ${val?"":"hidden"}>Clear</button></div>`;
-  else i=`<input id="${id}" type="${f.t}" ${f.t==="number"?'inputmode="decimal" step="any"':""} value="${esc(val)}">`;
-  if(f.t==="date"||f.t==="time")return `<div class="lab"><label for="${id}">${label}</label>${i}</div>`;
+  else if(f.t==="date"||f.t==="time")i=`<div class="ctl"><input id="${id}" type="${f.t}" value="${esc(val)}"${required}${describedBy}><button type="button" class="sm" data-clear="${id}" aria-label="Clear this value" ${val?"":"hidden"}>Clear</button></div>`;
+  else i=`<input id="${id}" type="${f.t}" ${f.t==="number"?'inputmode="decimal" step="any"':""} value="${esc(val)}"${required}${describedBy}>`;
+  if(f.t==="date"||f.t==="time")return `<div class="lab"><label for="${id}">${label}</label>${i}${requirement}</div>`;
+  if(isRequired)return `<div class="lab"><label for="${id}">${label}</label>${i}${requirement}</div>`;
   return `<label>${label}${i}</label>`;
 }
 
@@ -323,12 +328,32 @@ const ap=()=>document.querySelectorAll("[data-cond]").forEach(d=>{const e=$("#f_
 function dropdowns(c){
   c.querySelectorAll("details.dd[data-dd-for]").forEach(d=>{
     const sel=d.querySelector("select"),sumEl=d.querySelector("summary"),q=d.querySelector("input[type=search]");
-    const sum=()=>{sumEl.textContent=sel.selectedOptions[0]?.text||"Choose"};
+    const options=()=>[...d.querySelectorAll("[data-dd-value]")].filter(x=>!x.hidden);
+    const syncExpanded=()=>{if(sumEl.hasAttribute("aria-expanded"))sumEl.setAttribute("aria-expanded",String(d.open))};
+    const setOpen=open=>{d.open=open;syncExpanded()};
+    const sum=()=>{
+      sumEl.textContent=sel.selectedOptions[0]?.text||"Choose";
+      d.querySelectorAll("[data-dd-value]").forEach(x=>{const on=x.dataset.ddValue===sel.value;x.classList.toggle("on",on);x.setAttribute(x.getAttribute("role")==="option"?"aria-selected":"aria-pressed",String(on))});
+    };
     d.addEventListener("click",e=>{
       const b=e.target.closest("[data-dd-value]");if(!b)return;
-      sel.value=b.dataset.ddValue;
-      d.querySelectorAll("[data-dd-value]").forEach(x=>{const on=x===b;x.classList.toggle("on",on);x.setAttribute("aria-pressed",String(on))});
-      sum();d.open=false;sel.dispatchEvent(new Event("change",{bubbles:true}));
+      sel.value=b.dataset.ddValue;sum();setOpen(false);sumEl.focus({preventScroll:true});sel.dispatchEvent(new Event("change",{bubbles:true}));
+    });
+    d.addEventListener("toggle",syncExpanded);
+    sumEl.addEventListener("keydown",e=>{
+      if(sumEl.getAttribute("role")!=="combobox"||(e.key!=="ArrowDown"&&e.key!=="ArrowUp"))return;
+      e.preventDefault();setOpen(true);const items=options(),selected=items.find(x=>x.getAttribute("aria-selected")==="true");
+      (selected||items[e.key==="ArrowDown"?0:items.length-1])?.focus();
+    });
+    d.addEventListener("keydown",e=>{
+      const current=e.target.closest?.("[data-dd-value]");if(!current)return;
+      const items=options(),index=items.indexOf(current);let next=null;
+      if(e.key==="ArrowDown")next=items[(index+1)%items.length];
+      else if(e.key==="ArrowUp")next=items[(index-1+items.length)%items.length];
+      else if(e.key==="Home")next=items[0];
+      else if(e.key==="End")next=items[items.length-1];
+      else if(e.key==="Escape"){e.preventDefault();setOpen(false);sumEl.focus({preventScroll:true});return}
+      if(next){e.preventDefault();next.focus()}
     });
     sel.addEventListener("change",sum);
     if(q)q.addEventListener("input",()=>{const v=q.value.toLowerCase();d.querySelectorAll("[data-dd-value]").forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(v))});

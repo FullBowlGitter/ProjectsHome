@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ask, markSheetDirty, checkProjectWip, markSheetEdited, isSheetDirty, tryClose, setBeforeSheetClose, addIng, WAKE, wakeOn, wakeStop, field, ingRow, contactRow, quoteRow, wireFormHelpers, msRow, setLogo, clearLogo, attachDialogTrap, stackDialog, sheet, updateFab, burstEl } from "../js/ui.js";
-import { D, setD, fresh, WIP } from "../js/core.js";
+import { D, setD, fresh, WIP, S } from "../js/core.js";
 import { storageMock } from "./storage-mock.mjs";
 
 function withDocument(mock, run) {
@@ -277,6 +277,29 @@ test("custom form controls and repeaters have explicit accessible labels (AUD-00
   const logo = field({ k: "img", l: "Logo image", t: "img" }, "");
   assert.ok(logo.includes('<label for="f_img_file">Logo image</label>'));
   assert.ok(logo.includes('type="file" id="f_img_file"'));
+});
+
+test("every required schema field exposes persistent instructions and required semantics (PL-008)", () => {
+  const requiredFields = Object.entries(S).flatMap(([type, schema]) => schema.req.map(key => ({ type, key, field: schema.f.find(f => f.k === key) })));
+  assert.equal(requiredFields.length, 16);
+  for (const { type, key, field: definition } of requiredFields) {
+    assert.ok(definition, `${type}.${key} has a field definition`);
+    const id = `f_${key}`;
+    const html = field(definition, undefined, true);
+    assert.ok(html.includes(`<small class="req field-requirement" id="${id}_req">Required</small>`), `${type}.${key} has visible required text`);
+    if (definition.t === "ref" || definition.t === "ref+") {
+      const summary = html.match(/<summary\b[^>]*>/)?.[0] || "";
+      assert.match(summary, /role="combobox"/, `${type}.${key} exposes a custom combobox`);
+      assert.match(summary, /aria-required="true"/, `${type}.${key} exposes aria-required`);
+      assert.match(summary, new RegExp(`aria-describedby="${id}_req"`), `${type}.${key} connects its instructions`);
+    } else {
+      const control = html.match(new RegExp(`<(?:input|select|textarea)\\b[^>]*id="${id}"[^>]*>`))?.[0] || "";
+      assert.match(control, /\brequired\b/, `${type}.${key} has native required semantics`);
+      assert.match(control, new RegExp(`aria-describedby="${id}_req"`), `${type}.${key} connects its instructions`);
+    }
+  }
+  const optional = field({ k: "title", l: "Title", t: "text" }, "", false);
+  assert.doesNotMatch(optional, /field-requirement|aria-required|\brequired\b/);
 });
 
 test("pixel bursts honor reduced motion and the effects setting before canvas access (AUD-031)", () => {

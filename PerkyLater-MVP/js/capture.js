@@ -3,6 +3,7 @@ import { save } from "./state.js";
 import { invalidateGraph } from "./cache.js";
 
 export const addRecord = (type, record) => {
+  D.settings.defPrio = normPrio(D.settings.defPrio);
   const now = new Date().toISOString();
   D[type].push({ id: crypto.randomUUID(), created_at: now, updated_at: now, ...record });
   if (type === "events" || type === "people") invalidateGraph();

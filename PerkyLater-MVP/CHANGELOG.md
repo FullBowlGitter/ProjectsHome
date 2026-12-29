@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Made cross-tab saves revisioned and conflict-safe, with three-way merges, durable conflict copies, explicit resolution, and deferred dirty-sheet synchronisation
+- Validated stored envelopes and nested data before hydration, preserved corrupt records for recovery, paused unsafe writes, and normalized malformed capture defaults before persistence
 
 ## 0.1.0
 - Switched to semantic versioning (MAJOR.MINOR.PATCH, currently 0.x while in MVP); the old `v54` integer counter is retired

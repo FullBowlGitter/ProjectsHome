@@ -1206,6 +1206,7 @@ test("capture and grocery tasks normalize malformed priorities and preserve back
       setD(fresh({ settings: { defPrio: value } }));
       assert.equal(addCapturedRecord("Task", "Task", value), true);
       assert.equal(D.tasks[0].priority, "Important");
+      assert.equal(isValidBackup(D), true);
     }
     setD(fresh({ settings: { defPrio: "constructor" } }));
     assert.equal(addCapturedRecord("Task", "Task", "constructor"), true);

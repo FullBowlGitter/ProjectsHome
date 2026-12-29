@@ -1,5 +1,5 @@
 import { D, resetAreas, deleteEntity, taskFilt, setTaskFilt, pushUndo, snapshotDelete, $, toast } from "./core.js";
-import { loadLocalFallback, initialiseStorage, setAfterInit, setSyncHandlers, setConflictHandler, resumeSync, BAD, save } from "./state.js";
+import { loadLocalFallback, initialiseStorage, setAfterInit, setSyncHandlers, setConflictHandler, resumeSync, BAD, badPreserved, save } from "./state.js";
 import { recovery, markSheetDirty, msRow, addIng, contactRow, setLogo, clearLogo, fxResize, initTheme, applyTheme, updateFab, WAKE, wakeOn, ask } from "./ui.js";
 import { render, globalSearch, capture, A, SW, swMake, swReset, lvState, goTab, fabGo, currentSub, openEntity } from "./views.js";
 import { syncGroupOpen } from "./view-utils.js";
@@ -181,8 +181,13 @@ function init() {
   loadLocalFallback();
   setAfterInit(() => { applyTheme(); updateFab(); render(); });
   initTheme();
-  if (BAD !== null) { applyTheme(); updateFab(); render(); recovery("Your saved data could not be read. A copy of it has been kept.", BAD); }
-  else initialiseStorage();
+  initialiseStorage().then(() => {
+    if (BAD === null) return;
+    applyTheme(); updateFab(); render();
+    recovery(badPreserved
+      ? "Your saved data could not be read. A copy of it has been kept."
+      : "Your saved data could not be read and a durable recovery copy could not be written. Use Save a backup file before restoring or wiping.", BAD);
+  });
 }
 
 if (typeof window !== "undefined") init();

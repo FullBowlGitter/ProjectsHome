@@ -59,7 +59,7 @@ function recovery(msg,raw){
   const close=()=>{detach();b.remove();if(previous&&previous.isConnected)previous.focus({preventScroll:true})};
   detach=attachDialogTrap(b,close);
   b.querySelector("#rx").onclick=()=>{const u=URL.createObjectURL(new Blob([raw??localStorage.getItem(K)??JSON.stringify(D)],{type:"application/json"})),a=document.createElement("a");a.href=u;a.download="perkylater-recovery.json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)};
-  if(corrupt)b.querySelector("#rk").onclick=async()=>{if(!await ask("Discard all saved data and start fresh? This cannot be undone.",{ok:"Discard"}))return;setBAD(null);setD(fresh({}));try{localStorage.removeItem(K);localStorage.removeItem(K+"-corrupt")}catch(e){console.warn("Could not clear corrupt data",e)}try{if(perkDB){const tx=perkDB.transaction("state","readwrite");tx.objectStore("state").delete("app")}}catch(e){console.warn("Could not clear IndexedDB data",e)}close();initialiseStorage();};
+  if(corrupt)b.querySelector("#rk").onclick=async()=>{if(!await ask("Discard all saved data and start fresh? This cannot be undone.",{ok:"Discard"}))return;setBAD(null);setD(fresh({}));try{localStorage.removeItem(K);localStorage.removeItem(K+"-corrupt")}catch(e){console.warn("Could not clear corrupt data",e)}try{if(perkDB){const tx=perkDB.transaction("state","readwrite"),store=tx.objectStore("state");store.delete("app");store.delete("app-corrupt")}}catch(e){console.warn("Could not clear IndexedDB data",e)}close();initialiseStorage();};
   b.querySelector("#rr").onclick=()=>location.reload();
   b.querySelector("#rd").onclick=close;
   b.querySelector("#rd").focus({preventScroll:true});

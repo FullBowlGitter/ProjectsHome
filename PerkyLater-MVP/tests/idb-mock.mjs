@@ -1,3 +1,14 @@
+export const lockMock = () => {
+  let chain = Promise.resolve();
+  return {
+    request(name, options, callback) {
+      const result = chain.then(callback);
+      chain = result.catch(() => {});
+      return result;
+    },
+  };
+};
+
 export const idbMock = () => {
   const records = new Map(), writes = [];
   const control = { holdAppPut: false, pendingAppPut: null, failKeys: new Set() };

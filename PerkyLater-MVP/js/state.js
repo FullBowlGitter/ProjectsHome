@@ -160,6 +160,7 @@ const resolveConflict=async(details,options)=>{
 
 const clearLocalFallback=(expectedEntry,check=false)=>{
   if(!lsDirty)return true;
+  if(check&&typeof globalThis.navigator?.locks?.request!=="function")return false;
   try{
     if(check){
       const current=parseLocalEntry(localStorage.getItem(K));
@@ -203,11 +204,14 @@ const acceptOutcome=(outcome,localSnapshot,options)=>{
 const commitWithStorage=async(storage,localSnapshot,baseSnapshot,options)=>{
   let resolution=null;
   for(let attempt=0;attempt<3;attempt++){
-    let outcome;
     try{
-      outcome=await withSaveLock(()=>storage==="idb"?idbSave(localSnapshot,baseSnapshot,resolution):localSave(localSnapshot,baseSnapshot,resolution));
+      await withSaveLock(async()=>{
+        const outcome=await(storage==="idb"?idbSave(localSnapshot,baseSnapshot,resolution):localSave(localSnapshot,baseSnapshot,resolution));
+        try{await acceptOutcome(outcome,localSnapshot,options)}catch(e){e.committed=true;throw e}
+      });
     }catch(e){
       if(e instanceof StoredDataError){await preserveCorrupt(e);toast("Saving is paused until you restore or wipe the corrupt data.");return false}
+      if(e.committed)throw e;
       if(!(e instanceof SyncConflict))throw e;
       try{resolution=await resolveConflict(e.details,options)}catch(resolutionError){
         console.warn("Could not preserve or resolve concurrent changes.",resolutionError);
@@ -217,7 +221,6 @@ const commitWithStorage=async(storage,localSnapshot,baseSnapshot,options)=>{
       if(!resolution)return false;
       continue;
     }
-    try{await acceptOutcome(outcome,localSnapshot,options)}catch(e){e.committed=true;throw e}
     return true;
   }
   toast("Concurrent changes kept arriving. Your recovery copies were preserved; please retry.");
@@ -351,7 +354,7 @@ async function initialiseStorage(){
     persist=idbAvailable&&(winner===lsE||!idbE||JSON.stringify(hydrated)!==JSON.stringify(winner.data));
     setD(hydrated);
     baseData=copy(winner.data);baseRevision=revisionOf(winner);baseSavedAt=savedAtOf(winner);currentRevision=baseRevision;
-    if(idbAvailable&&winner===idbE&&lsE)retainLocal=!clearLocalFallback(lsE,true);
+    if(idbAvailable&&winner===idbE&&lsE)retainLocal=await withSaveLock(()=>!clearLocalFallback(lsE,true));
   }else persist=true;
   if(BAD!==null)return;
   idbReady=idbAvailable;

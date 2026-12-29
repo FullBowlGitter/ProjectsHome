@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { D, K, fresh, setD } from "../js/core.js";
 import { initialiseStorage, save, setSyncHandlers, startSync } from "../js/state.js";
+import { lockMock } from "./idb-mock.mjs";
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const waitFor = async (predicate, label) => {
@@ -44,7 +45,7 @@ test("failed IndexedDB writes notify peers and sync selects the newer local back
       return request;
     },
   };
-  const descriptors = new Map(["window", "indexedDB", "localStorage"].map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
+  const descriptors = new Map(["window", "indexedDB", "localStorage", "navigator"].map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
   let remote;
   try {
     Object.defineProperty(globalThis, "window", { configurable: true, writable: true, value: globalThis });
@@ -58,6 +59,7 @@ test("failed IndexedDB writes notify peers and sync selects the newer local back
         removeItem: key => values.delete(key),
       },
     });
+    Object.defineProperty(globalThis, "navigator", { configurable: true, writable: true, value: { locks: lockMock() } });
     setD(fresh({}));
     let after = 0;
     setSyncHandlers(() => true, () => { after++; });

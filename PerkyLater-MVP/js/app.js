@@ -1,11 +1,11 @@
 import { D, resetAreas, taskFilt, setTaskFilt, $, toast, SCHEMA_VERSION } from "./core.js";
-import { loadLocalFallback, initialiseStorage, setAfterInit, setSyncHandlers, setConflictHandler, resumeSync, BAD, badPreserved, badSchema, save } from "./state.js";
+import { loadLocalFallback, initialiseStorage, setAfterInit, setSyncHandlers, setConflictHandler, resumeSync, BAD, badPreserved, badSchema } from "./state.js";
 import { recovery, markSheetDirty, msRow, addIng, contactRow, setLogo, clearLogo, fxResize, initTheme, applyTheme, updateFab, WAKE, wakeOn, ask } from "./ui.js";
 import { render, globalSearch, capture, A, SW, swMake, swReset, lvState, goTab, fabGo, currentSub, openEntity } from "./views.js";
 import { syncGroupOpen } from "./view-utils.js";
 import { toggleListFilterTarget } from "./filters.js";
 import { isEditableTarget, modalSurfaceOpen, runAction, handleGlobalUndo, addQuickTask, handleCardNavigation, handleChecklistAddKey, addQuote, syncSchemaAllowed, syncSheetAllowed, serviceWorkerAllowed } from "./app-helpers.js";
-import { confirmSave, persistDelete } from "./persistence.js";
+import { confirmSave, persist, persistDelete } from "./persistence.js";
 
 function init() {
   /* ---------------- Global error recovery ---------------- */
@@ -105,11 +105,14 @@ function init() {
   document.addEventListener("toggle", e => syncGroupOpen(e.target), true);
 
   /* ---------------- Visibility / wake lock (merged listeners, AUD-019) ---------------- */
-  document.addEventListener("visibilitychange", () => {
+  document.addEventListener("visibilitychange", async () => {
     if (document.hidden) return;
-    if (resetAreas()) { save(); render(); }
-    if (WAKE.min && Date.now() < WAKE.until) wakeOn();
-    resumeSync();
+    const resume=()=>{if (WAKE.min && Date.now() < WAKE.until) wakeOn();resumeSync()};
+    if (resetAreas()) {
+      await persist({onSaved:()=>{render();resume()}});
+      return;
+    }
+    resume();
   });
   document.addEventListener("pointerdown", () => { if (WAKE.min) { WAKE.until = Date.now() + WAKE.min * 60000; wakeOn(); } }, true);
 
@@ -128,16 +131,35 @@ function init() {
 
   /* ---------------- Main / nav / fab wiring ---------------- */
   document.addEventListener("click", e => handleCardNavigation(e,openEntity), true);
-  $("#main").addEventListener("change", e => {
-    const t = e.target; if (!t.dataset) return;
-    if (t.dataset.lv && currentSub()) { const st = lvState(); if (t.dataset.lv === "g") st.g = t.value; else { st.f = st.f || {}; st.f[t.dataset.lv.slice(2)] = t.value } save(); render(); return; }
-    const k = t.dataset.set; if (k) { D.settings[k] = t.value; save(); if (["theme", "palette"].includes(k)) applyTheme(); render(); }
+  $("#main").addEventListener("change", async e => {
+    const t = e.target; if (!t.dataset||t.dataset.saving==="1") return;
+    if (t.dataset.lv && currentSub()) {
+      const st = lvState(); if (t.dataset.lv === "g") st.g = t.value; else { st.f = st.f || {}; st.f[t.dataset.lv.slice(2)] = t.value }
+      t.dataset.saving="1";t.disabled=true;
+      const saved=await persist({onSaved:render});
+      if(!saved){delete t.dataset.saving;t.disabled=false}
+      return saved;
+    }
+    const k = t.dataset.set; if (k) {
+      D.settings[k] = t.value;t.dataset.saving="1";t.disabled=true;
+      const saved=await persist({onSaved:()=>{if (["theme", "palette"].includes(k)) applyTheme();render()}});
+      if(!saved){delete t.dataset.saving;t.disabled=false}
+      return saved;
+    }
+    return false;
   });
   $("#main").addEventListener("click", async e => {
     const tf = e.target.closest("[data-tfv]");
     if (tf) { e.stopPropagation(); const v = tf.dataset.tfv; setTaskFilt(v === "" ? [] : taskFilt.includes(v) ? taskFilt.filter(x => x !== v) : [...taskFilt, v]); render(); return; }
     const lv = e.target.closest("[data-lvf]");
-    if (lv) { e.stopPropagation();toggleListFilterTarget(lvState(),lv);save();render();return; }
+    if (lv) {
+      e.stopPropagation();
+      if(lv.dataset.saving==="1")return false;
+      toggleListFilterTarget(lvState(),lv);lv.dataset.saving="1";lv.disabled=true;
+      const saved=await persist({onSaved:render});
+      if(!saved){delete lv.dataset.saving;lv.disabled=false}
+      return saved;
+    }
     const t = e.target.closest("[data-a]");
     if (t && A[t.dataset.a]) {
       e.stopPropagation();

@@ -1,4 +1,4 @@
-import { $, esc, K, D, toast, p2, pd, today, fileStamp, fmt, add, diffDays, dname, ws, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, eventKind, GR, byText, parseTags, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, S, SCHEMA_VERSION, cleanAddressForMaps, pn, rname, graph, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, sortTasks, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, prLine, invalidateGraph, taskFilt, setD, runUndoableAction, snapshotCollection, snapshotDelete, buildICSLines, buildSingleEventICS, pushUndo, clearUndo, setUndoRestore } from "./core.js";
+import { $, esc, K, D, toast, p2, pd, today, fileStamp, fmt, add, diffDays, dname, ws, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, eventKind, GR, byText, parseTags, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, S, SCHEMA_VERSION, cleanAddressForMaps, pn, rname, graph, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, fresh, mergeData, diffMerge, sortTasks, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, prLine, invalidateGraph, taskFilt, setD, runUndoableAction, snapshotCollection, buildICSLines, buildSingleEventICS, pushUndo, clearUndo, setUndoRestore } from "./core.js";
 import { setBAD, save, seed, setRel, delRel, saveBeforeImport, getBeforeImport, clearBeforeImport, perkDB } from "./state.js";
 import { ask, PX, burstEl, field, markSheetDirty, checkProjectWip, isSheetDirty, confirmSheetDiscard, tryClose, sheet, closeSheet, updateFab, COND, wireFormHelpers, wakeSet, applyTheme, setOnSheetClose } from "./ui.js";
 import { readBackupFile, backupLinkStatus, linkBackupFile, saveLinkedBackup, unlinkBackupFile, isValidBackup } from "./backup.js";
@@ -571,7 +571,7 @@ const exList=()=>`<datalist id="exl">${[...new Set([...Object.values(PLANS).flat
 function routineSheet(id,run){
   if(run)return workoutSheet(id);
   D.routines=D.routines||[];
-  const x=D.routines.find(q=>q.id===id)||{title:"",notes:"",ex:[]};
+  let x=D.routines.find(q=>q.id===id)||{title:"",notes:"",ex:[]},saveId=id||"";
   const row=e=>`<div class="rx grp"><label>Exercise<input data-k="n" list="exl" value="${esc(e.n)}"></label><div class="bar-row">${[["s","Sets"],["r","Reps"],["w","kg"]].map(([k,l])=>`<label>${l}<input data-k="${k}" type="number" inputmode="decimal" step="any" value="${esc(e[k]??"")}"></label>`).join("")}</div><label>Note<input data-k="note" placeholder="Seat height, tempo, cues" value="${esc(e.note||"")}"></label><button type="button" class="sm" data-act="remove-row">Remove</button></div>`;
   sheet(`<h2>${id?"Edit fitness routine":"New fitness routine"}</h2>
     <label>Name<input id="rn" value="${esc(x.title)}"></label>
@@ -580,23 +580,52 @@ function routineSheet(id,run){
     <div id="rows">${x.ex.map(row).join("")}</div>
     <div class="row"><button type="button" id="ra">Add exercise</button></div>
     <div class="row"><button type="button" class="pri" id="sv">Save</button><button type="button" id="cx">Cancel</button>${id?`<button type="button" class="dng" id="rd">Delete</button>`:""}</div>`);
-  const rows=$("#rows");
+  const sh=$(".sheet"),rows=$("#rows");
   $("#ra").onclick=()=>{rows.insertAdjacentHTML("beforeend",row({n:"",s:3,r:10,w:""}));markSheetDirty()};
   $("#cx").onclick=tryClose;
   if($("#rp"))$("#rp").onchange=e=>{rows.innerHTML=PLANS[e.target.value].map(n=>row({n,s:3,r:10,w:""})).join("");if(!$("#rn").value)$("#rn").value=e.target.value};
-  if($("#rd"))$("#rd").onclick=async()=>{if(await ask("Delete this fitness routine? Logged workouts stay in your fitness log.")){const before=snapshotDelete("routines",id);if(deleteEntity("routines",id)){pushUndo(before);save();closeSheet();render();toast("Routine deleted",1)}}};
-  $("#sv").onclick=()=>{
+  if($("#rd"))$("#rd").onclick=async()=>{
+    const button=$("#sv"),cancel=$("#cx"),remove=$("#rd");
+    if(sh.dataset.saving==="1"||document.querySelector(".sheet")!==sh)return false;
+    if(!await ask("Delete this fitness routine? Logged workouts stay in your fitness log."))return false;
+    if(sh.dataset.saving==="1"||document.querySelector(".sheet")!==sh)return false;
+    sh.dataset.saving="1";button.disabled=true;cancel.disabled=true;remove.disabled=true;
+    const options={onSaved:()=>{
+      delete sh.dataset.saving;
+      if(document.querySelector(".sheet")===sh)closeSheet();
+      render();toast("Routine deleted",1);
+    }};
+    const saved=await persistDelete("routines",id,options);
+    if(!saved){delete sh.dataset.saving;button.disabled=false;cancel.disabled=false;remove.disabled=false}
+    return saved;
+  };
+  const saveRoutine=async()=>{
+    if(sh.dataset.saving==="1")return false;
     const title=$("#rn").value.trim();if(!title)return toast("Add a name");
     const ex=[...rows.querySelectorAll(".rx")].map(el=>{const o={};el.querySelectorAll("[data-k]").forEach(i=>o[i.dataset.k]=i.value.trim());return o}).filter(o=>o.n);
-    const now=new Date().toISOString();
-    Object.assign(x,{title,notes:$("#rnt").value.trim(),ex,updated_at:now});
-    if(!id){x.id=crypto.randomUUID();x.created_at=now;D.routines.push(x)}
-    invalidateSets();save();closeSheet();render();toast("Fitness routine saved");
+    const now=new Date().toISOString(),nid=saveId||id||crypto.randomUUID();
+    x=D.routines.find(q=>q.id===nid);
+    if((id||saveId)&&!x)return toast("This routine no longer exists. Close this sheet before retrying.");
+    if(x)Object.assign(x,{title,notes:$("#rnt").value.trim(),ex,updated_at:now});
+    else{x={id:nid,title,notes:$("#rnt").value.trim(),ex,created_at:now,updated_at:now};D.routines.push(x)}
+    saveId=nid;invalidateSets();
+    const button=$("#sv"),cancel=$("#cx"),remove=$("#rd");
+    sh.dataset.saving="1";button.disabled=true;cancel.disabled=true;if(remove)remove.disabled=true;
+    const options={onSaved:()=>{
+      delete sh.dataset.saving;
+      if(document.querySelector(".sheet")===sh)closeSheet();
+      render();toast("Fitness routine saved");
+    }};
+    options.retry=()=>document.querySelector(".sheet")===sh?saveRoutine():persist(options);
+    const saved=await persist(options);
+    if(!saved){delete sh.dataset.saving;button.disabled=false;cancel.disabled=false;if(remove)remove.disabled=false}
+    return saved;
   };
+  $("#sv").onclick=saveRoutine;
 }
 function workoutSheet(rid,sessionId=null){
-  const existing=sessionId?D.workouts.find(q=>q.id===sessionId):null;
-  const routine=D.routines.find(q=>q.id===rid);
+  let existing=sessionId?D.workouts.find(q=>q.id===sessionId):null,saveId=sessionId||"";
+  const hadExisting=!!existing,routine=D.routines.find(q=>q.id===rid);
   const form=buildWorkoutForm(existing,routine);if(!form)return;
   const{x,model,title}=form;
   const mins=D.settings.wakeMin??3;
@@ -607,6 +636,7 @@ function workoutSheet(rid,sessionId=null){
     <div id="wk"></div>
     <label>Notes for this workout<textarea id="wn">${esc(existing?.notes||"")}</textarea></label><div class="row"><button type="button" class="sm" data-rest="60">Rest 60s</button><button type="button" class="sm" data-rest="90">Rest 90s</button><button type="button" class="sm" data-rest="120">Rest 120s</button><button type="button" class="sm" id="rest-add">+30s</button><button type="button" class="sm" id="rest-stop">Stop</button><span id="rest-clock" class="mute" aria-live="polite"></span></div>
     <div class="row"><button type="button" class="pri" id="sv">${existing?"Save changes":"Finish workout"}</button><button type="button" id="cx">Cancel</button>${existing?'<button type="button" class="dng" id="wdel">Delete</button>':""}</div>`);
+  const sh=$(".sheet");
   const restTimer=createRestTimer({
     onTick:left=>{const out=$("#rest-clock");if(out)out.textContent="Rest: "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0")},
     onComplete:()=>{const out=$("#rest-clock");if(out)out.textContent="Rest complete"},
@@ -640,18 +670,64 @@ function workoutSheet(rid,sessionId=null){
     else if(b.id==="wx"){model.push({n:"",plan:"",note:"",sets:[{r:"",w:""}]});changed=true}
     draw();if(changed)markSheetDirty();
   };
-  $("#wkw").onchange=e=>{D.settings.wakeMin=+e.target.value;save();wakeSet(e.target.value)};
+  const saveWake=async()=>{
+    if(sh.dataset.saving==="1")return false;
+    const select=$("#wkw"),controls=[select,$("#sv"),$("#cx"),$("#wdel")].filter(Boolean);
+    D.settings.wakeMin=+select.value;sh.dataset.saving="1";controls.forEach(x=>x.disabled=true);
+    const options={onSaved:()=>{
+      delete sh.dataset.saving;controls.forEach(x=>x.disabled=false);wakeSet(D.settings.wakeMin);
+    }};
+    options.retry=()=>document.querySelector(".sheet")===sh?saveWake():persist(options);
+    const saved=await persist(options);
+    if(!saved){delete sh.dataset.saving;controls.forEach(x=>x.disabled=false)}
+    return saved;
+  };
+  $("#wkw").onchange=saveWake;
   wakeSet(mins);
   $("#cx").onclick=tryClose;
-  $("#sv").onclick=()=>{
+  const saveWorkout=async()=>{
+    if(sh.dataset.saving==="1")return false;
     grab();
     const ents=model.filter(e=>e.n.trim()).map(e=>({n:e.n.trim(),note:e.note.trim(),sets:e.sets.filter(s=>+s.r||+s.w).map(s=>({r:s.r,w:s.w}))})).filter(e=>e.sets.length);
     if(!ents.length)return toast("Add reps or weight for at least one set");
-    const t=new Date().toISOString(),wdate=$("#wd").value||today();
-    if(existing)Object.assign(existing,{exercise:title,date:wdate,notes:$("#wn").value.trim(),session:ents,sets:ents.reduce((a,e)=>a+e.sets.length,0),updated_at:t});else D.workouts.push({id:crypto.randomUUID(),...S.workouts.init(),exercise:title,date:wdate,routine:x.id,notes:$("#wn").value.trim(),session:ents,sets:ents.reduce((a,e)=>a+e.sets.length,0),created_at:t,updated_at:t});
-    invalidateSets();save();closeSheet();render();toast(existing?"Workout updated":"Workout saved to your fitness log");
+    const now=new Date().toISOString(),wdate=$("#wd").value||today(),nid=saveId||sessionId||crypto.randomUUID();
+    existing=D.workouts.find(q=>q.id===nid);
+    if((sessionId||saveId)&&!existing){toast("This workout changed elsewhere. Close this sheet and reopen it.","warn");return false}
+    const values={exercise:title,date:wdate,notes:$("#wn").value.trim(),session:ents,sets:ents.reduce((a,e)=>a+e.sets.length,0),updated_at:now};
+    if(existing)Object.assign(existing,values);
+    else{
+      existing={id:nid,...S.workouts.init(),...values,routine:x.id,created_at:now};
+      D.workouts.push(existing);
+    }
+    saveId=nid;invalidateSets();
+    const controls=[$("#sv"),$("#cx"),$("#wdel"),$("#wkw")].filter(Boolean);
+    sh.dataset.saving="1";controls.forEach(control=>control.disabled=true);
+    const options={sheet:sh,message:"Unsaved workout changes are kept in this sheet. Retry or export a backup before closing."};
+    options.retry=()=>document.querySelector(".sheet")===sh?saveWorkout():persist(options);
+    options.onSaved=()=>{
+      delete sh.dataset.saving;
+      if(document.querySelector(".sheet")===sh)closeSheet();
+      render();toast(hadExisting?"Workout updated":"Workout saved to your fitness log");
+    };
+    const saved=await persist(options);
+    if(!saved){delete sh.dataset.saving;controls.forEach(control=>control.disabled=false)}
+    return saved;
   };
-  if(existing)$("#wdel").onclick=async()=>{if(await ask("Delete this workout entry?")){const before=snapshotDelete("workouts",existing.id);if(deleteEntity("workouts",existing.id)){pushUndo(before);save();closeSheet();render();toast("Workout deleted",1)}}};
+  $("#sv").onclick=saveWorkout;
+  if(existing)$("#wdel").onclick=async()=>{
+    const controls=[$("#sv"),$("#cx"),$("#wdel"),$("#wkw")].filter(Boolean),id=existing.id;
+    if(sh.dataset.saving==="1"||document.querySelector(".sheet")!==sh)return false;
+    if(!await ask("Delete this workout entry?"))return false;
+    if(sh.dataset.saving==="1"||document.querySelector(".sheet")!==sh)return false;
+    sh.dataset.saving="1";controls.forEach(control=>control.disabled=true);
+    const saved=await persistDelete("workouts",id,{sheet:sh,message:"Workout deletion is not saved. Retry or export a backup before closing.",onSaved:()=>{
+      delete sh.dataset.saving;
+      if(document.querySelector(".sheet")===sh)closeSheet();
+      invalidateSets();render();toast("Workout deleted",1);
+    }});
+    if(!saved){delete sh.dataset.saving;controls.forEach(control=>control.disabled=false)}
+    return saved;
+  };
 }
 function exerciseSheet(n){
   const m=prsOf(n),ks=Object.keys(m).map(Number).sort((a,b)=>a-b),history=exerciseHistory(D.workouts,D.routines,n);

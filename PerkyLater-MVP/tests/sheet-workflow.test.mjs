@@ -315,7 +315,7 @@ test("routine saves stamp new and edited records so merges retain exercise chang
     harness.controls.rn.value = "New routine";
     harness.controls.rnt.value = "Notes";
     A.rt({});
-    harness.controls.sv.onclick();
+    await harness.controls.sv.onclick();
     assert.equal(D.routines.length, 1);
     const created = D.routines[0];
     assert.ok(created.id && created.created_at && created.updated_at);
@@ -328,7 +328,7 @@ test("routine saves stamp new and edited records so merges retain exercise chang
     harness.routineRows.splice(0, harness.routineRows.length, exerciseRow("Deadlift"));
     harness.controls.rn.value = "Edited routine";
     A.rt({ id: created.id });
-    harness.controls.sv.onclick();
+    await harness.controls.sv.onclick();
     assert.equal(D.routines[0].title, "Edited routine");
     assert.equal(D.routines[0].ex[0].n, "Deadlift");
     assert.equal(D.routines[0].created_at, old);

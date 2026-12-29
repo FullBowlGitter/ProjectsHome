@@ -4,6 +4,7 @@ import { D, setD, fresh, today, add, clearUndo, popUndo, diffMerge, mergeData } 
 import { undoDepth } from "../js/undo.js";
 import { A, openEntity, globalSearch, views } from "../js/views.js";
 import { closeSheet, sheetHistoryDepth } from "../js/ui.js";
+import { storageMock } from "./storage-mock.mjs";
 
 beforeEach(() => {
   setD(fresh({}));
@@ -114,7 +115,7 @@ async function withSheetHarness(run) {
   const harness = createSheetHarness();
   const values = {
     document: harness.doc,
-    localStorage: { setItem() {} },
+    localStorage: storageMock(),
     setTimeout: () => 1,
     clearTimeout: () => {},
   };

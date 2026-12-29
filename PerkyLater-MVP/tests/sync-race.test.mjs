@@ -18,13 +18,13 @@ test("remote sync retries overlapping local saves and aborts after total persist
   const db = {
     objectStoreNames: { contains: () => true },
     createObjectStore() {},
-    transaction() {
+    transaction(store, mode) {
       const tx = {};
       tx.objectStore = () => ({
         get(key) {
           const request = {}, result = structuredClone(records.get(key));
           reads++;
-          if (holdReads) pendingRead = () => { request.result = result; request.onsuccess?.(); };
+          if (holdReads && mode === "readonly") pendingRead = () => { request.result = result; request.onsuccess?.(); };
           else queueMicrotask(() => { request.result = result; request.onsuccess?.(); });
           return request;
         },
@@ -83,9 +83,10 @@ test("remote sync retries overlapping local saves and aborts after total persist
     const releaseFirst = pendingRead;
     pendingRead = null; holdReads = false; releaseFirst();
     await waitFor(() => after === 1, "overlapping-save retry");
-    assert.equal(D.tasks[0].id, "local-new");
-    assert.equal(records.get("app").data.tasks[0].id, "local-new");
-    assert.equal(before, 2);
+    assert.deepEqual(new Set(D.tasks.map(task => task.id)), new Set(["remote-old", "local-new"]));
+    assert.deepEqual(new Set(records.get("app").data.tasks.map(task => task.id)), new Set(["remote-old", "local-new"]));
+    assert.equal(before, 0, "a stale read is discarded before the sheet guard");
+    assert.equal(after, 1, "the overlapping local merge renders once");
     assert.ok(reads >= initialReads + 2);
 
     const remoteSecond = structuredClone(records.get("app").data);
@@ -106,10 +107,10 @@ test("remote sync retries overlapping local saves and aborts after total persist
     assert.equal(result, false);
     const releaseSecond = pendingRead;
     pendingRead = null; holdReads = false; releaseSecond();
-    await waitFor(() => before === 3, "failed-save guard");
+    await waitFor(() => before === 1, "failed-save guard");
     await delay(20);
     assert.equal(after, 1);
-    assert.deepEqual(D.tasks.map(x => x.id), ["local-new", "unsaved-local"]);
+    assert.deepEqual(new Set(D.tasks.map(x => x.id)), new Set(["remote-old", "local-new", "unsaved-local"]));
     assert.equal(records.get("app").data.tasks[0].id, "remote-second");
   } finally {
     failWrites = false; failLocal = false;

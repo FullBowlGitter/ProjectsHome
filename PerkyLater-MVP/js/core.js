@@ -29,7 +29,14 @@ const runUndoableAction=async(action,collection,message)=>{
 };
 
 const normStore=e=>e&&typeof e==="object"?(e.data&&typeof e.data==="object"?e:{savedAt:0,data:e}):null;
-const pickStoreEntry=(idbE,lsE)=>idbE&&lsE?(lsE.savedAt>idbE.savedAt?lsE:idbE):(idbE||lsE);
+const storeRevision=e=>Number.isSafeInteger(e?.revision)&&e.revision>0?e.revision:0;
+const pickStoreEntry=(idbE,lsE)=>{
+  if(!idbE)return lsE;
+  if(!lsE)return idbE;
+  const idbRevision=storeRevision(idbE),lsRevision=storeRevision(lsE);
+  if(idbRevision&&lsRevision&&idbRevision!==lsRevision)return lsRevision>idbRevision?lsE:idbE;
+  return lsE.savedAt>idbE.savedAt?lsE:idbE;
+};
 
 
 

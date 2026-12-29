@@ -1,5 +1,8 @@
 # PerkyLater changelog
 
+## Unreleased
+- Made cross-tab saves revisioned and conflict-safe, with three-way merges, durable conflict copies, explicit resolution, and deferred dirty-sheet synchronisation
+
 ## 0.1.0
 - Switched to semantic versioning (MAJOR.MINOR.PATCH, currently 0.x while in MVP); the old `v54` integer counter is retired
 - Service worker now uses network-first with a stable cache name (`perkylater-runtime`), so code fixes are picked up automatically without version bumps for cache busting

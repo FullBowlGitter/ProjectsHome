@@ -112,7 +112,7 @@ test("BroadcastChannel sync notifies saves, ignores self, applies remote state, 
     await waitFor(() => after === 1, "remote application");
     assert.equal(D.tasks[0].id, "remote");
     assert.equal(undoDepth(), 0, "remote state invalidates stale undo snapshots");
-    assert.equal(Object.hasOwn(D, "localOnly"), false, "remote application replaces rather than merges state");
+    assert.equal(Object.hasOwn(D, "localOnly"), true, "remote application preserves non-conflicting local changes");
     assert.deepEqual(D.notes, [], "remote state is normalized");
 
     let allow = false, before = 0;
@@ -141,8 +141,17 @@ test("BroadcastChannel sync notifies saves, ignores self, applies remote state, 
       active--;
       return true;
     }, () => { applied++; });
-    remote.postMessage({ type: "saved", savedAt: Date.now() + 4, senderId: "remote-tab" });
-    remote.postMessage({ type: "saved", savedAt: Date.now() + 5, senderId: "remote-tab" });
+    const firstData = structuredClone(accepted);
+    firstData.tasks = [{ id: "remote-4", title: "remote-4" }];
+    const firstSavedAt = Date.now() + 4;
+    store.records.set("app", { savedAt: firstSavedAt, data: firstData });
+    remote.postMessage({ type: "saved", savedAt: firstSavedAt, senderId: "remote-tab" });
+    await waitFor(() => applied === 1, "first serialized remote application");
+    const secondData = structuredClone(accepted);
+    secondData.tasks = [{ id: "remote-5", title: "remote-5" }];
+    const secondSavedAt = Date.now() + 5;
+    store.records.set("app", { savedAt: secondSavedAt, data: secondData });
+    remote.postMessage({ type: "saved", savedAt: secondSavedAt, senderId: "remote-tab" });
     await waitFor(() => applied === 2, "serialized remote applications");
     assert.equal(maximumActive, 1);
 

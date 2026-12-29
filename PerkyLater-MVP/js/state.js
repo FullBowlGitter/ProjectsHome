@@ -1,5 +1,6 @@
 import { K, DEF, D, normStore, pickStoreEntry, toast, normPrio, parseTags, SCHEMA_VERSION, RT, RR, clr, resetAreas, invalidateSets, invalidateGraph, setD, fresh, clearUndo } from "./core.js";
 import { invalidateTags } from "./tags.js";
+import { mergeSnapshots, syncEqual } from "./sync-merge.js";
 
 let lsDirty=false;
 function loadLocalFallback(){
@@ -12,7 +13,7 @@ function loadLocalFallback(){
     }
   }catch(e){console.warn("Local storage could not be read.",e)}
 }
-let perkDB=null,idbReady=false,idbFailed=false;
+let perkDB=null,idbReady=false,idbFailed=false,storageInitialised=false;
 let BAD=null;
 let afterInit=null;
 const setAfterInit=fn=>{afterInit=fn};
@@ -25,35 +26,184 @@ const openPerkDB=()=>new Promise((resolve,reject)=>{
 });
 const idbGet=key=>new Promise((resolve,reject)=>{const tx=perkDB.transaction("state","readonly"),q=tx.objectStore("state").get(key);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)});
 const idbPut=(key,value)=>new Promise((resolve,reject)=>{const tx=perkDB.transaction("state","readwrite");tx.objectStore("state").put(value,key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)});
-// Stored entries are envelopes {savedAt, data}; legacy raw state records count as oldest.
+const copy=value=>structuredClone(value);
+const revisionOf=entry=>Number.isSafeInteger(entry?.revision)&&entry.revision>=0?entry.revision:0;
+const savedAtOf=entry=>Number.isFinite(entry?.savedAt)?entry.savedAt:0;
 
-let saveChain=Promise.resolve(),syncChain=Promise.resolve(),syncChannel=null,saveVersion=0;
+let saveChain=Promise.resolve(),syncChain=Promise.resolve(),syncChannel=null,saveVersion=0,savePending=0;
+let baseData=null,baseRevision=0,baseSavedAt=0,currentRevision=0;
 const senderId=crypto.randomUUID();
-let syncBefore=()=>true,syncAfter=()=>{};
+let syncBefore=()=>true,syncAfter=()=>{},conflictHandler=null;
 const setSyncHandlers=(before,after)=>{syncBefore=before||(()=>true);syncAfter=after||(()=>{})};
-const postSaved=savedAt=>{if(!syncChannel)return;try{syncChannel.postMessage({type:"saved",savedAt,senderId})}catch(e){console.warn("Could not notify other tabs.",e)}};
+const setConflictHandler=handler=>{conflictHandler=handler||null};
+const postSaved=entry=>{if(!syncChannel)return;try{syncChannel.postMessage({type:"saved",savedAt:entry.savedAt,revision:entry.revision,senderId})}catch(e){console.warn("Could not notify other tabs.",e)}};
+
+class SyncConflict extends Error {
+  constructor(details){super("Concurrent changes require resolution");this.details=details}
+}
+
+const conflictDetails=(baseSnapshot,local,remote,remoteRevision,conflicts)=>({
+  savedAt:Date.now(),baseRevision:baseSnapshot.revision,remoteRevision,
+  base:copy(baseSnapshot.data),local:copy(local),remote:copy(remote),conflicts:copy(conflicts),
+});
+
+const prepareEntry=(current,localSnapshot,baseSnapshot,resolution)=>{
+  let remote=current,remoteRevision=revisionOf(remote);
+  if(remote&&remoteRevision===0&&baseSnapshot.revision>0&&savedAtOf(remote)>baseSnapshot.savedAt)remoteRevision=baseSnapshot.revision+1;
+  if(remote&&(remoteRevision<baseSnapshot.revision||remoteRevision===baseSnapshot.revision&&savedAtOf(remote)<baseSnapshot.savedAt)){remote=null;remoteRevision=baseSnapshot.revision}
+  if(!remote)remoteRevision=baseSnapshot.revision;
+  const remoteData=remote&&remote.data&&typeof remote.data==="object"&&!Array.isArray(remote.data)?remote.data:baseSnapshot.data;
+  const resolver=resolution?detail=>({resolved:true,value:detail[resolution]}):null;
+  const merged=mergeSnapshots(baseSnapshot.data,localSnapshot,remoteData,resolver);
+  if(merged.conflicts.length&&!resolution)return{details:conflictDetails(baseSnapshot,localSnapshot,remoteData,remoteRevision,merged.conflicts)};
+  const revision=Math.max(currentRevision,remoteRevision,baseSnapshot.revision)+1;
+  const data=JSON.parse(JSON.stringify(merged.data));
+  return{entry:{savedAt:Date.now(),revision,data},data,revision};
+};
+
+const idbSave=(localSnapshot,baseSnapshot,resolution)=>new Promise((resolve,reject)=>{
+  let result=null,error=null,settled=false;
+  const tx=perkDB.transaction("state","readwrite"),store=tx.objectStore("state"),request=store.get("app");
+  const fail=cause=>{
+    if(settled)return;
+    settled=true;reject(cause);
+    try{tx.abort?.()}catch{}
+  };
+  tx.oncomplete=()=>{if(settled)return;settled=true;if(error)reject(error);else resolve(result)};
+  tx.onerror=()=>fail(tx.error||new Error("IndexedDB save failed"));
+  tx.onabort=()=>fail(error||tx.error||new Error("IndexedDB save was aborted"));
+  request.onerror=()=>fail(request.error||new Error("IndexedDB read failed"));
+  request.onsuccess=()=>{
+    if(settled)return;
+    try{
+      let localEntry=null;
+      try{localEntry=normStore(JSON.parse(localStorage.getItem(K)||"null"))}catch(cause){console.warn("Could not read local data during save.",cause)}
+      const current=pickStoreEntry(normStore(request.result),localEntry);
+      const prepared=prepareEntry(current,localSnapshot,baseSnapshot,resolution);
+      if(prepared.details){error=new SyncConflict(prepared.details);fail(error);return}
+      result={...prepared,storage:"idb"};
+      store.put(result.entry,"app");
+    }catch(cause){error=cause;fail(cause)}
+  };
+});
+
+const localSave=(localSnapshot,baseSnapshot,resolution)=>{
+  const current=normStore(JSON.parse(localStorage.getItem(K)||"null"));
+  const prepared=prepareEntry(current,localSnapshot,baseSnapshot,resolution);
+  if(prepared.details)throw new SyncConflict(prepared.details);
+  localStorage.setItem(K,JSON.stringify(prepared.entry));lsDirty=true;
+  const verified=normStore(JSON.parse(localStorage.getItem(K)||"null"));
+  if(!verified||revisionOf(verified)!==prepared.revision||!syncEqual(verified.data,prepared.data)){
+    const details=conflictDetails(baseSnapshot,prepared.data,verified?.data,revisionOf(verified),[{path:[],base:copy(baseSnapshot.data),local:copy(prepared.data),remote:copy(verified?.data)}]);
+    throw new SyncConflict(details);
+  }
+  return{...prepared,storage:"local"};
+};
+
+const withSaveLock=callback=>{
+  const locks=globalThis.navigator?.locks;
+  return locks&&typeof locks.request==="function"?locks.request("perkylater-save",{mode:"exclusive"},callback):callback();
+};
+
+const preserveConflict=async details=>{
+  let preserved=false;
+  if(idbReady)try{await idbPut("sync-conflict",details);preserved=true}catch(e){console.warn("Could not preserve the IndexedDB sync conflict.",e)}
+  try{localStorage.setItem(K+"-sync-conflict",JSON.stringify(details));preserved=true}catch(e){console.warn("Could not preserve the local sync conflict.",e)}
+  if(!preserved)throw new Error("Could not preserve concurrent changes");
+};
+
+const resolveConflict=async(details,options)=>{
+  await preserveConflict(details);
+  if(options.silent||!conflictHandler){toast("Concurrent changes were preserved and need review before saving.");return null}
+  const choice=await conflictHandler(details);
+  return choice==="local"||choice==="remote"?choice:null;
+};
+
+const clearLocalFallback=()=>{
+  if(!lsDirty)return;
+  try{localStorage.removeItem(K);lsDirty=false}catch(e){console.warn("Could not remove the recovered local backup.",e)}
+};
+
+const acceptOutcome=(outcome,localSnapshot,options)=>{
+  let working=outcome.data;
+  const mergedRemote=!syncEqual(outcome.data,localSnapshot);
+  const finalize=()=>{
+    baseData=copy(outcome.data);baseRevision=outcome.revision;baseSavedAt=outcome.entry.savedAt;currentRevision=Math.max(currentRevision,outcome.revision);
+    if(outcome.storage==="idb")clearLocalFallback();else lsDirty=true;
+    setD(fresh(copy(working)));
+    if(!options.silent)postSaved(outcome.entry);
+    if(mergedRemote&&options.renderOnMerge!==false)return syncAfter(outcome.entry);
+  };
+  if(!syncEqual(D,localSnapshot)){
+    const later=mergeSnapshots(localSnapshot,D,outcome.data);
+    if(later.conflicts.length){
+      const snapshot={data:localSnapshot,revision:Math.max(0,outcome.revision-1),savedAt:baseSavedAt};
+      return preserveConflict(conflictDetails(snapshot,D,outcome.data,outcome.revision,later.conflicts)).then(()=>toast("Later unsaved changes were preserved and need review.")).catch(e=>console.warn("Could not preserve later unsaved changes.",e)).then(()=>{working=D;return finalize()});
+    }
+    working=later.data;
+  }
+  return finalize();
+};
+
+const commitWithStorage=async(storage,localSnapshot,baseSnapshot,options)=>{
+  let resolution=null;
+  for(let attempt=0;attempt<3;attempt++){
+    let outcome;
+    try{
+      outcome=await withSaveLock(()=>storage==="idb"?idbSave(localSnapshot,baseSnapshot,resolution):localSave(localSnapshot,baseSnapshot,resolution));
+    }catch(e){
+      if(!(e instanceof SyncConflict))throw e;
+      resolution=await resolveConflict(e.details,options);
+      if(!resolution)return false;
+      continue;
+    }
+    try{await acceptOutcome(outcome,localSnapshot,options)}catch(e){e.committed=true;throw e}
+    return true;
+  }
+  toast("Concurrent changes kept arriving. Your recovery copies were preserved; please retry.");
+  return false;
+};
+
 const storedApp=async()=>{
   let idbE=null,lsE=null;
   if(idbReady)try{idbE=normStore(await idbGet("app"))}catch(e){console.warn("Could not read IndexedDB during sync; trying the local backup.",e)}
   try{lsE=normStore(JSON.parse(localStorage.getItem(K)||"null"))}catch(e){console.warn("Could not read local data during sync.",e)}
   return pickStoreEntry(idbE,lsE);
 };
+const effectiveRevision=entry=>{
+  const revision=revisionOf(entry);
+  return revision===0&&baseRevision>0&&savedAtOf(entry)>baseSavedAt?baseRevision+1:revision;
+};
 const applyRemote=async()=>{
   while(true){
     const version=saveVersion,remote=await storedApp();
     if(!remote||!remote.data||typeof remote.data!=="object"||Array.isArray(remote.data))return false;
+    const remoteRevision=effectiveRevision(remote);
+    if(baseData&&(remoteRevision<baseRevision||remoteRevision===baseRevision&&savedAtOf(remote)<=baseSavedAt))return false;
     if(!await syncBefore(remote))return false;
     const saved=await saveChain;
     if(saved===false)return false;
     if(version!==saveVersion)continue;
-    setD(fresh(remote.data));clearUndo();await syncAfter(remote);return true;
+    const localSnapshot=copy(D),baseSnapshot={data:copy(baseData||D),revision:baseRevision,savedAt:baseSavedAt};
+    if(syncEqual(localSnapshot,baseSnapshot.data)){
+      setD(fresh(copy(remote.data)));
+      baseData=copy(remote.data);baseRevision=remoteRevision;baseSavedAt=savedAtOf(remote);currentRevision=Math.max(currentRevision,remoteRevision);
+      clearUndo();await syncAfter(remote);return true;
+    }
+    const savedLocal=await save({renderOnMerge:false});
+    if(!savedLocal)return false;
+    clearUndo();await syncAfter(remote);return true;
   }
 };
-const receiveSync=message=>{
-  if(!message||message.type!=="saved"||typeof message.senderId!=="string"||message.senderId===senderId||!Number.isFinite(message.savedAt))return Promise.resolve(false);
+const queueSync=()=>{
   syncChain=syncChain.then(()=>saveChain).then(()=>applyRemote()).catch(e=>{console.warn("Could not apply another tab's saved data.",e);return false});
   return syncChain;
 };
+const receiveSync=message=>{
+  if(!message||message.type!=="saved"||typeof message.senderId!=="string"||message.senderId===senderId||!Number.isFinite(message.savedAt)||message.revision!==undefined&&(!Number.isSafeInteger(message.revision)||message.revision<0))return Promise.resolve(false);
+  return queueSync();
+};
+const resumeSync=()=>storageInitialised?queueSync():Promise.resolve(false);
 const startSync=()=>{
   if(syncChannel||typeof window==="undefined"||!("BroadcastChannel" in window))return syncChannel;
   try{
@@ -62,20 +212,41 @@ const startSync=()=>{
   }catch(e){syncChannel=null;console.warn("Cross-tab synchronisation is unavailable.",e)}
   return syncChannel;
 };
-const clearLocalFallback=()=>{
-  if(!lsDirty)return;
-  try{localStorage.removeItem(K);lsDirty=false}catch(e){console.warn("Could not remove the recovered local backup.",e)}
-};
+
 const save=(options={})=>{
   invalidateTags();
   saveVersion++;
   if(BAD!==null){toast("Saving is paused until you restore or wipe the corrupt data.");return Promise.resolve(false)}
-  const entry={savedAt:Date.now(),data:structuredClone(D)},notify=()=>{if(!options.silent)postSaved(entry.savedAt)};
-  if(idbReady){
-    saveChain=saveChain.then(async()=>{await idbPut("app",entry);clearLocalFallback();notify();return true}).catch(e=>{console.warn("IndexedDB save failed; retaining a local backup.",e);try{localStorage.setItem(K,JSON.stringify(entry));lsDirty=true;notify();return true}catch(err){console.warn("Local backup also failed.",err);toast("Could not save. Device storage is full or blocked.");return false}});
-    return saveChain;
+  const localSnapshot=copy(D),baseSnapshot={data:copy(baseData||D),revision:baseRevision,savedAt:baseSavedAt};
+  savePending++;
+  const finish=promise=>{
+    saveChain=promise.catch(e=>{console.warn("Could not save application data.",e);toast("Could not save. Device storage is full or blocked.");return false});
+    return saveChain.finally(()=>{savePending--});
+  };
+  if(!idbReady&&savePending===1&&!globalThis.navigator?.locks){
+    try{
+      const outcome=localSave(localSnapshot,baseSnapshot,null);
+      const acceptance=acceptOutcome(outcome,localSnapshot,options);
+      if(acceptance&&typeof acceptance.then==="function")return finish(Promise.resolve(acceptance).then(()=>true));
+      savePending--;
+      saveChain=Promise.resolve(true);
+      return saveChain;
+    }catch(e){
+      if(!(e instanceof SyncConflict)){
+        console.warn("Local storage save failed.",e);toast("Could not save. Device storage is full or blocked.");
+        return finish(Promise.resolve(false));
+      }
+    }
   }
-  try{localStorage.setItem(K,JSON.stringify(entry));lsDirty=true;notify();return Promise.resolve(true)}catch(e){console.warn("Local storage save failed.",e);toast("Could not save. Storage is full or blocked.");return Promise.resolve(false)}
+  const operation=async()=>{
+    if(idbReady){
+      try{return await commitWithStorage("idb",localSnapshot,baseSnapshot,options)}
+      catch(e){if(e.committed)throw e;console.warn("IndexedDB save failed; retaining a local backup.",e)}
+    }
+    try{return await commitWithStorage("local",localSnapshot,baseSnapshot,options)}
+    catch(e){console.warn("Local storage save failed.",e);toast("Could not save. Device storage is full or blocked.");return false}
+  };
+  return finish(saveChain.then(operation));
 };
 async function initialiseStorage(){
   if(BAD!==null)return;
@@ -91,13 +262,16 @@ async function initialiseStorage(){
       const hydrated=fresh(winner.data);
       persist=winner===lsE||!idbE||JSON.stringify(hydrated)!==JSON.stringify(winner.data);
       setD(hydrated);
+      baseData=copy(winner.data);baseRevision=revisionOf(winner);baseSavedAt=savedAtOf(winner);currentRevision=baseRevision;
       if(winner===idbE&&lsE)clearLocalFallback();
     }else persist=true;
     idbReady=true;
   }catch(e){idbFailed=true;console.warn("IndexedDB unavailable; using local storage.",e)}
   await loadBeforeImport();
   const changed=seed();
-  if(persist||changed)await save({silent:true});
+  if(persist||changed)await save({silent:true,renderOnMerge:false});
+  else if(baseData)baseData=copy(D);
+  storageInitialised=true;
   startSync();
   if(afterInit)afterInit();
   if(idbFailed&&navigator.storage?.estimate){navigator.storage.estimate().then(x=>console.info("Storage estimate",x)).catch(e=>console.warn("Storage estimate unavailable.",e))}
@@ -175,4 +349,4 @@ const getBeforeImport=async()=>{
 };
 const clearBeforeImport=()=>{beforeImport=null;if(idbReady)try{const tx=perkDB.transaction("state","readwrite");tx.objectStore("state").delete("before-import");tx.onerror=()=>console.warn("Could not clear the IndexedDB pre-import snapshot.",tx.error);tx.onabort=()=>console.warn("Clearing the IndexedDB pre-import snapshot was aborted.",tx.error)}catch(e){console.warn("Could not clear the IndexedDB pre-import snapshot.",e)}try{localStorage.removeItem(K+"-before-import")}catch(e){console.warn("Could not clear the local pre-import snapshot.",e)}};
 
-export { loadLocalFallback, perkDB, BAD, setAfterInit, setBAD, setSyncHandlers, startSync, save, initialiseStorage, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport };
+export { loadLocalFallback, perkDB, BAD, setAfterInit, setBAD, setSyncHandlers, setConflictHandler, startSync, resumeSync, save, initialiseStorage, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport };

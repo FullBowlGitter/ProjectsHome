@@ -79,10 +79,14 @@ test("failed IndexedDB writes notify peers and sync selects the newer local back
     const notice = notifications.at(-1);
     assert.equal(notice.savedAt, backup.savedAt);
 
-    D.tasks = [];
-    remote.postMessage({ ...notice, senderId: "remote-tab" });
+    const remoteData = structuredClone(backup.data);
+    remoteData.tasks.push({ id: "remote", title: "Remote addition" });
+    const remoteEntry = { savedAt: Date.now() + 1, revision: backup.revision + 1, data: remoteData };
+    values.set(K, JSON.stringify(remoteEntry));
+    D.tasks.push({ id: "local-unsaved", title: "Local addition" });
+    remote.postMessage({ type: "saved", savedAt: remoteEntry.savedAt, revision: remoteEntry.revision, senderId: "remote-tab" });
     await waitFor(() => after === 1, "newest-envelope remote application");
-    assert.equal(D.tasks[0].id, "fallback");
+    assert.deepEqual(new Set(D.tasks.map(task => task.id)), new Set(["fallback", "remote", "local-unsaved"]));
 
     failWrites = false;
     D.tasks.push({ id: "recovered", title: "IndexedDB recovered" });

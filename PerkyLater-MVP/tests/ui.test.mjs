@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ask, markSheetDirty, checkProjectWip, markSheetEdited, isSheetDirty, tryClose, addIng, WAKE, wakeOn, wakeStop, field, ingRow, contactRow, quoteRow, wireFormHelpers, msRow, setLogo, clearLogo, attachDialogTrap, stackDialog, sheet, updateFab, burstEl } from "../js/ui.js";
 import { D, setD, fresh, WIP } from "../js/core.js";
+import { storageMock } from "./storage-mock.mjs";
 
 function withDocument(mock, run) {
   const original = Object.getOwnPropertyDescriptor(globalThis, "document");
@@ -149,7 +150,7 @@ test("inline project creation enforces WIP, selects the record, closes its dropd
     querySelector: () => null,
     addEventListener() {},
   };
-  const storage = { setItem() {} };
+  const storage = storageMock();
   try {
     setD(fresh({}));
     for (let i = 0; i < WIP; i++) D.projects.push({ id: "p" + i, status: "Active" });
@@ -197,7 +198,7 @@ test("inline multi-select creation removes its empty placeholder and marks dirty
   };
   try {
     setD(fresh({}));
-    await withDocumentAsync(doc, () => withGlobalAsync("localStorage", { setItem() {} }, async () => {
+    await withDocumentAsync(doc, () => withGlobalAsync("localStorage", storageMock(), async () => {
       wireFormHelpers(container, async () => "First group");
       await button.onclick();
     }));

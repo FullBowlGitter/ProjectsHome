@@ -1,5 +1,5 @@
 import { D, resetAreas, deleteEntity, taskFilt, setTaskFilt, pushUndo, snapshotDelete, $, toast } from "./core.js";
-import { loadLocalFallback, initialiseStorage, setAfterInit, setSyncHandlers, BAD, save } from "./state.js";
+import { loadLocalFallback, initialiseStorage, setAfterInit, setSyncHandlers, setConflictHandler, resumeSync, BAD, save } from "./state.js";
 import { recovery, markSheetDirty, msRow, addIng, contactRow, setLogo, clearLogo, fxResize, initTheme, applyTheme, updateFab, WAKE, wakeOn, ask } from "./ui.js";
 import { render, globalSearch, capture, A, SW, swMake, swReset, lvState, goTab, fabGo, currentSub, openEntity } from "./views.js";
 import { syncGroupOpen } from "./view-utils.js";
@@ -107,6 +107,7 @@ function init() {
     if (document.hidden) return;
     if (resetAreas()) { save(); render(); }
     if (WAKE.min && Date.now() < WAKE.until) wakeOn();
+    resumeSync();
   });
   document.addEventListener("pointerdown", () => { if (WAKE.min) { WAKE.until = Date.now() + WAKE.min * 60000; wakeOn(); } }, true);
 
@@ -162,6 +163,13 @@ function init() {
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(e => console.warn("Service worker registration failed.", e)));
 
   /* ---------------- Bootstrap ---------------- */
+  setConflictHandler(async details => {
+    const choice = await ask(`Another tab made ${details.conflicts.length} conflicting change${details.conflicts.length === 1 ? "" : "s"}. A recovery copy was saved on this device. Keep your version or use the other tab's version?`, { ok: "Keep mine", alt: "Use theirs" });
+    if (choice === true) return "local";
+    if (choice === "alt") return "remote";
+    recovery("Concurrent changes were preserved. Save a recovery copy before retrying or reloading.", JSON.stringify(details, null, 2));
+    return null;
+  });
   setSyncHandlers(
     remote => {
       if (!syncSchemaAllowed(remote)) return false;

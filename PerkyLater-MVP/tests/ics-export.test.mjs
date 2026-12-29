@@ -5,6 +5,7 @@ import { D, setD, fresh, clearUndo } from "../js/core.js";
 import { A, openEntity } from "../js/views.js";
 import { closeSheet } from "../js/ui.js";
 import { buildICSLines, parseICS } from "../js/ics.js";
+import { storageMock } from "./storage-mock.mjs";
 
 const decode = value => String(value ?? "").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 
@@ -118,7 +119,7 @@ class FakeElement {
 }
 
 function makeHarness() {
-  const blobs = [], downloads = [], writes = [];
+  const blobs = [], downloads = [];
   const doc = {
     activeElement: null,
     createElement(tag) {
@@ -137,17 +138,13 @@ function makeHarness() {
   doc.querySelector = selector => all(doc.body).find(element => element !== doc.body && (selector.startsWith("#") ? element.id === selector.slice(1) : selector === ".sheet" ? element.classList.contains("sheet") : false)) || null;
   doc.querySelectorAll = selector => selector === "#askov,#rec,.sheet" ? all(doc.body).filter(element => element.id === "askov" || element.id === "rec" || element.classList.contains("sheet")) : [];
   doc.contains = element => doc.body.contains(element);
-  const storage = {
-    getItem() { return null; },
-    setItem(key, value) { writes.push({ key, value: String(value) }); },
-    removeItem() {},
-  };
+  const storage = storageMock();
   class BlobMock { constructor(parts, options) { this.parts = parts; this.options = options; } }
   const url = {
     createObjectURL(blob) { blobs.push(blob); return `blob:${blobs.length}`; },
     revokeObjectURL() {},
   };
-  return { doc, blobs, downloads, writes, storage, BlobMock, url, toast };
+  return { doc, blobs, downloads, storage, BlobMock, url, toast };
 }
 
 function withGlobals(values, run) {

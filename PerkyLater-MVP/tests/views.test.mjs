@@ -19,6 +19,7 @@ import { detailHeading, contactActions, contactFormValue, quoteFormValue, people
 import { quickPreview, addCapturedRecord } from "../js/capture.js";
 import { reviewTrendData, exerciseTrendData, reviewTrends, exerciseTrends } from "../js/trends.js";
 import { globalSearchText } from "../js/search.js";
+import { storageMock } from "./storage-mock.mjs";
 
 function withGlobal(name, value, run) {
   const original = Object.getOwnPropertyDescriptor(globalThis, name);
@@ -43,7 +44,7 @@ function withActionDom(run, initialTab = "tasks") {
   const nav = { innerHTML: "", querySelectorAll: () => [] };
   const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
   const doc = { activeElement: null, title: "", querySelector: selector => selector === "#main" ? main : selector === "#nav" ? nav : selector === "#toast" ? toastEl : null };
-  const storage = { writes: 0, setItem() { this.writes++; } };
+  const storage = storageMock();
   return withGlobal("document", doc, () => withGlobal("localStorage", storage, () => {
     goTab(initialTab);
     return run({ main, nav, doc, storage });
@@ -435,19 +436,18 @@ test("Restore clears both parked and dropped state, saves, renders, and rejects 
   const main = { scrollTop: 0, dataset: {}, children: [], innerHTML: "", contains: () => false, querySelectorAll: () => [] };
   const nav = { innerHTML: "", querySelectorAll: () => [] };
   const doc = { activeElement: null, title: "", querySelector: selector => selector === "#main" ? main : selector === "#nav" ? nav : null };
-  let writes = 0;
-  const storage = { setItem() { writes++; } };
+  const storage = storageMock();
   withGlobal("document", doc, () => withGlobal("localStorage", storage, () => {
     goTab("tasks");
     assert.equal(A.tunpark({ id: "t1" }), true);
     assert.equal(D.tasks[0].parked, false);
     assert.equal(D.tasks[0].dropped, false);
     assert.notEqual(D.tasks[0].updated_at, "2000-01-01T00:00:00.000Z");
-    assert.equal(writes, 1);
+    assert.equal(storage.writes, 1);
     assert.ok(main.innerHTML.includes("Recover me"));
     assert.equal(A.tunpark({ id: "t1" }), false);
     assert.equal(A.tunpark({ id: "missing" }), false);
-    assert.equal(writes, 1);
+    assert.equal(storage.writes, 1);
     assert.equal(UNDO.tunpark, "Task restored");
   }));
 });
@@ -830,7 +830,7 @@ test("project activation retains its explicit activate-anyway decision (AUD-006)
   const main = { scrollTop: 0, dataset: {}, children: [], innerHTML: "", contains: () => false, querySelectorAll: () => [] };
   const nav = { innerHTML: "", querySelectorAll: () => [] };
   const doc = { activeElement: null, title: "", querySelector: selector => selector === "#main" ? main : selector === "#nav" ? nav : null };
-  await withGlobalAsync("document", doc, () => withGlobalAsync("localStorage", { setItem() {} }, async () => {
+  await withGlobalAsync("document", doc, () => withGlobalAsync("localStorage", storageMock(), async () => {
     goTab("tasks");
     assert.equal(await A.pact({ id: "target" }, null, async () => true), true);
   }));
@@ -1044,7 +1044,7 @@ test("Backup view shows linked-file controls only when the browser supports them
 test("linked backup actions explain fallback paths when storage or permission is unavailable (AUD-030)", async () => {
   const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
   const doc = { querySelector: selector => selector === "#toast" ? toastEl : null };
-  await withGlobalAsync("document", doc, () => withGlobalAsync("localStorage", { setItem() {} }, () => withGlobalAsync("setTimeout", () => 1, () => withGlobalAsync("clearTimeout", () => {}, async () => {
+  await withGlobalAsync("document", doc, () => withGlobalAsync("localStorage", storageMock(), () => withGlobalAsync("setTimeout", () => 1, () => withGlobalAsync("clearTimeout", () => {}, async () => {
     await withGlobalAsync("showSaveFilePicker", undefined, () => A.linkbackup());
     assert.equal(toastEl.textContent, "Linked files are not supported here. Use Download .json and Import .json file instead.");
     await A.savebackup();
@@ -1172,7 +1172,7 @@ test("Day Flow uses Anytime for unknown and prototype-named habit groups (final 
 
 test("Quick Capture stores parsed Task and Event fields and strips Note tags (AUD-026)", () => {
   const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
-  Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: { setItem() {} } });
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: storageMock() });
   try {
     D.projects.push({ id: "p1", title: "Home", status: "Active" });
     assert.equal(addCapturedRecord("Task", "Task #home !essential @tomorrow +Home", "Important"), true);
@@ -1201,7 +1201,7 @@ test("Quick Capture stores parsed Task and Event fields and strips Note tags (AU
 
 test("capture and grocery tasks normalize malformed priorities and preserve backup validity (final audit)", () => {
   const hostile = JSON.parse('{"toString":null,"valueOf":null}');
-  withGlobal("localStorage", { setItem() {} }, () => {
+  withGlobal("localStorage", storageMock(), () => {
     for (const value of [{}, hostile, "constructor", null]) {
       setD(fresh({ settings: { defPrio: value } }));
       assert.equal(addCapturedRecord("Task", "Task", value), true);

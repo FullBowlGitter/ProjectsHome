@@ -6,6 +6,7 @@ import { D, setD, fresh, today, add, pushUndo, popUndo, runUndoableAction, clear
 import { undoDepth } from "../js/undo.js";
 import { A } from "../js/views.js";
 import { isValidBackup } from "../js/backup.js";
+import { storageMock } from "./storage-mock.mjs";
 
 beforeEach(() => {
   setD(fresh({}));
@@ -58,7 +59,7 @@ async function withActionDomAsync(run) {
     querySelector: selector => selector === "#main" ? main : selector === "#nav" ? nav : selector === "#toast" ? toastEl : null,
     createElement: () => ({ style: {} }),
   };
-  return withDocumentAsync(doc, () => withGlobalAsync("localStorage", { setItem() {} }, () => withGlobalAsync("setTimeout", () => 1, () => withGlobalAsync("clearTimeout", () => {}, () => run({ main, nav, toastEl })))));
+  return withDocumentAsync(doc, () => withGlobalAsync("localStorage", storageMock(), () => withGlobalAsync("setTimeout", () => 1, () => withGlobalAsync("clearTimeout", () => {}, () => run({ main, nav, toastEl })))));
 }
 
 const keyboardEvent = (target, overrides = {}) => ({
@@ -70,7 +71,7 @@ const keyboardEvent = (target, overrides = {}) => ({
 
 test("Tasks quick-add stores parsed title, tags, priority, date, and project (AUD-025)", () => {
   const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
-  Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: { setItem() {} } });
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: storageMock() });
   try {
     D.projects.push({ id: "p1", title: "Home", status: "Active" });
     assert.equal(addQuickTask("Task #home !essential @tomorrow +Home"), true);
@@ -91,7 +92,7 @@ test("Tasks quick-add stores parsed title, tags, priority, date, and project (AU
 
 test("Tasks quick-add normalizes malformed defaults and preserves backup validity (final audit)", () => {
   const hostile = JSON.parse('{"toString":null,"valueOf":null}');
-  withGlobal("localStorage", { setItem() {} }, () => {
+  withGlobal("localStorage", storageMock(), () => {
     for (const value of [{}, hostile, "constructor", null]) {
       setD(fresh({ settings: { defPrio: value } }));
       assert.equal(addQuickTask("Task"), true);

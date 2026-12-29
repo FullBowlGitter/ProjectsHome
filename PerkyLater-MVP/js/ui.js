@@ -1,5 +1,5 @@
 import { $, esc, K, D, toast, today, fmt, PRIO_LIST, PRIO_INFO, normPrio, byText, parseTags, allTags, S, fresh, setD, WIP } from "./core.js";
-import { perkDB, BAD, setBAD, save, initialiseStorage } from "./state.js";
+import { perkDB, BAD, setBAD, save, initialiseStorage, resumeSync } from "./state.js";
 import { safeImageSrc } from "./entity-view.js";
 
 const DIALOG_FOCUSABLE='input:not([type="hidden"]):not([disabled]),textarea:not([disabled]),select:not([disabled]),button:not([disabled]),summary,a[href],[tabindex="0"]';
@@ -262,6 +262,7 @@ function closeSheet(restoreFocus=true,preserveStack=false){wakeStop();
   document.body.classList.remove("sh");
   updateFab();
   if(restoreFocus&&lastFocus){if(document.contains(lastFocus))lastFocus.focus({preventScroll:true});lastFocus=null}
+  if(s&&!preserveStack)resumeSync();
 }
 function updateFab(){
   const f=$("#fab"),sh=document.body.classList.contains("sh"),menu=$("#fabmenu");

@@ -13,6 +13,10 @@ PerkyLater is a local-first, zero-dependency personal organization PWA. The appl
 - Weekly Review and exercise details include four-week SVG trends. More → Backup and data offers Fitness CSV, Recipes Markdown, and current-filter Tasks Markdown exports.
 - Calendar and Backup views import supported RFC 5545 `.ics` events through the same safety-copy preview used for JSON merges. Supported browsers can also link a local JSON backup file for one-tap saves.
 
+## Navigation behavior
+
+PerkyLater intentionally starts at `index.html` and keeps tab, subview, and list-query state in memory only. Reloads and installed cold starts open the default view. Direct tab URLs, deep links, route restoration, and manifest shortcuts are not supported. Back/Forward traverse browser documents, not application tabs. This is accepted product behavior (PL-016), not an unfinished routing implementation. Any future change requires a separate design for URL/history state, cold starts, Back/Forward, and shortcuts with online and offline verification.
+
 ## Run locally
 
 Serve this directory on loopback, then open the displayed loopback URL. HTTPS or a loopback origin (`localhost`, `127.0.0.1`, or `::1`) is required for service-worker registration.

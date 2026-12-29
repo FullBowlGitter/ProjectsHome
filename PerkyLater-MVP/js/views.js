@@ -1554,7 +1554,8 @@ const A={
     return persistWithCleanup(clearRecoveryData,{
       message:"Wipe has not been confirmed. Retry or export a backup before reloading.",
       cleanupMessage:"App data was reset, but some recovery copies could not be deleted. Retry cleanup or reload to review the preserved copies.",
-      onCommitted:()=>{clearUndo();applyTheme();render()},
+      onCommitted:()=>clearUndo(),
+      onSettled:()=>{applyTheme();render()},
       onSaved:()=>toast("All data deleted"),
     });
   }

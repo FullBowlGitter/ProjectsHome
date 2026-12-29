@@ -515,7 +515,7 @@ test("wipe preserves recovery evidence and Undo until the main save commits (PL-
   });
 });
 
-test("wipe warns about incomplete recovery cleanup and Retry finishes without rewriting the reset (P2-AUD-003)", async () => {
+test("wipe warns about incomplete recovery cleanup and renders current recovery actions after Retry (P2-AUD-003/P2-AUD-005)", async () => {
   await withHarness(async harness => {
     D.tasks.push({ id: "local", title: "Local", done: false });
     await saveBeforeImport();
@@ -523,8 +523,10 @@ test("wipe warns about incomplete recovery cleanup and Retry finishes without re
     harness.values.set(K + "-corrupt", "raw corrupt data");
     harness.values.set(K + "-sync-conflict", "private conflict");
     const removeItem = harness.storage.removeItem;
+    let denyCleanup = true;
     harness.storage.removeItem = function (key) {
-      if (key === K + "-corrupt") throw new Error("Denied");
+      harness.doc.operations.push("cleanup:" + key);
+      if (denyCleanup && key === K + "-corrupt") throw new Error("Denied");
       return removeItem.call(this, key);
     };
     try {
@@ -541,13 +543,15 @@ test("wipe warns about incomplete recovery cleanup and Retry finishes without re
       const panel = harness.doc.querySelector("#unsaved");
       assert.ok(panel);
       assert.match(panel.children[0].textContent, /recovery copies.*could not be deleted/i);
+      assert.ok(harness.doc.operations.lastIndexOf("render") > harness.doc.operations.lastIndexOf("cleanup:" + K + "-sync-conflict"));
       const writes = harness.storage.writes;
-      harness.storage.removeItem = removeItem;
+      denyCleanup = false;
       await panel.children[1].children[0].onclick();
       assert.equal(harness.storage.writes, writes);
       assert.equal(harness.values.has(K + "-corrupt"), false);
       assert.equal(harness.doc.querySelector("#unsaved"), null);
       assert.equal(harness.toast.textContent, "All data deleted");
+      assert.ok(harness.doc.operations.lastIndexOf("render") > harness.doc.operations.lastIndexOf("cleanup:" + K + "-corrupt"));
     } finally { harness.storage.removeItem = removeItem; }
   });
 });

@@ -102,7 +102,7 @@ export const persist=options=>confirmSave(save(),options);
 
 export const persistWithCleanup=(cleanup,options={})=>{
   let mainSaved=false;
-  const {cleanupMessage,onCommitted,...confirmOptions}=options;
+  const {cleanupMessage,onCommitted,onSettled,...confirmOptions}=options;
   confirmOptions.retry=()=>confirmSave(run(),confirmOptions);
   const run=async()=>{
     if(!mainSaved){
@@ -111,7 +111,9 @@ export const persistWithCleanup=(cleanup,options={})=>{
       if(cleanupMessage)confirmOptions.message=cleanupMessage;
       if(onCommitted)await onCommitted();
     }
-    return cleanup();
+    const cleaned=await cleanup();
+    if(onSettled)await onSettled(cleaned);
+    return cleaned;
   };
   return confirmSave(run(),confirmOptions);
 };

@@ -85,6 +85,22 @@ export const confirmSave=async(promise,options={})=>{
 
 export const persist=options=>confirmSave(save(),options);
 
+export const persistWithCleanup=(cleanup,options={})=>{
+  let mainSaved=false;
+  const {cleanupMessage,onCommitted,...confirmOptions}=options;
+  confirmOptions.retry=()=>confirmSave(run(),confirmOptions);
+  const run=async()=>{
+    if(!mainSaved){
+      if(!await save())return false;
+      mainSaved=true;
+      if(cleanupMessage)confirmOptions.message=cleanupMessage;
+      if(onCommitted)await onCommitted();
+    }
+    return cleanup();
+  };
+  return confirmSave(run(),confirmOptions);
+};
+
 export const persistDelete=async(type,id,options={})=>{
   if(unsavedPanel&&!resolutionDepth){
     toast("Retry, export, or reload before starting another change.","warn");

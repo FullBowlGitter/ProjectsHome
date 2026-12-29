@@ -515,6 +515,43 @@ test("wipe preserves recovery evidence and Undo until the main save commits (PL-
   });
 });
 
+test("wipe warns about incomplete recovery cleanup and Retry finishes without rewriting the reset (P2-AUD-003)", async () => {
+  await withHarness(async harness => {
+    D.tasks.push({ id: "local", title: "Local", done: false });
+    await saveBeforeImport();
+    pushUndo();
+    harness.values.set(K + "-corrupt", "raw corrupt data");
+    harness.values.set(K + "-sync-conflict", "private conflict");
+    const removeItem = harness.storage.removeItem;
+    harness.storage.removeItem = function (key) {
+      if (key === K + "-corrupt") throw new Error("Denied");
+      return removeItem.call(this, key);
+    };
+    try {
+      const wiping = A.wipe();
+      await Promise.resolve();
+      harness.doc.querySelector("#askov").querySelector("#ay").click();
+      assert.equal(await wiping, false);
+      assert.deepEqual(JSON.parse(harness.values.get(K)).data.tasks, []);
+      assert.equal(harness.values.has(K + "-before-import"), false);
+      assert.equal(harness.values.get(K + "-corrupt"), "raw corrupt data");
+      assert.equal(harness.values.has(K + "-sync-conflict"), false);
+      assert.equal(undoDepth(), 0);
+      assert.notEqual(harness.toast.textContent, "All data deleted");
+      const panel = harness.doc.querySelector("#unsaved");
+      assert.ok(panel);
+      assert.match(panel.children[0].textContent, /recovery copies.*could not be deleted/i);
+      const writes = harness.storage.writes;
+      harness.storage.removeItem = removeItem;
+      await panel.children[1].children[0].onclick();
+      assert.equal(harness.storage.writes, writes);
+      assert.equal(harness.values.has(K + "-corrupt"), false);
+      assert.equal(harness.doc.querySelector("#unsaved"), null);
+      assert.equal(harness.toast.textContent, "All data deleted");
+    } finally { harness.storage.removeItem = removeItem; }
+  });
+});
+
 test("calendar import aborts its confirmed merge when the safety copy fails (PL-004)", async () => {
   await withHarness(async harness => {
     const before = JSON.stringify(D);

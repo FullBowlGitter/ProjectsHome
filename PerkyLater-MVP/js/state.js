@@ -31,6 +31,7 @@ const openPerkDB=()=>new Promise((resolve,reject)=>{
 });
 const idbGet=key=>new Promise((resolve,reject)=>{const tx=perkDB.transaction("state","readonly"),q=tx.objectStore("state").get(key);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)});
 const idbPut=(key,value)=>new Promise((resolve,reject)=>{const tx=perkDB.transaction("state","readwrite");tx.objectStore("state").put(value,key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)});
+const idbDelete=key=>new Promise((resolve,reject)=>{const tx=perkDB.transaction("state","readwrite");tx.objectStore("state").delete(key);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error||new Error("IndexedDB delete failed"));tx.onabort=()=>reject(tx.error||new Error("IndexedDB delete was aborted"))});
 const copy=value=>structuredClone(value);
 const revisionOf=entry=>Number.isSafeInteger(entry?.revision)&&entry.revision>=0?entry.revision:0;
 const savedAtOf=entry=>Number.isFinite(entry?.savedAt)?entry.savedAt:0;
@@ -445,7 +446,7 @@ let beforeImport=null;
 const hasPrev=()=>!!beforeImport;
 const readBeforeImport=async()=>{
   let idbE=null,lsE=null;
-  if(idbReady)try{idbE=parseStoreEntry(await idbGet("before-import"),"idb")}catch(e){console.warn("Could not load the IndexedDB pre-import snapshot.",e)}
+  if(perkDB)try{idbE=parseStoreEntry(await idbGet("before-import"),"idb")}catch(e){console.warn("Could not load the IndexedDB pre-import snapshot.",e)}
   try{
     const raw=localStorage.getItem(K+"-before-import");
     lsE=parseStoreEntry(raw===null?null:JSON.parse(raw),"local",raw);
@@ -472,6 +473,31 @@ const getBeforeImport=async()=>{
   if(!beforeImport)beforeImport=await readBeforeImport();
   return beforeImport?copy(beforeImport.data):null;
 };
-const clearBeforeImport=()=>{beforeImport=null;if(idbReady)try{const tx=perkDB.transaction("state","readwrite");tx.objectStore("state").delete("before-import");tx.onerror=()=>console.warn("Could not clear the IndexedDB pre-import snapshot.",tx.error);tx.onabort=()=>console.warn("Clearing the IndexedDB pre-import snapshot was aborted.",tx.error)}catch(e){console.warn("Could not clear the IndexedDB pre-import snapshot.",e)}try{localStorage.removeItem(K+"-before-import")}catch(e){console.warn("Could not clear the local pre-import snapshot.",e)}};
+const clearStoredKey=async(key,localKey)=>{
+  let idbClean=true,localClean=true;
+  if(perkDB)try{
+    await idbDelete(key);
+    idbClean=(await idbGet(key))===undefined;
+  }catch(e){console.warn("Could not verify IndexedDB recovery cleanup for "+key+".",e);idbClean=false}
+  try{
+    localStorage.removeItem(localKey);
+    localClean=localStorage.getItem(localKey)===null;
+  }catch(e){console.warn("Could not verify local recovery cleanup for "+localKey+".",e);localClean=false}
+  return idbClean&&localClean;
+};
+const clearBeforeImport=async()=>{
+  const cleaned=await clearStoredKey("before-import",K+"-before-import");
+  beforeImport=await readBeforeImport();
+  return cleaned;
+};
+const clearRecoveryData=async()=>{
+  const results=await Promise.all([
+    clearBeforeImport(),
+    clearStoredKey("app-corrupt",K+"-corrupt"),
+    clearStoredKey("sync-conflict",K+"-sync-conflict"),
+  ]);
+  beforeImport=await readBeforeImport();
+  return results.every(Boolean);
+};
 
-export { loadLocalFallback, perkDB, BAD, badPreserved, badSchema, setAfterInit, setBAD, setSyncHandlers, setConflictHandler, startSync, resumeSync, save, initialiseStorage, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport };
+export { loadLocalFallback, perkDB, BAD, badPreserved, badSchema, setAfterInit, setBAD, setSyncHandlers, setConflictHandler, startSync, resumeSync, save, initialiseStorage, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport, clearRecoveryData };

@@ -5,7 +5,7 @@ import { seed, save, saveBeforeImport, getBeforeImport, clearBeforeImport } from
 
 const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
 
-beforeEach(() => {
+beforeEach(async () => {
   const data = new Map();
   Object.defineProperty(globalThis, "localStorage", {
     configurable: true,
@@ -17,7 +17,7 @@ beforeEach(() => {
     },
   });
   setD(fresh({}));
-  clearBeforeImport();
+  await clearBeforeImport();
 });
 
 after(() => {
@@ -218,6 +218,20 @@ test("Merge cannot mutate the pre-import snapshot and restores are isolated (AUD
   const again = await getBeforeImport();
   assert.equal(again.tasks[0].title, "Before");
   assert.equal(again.tasks.length, 1);
+});
+
+test("clearBeforeImport reports denied local cleanup and keeps the snapshot discoverable (P2-AUD-003)", async () => {
+  D.tasks.push({ id: "private", title: "Private" });
+  await saveBeforeImport();
+  const removeItem = localStorage.removeItem;
+  localStorage.removeItem = () => { throw new Error("Denied"); };
+  try {
+    assert.equal(await clearBeforeImport(), false);
+    assert.equal((await getBeforeImport()).tasks[0].id, "private");
+  } finally {
+    localStorage.removeItem = removeItem;
+    await clearBeforeImport();
+  }
 });
 
 test("seed refuses newer and unknown schema versions before mutation", () => {

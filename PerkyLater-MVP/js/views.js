@@ -1,9 +1,9 @@
 import { $, esc, K, D, toast, p2, pd, today, fileStamp, fmt, add, diffDays, dname, ws, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, eventKind, GR, byText, parseTags, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, S, SCHEMA_VERSION, cleanAddressForMaps, pn, rname, graph, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, fresh, mergeData, diffMerge, sortTasks, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, prLine, invalidateGraph, taskFilt, setD, runUndoableAction, snapshotCollection, buildICSLines, buildSingleEventICS, pushUndo, clearUndo, setUndoRestore } from "./core.js";
-import { setBAD, seed, setRel, delRel, saveBeforeImport, getBeforeImport, clearBeforeImport, perkDB } from "./state.js";
+import { setBAD, seed, setRel, delRel, saveBeforeImport, getBeforeImport, clearRecoveryData, perkDB } from "./state.js";
 import { ask, PX, burstEl, field, markSheetDirty, checkProjectWip, isSheetDirty, confirmSheetDiscard, tryClose, sheet, closeSheet, updateFab, COND, wireFormHelpers, wakeSet, applyTheme, setOnSheetClose, setBeforeSheetClose } from "./ui.js";
 import { readBackupFile, backupLinkStatus, linkBackupFile, saveLinkedBackup, unlinkBackupFile, isValidBackup } from "./backup.js";
 import { quickPreview, addCapturedRecord } from "./capture.js";
-import { confirmSave, persist, persistDelete, clearUnsaved } from "./persistence.js";
+import { confirmSave, persist, persistDelete, persistWithCleanup, clearUnsaved } from "./persistence.js";
 import { reviewTrends, exerciseTrends } from "./trends.js";
 import { action, mapHref, contactActions, contactFormValue, quoteFormValue, peopleQuoteItems, detailHeading, safeImageSrc } from "./entity-view.js";
 import { recipeCard, scaleRecipe } from "./recipe-view.js";
@@ -1551,10 +1551,12 @@ const A={
   wipe:async()=>{
     if(!await ask("Delete all PerkyLater data on this device? This cannot be undone."))return false;
     setD(fresh({}));setBAD(null);seed();
-    return persist({onSaved:()=>{
-      clearUndo();clearBeforeImport();try{localStorage.removeItem(K+"-corrupt")}catch(e){console.warn("Could not clear recovery data",e)}
-      applyTheme();render();toast("All data deleted");
-    }});
+    return persistWithCleanup(clearRecoveryData,{
+      message:"Wipe has not been confirmed. Retry or export a backup before reloading.",
+      cleanupMessage:"App data was reset, but some recovery copies could not be deleted. Retry cleanup or reload to review the preserved copies.",
+      onCommitted:()=>{clearUndo();applyTheme();render()},
+      onSaved:()=>toast("All data deleted"),
+    });
   }
 };
 

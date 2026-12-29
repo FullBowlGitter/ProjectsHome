@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { D, K, fresh, setD } from "../js/core.js";
-import { initialiseStorage, saveBeforeImport, getBeforeImport, startSync } from "../js/state.js";
+import { initialiseStorage, saveBeforeImport, getBeforeImport, clearBeforeImport, clearRecoveryData, startSync } from "../js/state.js";
 import { idbMock, lockMock } from "./idb-mock.mjs";
 import { storageMock } from "./storage-mock.mjs";
 
@@ -55,6 +55,92 @@ test("pre-import safety copies are durable, newest after reload, and failure is 
     assert.ok(earlier.tasks.some(task => task.id === "local"), "the earlier durable copy remains available");
     assert.equal(earlier.tasks.some(task => task.id === "untouched"), false, "a failed copy does not replace the earlier snapshot");
   } finally {
+    startSync()?.close();
+    for (const [name, descriptor] of descriptors) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else delete globalThis[name];
+    }
+  }
+});
+
+test("clearBeforeImport waits for IndexedDB deletion and preserves an aborted snapshot (P2-AUD-003)", async () => {
+  const store = idbMock(), storage = storageMock();
+  const names = ["window", "indexedDB", "localStorage", "document", "navigator", "BroadcastChannel"];
+  const descriptors = new Map(names.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
+  const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
+  class Channel { postMessage() {} close() {} }
+  try {
+    Object.defineProperty(globalThis, "window", { configurable: true, writable: true, value: globalThis });
+    Object.defineProperty(globalThis, "indexedDB", { configurable: true, writable: true, value: store.indexedDB });
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: storage });
+    Object.defineProperty(globalThis, "document", { configurable: true, writable: true, value: { querySelector: selector => selector === "#toast" ? toastEl : null } });
+    Object.defineProperty(globalThis, "navigator", { configurable: true, writable: true, value: { locks: lockMock() } });
+    Object.defineProperty(globalThis, "BroadcastChannel", { configurable: true, writable: true, value: Channel });
+    setD(fresh({ tasks: [{ id: "private", title: "Private" }] }));
+    await initialiseStorage();
+    assert.equal(await saveBeforeImport(), true);
+    store.control.abortKeys.add("before-import");
+    assert.equal(await clearBeforeImport(), false);
+    assert.equal((await getBeforeImport()).tasks[0].id, "private");
+    store.control.abortKeys.delete("before-import");
+    assert.equal(await clearBeforeImport(), true);
+    assert.equal(await getBeforeImport(), null);
+  } finally {
+    store.control.abortKeys.clear();
+    await clearBeforeImport();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    startSync()?.close();
+    for (const [name, descriptor] of descriptors) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else delete globalThis[name];
+    }
+  }
+});
+
+test("recovery cleanup verifies every backend and preserves partial remnants for Retry (P2-AUD-003)", async () => {
+  const store = idbMock(), storage = storageMock();
+  const names = ["window", "indexedDB", "localStorage", "document", "navigator", "BroadcastChannel"];
+  const descriptors = new Map(names.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
+  const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
+  class Channel { postMessage() {} close() {} }
+  const removeItem = storage.removeItem;
+  try {
+    Object.defineProperty(globalThis, "window", { configurable: true, writable: true, value: globalThis });
+    Object.defineProperty(globalThis, "indexedDB", { configurable: true, writable: true, value: store.indexedDB });
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: storage });
+    Object.defineProperty(globalThis, "document", { configurable: true, writable: true, value: { querySelector: selector => selector === "#toast" ? toastEl : null } });
+    Object.defineProperty(globalThis, "navigator", { configurable: true, writable: true, value: { locks: lockMock() } });
+    Object.defineProperty(globalThis, "BroadcastChannel", { configurable: true, writable: true, value: Channel });
+    setD(fresh({ tasks: [{ id: "private", title: "Private" }] }));
+    await initialiseStorage();
+    assert.equal(await saveBeforeImport(), true);
+    storage.setItem(K + "-before-import", JSON.stringify(store.records.get("before-import")));
+    store.records.set("app-corrupt", "raw IndexedDB corrupt data");
+    store.records.set("sync-conflict", { private: "IndexedDB conflict" });
+    storage.setItem(K + "-corrupt", "raw local corrupt data");
+    storage.setItem(K + "-sync-conflict", "private local conflict");
+    store.control.abortKeys.add("before-import");
+    store.control.keepKeys.add("app-corrupt");
+    storage.removeItem = function (key) {
+      if (key === K + "-sync-conflict") throw new Error("Denied");
+      return removeItem.call(this, key);
+    };
+    assert.equal(await clearRecoveryData(), false);
+    assert.equal(store.records.has("before-import"), true);
+    assert.equal(store.records.has("app-corrupt"), true);
+    assert.equal(store.records.has("sync-conflict"), false);
+    assert.equal(storage.values.has(K + "-before-import"), false);
+    assert.equal(storage.values.has(K + "-corrupt"), false);
+    assert.equal(storage.values.get(K + "-sync-conflict"), "private local conflict");
+    assert.equal((await getBeforeImport()).tasks[0].id, "private");
+    store.control.abortKeys.clear();store.control.keepKeys.clear();storage.removeItem = removeItem;
+    assert.equal(await clearRecoveryData(), true);
+    for (const key of ["before-import", "app-corrupt", "sync-conflict"]) assert.equal(store.records.has(key), false, key);
+    for (const key of [K + "-before-import", K + "-corrupt", K + "-sync-conflict"]) assert.equal(storage.values.has(key), false, key);
+    assert.equal(await getBeforeImport(), null);
+  } finally {
+    store.control.abortKeys.clear();store.control.keepKeys.clear();storage.removeItem = removeItem;
+    await clearRecoveryData();
     startSync()?.close();
     for (const [name, descriptor] of descriptors) {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);

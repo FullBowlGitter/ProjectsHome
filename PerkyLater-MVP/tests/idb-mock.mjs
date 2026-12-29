@@ -11,7 +11,7 @@ export const lockMock = () => {
 
 export const idbMock = () => {
   const records = new Map(), writes = [];
-  const control = { holdAppPut: false, pendingAppPut: null, holdBeforeImport: false, pendingBeforeImport: null, failKeys: new Set() };
+  const control = { holdAppPut: false, pendingAppPut: null, holdBeforeImport: false, pendingBeforeImport: null, failKeys: new Set(), abortKeys: new Set(), keepKeys: new Set() };
   const db = {
     objectStoreNames: { contains: () => true },
     createObjectStore() {},
@@ -35,7 +35,14 @@ export const idbMock = () => {
           else queueMicrotask(() => tx.oncomplete?.());
         },
         delete(key) {
-          records.delete(key);
+          if (control.failKeys.has(key) || control.abortKeys.has(key)) {
+            queueMicrotask(() => {
+              tx.error = new Error("Forced IndexedDB delete failure: " + key);
+              if (control.abortKeys.has(key)) tx.onabort?.(); else tx.onerror?.();
+            });
+            return;
+          }
+          if (!control.keepKeys.has(key)) records.delete(key);
           queueMicrotask(() => tx.oncomplete?.());
         },
       });

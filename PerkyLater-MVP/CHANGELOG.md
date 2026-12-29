@@ -4,6 +4,7 @@
 - Made cross-tab saves revisioned and conflict-safe, with three-way merges, durable conflict copies, explicit resolution, and deferred dirty-sheet synchronisation
 - Validated stored envelopes and nested data before hydration, preserved corrupt records for recovery, paused unsafe writes, and normalized malformed capture defaults before persistence
 - Refused newer or unknown schema versions before migration, preserved their raw records with an update-required recovery path, and kept supported older migrations idempotent
+- Required a verified durable safety copy before every import or previous-data restore, added local fallback and newest-copy recovery, and aborted without mutation when neither backend could preserve one
 
 ## 0.1.0
 - Switched to semantic versioning (MAJOR.MINOR.PATCH, currently 0.x while in MVP); the old `v54` integer counter is retired

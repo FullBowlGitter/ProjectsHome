@@ -952,6 +952,7 @@ function exportCalendarSheet(){
     downloadText(lines.join("\r\n")+"\r\n","text/calendar;charset=utf-8","perkylater-calendar.ics");closeSheet();toast("Calendar export downloaded");
   };
 }
+const recoveryCopyError="Could not create a recovery copy. Nothing was changed.";
 function mergePreviewSheet(o){
   const diff=diffMerge(D,o),previewValue=value=>{
     const text=JSON.stringify(value);
@@ -969,8 +970,15 @@ function mergePreviewSheet(o){
     confirming=true;
     $("#sv").disabled=true;
     $("#cn").disabled=true;
-    await saveBeforeImport();
+    const saved=await saveBeforeImport();
     if(document.querySelector(".sheet")!==sheetEl)return;
+    if(!saved){
+      confirming=false;
+      $("#sv").disabled=false;
+      $("#cn").disabled=false;
+      toast(recoveryCopyError);
+      return;
+    }
     const r=mergeData(D,o);
     seed();applyTheme();save();closeSheet();render();toast("Merged: "+r.added+" added, "+r.updated+" updated");
   };
@@ -1200,7 +1208,7 @@ const A={
       if(!await ask("Replace everything on this device? You have "+cnt(D)+" items and the backup has "+cnt(o)+". Anything that isn't in the backup will be lost.",{ok:"Continue"}))return;
       const w=await ask("Last check. Type REPLACE to swap all your data for the backup.",{input:true,ok:"Replace everything"});
       if(!w||w.trim().toUpperCase()!=="REPLACE")return toast("Nothing was changed");
-      await saveBeforeImport();
+      if(!await saveBeforeImport())return toast(recoveryCopyError);
       setD(fresh(o));clearUndo();setBAD(null);try{localStorage.removeItem(K+"-corrupt")}catch(e){console.warn("Could not clear corrupt backup marker",e)}
       seed();applyTheme();save();render();toast("Backup restored. Your previous data was kept as a safety copy.");
     }else mergePreviewSheet(o);
@@ -1209,7 +1217,7 @@ const A={
     const o=await getBeforeImport();
     if(!o||typeof o!=="object")return toast("No earlier copy was found");
     if(!await ask("Restore the data you had before the last import? What is on this device now will be swapped out, and kept as a new safety copy.",{ok:"Restore"}))return;
-    await saveBeforeImport();
+    if(!await saveBeforeImport())return toast(recoveryCopyError);
     setD(fresh(o));clearUndo();seed();applyTheme();save();render();toast("Previous data restored");
   },
   wipe:async()=>{

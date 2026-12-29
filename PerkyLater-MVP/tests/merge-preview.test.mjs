@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test, beforeEach } from "node:test";
 import { D, setD, fresh, clearUndo, SCHEMA_VERSION, K } from "../js/core.js";
 import { A, goTab, importCalendar } from "../js/views.js";
+import { saveBeforeImport, getBeforeImport } from "../js/state.js";
 
 class FakeElement {
   constructor(doc, tagName, parseHTML = false) {
@@ -310,5 +311,110 @@ test("calendar import rejects malformed and empty files without opening a merge 
     assert.equal(harness.toast.textContent, "That calendar contains unsupported event data");
     assert.equal(JSON.stringify(D), before);
     assert.equal(harness.writes.length, 0);
+  });
+});
+
+const recoveryCopyError = "Could not create a recovery copy. Nothing was changed.";
+
+function rejectSafetyCopy(harness) {
+  const original = harness.storage.setItem;
+  harness.storage.setItem = function (key, value) {
+    if (key === K + "-before-import") throw new Error("Quota exceeded");
+    return original.call(this, key, value);
+  };
+  return original;
+}
+
+async function confirmReplace(harness, incoming) {
+  harness.box.value = JSON.stringify({ schema_version: SCHEMA_VERSION, data: incoming });
+  const restoring = A.restore();
+  let confirmation = harness.doc.querySelector("#askov");
+  assert.ok(confirmation);
+  confirmation.querySelector("#aa").click();
+  await Promise.resolve();
+  confirmation = harness.doc.querySelector("#askov");
+  assert.ok(confirmation);
+  confirmation.querySelector("#ay").click();
+  await Promise.resolve();
+  confirmation = harness.doc.querySelector("#askov");
+  assert.ok(confirmation);
+  confirmation.querySelector("#aq").value = "REPLACE";
+  confirmation.querySelector("#ay").click();
+  return restoring;
+}
+
+test("merge confirmation aborts without a durable safety copy and can be retried (PL-004)", async () => {
+  await withHarness(async harness => {
+    D.tasks.push({ id: "local", title: "Local", done: false, updated_at: "2026-01-01" });
+    const incoming = fresh({ tasks: [{ id: "incoming", title: "Incoming", done: false, updated_at: "2026-01-01" }] });
+    await openMergePreview(harness, incoming);
+    const before = JSON.stringify(D), preview = harness.doc.querySelector(".sheet");
+    const original = rejectSafetyCopy(harness), confirm = harness.doc.querySelector("#sv"), cancel = harness.doc.querySelector("#cn");
+    await confirm.onclick();
+    assert.equal(JSON.stringify(D), before);
+    assert.equal(harness.values.has(K), false);
+    assert.equal(harness.doc.querySelector(".sheet"), preview);
+    assert.equal(confirm.disabled, false);
+    assert.equal(cancel.disabled, false);
+    assert.equal(harness.toast.textContent, recoveryCopyError);
+
+    harness.storage.setItem = original;
+    await confirm.onclick();
+    assert.deepEqual(D.tasks.map(task => task.id), ["local", "incoming"]);
+    assert.equal(harness.doc.querySelector(".sheet"), null);
+    assert.match(harness.toast.textContent, /Merged: 1 added, 0 updated/);
+  });
+});
+
+test("replace restore aborts before mutation when its safety copy fails (PL-004)", async () => {
+  await withHarness(async harness => {
+    D.tasks.push({ id: "local", title: "Local", done: false });
+    const before = JSON.stringify(D);
+    rejectSafetyCopy(harness);
+    await confirmReplace(harness, fresh({ tasks: [{ id: "incoming", title: "Incoming", done: false }] }));
+    assert.equal(JSON.stringify(D), before);
+    assert.equal(harness.values.has(K), false);
+    assert.equal(harness.values.has(K + "-before-import"), false);
+    assert.equal(harness.toast.textContent, recoveryCopyError);
+  });
+});
+
+test("previous restore aborts and retains the earlier safety copy when a new copy fails (PL-004)", async () => {
+  await withHarness(async harness => {
+    D.tasks.push({ id: "previous", title: "Previous", done: false });
+    await saveBeforeImport();
+    D.tasks.push({ id: "current", title: "Current", done: false });
+    const before = JSON.stringify(D);
+    rejectSafetyCopy(harness);
+    const restoring = A.prev();
+    await Promise.resolve();
+    const confirmation = harness.doc.querySelector("#askov");
+    assert.ok(confirmation);
+    confirmation.querySelector("#ay").click();
+    await restoring;
+    assert.equal(JSON.stringify(D), before);
+    assert.equal(harness.values.has(K), false);
+    assert.equal(harness.toast.textContent, recoveryCopyError);
+    assert.equal((await getBeforeImport()).tasks[0].id, "previous");
+  });
+});
+
+test("calendar import aborts its confirmed merge when the safety copy fails (PL-004)", async () => {
+  await withHarness(async harness => {
+    const before = JSON.stringify(D);
+    const text = [
+      "BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VEVENT",
+      "UID:calendar@example.com", "DTSTAMP:20260301T120000Z",
+      "DTSTART:20260302T093000", "DTEND:20260302T103000", "SUMMARY:Calendar",
+      "END:VEVENT", "END:VCALENDAR", "",
+    ].join("\r\n");
+    assert.equal(importCalendar(text), true);
+    const preview = harness.doc.querySelector(".sheet");
+    rejectSafetyCopy(harness);
+    await harness.doc.querySelector("#sv").onclick();
+    assert.equal(JSON.stringify(D), before);
+    assert.equal(harness.doc.querySelector(".sheet"), preview);
+    assert.equal(harness.values.has(K), false);
+    assert.equal(harness.toast.textContent, recoveryCopyError);
   });
 });

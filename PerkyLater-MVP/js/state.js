@@ -443,13 +443,34 @@ function delRel(a,b){clr(a,b);save()}
 
 let beforeImport=null;
 const hasPrev=()=>!!beforeImport;
-const saveBeforeImport=async()=>{beforeImport={savedAt:Date.now(),data:structuredClone(D)};if(idbReady){try{await idbPut("before-import",beforeImport)}catch(e){console.warn("Could not save pre-import snapshot",e)}}else{try{localStorage.setItem(K+"-before-import",JSON.stringify(beforeImport))}catch(e){console.warn("Could not save pre-import snapshot",e)}}};
-const loadBeforeImport=async()=>{if(idbReady)try{beforeImport=normStore(await idbGet("before-import"))}catch(e){console.warn("Could not load the IndexedDB pre-import snapshot.",e)}if(!beforeImport)try{beforeImport=normStore(JSON.parse(localStorage.getItem(K+"-before-import")||"null"))}catch(e){console.warn("Could not load the local pre-import snapshot.",e)}};
+const readBeforeImport=async()=>{
+  let idbE=null,lsE=null;
+  if(idbReady)try{idbE=parseStoreEntry(await idbGet("before-import"),"idb")}catch(e){console.warn("Could not load the IndexedDB pre-import snapshot.",e)}
+  try{
+    const raw=localStorage.getItem(K+"-before-import");
+    lsE=parseStoreEntry(raw===null?null:JSON.parse(raw),"local",raw);
+  }catch(e){console.warn("Could not load the local pre-import snapshot.",e)}
+  return pickStoreEntry(idbE,lsE);
+};
+const saveBeforeImport=async()=>{
+  let snapshot;
+  try{snapshot={savedAt:Math.max(Date.now(),(beforeImport?.savedAt||0)+1),data:copy(D)}}catch(e){console.warn("Could not copy data before import.",e);return false}
+  if(idbReady){
+    try{await idbPut("before-import",snapshot);beforeImport=snapshot;return true}
+    catch(e){console.warn("Could not save the IndexedDB pre-import snapshot; trying local storage.",e)}
+  }
+  try{
+    const raw=JSON.stringify(snapshot);
+    localStorage.setItem(K+"-before-import",raw);
+    if(localStorage.getItem(K+"-before-import")!==raw)throw new Error("The local pre-import snapshot could not be verified");
+    beforeImport=snapshot;
+    return true;
+  }catch(e){console.warn("Could not save the local pre-import snapshot.",e);return false}
+};
+const loadBeforeImport=async()=>{beforeImport=await readBeforeImport()};
 const getBeforeImport=async()=>{
-  if(beforeImport)return structuredClone(beforeImport.data);
-  if(idbReady)try{const e=normStore(await idbGet("before-import"));if(e){beforeImport=e;return structuredClone(e.data)}}catch(e){console.warn("Could not read the IndexedDB pre-import snapshot.",e)}
-  try{const e=normStore(JSON.parse(localStorage.getItem(K+"-before-import")||"null"));if(e){beforeImport=e;return structuredClone(e.data)}}catch(e){console.warn("Could not read the local pre-import snapshot.",e)}
-  return null;
+  if(!beforeImport)beforeImport=await readBeforeImport();
+  return beforeImport?copy(beforeImport.data):null;
 };
 const clearBeforeImport=()=>{beforeImport=null;if(idbReady)try{const tx=perkDB.transaction("state","readwrite");tx.objectStore("state").delete("before-import");tx.onerror=()=>console.warn("Could not clear the IndexedDB pre-import snapshot.",tx.error);tx.onabort=()=>console.warn("Clearing the IndexedDB pre-import snapshot was aborted.",tx.error)}catch(e){console.warn("Could not clear the IndexedDB pre-import snapshot.",e)}try{localStorage.removeItem(K+"-before-import")}catch(e){console.warn("Could not clear the local pre-import snapshot.",e)}};
 

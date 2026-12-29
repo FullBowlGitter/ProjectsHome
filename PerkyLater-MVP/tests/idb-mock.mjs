@@ -11,7 +11,7 @@ export const lockMock = () => {
 
 export const idbMock = () => {
   const records = new Map(), writes = [];
-  const control = { holdAppPut: false, pendingAppPut: null, failKeys: new Set() };
+  const control = { holdAppPut: false, pendingAppPut: null, holdBeforeImport: false, pendingBeforeImport: null, failKeys: new Set() };
   const db = {
     objectStoreNames: { contains: () => true },
     createObjectStore() {},
@@ -31,6 +31,7 @@ export const idbMock = () => {
           }
           records.set(key, structuredClone(value));
           if (control.holdAppPut && key === "app") control.pendingAppPut = () => tx.oncomplete?.();
+          else if (control.holdBeforeImport && key === "before-import") control.pendingBeforeImport = () => tx.oncomplete?.();
           else queueMicrotask(() => tx.oncomplete?.());
         },
         delete(key) {
@@ -54,6 +55,12 @@ export const idbMock = () => {
       const release = control.pendingAppPut;
       control.pendingAppPut = null;
       control.holdAppPut = false;
+      release?.();
+    },
+    releaseBeforeImport() {
+      const release = control.pendingBeforeImport;
+      control.pendingBeforeImport = null;
+      control.holdBeforeImport = false;
       release?.();
     },
   };

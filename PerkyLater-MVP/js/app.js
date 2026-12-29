@@ -6,6 +6,7 @@ import { syncGroupOpen } from "./view-utils.js";
 import { toggleListFilterTarget } from "./filters.js";
 import { isEditableTarget, modalSurfaceOpen, runAction, handleGlobalUndo, addQuickTask, handleCardNavigation, handleChecklistAddKey, addQuote, syncSchemaAllowed, syncSheetAllowed, serviceWorkerAllowed } from "./app-helpers.js";
 import { confirmSave, persist, persistDelete, containUnsavedInteraction, unsavedResolutionActive, setUnsavedResolutionHandler } from "./persistence.js";
+import { requestPersistentStorage } from "./data-view.js";
 
 function init() {
   for(const type of ["pointerdown","mousedown","click","keydown","beforeinput","input","change","submit","touchstart","touchmove","touchend","drop"])
@@ -207,7 +208,7 @@ function init() {
 
   /* ---------------- PWA ---------------- */
   // Static manifest.webmanifest and icons are linked in index.html; sw.js precaches them.
-  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
+  requestPersistentStorage();
   if ("serviceWorker" in navigator && serviceWorkerAllowed(location))
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(e => console.warn("Service worker registration failed.", e)));
 

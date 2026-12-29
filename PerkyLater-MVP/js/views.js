@@ -11,7 +11,7 @@ import { buildWorkoutForm, exerciseHistory } from "./workout.js";
 import { createRestTimer, prepareRestCue } from "./rest-timer.js";
 import { globalSearchText } from "./search.js";
 import { dataView } from "./data-view.js";
-import { parseICS } from "./ics.js";
+import { parseICS, validExportDate } from "./ics.js";
 import { openG, openC, taskQ, setTaskQ } from "./view-state.js";
 import { filterCards, filterRenderedSearch, captureFocus, restoreFocus } from "./view-utils.js";
 import { buildViewIndexes, setRenderIndexes, live, isInbox } from "./view-indexes.js";
@@ -1173,10 +1173,14 @@ function exportSingleEventICS(eventId){
 }
 function exportCalendarSheet(){
   const saved=D.settings.icsExport||{},kinds=Object.keys(EK).filter(k=>k!=="Birthday");
-  const state={dateFrom:typeof saved.dateFrom==="string"?saved.dateFrom:"",dateTo:typeof saved.dateTo==="string"?saved.dateTo:"",kinds:Array.isArray(saved.kinds)?[...new Set(saved.kinds.filter(k=>kinds.includes(k)))]:[],includeBirthdays:saved.includeBirthdays!==false},summary=()=>state.kinds.length?state.kinds.join(", "):"All";
-  sheet(`<h2>Export calendar</h2><p class="mute">Recurring events are filtered by their start date, not by occurrences in the selected range. Birthdays are controlled separately.</p><div class="lab"><label for="ics-from">From date</label><input type="date" id="ics-from" value="${esc(state.dateFrom)}"></div><div class="lab"><label for="ics-to">To date</label><input type="date" id="ics-to" value="${esc(state.dateTo)}"></div><div class="lab"><span class="lbl2" id="ics-kinds-label">Event types</span><details class="dd multi"><summary id="ics-kinds-summary" aria-labelledby="ics-kinds-label">${esc(summary())}</summary><div class="mchips ics-kinds"><button type="button" class="mchip ${state.kinds.length?"":"on"}" data-ics-kind="" data-tv="" aria-pressed="${!state.kinds.length}">All</button>${kinds.map(k=>`<button type="button" class="mchip ${state.kinds.includes(k)?"on":""}" data-ics-kind="${esc(k)}" data-tv="${esc(k)}" aria-pressed="${state.kinds.includes(k)}">${esc(k)}</button>`).join("")}</div></details></div><label><input type="checkbox" id="ics-birthdays" ${state.includeBirthdays?"checked":""}> Include birthdays</label><div class="row"><button type="button" class="pri" id="ics-download">Export .ics</button><button type="button" id="ics-cancel">Cancel</button></div>`,"ics-export");
+  const state={dateFrom:saved.dateFrom??"",dateTo:saved.dateTo??"",kinds:Array.isArray(saved.kinds)?[...new Set(saved.kinds.filter(k=>kinds.includes(k)))]:[],includeBirthdays:saved.includeBirthdays!==false},validDates=()=>{
+    const valid=[state.dateFrom,state.dateTo].every(value=>value===""||validExportDate(value));
+    if(!valid)toast("Re-enter or clear the calendar export dates");
+    return valid;
+  },inputDate=value=>validExportDate(value)?value:"",summary=()=>state.kinds.length?state.kinds.join(", "):"All";
+  sheet(`<h2>Export calendar</h2><p class="mute">Recurring events are filtered by their start date, not by occurrences in the selected range. Birthdays are controlled separately.</p><div class="lab"><label for="ics-from">From date</label><input type="date" id="ics-from" value="${esc(inputDate(state.dateFrom))}"></div><div class="lab"><label for="ics-to">To date</label><input type="date" id="ics-to" value="${esc(inputDate(state.dateTo))}"></div><div class="lab"><span class="lbl2" id="ics-kinds-label">Event types</span><details class="dd multi"><summary id="ics-kinds-summary" aria-labelledby="ics-kinds-label">${esc(summary())}</summary><div class="mchips ics-kinds"><button type="button" class="mchip ${state.kinds.length?"":"on"}" data-ics-kind="" data-tv="" aria-pressed="${!state.kinds.length}">All</button>${kinds.map(k=>`<button type="button" class="mchip ${state.kinds.includes(k)?"on":""}" data-ics-kind="${esc(k)}" data-tv="${esc(k)}" aria-pressed="${state.kinds.includes(k)}">${esc(k)}</button>`).join("")}</div></details></div><label><input type="checkbox" id="ics-birthdays" ${state.includeBirthdays?"checked":""}> Include birthdays</label><div class="row"><button type="button" class="pri" id="ics-download">Export .ics</button><button type="button" id="ics-cancel">Cancel</button></div>`,"ics-export");
   const sh=$(".sheet"),savePreferences=async()=>{
-    if(sh.dataset.saving==="1")return false;
+    if(sh.dataset.saving==="1"||!validDates())return false;
     D.settings.icsExport={dateFrom:state.dateFrom,dateTo:state.dateTo,kinds:[...state.kinds],includeBirthdays:state.includeBirthdays};
     const controls=[...sh.querySelectorAll("input,button")];
     sh.dataset.saving="1";sh.dataset.dirty="1";controls.forEach(control=>control.disabled=true);
@@ -1209,8 +1213,9 @@ function exportCalendarSheet(){
   });
   $("#ics-cancel").onclick=tryClose;
   $("#ics-download").onclick=async()=>{
-    if(sh.dataset.saving==="1")return false;
+    if(sh.dataset.saving==="1"||!validDates())return false;
     state.dateFrom=$("#ics-from").value;state.dateTo=$("#ics-to").value;state.includeBirthdays=$("#ics-birthdays").checked;
+    if(!validDates())return false;
     if(state.dateFrom&&state.dateTo&&state.dateFrom>state.dateTo)return toast("From date must be on or before to date");
     if(!await savePreferences())return false;
     const lines=buildICSLines({dateFrom:state.dateFrom,dateTo:state.dateTo,kinds:[...state.kinds],includeBirthdays:state.includeBirthdays});

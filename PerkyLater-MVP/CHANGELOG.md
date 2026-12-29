@@ -8,6 +8,7 @@
 - Required confirmed persistence before success across capture, editors, quick actions, fitness, settings, Undo, exports, imports, restores, wipes, and Morning Brew, with in-memory Retry/Export recovery and post-commit cleanup
 - Kept clean editors valid across remote updates with per-record revision tracking, persistent stale warnings, save/delete mismatch rejection, and fresh baselines when reopened
 - Skipped calendar events without valid modification timestamps and reported them explicitly instead of silently retaining stale content
+- Rejected invalid calendar export filter dates and blocked malformed saved filters from becoming unfiltered exports
 - Exposed required-field instructions and programmatic required, invalid, and error associations, including keyboard-operable custom relationship selectors
 - Made Undo toast dismissal remove expired actions from pointer, keyboard, and accessibility-tree interaction while preserving logical focus
 - Raised search and toolbar form-control text to at least 16px and added narrow-screen and zoom regression checks

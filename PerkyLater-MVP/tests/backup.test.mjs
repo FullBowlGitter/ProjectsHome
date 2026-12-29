@@ -117,6 +117,17 @@ test("backup validation checks known setting types without rejecting legacy stri
   assert.equal(isValidBackup(fresh({ settings: { customSetting: hostile } })), true);
 });
 
+test("backup validation rejects invalid ICS export dates and preserves empty optional values (FULL-001)", () => {
+  for (const key of ["dateFrom", "dateTo"]) {
+    for (const value of ["2026-02-30", "2026-13-01", "2026-01-32", "not-a-date", "2026-1-01"]) {
+      assert.equal(isValidBackup(fresh({ settings: { icsExport: { [key]: value } } })), false, `${key}: ${value}`);
+    }
+    for (const value of [null, "", "2026-02-28", "2024-02-29"]) {
+      assert.equal(isValidBackup(fresh({ settings: { icsExport: { [key]: value } } })), true, `${key}: ${value}`);
+    }
+  }
+});
+
 test("backup file reads reset the input before restore and allow the same file again (AUD-025)", () => {
   const readers = [], restored = [];
   class Reader {

@@ -255,6 +255,38 @@ test("bulk ICS sheet rejects reversed and empty exports without downloading or c
   });
 });
 
+test("bulk ICS sheet does not clear an invalid saved date into an unfiltered export (FULL-001)", async () => {
+  await withHarness(async harness => {
+    D.events.push(
+      { id: "inside", title: "Inside", date: "2026-03-01", kind: "Event" },
+      { id: "outside", title: "Outside", date: "2027-01-01", kind: "Event" },
+    );
+    D.settings.icsExport = { dateFrom: "not-a-date", dateTo: "2026-12-31", kinds: [], includeBirthdays: false };
+    A.ics();
+    const from = harness.doc.querySelector("#ics-from");
+    from.value = "";
+    await harness.doc.querySelector("#ics-download").click();
+    assert.equal(harness.downloads.length, 0);
+    assert.equal(D.settings.icsExport.dateFrom, "not-a-date");
+    assert.equal(harness.toast.textContent, "Re-enter or clear the calendar export dates");
+    assert.ok(harness.doc.querySelector(".sheet"));
+    from.value = "2026-03-01";
+    await from.dispatch("change");
+    assert.equal(D.settings.icsExport.dateFrom, "2026-03-01");
+    await harness.doc.querySelector("#ics-download").click();
+    assert.equal(harness.downloads.length, 1);
+    const text = downloadedText(harness.downloads[0]);
+    assert.ok(text.includes("UID:inside@perkylater"));
+    assert.ok(!text.includes("UID:outside@perkylater"));
+    D.settings.icsExport = { dateFrom: 42, dateTo: "", kinds: [], includeBirthdays: false };
+    A.ics();
+    await harness.doc.querySelector("#ics-download").click();
+    assert.equal(harness.downloads.length, 1);
+    assert.equal(D.settings.icsExport.dateFrom, 42);
+    assert.equal(harness.toast.textContent, "Re-enter or clear the calendar export dates");
+  });
+});
+
 test("bulk ICS storage failure blocks download and Retry commits preferences first (PL-005)", async () => {
   await withHarness(async harness => {
     D.events.push({ id: "e1", title: "Meeting", date: "2026-03-01", kind: "Meeting" });
@@ -333,6 +365,26 @@ test("ICS export omits malformed temporal fields instead of emitting injected li
   const lines = buildICSLines({ includeBirthdays: true });
   assert.deepEqual(lines.filter(line => line.startsWith("UID:")), ["UID:good@perkylater"]);
   assert.equal(lines.some(line => line.includes("X-INJECTED")), false);
+});
+
+test("ICS generation fails closed for invalid filter dates including birthdays (FULL-001)", () => {
+  D.events.push({ id: "event", title: "Event", date: "2026-03-01" });
+  D.people.push({ id: "person", name: "Sam", birthday: "1990-05-20" });
+  for (const filter of [
+    { dateFrom: "not-a-date" },
+    { dateFrom: "2026-02-30" },
+    { dateTo: "2026-13-01" },
+    { dateFrom: 42 },
+    { dateTo: {} },
+  ]) {
+    const lines = buildICSLines({ ...filter, includeBirthdays: true });
+    assert.equal(lines.includes("BEGIN:VEVENT"), false, JSON.stringify(filter));
+    assert.equal(lines.includes("BEGIN:VCALENDAR"), true);
+    assert.equal(lines.includes("END:VCALENDAR"), true);
+  }
+  const empty = buildICSLines({ dateFrom: "", dateTo: null, includeBirthdays: true });
+  assert.equal(empty.includes("UID:event@perkylater"), true);
+  assert.equal(empty.includes("UID:birthday-person@perkylater"), true);
 });
 
 test("event edit and ICS filter controls retain accessible wiring and target sizes (AUD-009)", () => {

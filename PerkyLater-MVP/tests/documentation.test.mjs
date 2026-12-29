@@ -27,6 +27,7 @@ test("Unreleased notes cover every user-facing audit workstream (P5-AUD-001)", (
   const unreleased = read("../CHANGELOG.md").split("\n## 0.1.0")[0];
   for (const [label, pattern] of [
     ["calendar timestamps", /calendar events without valid modification timestamps/i],
+    ["ICS filter dates", /invalid calendar export filter dates/i],
     ["required fields", /required-field instructions/i],
     ["Undo toast", /Undo toast dismissal/i],
     ["form fonts", /form-control text to at least 16px/i],

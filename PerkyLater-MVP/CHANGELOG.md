@@ -7,6 +7,12 @@
 - Required a verified durable safety copy before every import or previous-data restore, added local fallback and newest-copy recovery, and aborted without mutation when neither backend could preserve one
 - Required confirmed persistence before success across capture, editors, quick actions, fitness, settings, Undo, exports, imports, restores, wipes, and Morning Brew, with in-memory Retry/Export recovery and post-commit cleanup
 - Kept clean editors valid across remote updates with per-record revision tracking, persistent stale warnings, save/delete mismatch rejection, and fresh baselines when reopened
+- Skipped calendar events without valid modification timestamps and reported them explicitly instead of silently retaining stale content
+- Exposed required-field instructions and programmatic required, invalid, and error associations, including keyboard-operable custom relationship selectors
+- Made Undo toast dismissal remove expired actions from pointer, keyboard, and accessibility-tree interaction while preserving logical focus
+- Raised search and toolbar form-control text to at least 16px and added narrow-screen and zoom regression checks
+- Decoupled fresh network responses from cache writes while retaining background `waitUntil` writes and offline fallbacks
+- Surfaced persistent-storage status and backup guidance in Backup without blocking startup or fallback actions
 - Aligned static install background and theme colors with the default light presentation while retaining distinct light/dark browser media theme colors
 
 ## 0.1.0

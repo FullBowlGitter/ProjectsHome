@@ -23,6 +23,19 @@ test("navigation documentation matches the accepted memory-only behavior (PL-016
   for (const source of [views, app]) assert.doesNotMatch(source, /pushState|replaceState|popstate|hashchange/);
 });
 
+test("Unreleased notes cover every user-facing audit workstream (P5-AUD-001)", () => {
+  const unreleased = read("../CHANGELOG.md").split("\n## 0.1.0")[0];
+  for (const [label, pattern] of [
+    ["calendar timestamps", /calendar events without valid modification timestamps/i],
+    ["required fields", /required-field instructions/i],
+    ["Undo toast", /Undo toast dismissal/i],
+    ["form fonts", /form-control text to at least 16px/i],
+    ["cache responses", /fresh network responses from cache writes/i],
+    ["persistent storage", /persistent-storage status/i],
+    ["install colors", /static install background/i],
+  ]) assert.match(unreleased, pattern, label);
+});
+
 test("project release policy matches the implementation version and cache strategy (PL-015)", () => {
   const project = read("../README.md"), model = read("../js/model.js"), worker = read("../sw.js");
   const version = model.match(/APP_VERSION = "(\d+\.\d+\.\d+)"/)?.[1];

@@ -56,6 +56,12 @@ The contrast script evaluates 330 text, filled-control, gradient, badge, and UI-
 
 The benchmark creates 1,200 tasks and 1,200 workouts (2,400 sets), then measures Tasks and Fitness rendering through the real `render()` path and Backup tab opening. It also compares 4,000 events across 31 days with the original occurrence-scan algorithm, requires identical results, and measures cold and warm versioned-cache queries. It fails on incorrect event results, cache misses, eager Backup serialization, or timings above documented limits. These are Node performance smoke checks, not real-browser frame-rate or mobile-layout measurements.
 
+### Accepted rendering limitation
+
+The current full-view `innerHTML` renderer does not meet the 100 ms long-task and input-latency budgets in every tested scenario. Chromium measured 69 ms / 56 ms with 1,200 records at normal CPU speed, but 265 ms / 264 ms with 1,200 records at 4× CPU throttling and 124 ms / 112 ms with 2,400 records at normal CPU speed (maximum long task / Event Timing input duration). The current renderer is retained by explicit product decision; these results are an accepted limitation, not a passing mobile performance certification.
+
+**Future performance audits must revisit this limitation**, especially after rendering changes or dataset growth. Suggested improvements are targeted pagination or windowing for large Tasks and Fitness collections, keyed incremental DOM updates instead of replacing the whole view, and deferring non-urgent work. Any refactor must preserve search, filters, exports, keyboard focus, and the zero-dependency/no-build architecture. Re-measure long tasks, Event Timing latency, frame intervals, and memory at 1,200 and 2,400 records on real mobile hardware as well as throttled Chromium; do not treat the Node benchmark as proof of responsiveness.
+
 ## Backup behavior
 
 Download `.json` remains the primary backup path and is always available. The Backup text area is empty on opening and accepts pasted restore data. **Generate text backup** serializes the current database only when explicitly requested; **Copy backup** requires generated or pasted text.

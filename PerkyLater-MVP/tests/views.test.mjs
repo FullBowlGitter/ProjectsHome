@@ -51,6 +51,18 @@ function withActionDom(run, initialTab = "tasks") {
   }));
 }
 
+async function withActionDomAsync(run, initialTab = "tasks") {
+  const main = { scrollTop: 0, dataset: {}, children: [], innerHTML: "", contains: () => false, querySelectorAll: () => [] };
+  const nav = { innerHTML: "", querySelectorAll: () => [] };
+  const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
+  const doc = { activeElement: null, title: "", querySelector: selector => selector === "#main" ? main : selector === "#nav" ? nav : selector === "#toast" ? toastEl : null };
+  const storage = storageMock();
+  return withGlobalAsync("document", doc, () => withGlobalAsync("localStorage", storage, () => withGlobalAsync("setTimeout", () => 1, () => withGlobalAsync("clearTimeout", () => {}, () => {
+    goTab(initialTab);
+    return run({ main, nav, doc, storage, toastEl });
+  }))));
+}
+
 beforeEach(() => {
   setD(fresh({}));
   clearUndo();
@@ -1170,28 +1182,28 @@ test("Day Flow uses Anytime for unknown and prototype-named habit groups (final 
   }
 });
 
-test("Quick Capture stores parsed Task and Event fields and strips Note tags (AUD-026)", () => {
+test("Quick Capture stores parsed Task and Event fields and strips Note tags (AUD-026)", async () => {
   const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: storageMock() });
   try {
     D.projects.push({ id: "p1", title: "Home", status: "Active" });
-    assert.equal(addCapturedRecord("Task", "Task #home !essential @tomorrow +Home", "Important"), true);
+    assert.equal(await addCapturedRecord("Task", "Task #home !essential @tomorrow +Home", "Important"), true);
     assert.equal(D.tasks[0].title, "Task");
     assert.equal(D.tasks[0].priority, "Essential");
     assert.equal(D.tasks[0].due, add(today(), 1));
     assert.equal(D.tasks[0].project, "p1");
     assert.deepEqual(D.tasks[0].tags, ["home"]);
-    assert.equal(addCapturedRecord("Event", "Party !important @tomorrow 14:30 +Home #fun", "Important"), true);
+    assert.equal(await addCapturedRecord("Event", "Party !important @tomorrow 14:30 +Home #fun", "Important"), true);
     assert.equal(D.events[0].title, "Party !important +Home");
     assert.equal(D.events[0].date, add(today(), 1));
     assert.equal(D.events[0].time, "14:30");
     assert.deepEqual(D.events[0].tags, ["fun"]);
-    assert.equal(addCapturedRecord("Note", "Note #home @today", "Important"), true);
+    assert.equal(await addCapturedRecord("Note", "Note #home @today", "Important"), true);
     assert.equal(D.notes[0].body, "Note @today");
     assert.deepEqual(D.notes[0].tags, ["home"]);
-    assert.equal(addCapturedRecord("Note", "#only", "Important"), false);
+    assert.equal(await addCapturedRecord("Note", "#only", "Important"), false);
     assert.equal(D.notes.length, 1);
-    assert.equal(addCapturedRecord("Task", "#only", "Important"), false);
+    assert.equal(await addCapturedRecord("Task", "#only", "Important"), false);
     assert.equal(D.tasks.length, 1);
   } finally {
     if (original) Object.defineProperty(globalThis, "localStorage", original);
@@ -1199,17 +1211,31 @@ test("Quick Capture stores parsed Task and Event fields and strips Note tags (AU
   }
 });
 
-test("capture and grocery tasks normalize malformed priorities and preserve backup validity (final audit)", () => {
+test("Quick Capture reports storage failure and retries one draft without duplication (PL-005)", async () => {
+  await withActionDomAsync(async ({ storage }) => {
+    const setItem = storage.setItem;
+    storage.setItem = () => { throw new Error("Quota exceeded"); };
+    assert.equal(await addCapturedRecord("Task", "Draft task", "Important", "capture-retry"), false);
+    assert.equal(D.tasks.length, 1);
+    assert.equal(D.tasks[0].title, "Draft task");
+    storage.setItem = setItem;
+    assert.equal(await addCapturedRecord("Task", "Draft task edited", "Important", "capture-retry"), true);
+    assert.equal(D.tasks.length, 1);
+    assert.equal(D.tasks[0].title, "Draft task edited");
+  });
+});
+
+test("capture and grocery tasks normalize malformed priorities and preserve backup validity (final audit)", async () => {
   const hostile = JSON.parse('{"toString":null,"valueOf":null}');
-  withGlobal("localStorage", storageMock(), () => {
+  await withGlobalAsync("localStorage", storageMock(), async () => {
     for (const value of [{}, hostile, "constructor", null]) {
       setD(fresh({ settings: { defPrio: value } }));
-      assert.equal(addCapturedRecord("Task", "Task", value), true);
+      assert.equal(await addCapturedRecord("Task", "Task", value), true);
       assert.equal(D.tasks[0].priority, "Important");
       assert.equal(isValidBackup(D), true);
     }
     setD(fresh({ settings: { defPrio: "constructor" } }));
-    assert.equal(addCapturedRecord("Task", "Task", "constructor"), true);
+    assert.equal(await addCapturedRecord("Task", "Task", "constructor"), true);
     assert.equal(D.tasks[0].priority, "Important");
     assert.equal(isValidBackup(D), true);
   });

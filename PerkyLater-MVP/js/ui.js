@@ -193,6 +193,7 @@ const sheetStack=[];
 const sheetHistoryDepth=()=>sheetStack.length;
 function confirmSheetDiscard(){
   const s=document.querySelector(".sheet");
+  if(s?.dataset.saving==="1"){toast("Saving changes…");return Promise.resolve(false)}
   return isSheetDirty(s)?ask("Discard your changes?",{ok:"Discard"}):true;
 }
 async function tryClose(){

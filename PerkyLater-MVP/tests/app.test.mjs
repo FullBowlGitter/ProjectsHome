@@ -59,7 +59,8 @@ async function withActionDomAsync(run) {
     querySelector: selector => selector === "#main" ? main : selector === "#nav" ? nav : selector === "#toast" ? toastEl : null,
     createElement: () => ({ style: {} }),
   };
-  return withDocumentAsync(doc, () => withGlobalAsync("localStorage", storageMock(), () => withGlobalAsync("setTimeout", () => 1, () => withGlobalAsync("clearTimeout", () => {}, () => run({ main, nav, toastEl })))));
+  const storage = storageMock();
+  return withDocumentAsync(doc, () => withGlobalAsync("localStorage", storage, () => withGlobalAsync("setTimeout", () => 1, () => withGlobalAsync("clearTimeout", () => {}, () => run({ main, nav, toastEl, storage })))));
 }
 
 const keyboardEvent = (target, overrides = {}) => ({
@@ -69,12 +70,12 @@ const keyboardEvent = (target, overrides = {}) => ({
   ...overrides,
 });
 
-test("Tasks quick-add stores parsed title, tags, priority, date, and project (AUD-025)", () => {
+test("Tasks quick-add stores parsed title, tags, priority, date, and project (AUD-025)", async () => {
   const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: storageMock() });
   try {
     D.projects.push({ id: "p1", title: "Home", status: "Active" });
-    assert.equal(addQuickTask("Task #home !essential @tomorrow +Home"), true);
+    assert.equal(await addQuickTask("Task #home !essential @tomorrow +Home"), true);
     assert.equal(D.tasks.length, 1);
     assert.equal(D.tasks[0].title, "Task");
     assert.deepEqual(D.tasks[0].tags, ["home"]);
@@ -82,7 +83,7 @@ test("Tasks quick-add stores parsed title, tags, priority, date, and project (AU
     assert.equal(D.tasks[0].due, add(today(), 1));
     assert.equal(D.tasks[0].project, "p1");
     assert.equal(D.tasks[0].done, false);
-    assert.equal(addQuickTask("#only-a-tag"), false);
+    assert.equal(await addQuickTask("#only-a-tag"), false);
     assert.equal(D.tasks.length, 1);
   } finally {
     if (original) Object.defineProperty(globalThis, "localStorage", original);
@@ -90,25 +91,39 @@ test("Tasks quick-add stores parsed title, tags, priority, date, and project (AU
   }
 });
 
-test("Tasks quick-add normalizes malformed defaults and preserves backup validity (final audit)", () => {
+test("Tasks quick-add normalizes malformed defaults and preserves backup validity (final audit)", async () => {
   const hostile = JSON.parse('{"toString":null,"valueOf":null}');
-  withGlobal("localStorage", storageMock(), () => {
+  await withGlobalAsync("localStorage", storageMock(), async () => {
     for (const value of [{}, hostile, "constructor", null]) {
       setD(fresh({ settings: { defPrio: value } }));
-      assert.equal(addQuickTask("Task"), true);
+      assert.equal(await addQuickTask("Task"), true);
       assert.equal(D.tasks[0].priority, "Important");
       assert.equal(isValidBackup(D), true);
     }
     setD(fresh({ settings: { defPrio: hostile } }));
-    assert.equal(addQuickTask("Task !essential"), true);
+    assert.equal(await addQuickTask("Task !essential"), true);
     assert.equal(D.tasks[0].priority, "Essential");
     assert.equal(isValidBackup(D), true);
     for (const value of ["constructor", "Essential", null]) {
       setD(fresh({ settings: { defPrio: value } }));
-      assert.equal(addQuickTask("Task"), true);
+      assert.equal(await addQuickTask("Task"), true);
       assert.equal(D.tasks[0].priority, value === "Essential" ? "Essential" : "Important");
       assert.equal(isValidBackup(D), true);
     }
+  });
+});
+
+test("quick-add reports storage failure and retries one draft without duplication (PL-005)", async () => {
+  await withActionDomAsync(async ({ storage }) => {
+    const setItem = storage.setItem;
+    storage.setItem = () => { throw new Error("Quota exceeded"); };
+    assert.equal(await addQuickTask("Draft task", "quick-retry"), false);
+    assert.equal(D.tasks.length, 1);
+    assert.equal(D.tasks[0].title, "Draft task");
+    storage.setItem = setItem;
+    assert.equal(await addQuickTask("Draft task edited", "quick-retry"), true);
+    assert.equal(D.tasks.length, 1);
+    assert.equal(D.tasks[0].title, "Draft task edited");
   });
 });
 

@@ -25,10 +25,11 @@ export function handleGlobalUndo(event, sheetElement) {
   return true;
 }
 
-export function addQuickTask(value) {
+export function addQuickTask(value, recordId = "") {
   const parsed = parseQuickInput(value);
   if (!parsed.title) return false;
-  addRecord("tasks", {
+  return addRecord("tasks", {
+    id: recordId || crypto.randomUUID(),
     title: parsed.title,
     priority: parsed.priority || normPrio(D.settings.defPrio),
     due: parsed.date,
@@ -37,7 +38,6 @@ export function addQuickTask(value) {
     tags: parsed.tags,
     done: false,
   });
-  return true;
 }
 
 export function handleCardNavigation(event, navigate) {

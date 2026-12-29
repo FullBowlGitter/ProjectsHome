@@ -8,7 +8,7 @@
   --p-opt:#1d4ed8;--p-opt-bg:rgba(29,78,216,.12);--p-opt-ink:#ffffff;
   --p-msc:#525a67;--p-msc-bg:rgba(82,90,103,.14);--p-msc-ink:#ffffff;
   --done-ink:#185c2d;--streak-ink:#9a3412;--streak-hot-ink:#854d0e;
-  --z-content:1;--z-sticky:2;--z-nav:3;--z-sheet:5;--z-fab:7;--z-toast:9;--z-fx:98;--z-recovery:99;--z-modal:100;
+  --z-content:1;--z-sticky:2;--z-nav:3;--z-sheet:5;--z-fab:7;--z-toast:9;--z-fx:98;--z-recovery:99;--z-modal:100;--z-unsaved:110;
   --sh:0 6px 24px rgba(40,30,120,.12);
   --px-sh:0 3px 0 rgba(40,30,120,.12);
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
@@ -234,6 +234,8 @@ input::-webkit-date-and-time-value{text-align:left;min-width:0}
 /* Toast & Effects Canvas */
 #toast{position:fixed;left:16px;right:88px;bottom:calc(96px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:16px;opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .2s,transform .2s;z-index:var(--z-toast);font-weight:600;box-shadow:var(--sh)}
 #toast.on{opacity:1;transform:translateY(0)}
+#unsaved{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));max-width:560px;max-height:50vh;overflow:auto;margin:0 auto;background:var(--card);color:var(--ink);border:2px solid var(--warn);border-radius:16px;padding:14px;z-index:var(--z-unsaved);box-shadow:var(--sh)}
+#unsaved p{margin:0 0 10px;font-weight:600}
 #fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:var(--z-fx)}
 
 @keyframes steam{0%,100%{transform:translateY(0);opacity:.95}50%{transform:translateY(-2px);opacity:.45}}

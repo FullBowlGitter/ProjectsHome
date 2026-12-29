@@ -3,6 +3,7 @@ import { setBAD, save, seed, setRel, delRel, saveBeforeImport, getBeforeImport, 
 import { ask, PX, burstEl, field, markSheetDirty, checkProjectWip, isSheetDirty, confirmSheetDiscard, tryClose, sheet, closeSheet, updateFab, COND, wireFormHelpers, wakeSet, applyTheme, setOnSheetClose } from "./ui.js";
 import { readBackupFile, backupLinkStatus, linkBackupFile, saveLinkedBackup, unlinkBackupFile, isValidBackup } from "./backup.js";
 import { quickPreview, addCapturedRecord } from "./capture.js";
+import { confirmSave, persist, clearUnsaved } from "./persistence.js";
 import { reviewTrends, exerciseTrends } from "./trends.js";
 import { action, mapHref, contactActions, contactFormValue, quoteFormValue, peopleQuoteItems, detailHeading, safeImageSrc } from "./entity-view.js";
 import { recipeCard, scaleRecipe } from "./recipe-view.js";
@@ -856,6 +857,16 @@ function capture(){qk="Note";qp=normPrio(D.settings.defPrio);
     </div>
     <p class="mute" id="qh"></p>
     <div class="row"><button type="button" class="pri" id="qs">Save</button><button type="button" id="cn">Cancel</button></div>`,"cap");
+  let captureId=null;
+  const discardAttempt=()=>{
+    if(!captureId)return;
+    for(const type of ["tasks","events","notes"]){
+      const records=D[type];
+      for(let i=records.length-1;i>=0;i--)if(records[i].id===captureId)records.splice(i,1);
+    }
+    captureId=null;clearUnsaved();
+  };
+  setOnSheetClose(discardAttempt);
   const hint=()=>{
     $("#qh").textContent={Note:"Saved as an unprocessed note.",Task:"Saved to your Inbox. Add details later, or not at all.",Event:"Saved as an all-day event today."}[qk];
     $("#qpbox").hidden=qk!=="Task";
@@ -874,12 +885,28 @@ function capture(){qk="Note";qp=normPrio(D.settings.defPrio);
     hint();
   });
   $("#cn").onclick=tryClose;
-  $("#qs").onclick=()=>{
+  const saveCapture=async()=>{
+    const sh=$(".sheet");
+    if(sh?.dataset.saving==="1")return false;
     const v=$("#qx").value.trim();if(!v)return toast("Type something first");
-    if(!addCapturedRecord(qk,v,qp))return toast("Add a title as well as tokens");
-    burstEl($("#qs"),["#5b4bdb","#8f5cf0","#ffe57f"],14);
-    closeSheet();render();toast("Saved as "+qk.toLowerCase());
+    const previousId=captureId,id=previousId||crypto.randomUUID(),button=$("#qs"),cancel=$("#cn");
+    captureId=id;
+    const mutation=addCapturedRecord(qk,v,qp,id);
+    if(!mutation){captureId=previousId;return toast("Add a title as well as tokens")}
+    sh.dataset.saving="1";button.disabled=true;cancel.disabled=true;
+    document.querySelectorAll("[data-q]").forEach(b=>b.disabled=true);
+    const options={onSaved:()=>{
+      captureId=null;delete sh.dataset.saving;
+      if(button.isConnected)burstEl(button,["#5b4bdb","#8f5cf0","#ffe57f"],14);
+      if(document.querySelector(".sheet")===sh)closeSheet();
+      render();toast("Saved as "+qk.toLowerCase());
+    }};
+    options.retry=()=>document.querySelector(".sheet")===sh?saveCapture():persist(options);
+    const saved=await confirmSave(mutation,options);
+    if(!saved){delete sh.dataset.saving;button.disabled=false;cancel.disabled=false}
+    return saved;
   };
+  $("#qs").onclick=saveCapture;
   $("#qx").focus();
 }
 

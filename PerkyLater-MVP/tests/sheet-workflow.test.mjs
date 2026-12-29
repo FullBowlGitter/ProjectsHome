@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { D, setD, fresh, today, add, clearUndo, popUndo, diffMerge, mergeData } from "../js/core.js";
 import { undoDepth } from "../js/undo.js";
 import { A, openEntity, globalSearch, views } from "../js/views.js";
-import { closeSheet, sheetHistoryDepth } from "../js/ui.js";
+import { closeSheet, sheetHistoryDepth, tryClose } from "../js/ui.js";
 import { storageMock } from "./storage-mock.mjs";
 
 beforeEach(() => {
@@ -517,5 +517,17 @@ test("Morning Brew Not now and close-during-action dismiss once without reopenin
     assert.equal(harness.current, null);
     assert.equal(D.settings.lastTriage, date);
     assert.equal(D.tasks[0].due, date);
+  });
+});
+
+test("saving sheets cannot be discarded while persistence is pending (PL-005)", async () => {
+  await withSheetHarness(async harness => {
+    A.cap();
+    harness.current.dataset.dirty = "1";
+    harness.current.dataset.saving = "1";
+    assert.equal(await tryClose(), false);
+    assert.equal(harness.current.dataset.tag, "cap");
+    assert.equal(harness.overlays.length, 0);
+    assert.equal(harness.toastEl.textContent, "Saving changes…");
   });
 });

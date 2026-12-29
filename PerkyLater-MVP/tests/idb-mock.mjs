@@ -1,0 +1,49 @@
+export const idbMock = () => {
+  const records = new Map(), writes = [];
+  const control = { holdAppPut: false, pendingAppPut: null, failKeys: new Set() };
+  const db = {
+    objectStoreNames: { contains: () => true },
+    createObjectStore() {},
+    transaction(store, mode) {
+      const tx = { mode, abort() { queueMicrotask(() => tx.onabort?.()); } };
+      tx.objectStore = () => ({
+        get(key) {
+          const request = {};
+          queueMicrotask(() => { request.result = structuredClone(records.get(key)); request.onsuccess?.(); });
+          return request;
+        },
+        put(value, key) {
+          writes.push({ key, value: structuredClone(value) });
+          if (control.failKeys.has(key)) {
+            queueMicrotask(() => { tx.error = new Error("Forced IndexedDB write failure: " + key); tx.onerror?.(); });
+            return;
+          }
+          records.set(key, structuredClone(value));
+          if (control.holdAppPut && key === "app") control.pendingAppPut = () => tx.oncomplete?.();
+          else queueMicrotask(() => tx.oncomplete?.());
+        },
+        delete(key) {
+          records.delete(key);
+          queueMicrotask(() => tx.oncomplete?.());
+        },
+      });
+      return tx;
+    },
+  };
+  return {
+    records, writes, control,
+    indexedDB: {
+      open() {
+        const request = {};
+        queueMicrotask(() => { request.result = db; request.onupgradeneeded?.(); request.onsuccess?.(); });
+        return request;
+      },
+    },
+    releaseAppPut() {
+      const release = control.pendingAppPut;
+      control.pendingAppPut = null;
+      control.holdAppPut = false;
+      release?.();
+    },
+  };
+};

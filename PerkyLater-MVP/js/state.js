@@ -120,7 +120,7 @@ const idbSave=(localSnapshot,baseSnapshot,resolution)=>new Promise((resolve,reje
       const current=pickStoreEntry(parseStoreEntry(request.result,"idb"),localEntry);
       const prepared=prepareEntry(current,localSnapshot,baseSnapshot,resolution);
       if(prepared.details){error=new SyncConflict(prepared.details);fail(error);return}
-      result={...prepared,storage:"idb"};
+      result={...prepared,storage:"idb",localEntry:localEntry?copy(localEntry):null};
       store.put(result.entry,"app");
     }catch(cause){error=cause;fail(cause)}
   };
@@ -158,9 +158,19 @@ const resolveConflict=async(details,options)=>{
   return choice==="local"||choice==="remote"?choice:null;
 };
 
-const clearLocalFallback=()=>{
-  if(!lsDirty)return;
-  try{localStorage.removeItem(K);lsDirty=false}catch(e){console.warn("Could not remove the recovered local backup.",e)}
+const clearLocalFallback=(expectedEntry,check=false)=>{
+  if(!lsDirty)return true;
+  try{
+    if(check){
+      const current=parseLocalEntry(localStorage.getItem(K));
+      if(current===null){lsDirty=false;return true}
+      if(expectedEntry===null||!syncEqual(current,expectedEntry))return false;
+    }
+    localStorage.removeItem(K);lsDirty=false;return true;
+  }catch(e){
+    if(e instanceof StoredDataError)preserveCorrupt(e);else console.warn("Could not remove the recovered local backup.",e);
+    return false;
+  }
 };
 
 const acceptOutcome=(outcome,localSnapshot,options)=>{
@@ -168,7 +178,9 @@ const acceptOutcome=(outcome,localSnapshot,options)=>{
   const mergedRemote=!syncEqual(outcome.data,localSnapshot);
   const finalize=()=>{
     baseData=copy(outcome.data);baseRevision=outcome.revision;baseSavedAt=outcome.entry.savedAt;currentRevision=Math.max(currentRevision,outcome.revision);
-    if(outcome.storage==="idb")clearLocalFallback();else lsDirty=true;
+    if(outcome.storage==="idb"){
+      if(!clearLocalFallback(outcome.localEntry,true)&&BAD===null)queueSync();
+    }else lsDirty=true;
     setD(fresh(copy(working)));
     if(!options.silent)postSaved(outcome.entry);
     if(mergedRemote&&options.renderOnMerge!==false)return syncAfter(outcome.entry);
@@ -177,7 +189,11 @@ const acceptOutcome=(outcome,localSnapshot,options)=>{
     const later=mergeSnapshots(localSnapshot,D,outcome.data);
     if(later.conflicts.length){
       const snapshot={data:localSnapshot,revision:Math.max(0,outcome.revision-1),savedAt:baseSavedAt};
-      return preserveConflict(conflictDetails(snapshot,D,outcome.data,outcome.revision,later.conflicts)).then(()=>toast("Later unsaved changes were preserved and need review.")).catch(e=>console.warn("Could not preserve later unsaved changes.",e)).then(()=>{working=D;return finalize()});
+      return preserveConflict(conflictDetails(snapshot,D,outcome.data,outcome.revision,later.conflicts)).then(()=>{
+        toast("Later unsaved changes were preserved and need review.");working=D;return finalize();
+      },e=>{
+        working=D;return Promise.resolve(finalize()).then(()=>{throw e});
+      });
     }
     working=later.data;
   }
@@ -193,7 +209,11 @@ const commitWithStorage=async(storage,localSnapshot,baseSnapshot,options)=>{
     }catch(e){
       if(e instanceof StoredDataError){await preserveCorrupt(e);toast("Saving is paused until you restore or wipe the corrupt data.");return false}
       if(!(e instanceof SyncConflict))throw e;
-      resolution=await resolveConflict(e.details,options);
+      try{resolution=await resolveConflict(e.details,options)}catch(resolutionError){
+        console.warn("Could not preserve or resolve concurrent changes.",resolutionError);
+        toast("Concurrent changes could not be resolved. Your local changes remain in this tab; export a backup before retrying.");
+        return false;
+      }
       if(!resolution)return false;
       continue;
     }

@@ -197,6 +197,59 @@ test("an unresolved unsaved delete blocks later deletes until its Retry complete
   });
 });
 
+test("pending confirmation contains trusted interactions without blocking scrolling or Tab (P2-AUD-004)", async () => {
+  await withDom(async () => {
+    let release;
+    const pending = confirmSave(new Promise(resolve => { release = resolve; }));
+    const interactive = { closest: () => ({}) }, scrollArea = { closest: () => null };
+    const event = (type, target, key = "") => ({
+      type, target, key, isTrusted: true, prevented: false, stopped: false,
+      preventDefault() { this.prevented = true; }, stopImmediatePropagation() { this.stopped = true; },
+    });
+    try {
+      const click = event("click", scrollArea);
+      assert.equal(containUnsavedInteraction(click), true);
+      assert.equal(click.prevented, true);assert.equal(click.stopped, true);
+      const pointer = event("pointerdown", interactive);
+      assert.equal(containUnsavedInteraction(pointer), true);
+      assert.equal(containUnsavedInteraction(event("pointerdown", scrollArea)), false);
+      assert.equal(containUnsavedInteraction(event("keydown", scrollArea, "Tab")), false);
+      assert.equal(containUnsavedInteraction(event("keydown", scrollArea, "Enter")), true);
+      assert.equal(containUnsavedInteraction({ ...event("click", scrollArea), isTrusted: false }), false);
+      release(true);await pending;
+      assert.equal(containUnsavedInteraction(event("click", scrollArea)), false);
+    } finally { release(true);await pending; }
+  });
+});
+
+test("overlapping deletes cannot commit or clear an earlier failed attempt (P2-AUD-004)", async () => {
+  await withDom(async ({ body, storage }) => {
+    D.tasks.push({ id: "a", title: "A" }, { id: "b", title: "B" });
+    const setItem = storage.setItem, events = [];
+    let calls = 0;
+    storage.setItem = function (...args) {
+      if (calls++ === 0) throw new Error("Quota exceeded");
+      return setItem.apply(this, args);
+    };
+    const first = persistDelete("tasks", "a", { onSaved: () => events.push("A") });
+    const second = persistDelete("tasks", "b", { onSaved: () => events.push("B") });
+    const [firstResult, secondResult] = await Promise.all([first, second]);
+    const outcome = {
+      first: firstResult, second: secondResult,
+      tasks: D.tasks.map(task => task.id),
+      stored: storage.values.has(K) ? JSON.parse(storage.values.get(K)).data.tasks.map(task => task.id) : null,
+      events, panel: body.children.length, undo: undoDepth(),
+    };
+    assert.deepEqual(outcome, { first: false, second: false, tasks: ["b"], stored: null, events: [], panel: 1, undo: 0 });
+    await body.children[0].children[1].children[0].onclick();
+    assert.deepEqual(D.tasks.map(task => task.id), ["b"]);
+    assert.deepEqual(JSON.parse(storage.values.get(K)).data.tasks.map(task => task.id), ["b"]);
+    assert.deepEqual(events, ["A"]);
+    assert.equal(undoDepth(), 1);
+    assert.equal(body.children.length, 0);
+  });
+});
+
 test("confirmed delete retries one attempt and records Undo only after persistence (PL-005)", async () => {
   await withDom(async ({ body, storage }) => {
     D.tasks.push({ id: "delete-me", title: "Delete me" });

@@ -2,6 +2,7 @@ import { D, SCHEMA_VERSION, APP_VERSION, fileStamp, toast, deleteEntity as delet
 import { save } from "./state.js";
 
 let unsavedPanel=null,unsavedFocus=null,unsavedButtons=[],resolutionDepth=0,unsavedResolutionHandler=()=>{};
+let deleteQueue=Promise.resolve(),confirmationPending=0;
 
 export const setUnsavedResolutionHandler=handler=>{unsavedResolutionHandler=typeof handler==="function"?handler:()=>{}};
 
@@ -23,8 +24,19 @@ function trapUnsavedKey(event){
   else if(!event.shiftKey&&(document.activeElement===last||document.activeElement===unsavedPanel)){event.preventDefault();first.focus()}
 }
 
+const containPendingInteraction=event=>{
+  if(!event.isTrusted)return false;
+  const type=event.type;
+  if(type==="keydown"&&["Tab","Shift","Control","Alt","Meta"].includes(event.key))return false;
+  if(["pointerdown","mousedown","touchstart"].includes(type)&&!event.target?.closest?.("button,input,select,textarea,summary,a,[role='button'],[data-a],[data-act]"))return false;
+  if(!["pointerdown","mousedown","click","keydown","beforeinput","input","change","submit","touchstart","touchend","drop"].includes(type))return false;
+  event.preventDefault?.();event.stopImmediatePropagation?.();
+  if(["pointerdown","mousedown","touchstart","keydown"].includes(type))toast("Saving changes…","warn");
+  return true;
+};
+
 export const containUnsavedInteraction=event=>{
-  if(!unsavedPanel)return false;
+  if(!unsavedPanel)return confirmationPending?containPendingInteraction(event):false;
   if(event.target&&(event.target===unsavedPanel||unsavedPanel.contains?.(event.target))){
     if(event.type==="keydown"){event.stopImmediatePropagation?.();trapUnsavedKey(event)}
     return false;
@@ -71,16 +83,19 @@ const offerUnsaved=(retry,message)=>{
 };
 
 export const confirmSave=async(promise,options={})=>{
-  const saved=await promise;
-  if(saved){
-    const resolved=unsavedResolutionActive();
-    clearUnsaved();
-    if(options.onSaved)await options.onSaved();
-    if(resolved)await unsavedResolutionHandler();
-    return true;
-  }
-  offerUnsaved(options.retry||(()=>persist(options)),options.message);
-  return false;
+  confirmationPending++;
+  try{
+    const saved=await promise;
+    if(saved){
+      const resolved=unsavedResolutionActive();
+      clearUnsaved();
+      if(options.onSaved)await options.onSaved();
+      if(resolved)await unsavedResolutionHandler();
+      return true;
+    }
+    offerUnsaved(options.retry||(()=>persist(options)),options.message);
+    return false;
+  }finally{confirmationPending--}
 };
 
 export const persist=options=>confirmSave(save(),options);
@@ -101,15 +116,20 @@ export const persistWithCleanup=(cleanup,options={})=>{
   return confirmSave(run(),confirmOptions);
 };
 
-export const persistDelete=async(type,id,options={})=>{
-  if(unsavedPanel&&!resolutionDepth){
-    toast("Retry, export, or reload before starting another change.","warn");
-    return false;
-  }
-  const before=snapshotDelete(type,id);
-  if(!deleteRecord(type,id))return false;
-  return persist({ ...options, onSaved:async()=>{
-    pushUndo(before);
-    if(options.onSaved)await options.onSaved();
-  } });
+export const persistDelete=(type,id,options={})=>{
+  const run=async()=>{
+    if(unsavedPanel&&!resolutionDepth){
+      toast("Retry, export, or reload before starting another change.","warn");
+      return false;
+    }
+    const before=snapshotDelete(type,id);
+    if(!deleteRecord(type,id))return false;
+    return persist({ ...options, onSaved:async()=>{
+      pushUndo(before);
+      if(options.onSaved)await options.onSaved();
+    } });
+  };
+  const result=deleteQueue.then(run);
+  deleteQueue=result.catch(()=>{});
+  return result;
 };

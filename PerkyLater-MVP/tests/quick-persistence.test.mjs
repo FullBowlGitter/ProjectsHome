@@ -96,6 +96,31 @@ test("quick-action failure has no success effects and Retry completes Undo once 
   });
 });
 
+test("overlapping quick actions cannot commit or clear an earlier failed attempt (P2-AUD-004)", async () => {
+  D.tasks.push(
+    { id: "a", title: "A", done: false, priority: "Important", due: today(), people: [], tags: [], checklist: [] },
+    { id: "b", title: "B", done: false, priority: "Important", due: today(), people: [], tags: [], checklist: [] },
+  );
+  await withHarness(async ({ body, storage }) => {
+    const setItem = storage.setItem, dueA = D.tasks[0].due, dueB = D.tasks[1].due;
+    let calls = 0;
+    storage.setItem = function (...args) {
+      if (calls++ === 0) throw new Error("Quota exceeded");
+      return setItem.apply(this, args);
+    };
+    const first = runAction("snooze", { id: "a" }, null), second = runAction("snooze", { id: "b" }, null);
+    const [firstResult, secondResult] = await Promise.all([first, second]);
+    assert.equal(firstResult, false);assert.equal(secondResult, false);
+    assert.equal(D.tasks[0].due, add(dueA, 7));assert.equal(D.tasks[1].due, dueB);
+    assert.equal(storage.values.has("perkylater-mvp-v1"), false);
+    assert.equal(undoDepth(), 0);assert.equal(body.children.length, 1);
+    await body.children[0].children[1].children[0].onclick();
+    assert.equal(D.tasks[0].due, add(dueA, 7));assert.equal(D.tasks[1].due, dueB);
+    assert.deepEqual(JSON.parse(storage.values.get("perkylater-mvp-v1")).data.tasks.map(task => task.due), [add(dueA, 7), dueB]);
+    assert.equal(undoDepth(), 1);assert.equal(body.children.length, 0);
+  });
+});
+
 test("repeating Done persists the completion and spawned occurrence in one write (PL-005)", async () => {
   D.tasks.push({ id: "repeat", title: "Repeat", done: false, priority: "Important", due: today(), repeat: "Daily", people: [], tags: [], checklist: [] });
   await withHarness(async ({ storage }) => {

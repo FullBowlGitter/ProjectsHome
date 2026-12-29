@@ -232,8 +232,10 @@ input[type=date],input[type=time]{min-height:46px;text-align:left}
 input::-webkit-date-and-time-value{text-align:left;min-width:0}
 
 /* Toast & Effects Canvas */
-#toast{position:fixed;left:16px;right:88px;bottom:calc(96px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:16px;opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .2s,transform .2s;z-index:var(--z-toast);font-weight:600;box-shadow:var(--sh)}
-#toast.on{opacity:1;transform:translateY(0)}
+#toast-region{position:fixed;left:16px;right:88px;bottom:calc(96px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:16px;opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .2s,transform .2s;z-index:var(--z-toast);font-weight:600;box-shadow:var(--sh)}
+#toast-region.on{opacity:1;transform:translateY(0)}
+#toast-region[hidden],#toast-action[hidden]{display:none}
+#toast-action:empty{display:none}
 #unsaved{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));max-width:560px;max-height:50vh;overflow:auto;margin:0 auto;background:var(--card);color:var(--ink);border:2px solid var(--warn);border-radius:16px;padding:14px;z-index:var(--z-unsaved);box-shadow:var(--sh)}
 #unsaved p{margin:0 0 10px;font-weight:600}
 #fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:var(--z-fx)}

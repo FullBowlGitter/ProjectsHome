@@ -8,7 +8,7 @@ const BASE = "https://example.test/";
 const keyOf = key => typeof key === "string" ? new URL(key, BASE).href : key.url;
 
 function createHarness() {
-  const listeners = {}, entries = new Map(), cacheNames = [], deletedCaches = [];
+  const listeners = {}, entries = new Map(), cacheNames = [], deletedCaches = [], warnings = [];
   let fetchImpl = async () => new Response("network"), putImpl = async (key, response) => entries.set(keyOf(key), response);
   const cache = {
     addAll: async () => {},
@@ -25,11 +25,11 @@ function createHarness() {
     location: new URL(BASE),
     caches: { open: async () => cache, keys: async () => [...cacheNames], delete: async key => { deletedCaches.push(key); return true; } },
     fetch: (...args) => fetchImpl(...args),
-    Request, Response, URL, Set, Promise, console, setTimeout, clearTimeout,
+    Request, Response, URL, Set, Promise, console: { warn: (...args) => warnings.push(args) }, setTimeout, clearTimeout,
   };
   vm.runInNewContext(source, context, { filename: "sw.js" });
   return {
-    entries, cacheNames, deletedCaches,
+    entries, cacheNames, deletedCaches, warnings,
     async activate() {
       const waits = [];
       listeners.activate({ waitUntil(promise) { waits.push(Promise.resolve(promise)); } });
@@ -94,7 +94,7 @@ test("offline with no cache entry returns 503", async () => {
   assert.equal(response.status, 503);
 });
 
-test("cache write runs inside waitUntil and the response includes it", async () => {
+test("cache write stays in waitUntil without delaying the fresh response (PL-012)", async () => {
   const harness = createHarness();
   let putStarted = false, putFinished = false, releasePut;
   harness.setFetch(async () => new Response("runtime"));
@@ -111,11 +111,27 @@ test("cache write runs inside waitUntil and the response includes it", async () 
   result.waits[0].then(() => { waitSettled = true; });
   for (let i = 0; i < 10 && !putStarted; i++) await new Promise(resolve => setImmediate(resolve));
   assert.equal(putStarted, true);
+  for (let i = 0; i < 10; i++) await new Promise(resolve => setImmediate(resolve));
+  const settledBeforeRelease = { responseSettled, waitSettled };
   releasePut();
   const response = await result.response;
   await Promise.all(result.waits);
+  assert.deepEqual(settledBeforeRelease, { responseSettled: true, waitSettled: false });
   assert.equal(await response.text(), "runtime");
   assert.equal(putFinished, true);
   assert.equal(responseSettled, true);
   assert.equal(waitSettled, true);
+});
+
+test("cache write failure is logged without replacing the fresh response (PL-012)", async () => {
+  const harness = createHarness();
+  harness.setFetch(async () => new Response("fresh despite cache failure"));
+  harness.setPut(async () => { throw new Error("quota"); });
+  const result = harness.start({ method: "GET", url: "https://example.test/api/data", mode: "same-origin" });
+  const response = await result.response;
+  await Promise.all(result.waits);
+  assert.equal(await response.text(), "fresh despite cache failure");
+  assert.equal(harness.warnings.length, 1);
+  assert.equal(harness.warnings[0][0], "Cache write failed.");
+  assert.match(String(harness.warnings[0][1]), /quota/);
 });

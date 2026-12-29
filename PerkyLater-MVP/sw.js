@@ -36,14 +36,17 @@ self.addEventListener("activate", e => {
 self.addEventListener("fetch", e => {
   const r = e.request, url = new URL(r.url);
   if (r.method !== "GET" || url.origin !== location.origin) return;
-  const net = fetch(r).then(async res => {
+  let cacheWrite = Promise.resolve();
+  const net = fetch(r).then(res => {
     if (res.ok) {
-      const c = await caches.open(V);
-      try { await c.put(r, res.clone()); } catch (err) { console.warn("Cache write failed.", err); }
+      try {
+        const copy = res.clone();
+        cacheWrite = Promise.resolve().then(() => caches.open(V)).then(c => c.put(r, copy)).catch(err => console.warn("Cache write failed.", err));
+      } catch (err) { console.warn("Cache write failed.", err); }
     }
     return res;
   }).catch(() => null);
-  e.waitUntil(net);
+  e.waitUntil(net.then(() => cacheWrite));
   e.respondWith((async () => {
     const fresh = await net;
     if (fresh) return fresh;

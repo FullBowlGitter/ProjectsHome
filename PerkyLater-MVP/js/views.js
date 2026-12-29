@@ -1101,35 +1101,50 @@ function exportCalendarSheet(){
   const saved=D.settings.icsExport||{},kinds=Object.keys(EK).filter(k=>k!=="Birthday");
   const state={dateFrom:typeof saved.dateFrom==="string"?saved.dateFrom:"",dateTo:typeof saved.dateTo==="string"?saved.dateTo:"",kinds:Array.isArray(saved.kinds)?[...new Set(saved.kinds.filter(k=>kinds.includes(k)))]:[],includeBirthdays:saved.includeBirthdays!==false},summary=()=>state.kinds.length?state.kinds.join(", "):"All";
   sheet(`<h2>Export calendar</h2><p class="mute">Recurring events are filtered by their start date, not by occurrences in the selected range. Birthdays are controlled separately.</p><div class="lab"><label for="ics-from">From date</label><input type="date" id="ics-from" value="${esc(state.dateFrom)}"></div><div class="lab"><label for="ics-to">To date</label><input type="date" id="ics-to" value="${esc(state.dateTo)}"></div><div class="lab"><span class="lbl2" id="ics-kinds-label">Event types</span><details class="dd multi"><summary id="ics-kinds-summary" aria-labelledby="ics-kinds-label">${esc(summary())}</summary><div class="mchips ics-kinds"><button type="button" class="mchip ${state.kinds.length?"":"on"}" data-ics-kind="" data-tv="" aria-pressed="${!state.kinds.length}">All</button>${kinds.map(k=>`<button type="button" class="mchip ${state.kinds.includes(k)?"on":""}" data-ics-kind="${esc(k)}" data-tv="${esc(k)}" aria-pressed="${state.kinds.includes(k)}">${esc(k)}</button>`).join("")}</div></details></div><label><input type="checkbox" id="ics-birthdays" ${state.includeBirthdays?"checked":""}> Include birthdays</label><div class="row"><button type="button" class="pri" id="ics-download">Export .ics</button><button type="button" id="ics-cancel">Cancel</button></div>`,"ics-export");
-  const sh=$(".sheet"),persist=()=>{
+  const sh=$(".sheet"),savePreferences=async()=>{
+    if(sh.dataset.saving==="1")return false;
     D.settings.icsExport={dateFrom:state.dateFrom,dateTo:state.dateTo,kinds:[...state.kinds],includeBirthdays:state.includeBirthdays};
-    save();delete sh.dataset.dirty;
+    const controls=[...sh.querySelectorAll("input,button")];
+    sh.dataset.saving="1";sh.dataset.dirty="1";controls.forEach(control=>control.disabled=true);
+    const options={sheet:sh,message:"Calendar export preferences are not saved. Retry or export a backup before closing.",onSaved:()=>{
+      delete sh.dataset.saving;delete sh.dataset.dirty;controls.forEach(control=>control.disabled=false);
+    }};
+    options.retry=()=>document.querySelector(".sheet")===sh?savePreferences():persist(options);
+    const saved=await persist(options);
+    if(!saved){delete sh.dataset.saving;controls.forEach(control=>control.disabled=false)}
+    return saved;
   },syncKinds=()=>{
     sh.querySelectorAll("[data-ics-kind]").forEach(b=>{const value=b.dataset.icsKind,selected=value?state.kinds.includes(value):!state.kinds.length;b.classList.toggle("on",selected);b.setAttribute("aria-pressed",String(selected))});
     $("#ics-kinds-summary").textContent=summary();
   };
-  sh.addEventListener("change",e=>{
+  sh.addEventListener("change",async e=>{
     const target=e.target;
     if(target.id==="ics-from")state.dateFrom=target.value;
     else if(target.id==="ics-to")state.dateTo=target.value;
     else if(target.id==="ics-birthdays")state.includeBirthdays=target.checked;
     else return;
-    persist();
+    await savePreferences();
   });
-  sh.querySelectorAll("[data-ics-kind]").forEach(b=>b.onclick=()=>{
+  sh.querySelectorAll("[data-ics-kind]").forEach(b=>b.onclick=async()=>{
+    if(sh.dataset.saving==="1")return false;
     const value=b.dataset.icsKind;
     if(value)state.kinds=state.kinds.includes(value)?state.kinds.filter(k=>k!==value):[...state.kinds,value];
     else state.kinds=[];
-    persist();syncKinds();
+    syncKinds();
+    return savePreferences();
   });
   $("#ics-cancel").onclick=tryClose;
-  $("#ics-download").onclick=()=>{
+  $("#ics-download").onclick=async()=>{
+    if(sh.dataset.saving==="1")return false;
     state.dateFrom=$("#ics-from").value;state.dateTo=$("#ics-to").value;state.includeBirthdays=$("#ics-birthdays").checked;
     if(state.dateFrom&&state.dateTo&&state.dateFrom>state.dateTo)return toast("From date must be on or before to date");
-    persist();
+    if(!await savePreferences())return false;
     const lines=buildICSLines({dateFrom:state.dateFrom,dateTo:state.dateTo,kinds:[...state.kinds],includeBirthdays:state.includeBirthdays});
     if(!lines.includes("BEGIN:VEVENT"))return toast("No events match these filters");
-    downloadText(lines.join("\r\n")+"\r\n","text/calendar;charset=utf-8","perkylater-calendar.ics");closeSheet();toast("Calendar export downloaded");
+    downloadText(lines.join("\r\n")+"\r\n","text/calendar;charset=utf-8","perkylater-calendar.ics");
+    if(document.querySelector(".sheet")===sh)closeSheet();
+    toast("Calendar export downloaded");
+    return true;
   };
 }
 const recoveryCopyError="Could not create a recovery copy. Nothing was changed.";
@@ -1358,12 +1373,15 @@ const A={
   fitnesscsv:()=>{const sets=allSets();if(!sets.length)return toast("No fitness sets to export");downloadText(fitnessCSV(sets),"text/csv;charset=utf-8","perkylater-fitness-"+today()+".csv");toast("Fitness CSV downloaded")},
   recipesmd:()=>{if(!D.recipes.length)return toast("No recipes to export");downloadText(recipesMarkdown(D.recipes),"text/markdown;charset=utf-8","perkylater-recipes-"+today()+".md");toast("Recipes Markdown downloaded")},
   tasksmd:()=>{const tasks=currentTaskExportList();if(!tasks.length)return toast("No tasks match this filter");downloadText(tasksMarkdown(tasks),"text/markdown;charset=utf-8","perkylater-tasks-"+today()+".md");toast("Tasks Markdown downloaded")},
-  dljson:()=>{
-    const blob=new Blob([JSON.stringify(backupPayload(),null,2)],{type:"application/json"});
-    const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="perkylater-backup-"+fileStamp()+".json";a.click();D.settings.lastBackup=today();save();
-    if(tab==="today"&&!sub)render();
-    setTimeout(()=>URL.revokeObjectURL(a.href),1500);
-    toast("Backup file downloaded");
+  dljson:async()=>{
+    D.settings.lastBackup=today();
+    return persist({onSaved:()=>{
+      const blob=new Blob([JSON.stringify(backupPayload(),null,2)],{type:"application/json"});
+      const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="perkylater-backup-"+fileStamp()+".json";a.click();
+      if(tab==="today"&&!sub)render();
+      setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+      toast("Backup file downloaded");
+    }});
   },
   linkbackup:async()=>{
     const result=await linkBackupFile({db:perkDB});
@@ -1374,7 +1392,7 @@ const A={
   },
   savebackup:async()=>{
     const result=await saveLinkedBackup(backupPayload(),{db:perkDB});
-    if(result.status==="saved"){D.settings.lastBackup=today();await save();toast("Backup saved to "+result.name)}
+    if(result.status==="saved"){D.settings.lastBackup=today();return persist({onSaved:()=>toast("Backup saved to "+result.name)})}
     else if(result.status==="missing")toast("Link a local backup file first, or use Download .json.");
     else if(result.status==="denied")toast("Permission was not granted. Use Download .json instead.");
     else if(result.status==="error")toast("Could not save the linked file. Use Download .json instead.");

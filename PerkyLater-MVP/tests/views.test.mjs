@@ -1081,20 +1081,18 @@ test("Home backup nudge and Calendar expose direct backup and ICS import actions
   assert.ok(!views.today().includes("Back up your data"));
 });
 
-test("Home backup download immediately clears the nudge (Phase 5 audit)", () => {
+test("Home backup download clears the nudge after persistence (Phase 5 audit/PL-005)", async () => {
   D.settings.lastBackup = add(today(), -15);
-  withActionDom(({ main, doc }) => {
+  await withActionDomAsync(async ({ main, doc }) => {
     let downloads = 0;
     doc.createElement = () => ({ click() { downloads++; } });
-    withGlobal("Blob", class { constructor(parts) { this.parts = parts; } }, () => {
-      withGlobal("URL", { createObjectURL: () => "blob:backup", revokeObjectURL() {} }, () => {
-        withGlobal("setTimeout", () => 1, () => withGlobal("clearTimeout", () => {}, () => {
-          assert.ok(main.innerHTML.includes("Back up your data"));
-          A.dljson();
-          assert.equal(downloads, 1);
-          assert.equal(D.settings.lastBackup, today());
-          assert.ok(!main.innerHTML.includes("Back up your data"));
-        }));
+    await withGlobalAsync("Blob", class { constructor(parts) { this.parts = parts; } }, () => {
+      return withGlobalAsync("URL", { createObjectURL: () => "blob:backup", revokeObjectURL() {} }, async () => {
+        assert.ok(main.innerHTML.includes("Back up your data"));
+        assert.equal(await A.dljson(), true);
+        assert.equal(downloads, 1);
+        assert.equal(D.settings.lastBackup, today());
+        assert.ok(!main.innerHTML.includes("Back up your data"));
       });
     });
   }, "today");

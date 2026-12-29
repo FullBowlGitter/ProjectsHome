@@ -97,6 +97,7 @@ class FakeElement {
   querySelectorAll(selector) {
     if (selector === "[data-ics-kind]") return this.descendants().filter(element => element.dataset.icsKind !== undefined);
     if (selector === "[data-workout-id]") return this.descendants().filter(element => element.dataset.workoutId !== undefined);
+    if (selector === "input,button") return this.descendants().filter(element => ["INPUT", "BUTTON"].includes(element.tagName));
     return [];
   }
   setAttribute(name, value) { this.attributes[name] = String(value); }
@@ -105,14 +106,15 @@ class FakeElement {
   addEventListener(type, handler) { (this.listeners[type] || (this.listeners[type] = [])).push(handler); }
   removeEventListener(type, handler) { this.listeners[type] = (this.listeners[type] || []).filter(candidate => candidate !== handler); }
   dispatch(type) {
-    const event = { target: this };
+    const event = { target: this }, pending = [];
     let current = this;
     while (current) {
       const property = current[`on${type}`];
-      if (typeof property === "function") property.call(current, event);
-      for (const handler of current.listeners[type] || []) handler.call(current, event);
+      if (typeof property === "function") pending.push(property.call(current, event));
+      for (const handler of current.listeners[type] || []) pending.push(handler.call(current, event));
       current = current.parentNode;
     }
+    return Promise.all(pending);
   }
   focus() { this.ownerDocument.activeElement = this; }
   click() { if (!this.disabled) return this.onclick?.({ target: this }); }
@@ -147,13 +149,13 @@ function makeHarness() {
   return { doc, blobs, downloads, storage, BlobMock, url, toast };
 }
 
-function withGlobals(values, run) {
+async function withGlobals(values, run) {
   const originals = new Map();
   for (const [name, value] of Object.entries(values)) {
     originals.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
   }
-  try { return run(); } finally {
+  try { return await run(); } finally {
     for (const [name, original] of originals) {
       if (original) Object.defineProperty(globalThis, name, original);
       else delete globalThis[name];
@@ -161,7 +163,7 @@ function withGlobals(values, run) {
   }
 }
 
-function withHarness(run) {
+async function withHarness(run) {
   const harness = makeHarness();
   return withGlobals({
     document: harness.doc,
@@ -171,8 +173,8 @@ function withHarness(run) {
     URL: harness.url,
     setTimeout: () => 1,
     clearTimeout: () => {},
-  }, () => {
-    try { return run(harness); } finally { closeSheet(); }
+  }, async () => {
+    try { return await run(harness); } finally { closeSheet(); }
   });
 }
 
@@ -184,8 +186,8 @@ beforeEach(() => {
   clearUndo();
 });
 
-test("bulk ICS sheet persists filters, preserves chip focus, and downloads only matching events (AUD-009)", () => {
-  withHarness(harness => {
+test("bulk ICS sheet persists filters, preserves chip focus, and downloads only matching events (AUD-009)", async () => {
+  await withHarness(async harness => {
     D.events.push(
       { id: "e1", title: "Meeting", date: "2026-03-01", kind: "Meeting" },
       { id: "e2", title: "Other", date: "2026-03-05", kind: "Event" },
@@ -198,21 +200,21 @@ test("bulk ICS sheet persists filters, preserves chip focus, and downloads only 
     assert.equal(D.settings.icsExport, undefined);
     assert.ok(sheet.innerHTML.includes("filtered by their start date"));
     const from = harness.doc.querySelector("#ics-from"), to = harness.doc.querySelector("#ics-to");
-    from.value = "2026-03-01"; from.dispatch("change");
+    from.value = "2026-03-01"; await from.dispatch("change");
     assert.equal(sheet.dataset.dirty, undefined);
-    to.value = "2026-03-05"; to.dispatch("change");
+    to.value = "2026-03-05"; await to.dispatch("change");
     assert.equal(sheet.dataset.dirty, undefined);
     const meeting = kindButton(harness.doc, "Meeting");
     harness.doc.activeElement = meeting;
-    meeting.click();
+    await meeting.click();
     assert.equal(harness.doc.activeElement, meeting);
     assert.equal(meeting.getAttribute("aria-pressed"), "true");
     assert.equal(harness.doc.querySelector("#ics-kinds-summary").textContent, "Meeting");
     const birthdays = harness.doc.querySelector("#ics-birthdays");
-    birthdays.checked = false; birthdays.dispatch("change");
+    birthdays.checked = false; await birthdays.dispatch("change");
     assert.equal(sheet.dataset.dirty, undefined);
     assert.deepEqual(D.settings.icsExport, { dateFrom: "2026-03-01", dateTo: "2026-03-05", kinds: ["Meeting"], includeBirthdays: false });
-    harness.doc.querySelector("#ics-download").click();
+    await harness.doc.querySelector("#ics-download").click();
     assert.equal(harness.downloads.length, 1);
     assert.equal(harness.downloads[0].filename, "perkylater-calendar.ics");
     const text = downloadedText(harness.downloads[0]);
@@ -228,24 +230,24 @@ test("bulk ICS sheet persists filters, preserves chip focus, and downloads only 
     assert.equal(harness.doc.querySelector("#ics-birthdays").checked, false);
     assert.equal(harness.doc.querySelector("#ics-kinds-summary").textContent, "Meeting");
     assert.equal(kindButton(harness.doc, "Meeting").getAttribute("aria-pressed"), "true");
-    kindButton(harness.doc, "").click();
+    await kindButton(harness.doc, "").click();
     assert.deepEqual(D.settings.icsExport.kinds, []);
     assert.equal(harness.doc.querySelector("#ics-kinds-summary").textContent, "All");
   });
 });
 
-test("bulk ICS sheet rejects reversed and empty exports without downloading or closing (AUD-009)", () => {
-  withHarness(harness => {
+test("bulk ICS sheet rejects reversed and empty exports without downloading or closing (AUD-009)", async () => {
+  await withHarness(async harness => {
     D.events.push({ id: "e1", title: "Meeting", date: "2026-03-01", kind: "Meeting" });
     A.ics();
     const from = harness.doc.querySelector("#ics-from"), to = harness.doc.querySelector("#ics-to");
     from.value = "2026-03-10"; to.value = "2026-03-01";
-    harness.doc.querySelector("#ics-download").click();
+    await harness.doc.querySelector("#ics-download").click();
     assert.equal(harness.downloads.length, 0);
     assert.equal(harness.toast.textContent, "From date must be on or before to date");
     assert.ok(harness.doc.querySelector(".sheet"));
     from.value = "2027-01-01"; to.value = "2027-12-31";
-    harness.doc.querySelector("#ics-download").click();
+    await harness.doc.querySelector("#ics-download").click();
     assert.equal(harness.downloads.length, 0);
     assert.equal(harness.toast.textContent, "No events match these filters");
     assert.ok(harness.doc.querySelector(".sheet"));
@@ -253,8 +255,38 @@ test("bulk ICS sheet rejects reversed and empty exports without downloading or c
   });
 });
 
-test("event detail exports one stable UID and refuses an empty parked export (AUD-009)", () => {
-  withHarness(harness => {
+test("bulk ICS storage failure blocks download and Retry commits preferences first (PL-005)", async () => {
+  await withHarness(async harness => {
+    D.events.push({ id: "e1", title: "Meeting", date: "2026-03-01", kind: "Meeting" });
+    A.ics();
+    const sheet = harness.doc.querySelector(".sheet");
+    harness.doc.querySelector("#ics-from").value = "2026-03-01";
+    const setItem = harness.storage.setItem;
+    harness.storage.setItem = () => { throw new Error("Quota exceeded"); };
+    await harness.doc.querySelector("#ics-download").click();
+    assert.equal(harness.downloads.length, 0);
+    assert.equal(harness.doc.querySelector(".sheet"), sheet);
+    assert.equal(sheet.dataset.dirty, "1");
+    assert.equal(sheet.dataset.saving, undefined);
+    assert.equal(harness.storage.values.size, 0);
+    assert.ok(harness.doc.querySelector("#unsaved"));
+    assert.notEqual(harness.toast.textContent, "Calendar export downloaded");
+    harness.storage.setItem = setItem;
+    const panel = harness.doc.querySelector("#unsaved");
+    await panel.children[1].children[0].onclick();
+    assert.equal(harness.doc.querySelector("#unsaved"), null);
+    assert.equal(sheet.dataset.dirty, undefined);
+    assert.equal(harness.downloads.length, 0);
+    assert.deepEqual(D.settings.icsExport, { dateFrom: "2026-03-01", dateTo: "", kinds: [], includeBirthdays: true });
+    await harness.doc.querySelector("#ics-download").click();
+    assert.equal(harness.downloads.length, 1);
+    assert.equal(harness.doc.querySelector(".sheet"), null);
+    assert.equal(harness.toast.textContent, "Calendar export downloaded");
+  });
+});
+
+test("event detail exports one stable UID and refuses an empty parked export (AUD-009)", async () => {
+  await withHarness(async harness => {
     D.events.push(
       { id: "e1", title: "Meeting", date: "2026-03-01", kind: "Meeting", people: [] },
       { id: "e2", title: "Other", date: "2026-03-02", kind: "Event", people: [] },
@@ -315,8 +347,8 @@ test("event edit and ICS filter controls retain accessible wiring and target siz
   assert.match(chips[1], /min-height:44px/);
 });
 
-test("exercise history opens the selected workout with rest controls (AUD-027)", () => {
-  withHarness(harness => {
+test("exercise history opens the selected workout with rest controls (AUD-027)", async () => {
+  await withHarness(async harness => {
     D.routines.push({ id: "r1", title: "Strength", ex: [{ n: "Squat", note: "Brace", s: 3, r: 5, w: 80 }] });
     D.workouts.push({ id: "w1", routine: "r1", exercise: "Strength", date: "2026-01-01", session: [{ n: "Squat", note: "Felt strong", sets: [{ r: 5, w: 100 }] }] });
     A.exh({ n: "Squat" });

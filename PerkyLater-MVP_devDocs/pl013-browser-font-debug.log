@@ -1,0 +1,125 @@
+DEBUG granted {
+  hidden: false,
+  display: 'block',
+  visibility: 'visible',
+  rect: {
+    x: 356,
+    y: 188.578125,
+    width: 664,
+    height: 44.78125,
+    top: 188.578125,
+    right: 1020,
+    bottom: 233.359375,
+    left: 356
+  },
+  mainDisplay: 'block',
+  bodyClass: ''
+}
+DEBUG denied {
+  hidden: false,
+  display: 'block',
+  visibility: 'visible',
+  rect: {
+    x: 356,
+    y: 188.578125,
+    width: 664,
+    height: 44.78125,
+    top: 188.578125,
+    right: 1020,
+    bottom: 233.359375,
+    left: 356
+  },
+  mainDisplay: 'block',
+  bodyClass: ''
+}
+DEBUG rejected {
+  hidden: false,
+  display: 'block',
+  visibility: 'visible',
+  rect: {
+    x: 356,
+    y: 188.578125,
+    width: 664,
+    height: 44.78125,
+    top: 188.578125,
+    right: 1020,
+    bottom: 233.359375,
+    left: 356
+  },
+  mainDisplay: 'block',
+  bodyClass: ''
+}
+DEBUG unsupported {
+  hidden: false,
+  display: 'block',
+  visibility: 'visible',
+  rect: {
+    x: 356,
+    y: 188.578125,
+    width: 664,
+    height: 44.78125,
+    top: 188.578125,
+    right: 1020,
+    bottom: 233.359375,
+    left: 356
+  },
+  mainDisplay: 'block',
+  bodyClass: ''
+}
+DEBUG pending {
+  hidden: false,
+  display: 'block',
+  visibility: 'visible',
+  rect: {
+    x: 356,
+    y: 188.578125,
+    width: 664,
+    height: 22.390625,
+    top: 188.578125,
+    right: 1020,
+    bottom: 210.96875,
+    left: 356
+  },
+  mainDisplay: 'block',
+  bodyClass: ''
+}
+{
+  "result": "PASS",
+  "results": [
+    {
+      "scenario": "granted",
+      "status": "Persistent storage is granted. This browser is less likely to evict app data; keep regular backups.",
+      "startup": "passed",
+      "fallbacks": "passed",
+      "errors": []
+    },
+    {
+      "scenario": "denied",
+      "status": "Persistent storage is not granted. This browser may evict app data; export backups regularly.",
+      "startup": "passed",
+      "fallbacks": "passed",
+      "errors": []
+    },
+    {
+      "scenario": "rejected",
+      "status": "Persistent storage status is unavailable. Export backups regularly to protect app data.",
+      "startup": "passed",
+      "fallbacks": "passed",
+      "errors": []
+    },
+    {
+      "scenario": "unsupported",
+      "status": "Persistent storage is not supported here. Export backups regularly to protect app data.",
+      "startup": "passed",
+      "fallbacks": "passed",
+      "errors": []
+    },
+    {
+      "scenario": "pending",
+      "status": "Persistent storage is not granted. This browser may evict app data; export backups regularly.",
+      "startup": "passed",
+      "fallbacks": "passed",
+      "errors": []
+    }
+  ]
+}

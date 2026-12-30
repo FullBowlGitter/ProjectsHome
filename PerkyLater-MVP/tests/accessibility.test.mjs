@@ -35,6 +35,14 @@ test("audited controls have 44px targets and modal FAB is unreachable", () => {
   assert.match(css, /\.clr:focus-visible\{outline:3px solid var\(--acc\);outline-offset:2px\}/);
 });
 
+test("specific form-control rules preserve the 16px text minimum (PL-010)", () => {
+  for (const selector of ["input,select,textarea", ".bar-row select", ".sbox input", ".dd summary", ".cl-add-input"]) {
+    const sizes = [...rule(selector).matchAll(/font-size:(\d+(?:\.\d+)?)px/g)].map(match => Number(match[1]));
+    assert.ok(sizes.length, `${selector} declares a form-control font size`);
+    for (const size of sizes) assert.ok(size >= 16, `${selector} uses ${size}px`);
+  }
+});
+
 test("semantic foreground tokens replace hardcoded filled-control text", () => {
   assert.match(rule(".chip.on"), /color:var\(--accink\)/);
   assert.match(rule(".d.hdone"), /color:var\(--g-ink\)/);

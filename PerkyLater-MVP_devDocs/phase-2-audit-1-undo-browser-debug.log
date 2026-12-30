@@ -1,0 +1,11 @@
+{"starts":[1],"fixtureDepth":2,"depth":1,"title":"two","active":"BODY","recovery":false}
+[
+  {
+    "name": "second rapid Ctrl+Z waits without popping or mutating early",
+    "status": "passed"
+  },
+  {
+    "name": "rapid Undo persistence and durable state complete in invocation order",
+    "status": "passed"
+  }
+]

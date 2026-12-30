@@ -1,0 +1,22 @@
+{
+  "result": "PASS",
+  "results": [
+    {
+      "colorScheme": "light",
+      "staticBackground": "#f3f2fb",
+      "staticTheme": "#f3f2fb",
+      "applicationBackground": "rgb(243, 242, 251)",
+      "manifestErrors": [],
+      "errors": []
+    },
+    {
+      "colorScheme": "dark",
+      "staticBackground": "#f3f2fb",
+      "staticTheme": "#f3f2fb",
+      "applicationBackground": "rgb(14, 13, 26)",
+      "manifestErrors": [],
+      "errors": []
+    }
+  ],
+  "residual": "Actual OS installed-splash animation requires a physical installed-PWA launch and was not automatable in headless Chromium."
+}

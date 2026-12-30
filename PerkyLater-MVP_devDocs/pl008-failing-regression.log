@@ -1,0 +1,187 @@
+TAP version 13
+# Local storage save failed. Error: Quota exceeded
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/ui.test.mjs:187:39)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:142:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:308:21)
+#     at persist (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:101:43)
+#     at retry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/ui.js:453:26)
+#     at b.onclick (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/ui.js:456:20)
+#     at async file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/ui.test.mjs:188:7
+#     at async withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/ui.test.mjs:28:16)
+#     at async withDocumentAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/ui.test.mjs:37:16)
+#     at async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/ui.test.mjs:184:5)
+# Subtest: custom sheet mutations mark an open sheet dirty and tolerate no sheet (AUD-006)
+ok 1 - custom sheet mutations mark an open sheet dirty and tolerate no sheet (AUD-006)
+  ---
+  duration_ms: 0.993977
+  type: 'test'
+  ...
+# Subtest: search events and read-only sheets never create dirty-close state (AUD-005)
+ok 2 - search events and read-only sheets never create dirty-close state (AUD-005)
+  ---
+  duration_ms: 0.216674
+  type: 'test'
+  ...
+# Subtest: read-only sheets close without requesting discard confirmation (AUD-005)
+ok 3 - read-only sheets close without requesting discard confirmation (AUD-005)
+  ---
+  duration_ms: 0.426994
+  type: 'test'
+  ...
+# Subtest: pre-close hooks delay closing and veto on failure (PL-005)
+ok 4 - pre-close hooks delay closing and veto on failure (PL-005)
+  ---
+  duration_ms: 0.404374
+  type: 'test'
+  ...
+# Subtest: project WIP decisions share capacity, parking, explicit override, and cancellation (AUD-006)
+ok 5 - project WIP decisions share capacity, parking, explicit override, and cancellation (AUD-006)
+  ---
+  duration_ms: 0.392277
+  type: 'test'
+  ...
+# Subtest: inline project creation enforces WIP, selects the record, closes its dropdown, and marks dirty (AUD-006)
+ok 6 - inline project creation enforces WIP, selects the record, closes its dropdown, and marks dirty (AUD-006)
+  ---
+  duration_ms: 6.604554
+  type: 'test'
+  ...
+# Subtest: inline multi-select creation removes its empty placeholder and marks dirty (AUD-006)
+ok 7 - inline multi-select creation removes its empty placeholder and marks dirty (AUD-006)
+  ---
+  duration_ms: 0.769
+  type: 'test'
+  ...
+# Subtest: custom form controls and repeaters have explicit accessible labels (AUD-003)
+ok 8 - custom form controls and repeaters have explicit accessible labels (AUD-003)
+  ---
+  duration_ms: 1.640785
+  type: 'test'
+  ...
+# Subtest: every required schema field exposes persistent instructions and required semantics (PL-008)
+not ok 9 - every required schema field exposes persistent instructions and required semantics (PL-008)
+  ---
+  duration_ms: 0.824109
+  type: 'test'
+  location: '/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/ui.test.mjs:282:1'
+  failureType: 'testCodeFailure'
+  error: 'events.title has visible required text'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/ui.test.mjs:289:12)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: pixel bursts honor reduced motion and the effects setting before canvas access (AUD-031)
+ok 10 - pixel bursts honor reduced motion and the effects setting before canvas access (AUD-031)
+  ---
+  duration_ms: 0.661234
+  type: 'test'
+  ...
+# Subtest: FAB ARIA state tracks menu existence and modal visibility
+ok 11 - FAB ARIA state tracks menu existence and modal visibility
+  ---
+  duration_ms: 0.347341
+  type: 'test'
+  ...
+# Subtest: modal focus returns to the FAB when its menu item is removed
+ok 12 - modal focus returns to the FAB when its menu item is removed
+  ---
+  duration_ms: 0.421182
+  type: 'test'
+  ...
+# Subtest: contact fields render labelled rows, suggestions, IDs, and kind-appropriate inputs
+ok 13 - contact fields render labelled rows, suggestions, IDs, and kind-appropriate inputs
+  ---
+  duration_ms: 0.348784
+  type: 'test'
+  ...
+# Subtest: quote fields render escaped identifiable rows and an adjacent Add button
+ok 14 - quote fields render escaped identifiable rows and an adjacent Add button
+  ---
+  duration_ms: 0.14585
+  type: 'test'
+  ...
+# Subtest: wireFormHelpers keeps quote input events separate from contact synchronization
+ok 15 - wireFormHelpers keeps quote input events separate from contact synchronization
+  ---
+  duration_ms: 0.18842
+  type: 'test'
+  ...
+# Subtest: contact kind changes update current and newly added row value types
+ok 16 - contact kind changes update current and newly added row value types
+  ---
+  duration_ms: 0.118302
+  type: 'test'
+  ...
+# Subtest: logo fields include clear controls and uploads use WebP with PNG fallback (AUD-022)
+ok 17 - logo fields include clear controls and uploads use WebP with PNG fallback (AUD-022)
+  ---
+  duration_ms: 1.503622
+  type: 'test'
+  ...
+# Subtest: logo errors revoke object URLs and Clear image resets the control (AUD-022)
+ok 18 - logo errors revoke object URLs and Clear image resets the control (AUD-022)
+  ---
+  duration_ms: 0.334567
+  type: 'test'
+  ...
+# Subtest: logo processing errors preserve the old value, revoke the URL, and show a toast (AUD-022)
+ok 19 - logo processing errors preserve the old value, revoke the URL, and show a toast (AUD-022)
+  ---
+  duration_ms: 0.221406
+  type: 'test'
+  ...
+# Subtest: dialog traps wrap focus, handle Escape only on top, and clean up listeners (AUD-002)
+ok 20 - dialog traps wrap focus, handle Escape only on top, and clean up listeners (AUD-002)
+  ---
+  duration_ms: 0.480554
+  type: 'test'
+  ...
+# Subtest: new dialogs stack above existing sheets, Recovery, and Confirmation (AUD-002)
+ok 21 - new dialogs stack above existing sheets, Recovery, and Confirmation (AUD-002)
+  ---
+  duration_ms: 0.140539
+  type: 'test'
+  ...
+# Subtest: in-place sheets refresh their title and intentionally replace removed focus (AUD-002)
+ok 22 - in-place sheets refresh their title and intentionally replace removed focus (AUD-002)
+  ---
+  duration_ms: 0.307053
+  type: 'test'
+  ...
+# Subtest: wakeOn deduplicates rapid requests and wakeStop releases the sentinel (AUD-014)
+ok 23 - wakeOn deduplicates rapid requests and wakeStop releases the sentinel (AUD-014)
+  ---
+  duration_ms: 0.375747
+  type: 'test'
+  ...
+# Subtest: wakeOn releases a sentinel that resolves after wakeStop (AUD-014)
+ok 24 - wakeOn releases a sentinel that resolves after wakeStop (AUD-014)
+  ---
+  duration_ms: 0.126504
+  type: 'test'
+  ...
+# Subtest: wakeOn releases a sentinel that resolves while the document is hidden (AUD-014)
+ok 25 - wakeOn releases a sentinel that resolves while the document is hidden (AUD-014)
+  ---
+  duration_ms: 0.09372
+  type: 'test'
+  ...
+1..25
+# tests 25
+# suites 0
+# pass 24
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2892.196124

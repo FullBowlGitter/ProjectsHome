@@ -1,0 +1,22 @@
+[
+  {
+    "name": "routine new failure and Retry preserve one attempted record",
+    "status": "passed"
+  },
+  {
+    "name": "routine delete Retry commits once and records Undo after commitment",
+    "status": "passed"
+  },
+  {
+    "name": "workout new Retry keeps identity, created time, attempted sets, and create feedback",
+    "status": "passed"
+  },
+  {
+    "name": "workout delete failure blocks success and Retry records Undo once",
+    "status": "passed"
+  },
+  {
+    "name": "wake-setting containment blocks outside changes and Retry persists the attempted value",
+    "status": "passed"
+  }
+]

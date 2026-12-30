@@ -1,0 +1,20 @@
+{
+  "before": {
+    "input": "",
+    "saved": "not-a-date"
+  },
+  "download": "perkylater-calendar.ics",
+  "exportedUids": [
+    "inside@perkylater",
+    "outside@perkylater"
+  ],
+  "after": {
+    "preferences": {
+      "dateFrom": "",
+      "dateTo": "",
+      "kinds": [],
+      "includeBirthdays": false
+    },
+    "toast": "Calendar export downloaded"
+  }
+}

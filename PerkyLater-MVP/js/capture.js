@@ -3,10 +3,12 @@ import { save } from "./state.js";
 import { invalidateGraph } from "./cache.js";
 
 export const addRecord = (type, record) => {
-  const now = new Date().toISOString();
-  D[type].push({ id: crypto.randomUUID(), created_at: now, updated_at: now, ...record });
+  D.settings.defPrio = normPrio(D.settings.defPrio);
+  const now = new Date().toISOString(), existing = record.id ? D[type].find(item => item.id === record.id) : null;
+  if (existing) Object.assign(existing, record, { updated_at: now });
+  else D[type].push({ id: crypto.randomUUID(), created_at: now, updated_at: now, ...record });
   if (type === "events" || type === "people") invalidateGraph();
-  save();
+  return save();
 };
 
 export const quickPreview = (value, kind = "Task") => {
@@ -25,20 +27,14 @@ export const quickPreview = (value, kind = "Task") => {
     : `<span class="mute">${hint}</span>`;
 };
 
-export const addCapturedRecord = (kind, value, priority) => {
+export const addCapturedRecord = (kind, value, priority, recordId = "") => {
   const text = String(value ?? "").trim();
   if (!text) return false;
   const options = kind === "Event" ? { tokens: ["tags", "date", "time"] } : kind === "Note" ? { tokens: ["tags"] } : {};
   const parsed = parseQuickInput(text, D.projects, today(), options);
   if (!parsed.title) return false;
-  if (kind === "Note") {
-    addRecord("notes", { body: parsed.title, status: "Unprocessed", pinned: "No", tags: parsed.tags });
-    return true;
-  }
-  if (kind === "Task") {
-    addRecord("tasks", { title: parsed.title, done: false, priority: parsed.priority || normPrio(priority), due: parsed.date, project: parsed.project, tags: parsed.tags, people: [], showFromStart: false });
-  } else {
-    addRecord("events", { title: parsed.title, kind: "Event", date: parsed.date || today(), time: parsed.time, repeat: "None", people: [], tags: parsed.tags });
-  }
-  return true;
+  const id = recordId || crypto.randomUUID();
+  if (kind === "Note") return addRecord("notes", { id, body: parsed.title, status: "Unprocessed", pinned: "No", tags: parsed.tags });
+  if (kind === "Task") return addRecord("tasks", { id, title: parsed.title, done: false, priority: parsed.priority || normPrio(priority), due: parsed.date, project: parsed.project, tags: parsed.tags, people: [], showFromStart: false });
+  return addRecord("events", { id, title: parsed.title, kind: "Event", date: parsed.date || today(), time: parsed.time, repeat: "None", people: [], tags: parsed.tags });
 };

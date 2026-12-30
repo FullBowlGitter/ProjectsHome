@@ -1,0 +1,613 @@
+diff --git a/PerkyLater-MVP/js/app-helpers.js b/PerkyLater-MVP/js/app-helpers.js
+index 09d3929..0ce1db4 100644
+--- a/PerkyLater-MVP/js/app-helpers.js
++++ b/PerkyLater-MVP/js/app-helpers.js
+@@ -25,10 +25,11 @@ export function handleGlobalUndo(event, sheetElement) {
+   return true;
+ }
+ 
+-export function addQuickTask(value) {
++export function addQuickTask(value, recordId = "") {
+   const parsed = parseQuickInput(value);
+   if (!parsed.title) return false;
+-  addRecord("tasks", {
++  return addRecord("tasks", {
++    id: recordId || crypto.randomUUID(),
+     title: parsed.title,
+     priority: parsed.priority || normPrio(D.settings.defPrio),
+     due: parsed.date,
+@@ -37,7 +38,6 @@ export function addQuickTask(value) {
+     tags: parsed.tags,
+     done: false,
+   });
+-  return true;
+ }
+ 
+ export function handleCardNavigation(event, navigate) {
+diff --git a/PerkyLater-MVP/js/app.js b/PerkyLater-MVP/js/app.js
+index c029495..f6dfce7 100644
+--- a/PerkyLater-MVP/js/app.js
++++ b/PerkyLater-MVP/js/app.js
+@@ -5,6 +5,7 @@ import { render, globalSearch, capture, A, SW, swMake, swReset, lvState, goTab,
+ import { syncGroupOpen } from "./view-utils.js";
+ import { toggleListFilterTarget } from "./filters.js";
+ import { isEditableTarget, modalSurfaceOpen, runAction, handleGlobalUndo, addQuickTask, handleCardNavigation, handleChecklistAddKey, addQuote, syncSchemaAllowed, syncSheetAllowed, serviceWorkerAllowed } from "./app-helpers.js";
++import { confirmSave } from "./persistence.js";
+ 
+ function init() {
+   /* ---------------- Global error recovery ---------------- */
+@@ -144,11 +145,24 @@ function init() {
+   });
+   $("#nav").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; goTab(b.dataset.t); });
+   $("#fab").addEventListener("click", fabGo);
+-  $("#main").addEventListener("keydown", e => {
++  $("#main").addEventListener("keydown", async e => {
+     if (e.target.id === "qa" && e.key === "Enter" && e.target.value.trim()) {
+       e.preventDefault();
+-      if (!addQuickTask(e.target.value.trim())) { toast("Add a title as well as tokens"); return; }
+-      render(); $("#qa")?.focus(); toast("Added to Inbox"); return;
++      const input=e.target;
++      const submit=async()=>{
++        const previousId=input.dataset.unsavedId||"",id=previousId||crypto.randomUUID(),mutation=addQuickTask(input.value.trim(),id);
++        if(!mutation){toast("Add a title as well as tokens");return false}
++        input.dataset.unsavedId=id;input.disabled=true;
++        const options={onSaved:()=>{
++          delete input.dataset.unsavedId;
++          render();$("#qa")?.focus();toast("Added to Inbox");
++        }};
++        options.retry=submit;
++        const saved=await confirmSave(mutation,options);
++        if(!saved)input.disabled=false;
++        return saved;
++      };
++      await submit();return;
+     }
+     if (e.key === "Enter" || e.key === " ") {
+       const it = e.target.closest && e.target.closest(".it[data-a]:not(button)");
+diff --git a/PerkyLater-MVP/js/capture.js b/PerkyLater-MVP/js/capture.js
+index 397ac24..382ef67 100644
+--- a/PerkyLater-MVP/js/capture.js
++++ b/PerkyLater-MVP/js/capture.js
+@@ -4,10 +4,11 @@ import { invalidateGraph } from "./cache.js";
+ 
+ export const addRecord = (type, record) => {
+   D.settings.defPrio = normPrio(D.settings.defPrio);
+-  const now = new Date().toISOString();
+-  D[type].push({ id: crypto.randomUUID(), created_at: now, updated_at: now, ...record });
++  const now = new Date().toISOString(), existing = record.id ? D[type].find(item => item.id === record.id) : null;
++  if (existing) Object.assign(existing, record, { updated_at: now });
++  else D[type].push({ id: crypto.randomUUID(), created_at: now, updated_at: now, ...record });
+   if (type === "events" || type === "people") invalidateGraph();
+-  save();
++  return save();
+ };
+ 
+ export const quickPreview = (value, kind = "Task") => {
+@@ -26,20 +27,14 @@ export const quickPreview = (value, kind = "Task") => {
+     : `<span class="mute">${hint}</span>`;
+ };
+ 
+-export const addCapturedRecord = (kind, value, priority) => {
++export const addCapturedRecord = (kind, value, priority, recordId = "") => {
+   const text = String(value ?? "").trim();
+   if (!text) return false;
+   const options = kind === "Event" ? { tokens: ["tags", "date", "time"] } : kind === "Note" ? { tokens: ["tags"] } : {};
+   const parsed = parseQuickInput(text, D.projects, today(), options);
+   if (!parsed.title) return false;
+-  if (kind === "Note") {
+-    addRecord("notes", { body: parsed.title, status: "Unprocessed", pinned: "No", tags: parsed.tags });
+-    return true;
+-  }
+-  if (kind === "Task") {
+-    addRecord("tasks", { title: parsed.title, done: false, priority: parsed.priority || normPrio(priority), due: parsed.date, project: parsed.project, tags: parsed.tags, people: [], showFromStart: false });
+-  } else {
+-    addRecord("events", { title: parsed.title, kind: "Event", date: parsed.date || today(), time: parsed.time, repeat: "None", people: [], tags: parsed.tags });
+-  }
+-  return true;
++  const id = recordId || crypto.randomUUID();
++  if (kind === "Note") return addRecord("notes", { id, body: parsed.title, status: "Unprocessed", pinned: "No", tags: parsed.tags });
++  if (kind === "Task") return addRecord("tasks", { id, title: parsed.title, done: false, priority: parsed.priority || normPrio(priority), due: parsed.date, project: parsed.project, tags: parsed.tags, people: [], showFromStart: false });
++  return addRecord("events", { id, title: parsed.title, kind: "Event", date: parsed.date || today(), time: parsed.time, repeat: "None", people: [], tags: parsed.tags });
+ };
+diff --git a/PerkyLater-MVP/js/persistence.js b/PerkyLater-MVP/js/persistence.js
+new file mode 100644
+index 0000000..6aa50de
+--- /dev/null
++++ b/PerkyLater-MVP/js/persistence.js
+@@ -0,0 +1,49 @@
++import { D, SCHEMA_VERSION, APP_VERSION, fileStamp, toast } from "./core.js";
++import { save } from "./state.js";
++
++let unsavedPanel=null;
++
++export const clearUnsaved=()=>{
++  unsavedPanel?.remove();
++  unsavedPanel=null;
++  if(typeof document!=="undefined"&&document.body?.dataset)delete document.body.dataset.unsaved;
++};
++
++const exportUnsaved=()=>{
++  const payload={app:"perkylater-mvp",schema_version:SCHEMA_VERSION,app_version:APP_VERSION,exported_at:new Date().toISOString(),data:D};
++  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
++  a.href=url;a.download="perkylater-unsaved-"+fileStamp()+".json";a.click();
++  setTimeout(()=>URL.revokeObjectURL(url),1500);
++  toast("Backup with unsaved changes downloaded");
++};
++
++const offerUnsaved=(retry,message)=>{
++  clearUnsaved();
++  if(typeof document==="undefined"||!document.body)return;
++  const panel=document.createElement("section"),text=document.createElement("p"),actions=document.createElement("div"),retryButton=document.createElement("button"),exportButton=document.createElement("button");
++  panel.id="unsaved";panel.className="grp unsaved";panel.setAttribute("role","alert");
++  text.textContent=message||"Unsaved changes are kept in memory. Retry or export a backup before reloading.";
++  actions.className="row";
++  retryButton.type="button";retryButton.className="pri";retryButton.textContent="Retry save";
++  retryButton.onclick=async()=>{
++    retryButton.disabled=true;
++    try{await retry()}finally{retryButton.disabled=false}
++  };
++  exportButton.type="button";exportButton.textContent="Export backup";exportButton.onclick=exportUnsaved;
++  actions.append(retryButton,exportButton);panel.append(text,actions);document.body.append(panel);
++  document.body.dataset.unsaved="1";
++  unsavedPanel=panel;
++};
++
++export const confirmSave=async(promise,options={})=>{
++  const saved=await promise;
++  if(saved){
++    clearUnsaved();
++    if(options.onSaved)await options.onSaved();
++    return true;
++  }
++  offerUnsaved(options.retry||(()=>persist(options)),options.message);
++  return false;
++};
++
++export const persist=options=>confirmSave(save(),options);
+diff --git a/PerkyLater-MVP/js/ui.js b/PerkyLater-MVP/js/ui.js
+index 88678e6..dbae1b8 100644
+--- a/PerkyLater-MVP/js/ui.js
++++ b/PerkyLater-MVP/js/ui.js
+@@ -193,6 +193,7 @@ const sheetStack=[];
+ const sheetHistoryDepth=()=>sheetStack.length;
+ function confirmSheetDiscard(){
+   const s=document.querySelector(".sheet");
++  if(s?.dataset.saving==="1"){toast("Saving changes…");return Promise.resolve(false)}
+   return isSheetDirty(s)?ask("Discard your changes?",{ok:"Discard"}):true;
+ }
+ async function tryClose(){
+diff --git a/PerkyLater-MVP/js/views.js b/PerkyLater-MVP/js/views.js
+index 71fa2a1..66e6fb2 100644
+--- a/PerkyLater-MVP/js/views.js
++++ b/PerkyLater-MVP/js/views.js
+@@ -3,6 +3,7 @@ import { setBAD, save, seed, setRel, delRel, saveBeforeImport, getBeforeImport,
+ import { ask, PX, burstEl, field, markSheetDirty, checkProjectWip, isSheetDirty, confirmSheetDiscard, tryClose, sheet, closeSheet, updateFab, COND, wireFormHelpers, wakeSet, applyTheme, setOnSheetClose } from "./ui.js";
+ import { readBackupFile, backupLinkStatus, linkBackupFile, saveLinkedBackup, unlinkBackupFile, isValidBackup } from "./backup.js";
+ import { quickPreview, addCapturedRecord } from "./capture.js";
++import { confirmSave, persist, clearUnsaved } from "./persistence.js";
+ import { reviewTrends, exerciseTrends } from "./trends.js";
+ import { action, mapHref, contactActions, contactFormValue, quoteFormValue, peopleQuoteItems, detailHeading, safeImageSrc } from "./entity-view.js";
+ import { recipeCard, scaleRecipe } from "./recipe-view.js";
+@@ -856,6 +857,16 @@ function capture(){qk="Note";qp=normPrio(D.settings.defPrio);
+     </div>
+     <p class="mute" id="qh"></p>
+     <div class="row"><button type="button" class="pri" id="qs">Save</button><button type="button" id="cn">Cancel</button></div>`,"cap");
++  let captureId=null;
++  const discardAttempt=()=>{
++    if(!captureId)return;
++    for(const type of ["tasks","events","notes"]){
++      const records=D[type];
++      for(let i=records.length-1;i>=0;i--)if(records[i].id===captureId)records.splice(i,1);
++    }
++    captureId=null;clearUnsaved();
++  };
++  setOnSheetClose(discardAttempt);
+   const hint=()=>{
+     $("#qh").textContent={Note:"Saved as an unprocessed note.",Task:"Saved to your Inbox. Add details later, or not at all.",Event:"Saved as an all-day event today."}[qk];
+     $("#qpbox").hidden=qk!=="Task";
+@@ -874,12 +885,28 @@ function capture(){qk="Note";qp=normPrio(D.settings.defPrio);
+     hint();
+   });
+   $("#cn").onclick=tryClose;
+-  $("#qs").onclick=()=>{
++  const saveCapture=async()=>{
++    const sh=$(".sheet");
++    if(sh?.dataset.saving==="1")return false;
+     const v=$("#qx").value.trim();if(!v)return toast("Type something first");
+-    if(!addCapturedRecord(qk,v,qp))return toast("Add a title as well as tokens");
+-    burstEl($("#qs"),["#5b4bdb","#8f5cf0","#ffe57f"],14);
+-    closeSheet();render();toast("Saved as "+qk.toLowerCase());
++    const previousId=captureId,id=previousId||crypto.randomUUID(),button=$("#qs"),cancel=$("#cn");
++    captureId=id;
++    const mutation=addCapturedRecord(qk,v,qp,id);
++    if(!mutation){captureId=previousId;return toast("Add a title as well as tokens")}
++    sh.dataset.saving="1";button.disabled=true;cancel.disabled=true;
++    document.querySelectorAll("[data-q]").forEach(b=>b.disabled=true);
++    const options={onSaved:()=>{
++      captureId=null;delete sh.dataset.saving;
++      if(button.isConnected)burstEl(button,["#5b4bdb","#8f5cf0","#ffe57f"],14);
++      if(document.querySelector(".sheet")===sh)closeSheet();
++      render();toast("Saved as "+qk.toLowerCase());
++    }};
++    options.retry=()=>document.querySelector(".sheet")===sh?saveCapture():persist(options);
++    const saved=await confirmSave(mutation,options);
++    if(!saved){delete sh.dataset.saving;button.disabled=false;cancel.disabled=false}
++    return saved;
+   };
++  $("#qs").onclick=saveCapture;
+   $("#qx").focus();
+ }
+ 
+diff --git a/PerkyLater-MVP/styles.css b/PerkyLater-MVP/styles.css
+index 2a763a7..0631b5b 100644
+--- a/PerkyLater-MVP/styles.css
++++ b/PerkyLater-MVP/styles.css
+@@ -8,7 +8,7 @@
+   --p-opt:#1d4ed8;--p-opt-bg:rgba(29,78,216,.12);--p-opt-ink:#ffffff;
+   --p-msc:#525a67;--p-msc-bg:rgba(82,90,103,.14);--p-msc-ink:#ffffff;
+   --done-ink:#185c2d;--streak-ink:#9a3412;--streak-hot-ink:#854d0e;
+-  --z-content:1;--z-sticky:2;--z-nav:3;--z-sheet:5;--z-fab:7;--z-toast:9;--z-fx:98;--z-recovery:99;--z-modal:100;
++  --z-content:1;--z-sticky:2;--z-nav:3;--z-sheet:5;--z-fab:7;--z-toast:9;--z-fx:98;--z-recovery:99;--z-modal:100;--z-unsaved:110;
+   --sh:0 6px 24px rgba(40,30,120,.12);
+   --px-sh:0 3px 0 rgba(40,30,120,.12);
+   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+@@ -234,6 +234,8 @@ input::-webkit-date-and-time-value{text-align:left;min-width:0}
+ /* Toast & Effects Canvas */
+ #toast{position:fixed;left:16px;right:88px;bottom:calc(96px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:16px;opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .2s,transform .2s;z-index:var(--z-toast);font-weight:600;box-shadow:var(--sh)}
+ #toast.on{opacity:1;transform:translateY(0)}
++#unsaved{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));max-width:560px;max-height:50vh;overflow:auto;margin:0 auto;background:var(--card);color:var(--ink);border:2px solid var(--warn);border-radius:16px;padding:14px;z-index:var(--z-unsaved);box-shadow:var(--sh)}
++#unsaved p{margin:0 0 10px;font-weight:600}
+ #fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:var(--z-fx)}
+ 
+ @keyframes steam{0%,100%{transform:translateY(0);opacity:.95}50%{transform:translateY(-2px);opacity:.45}}
+diff --git a/PerkyLater-MVP/sw.js b/PerkyLater-MVP/sw.js
+index 304f70a..a13fcb4 100644
+--- a/PerkyLater-MVP/sw.js
++++ b/PerkyLater-MVP/sw.js
+@@ -12,7 +12,7 @@ const FILES = [
+   "./js/events.js", "./js/calendar.js", "./js/habits.js", "./js/fitness.js",
+   "./js/relationships.js", "./js/cache.js", "./js/areas.js", "./js/tasks.js", "./js/ics.js",
+   "./js/core.js", "./js/data-state.js", "./js/undo.js", "./js/toast.js",
+-  "./js/state.js", "./js/sync-merge.js", "./js/ui.js", "./js/backup.js",
++  "./js/state.js", "./js/sync-merge.js", "./js/persistence.js", "./js/ui.js", "./js/backup.js",
+   "./js/capture.js", "./js/trends.js", "./js/entity-view.js", "./js/recipe-view.js",
+   "./js/workout.js", "./js/rest-timer.js", "./js/search.js", "./js/data-view.js", "./js/view-state.js",
+   "./js/filters.js", "./js/view-utils.js", "./js/view-indexes.js", "./js/card-utils.js",
+diff --git a/PerkyLater-MVP/tests/app.test.mjs b/PerkyLater-MVP/tests/app.test.mjs
+index d82ef07..56492d7 100644
+--- a/PerkyLater-MVP/tests/app.test.mjs
++++ b/PerkyLater-MVP/tests/app.test.mjs
+@@ -59,7 +59,8 @@ async function withActionDomAsync(run) {
+     querySelector: selector => selector === "#main" ? main : selector === "#nav" ? nav : selector === "#toast" ? toastEl : null,
+     createElement: () => ({ style: {} }),
+   };
+-  return withDocumentAsync(doc, () => withGlobalAsync("localStorage", storageMock(), () => withGlobalAsync("setTimeout", () => 1, () => withGlobalAsync("clearTimeout", () => {}, () => run({ main, nav, toastEl })))));
++  const storage = storageMock();
++  return withDocumentAsync(doc, () => withGlobalAsync("localStorage", storage, () => withGlobalAsync("setTimeout", () => 1, () => withGlobalAsync("clearTimeout", () => {}, () => run({ main, nav, toastEl, storage })))));
+ }
+ 
+ const keyboardEvent = (target, overrides = {}) => ({
+@@ -69,12 +70,12 @@ const keyboardEvent = (target, overrides = {}) => ({
+   ...overrides,
+ });
+ 
+-test("Tasks quick-add stores parsed title, tags, priority, date, and project (AUD-025)", () => {
++test("Tasks quick-add stores parsed title, tags, priority, date, and project (AUD-025)", async () => {
+   const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+   Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: storageMock() });
+   try {
+     D.projects.push({ id: "p1", title: "Home", status: "Active" });
+-    assert.equal(addQuickTask("Task #home !essential @tomorrow +Home"), true);
++    assert.equal(await addQuickTask("Task #home !essential @tomorrow +Home"), true);
+     assert.equal(D.tasks.length, 1);
+     assert.equal(D.tasks[0].title, "Task");
+     assert.deepEqual(D.tasks[0].tags, ["home"]);
+@@ -82,7 +83,7 @@ test("Tasks quick-add stores parsed title, tags, priority, date, and project (AU
+     assert.equal(D.tasks[0].due, add(today(), 1));
+     assert.equal(D.tasks[0].project, "p1");
+     assert.equal(D.tasks[0].done, false);
+-    assert.equal(addQuickTask("#only-a-tag"), false);
++    assert.equal(await addQuickTask("#only-a-tag"), false);
+     assert.equal(D.tasks.length, 1);
+   } finally {
+     if (original) Object.defineProperty(globalThis, "localStorage", original);
+@@ -90,28 +91,42 @@ test("Tasks quick-add stores parsed title, tags, priority, date, and project (AU
+   }
+ });
+ 
+-test("Tasks quick-add normalizes malformed defaults and preserves backup validity (final audit)", () => {
++test("Tasks quick-add normalizes malformed defaults and preserves backup validity (final audit)", async () => {
+   const hostile = JSON.parse('{"toString":null,"valueOf":null}');
+-  withGlobal("localStorage", storageMock(), () => {
++  await withGlobalAsync("localStorage", storageMock(), async () => {
+     for (const value of [{}, hostile, "constructor", null]) {
+       setD(fresh({ settings: { defPrio: value } }));
+-      assert.equal(addQuickTask("Task"), true);
++      assert.equal(await addQuickTask("Task"), true);
+       assert.equal(D.tasks[0].priority, "Important");
+       assert.equal(isValidBackup(D), true);
+     }
+     setD(fresh({ settings: { defPrio: hostile } }));
+-    assert.equal(addQuickTask("Task !essential"), true);
++    assert.equal(await addQuickTask("Task !essential"), true);
+     assert.equal(D.tasks[0].priority, "Essential");
+     assert.equal(isValidBackup(D), true);
+     for (const value of ["constructor", "Essential", null]) {
+       setD(fresh({ settings: { defPrio: value } }));
+-      assert.equal(addQuickTask("Task"), true);
++      assert.equal(await addQuickTask("Task"), true);
+       assert.equal(D.tasks[0].priority, value === "Essential" ? "Essential" : "Important");
+       assert.equal(isValidBackup(D), true);
+     }
+   });
+ });
+ 
++test("quick-add reports storage failure and retries one draft without duplication (PL-005)", async () => {
++  await withActionDomAsync(async ({ storage }) => {
++    const setItem = storage.setItem;
++    storage.setItem = () => { throw new Error("Quota exceeded"); };
++    assert.equal(await addQuickTask("Draft task", "quick-retry"), false);
++    assert.equal(D.tasks.length, 1);
++    assert.equal(D.tasks[0].title, "Draft task");
++    storage.setItem = setItem;
++    assert.equal(await addQuickTask("Draft task edited", "quick-retry"), true);
++    assert.equal(D.tasks.length, 1);
++    assert.equal(D.tasks[0].title, "Draft task edited");
++  });
++});
++
+ test("dispatcher snooze actions save one task patch, show feedback, and restore (AUD-007)", async () => {
+   D.tasks.push({ id: "t1", title: "Snooze me", done: false, priority: "Important", people: [], tags: [], checklist: [], due: today() });
+   const originalDue = D.tasks[0].due;
+diff --git a/PerkyLater-MVP/tests/persistence.test.mjs b/PerkyLater-MVP/tests/persistence.test.mjs
+new file mode 100644
+index 0000000..95bc708
+--- /dev/null
++++ b/PerkyLater-MVP/tests/persistence.test.mjs
+@@ -0,0 +1,123 @@
++import { test, beforeEach } from "node:test";
++import assert from "node:assert/strict";
++import { D, K, fresh, setD } from "../js/core.js";
++import { confirmSave, clearUnsaved } from "../js/persistence.js";
++import { storageMock } from "./storage-mock.mjs";
++
++class FakeElement {
++  constructor(tagName) {
++    this.tagName = tagName.toUpperCase();
++    this.children = [];
++    this.dataset = {};
++    this.style = {};
++    this.attributes = {};
++    this.parentNode = null;
++    this.isConnected = false;
++    this.disabled = false;
++    this.textContent = "";
++    this.className = "";
++    this.classList = { add() {}, remove() {} };
++  }
++  append(...nodes) {
++    for (const node of nodes) {
++      node.parentNode = this;
++      node.isConnected = true;
++      this.children.push(node);
++    }
++  }
++  remove() {
++    if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(child => child !== this);
++    this.parentNode = null;
++    this.isConnected = false;
++  }
++  setAttribute(name, value) { this.attributes[name] = String(value); }
++  click() {
++    this.clicked = true;
++    return this.onclick?.({ target: this });
++  }
++}
++
++async function withDom(run) {
++  const body = new FakeElement("body"), toastEl = new FakeElement("div"), storage = storageMock(), timers = [];
++  body.isConnected = true;
++  const document = {
++    body,
++    createElement: tag => new FakeElement(tag),
++    querySelector: selector => selector === "#toast" ? toastEl : null,
++  };
++  let exportedBlob = null;
++  const values = {
++    document,
++    localStorage: storage,
++    URL: { createObjectURL(blob) { exportedBlob = blob; return "blob:unsaved"; }, revokeObjectURL() {} },
++    setTimeout: callback => { timers.push(callback); return timers.length; },
++    clearTimeout() {},
++  };
++  const originals = new Map();
++  for (const [name, value] of Object.entries(values)) {
++    originals.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
++    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
++  }
++  try {
++    return await run({ body, toastEl, storage, exportedBlob: () => exportedBlob });
++  } finally {
++    clearUnsaved();
++    for (const [name, descriptor] of originals) {
++      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
++      else delete globalThis[name];
++    }
++  }
++}
++
++beforeEach(() => {
++  setD(fresh({}));
++  clearUnsaved();
++});
++
++test("confirmed save waits for the commit before running success work (PL-005)", async () => {
++  let commit, successCalls = 0;
++  const pending = confirmSave(new Promise(resolve => { commit = resolve; }), { onSaved: () => { successCalls++; } });
++  await Promise.resolve();
++  assert.equal(successCalls, 0);
++  commit(true);
++  assert.equal(await pending, true);
++  assert.equal(successCalls, 1);
++});
++
++test("unsaved panel retries and exports the attempted in-memory data (PL-005)", async () => {
++  await withDom(async ({ body, toastEl, exportedBlob }) => {
++    D.tasks.push({ id: "draft", title: "Unsaved draft" });
++    let retries = 0;
++    assert.equal(await confirmSave(Promise.resolve(false), { retry: async () => { retries++; } }), false);
++    assert.equal(body.dataset.unsaved, "1");
++    assert.equal(body.children.length, 1);
++    const panel = body.children[0], actions = panel.children[1], retry = actions.children[0], exportButton = actions.children[1];
++    assert.equal(panel.attributes.role, "alert");
++    assert.match(panel.children[0].textContent, /Unsaved changes/);
++    assert.equal(retry.textContent, "Retry save");
++    assert.equal(exportButton.textContent, "Export backup");
++    await retry.onclick();
++    assert.equal(retries, 1);
++    assert.equal(retry.disabled, false);
++    await exportButton.onclick();
++    const payload = JSON.parse(await exportedBlob().text());
++    assert.equal(payload.data.tasks[0].title, "Unsaved draft");
++    assert.equal(toastEl.textContent, "Backup with unsaved changes downloaded");
++    assert.equal(await confirmSave(Promise.resolve(true)), true);
++    assert.equal(body.children.length, 0);
++    assert.equal(body.dataset.unsaved, undefined);
++  });
++});
++
++test("default Retry persists current data before clearing the panel and running success work (PL-005)", async () => {
++  await withDom(async ({ body, storage }) => {
++    D.tasks.push({ id: "draft", title: "Retry me" });
++    let successCalls = 0;
++    assert.equal(await confirmSave(Promise.resolve(false), { onSaved: () => { successCalls++; } }), false);
++    const retry = body.children[0].children[1].children[0];
++    await retry.onclick();
++    assert.equal(successCalls, 1);
++    assert.equal(body.children.length, 0);
++    assert.equal(JSON.parse(storage.values.get(K)).data.tasks[0].title, "Retry me");
++  });
++});
+diff --git a/PerkyLater-MVP/tests/sheet-workflow.test.mjs b/PerkyLater-MVP/tests/sheet-workflow.test.mjs
+index 1e79469..dddff9f 100644
+--- a/PerkyLater-MVP/tests/sheet-workflow.test.mjs
++++ b/PerkyLater-MVP/tests/sheet-workflow.test.mjs
+@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
+ import { D, setD, fresh, today, add, clearUndo, popUndo, diffMerge, mergeData } from "../js/core.js";
+ import { undoDepth } from "../js/undo.js";
+ import { A, openEntity, globalSearch, views } from "../js/views.js";
+-import { closeSheet, sheetHistoryDepth } from "../js/ui.js";
++import { closeSheet, sheetHistoryDepth, tryClose } from "../js/ui.js";
+ import { storageMock } from "./storage-mock.mjs";
+ 
+ beforeEach(() => {
+@@ -519,3 +519,15 @@ test("Morning Brew Not now and close-during-action dismiss once without reopenin
+     assert.equal(D.tasks[0].due, date);
+   });
+ });
++
++test("saving sheets cannot be discarded while persistence is pending (PL-005)", async () => {
++  await withSheetHarness(async harness => {
++    A.cap();
++    harness.current.dataset.dirty = "1";
++    harness.current.dataset.saving = "1";
++    assert.equal(await tryClose(), false);
++    assert.equal(harness.current.dataset.tag, "cap");
++    assert.equal(harness.overlays.length, 0);
++    assert.equal(harness.toastEl.textContent, "Saving changes…");
++  });
++});
+diff --git a/PerkyLater-MVP/tests/views.test.mjs b/PerkyLater-MVP/tests/views.test.mjs
+index 45d2300..46f3258 100644
+--- a/PerkyLater-MVP/tests/views.test.mjs
++++ b/PerkyLater-MVP/tests/views.test.mjs
+@@ -51,6 +51,18 @@ function withActionDom(run, initialTab = "tasks") {
+   }));
+ }
+ 
++async function withActionDomAsync(run, initialTab = "tasks") {
++  const main = { scrollTop: 0, dataset: {}, children: [], innerHTML: "", contains: () => false, querySelectorAll: () => [] };
++  const nav = { innerHTML: "", querySelectorAll: () => [] };
++  const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
++  const doc = { activeElement: null, title: "", querySelector: selector => selector === "#main" ? main : selector === "#nav" ? nav : selector === "#toast" ? toastEl : null };
++  const storage = storageMock();
++  return withGlobalAsync("document", doc, () => withGlobalAsync("localStorage", storage, () => withGlobalAsync("setTimeout", () => 1, () => withGlobalAsync("clearTimeout", () => {}, () => {
++    goTab(initialTab);
++    return run({ main, nav, doc, storage, toastEl });
++  }))));
++}
++
+ beforeEach(() => {
+   setD(fresh({}));
+   clearUndo();
+@@ -1170,28 +1182,28 @@ test("Day Flow uses Anytime for unknown and prototype-named habit groups (final
+   }
+ });
+ 
+-test("Quick Capture stores parsed Task and Event fields and strips Note tags (AUD-026)", () => {
++test("Quick Capture stores parsed Task and Event fields and strips Note tags (AUD-026)", async () => {
+   const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+   Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: storageMock() });
+   try {
+     D.projects.push({ id: "p1", title: "Home", status: "Active" });
+-    assert.equal(addCapturedRecord("Task", "Task #home !essential @tomorrow +Home", "Important"), true);
++    assert.equal(await addCapturedRecord("Task", "Task #home !essential @tomorrow +Home", "Important"), true);
+     assert.equal(D.tasks[0].title, "Task");
+     assert.equal(D.tasks[0].priority, "Essential");
+     assert.equal(D.tasks[0].due, add(today(), 1));
+     assert.equal(D.tasks[0].project, "p1");
+     assert.deepEqual(D.tasks[0].tags, ["home"]);
+-    assert.equal(addCapturedRecord("Event", "Party !important @tomorrow 14:30 +Home #fun", "Important"), true);
++    assert.equal(await addCapturedRecord("Event", "Party !important @tomorrow 14:30 +Home #fun", "Important"), true);
+     assert.equal(D.events[0].title, "Party !important +Home");
+     assert.equal(D.events[0].date, add(today(), 1));
+     assert.equal(D.events[0].time, "14:30");
+     assert.deepEqual(D.events[0].tags, ["fun"]);
+-    assert.equal(addCapturedRecord("Note", "Note #home @today", "Important"), true);
++    assert.equal(await addCapturedRecord("Note", "Note #home @today", "Important"), true);
+     assert.equal(D.notes[0].body, "Note @today");
+     assert.deepEqual(D.notes[0].tags, ["home"]);
+-    assert.equal(addCapturedRecord("Note", "#only", "Important"), false);
++    assert.equal(await addCapturedRecord("Note", "#only", "Important"), false);
+     assert.equal(D.notes.length, 1);
+-    assert.equal(addCapturedRecord("Task", "#only", "Important"), false);
++    assert.equal(await addCapturedRecord("Task", "#only", "Important"), false);
+     assert.equal(D.tasks.length, 1);
+   } finally {
+     if (original) Object.defineProperty(globalThis, "localStorage", original);
+@@ -1199,17 +1211,31 @@ test("Quick Capture stores parsed Task and Event fields and strips Note tags (AU
+   }
+ });
+ 
+-test("capture and grocery tasks normalize malformed priorities and preserve backup validity (final audit)", () => {
++test("Quick Capture reports storage failure and retries one draft without duplication (PL-005)", async () => {
++  await withActionDomAsync(async ({ storage }) => {
++    const setItem = storage.setItem;
++    storage.setItem = () => { throw new Error("Quota exceeded"); };
++    assert.equal(await addCapturedRecord("Task", "Draft task", "Important", "capture-retry"), false);
++    assert.equal(D.tasks.length, 1);
++    assert.equal(D.tasks[0].title, "Draft task");
++    storage.setItem = setItem;
++    assert.equal(await addCapturedRecord("Task", "Draft task edited", "Important", "capture-retry"), true);
++    assert.equal(D.tasks.length, 1);
++    assert.equal(D.tasks[0].title, "Draft task edited");
++  });
++});
++
++test("capture and grocery tasks normalize malformed priorities and preserve backup validity (final audit)", async () => {
+   const hostile = JSON.parse('{"toString":null,"valueOf":null}');
+-  withGlobal("localStorage", storageMock(), () => {
++  await withGlobalAsync("localStorage", storageMock(), async () => {
+     for (const value of [{}, hostile, "constructor", null]) {
+       setD(fresh({ settings: { defPrio: value } }));
+-      assert.equal(addCapturedRecord("Task", "Task", value), true);
++      assert.equal(await addCapturedRecord("Task", "Task", value), true);
+       assert.equal(D.tasks[0].priority, "Important");
+       assert.equal(isValidBackup(D), true);
+     }
+     setD(fresh({ settings: { defPrio: "constructor" } }));
+-    assert.equal(addCapturedRecord("Task", "Task", "constructor"), true);
++    assert.equal(await addCapturedRecord("Task", "Task", "constructor"), true);
+     assert.equal(D.tasks[0].priority, "Important");
+     assert.equal(isValidBackup(D), true);
+   });

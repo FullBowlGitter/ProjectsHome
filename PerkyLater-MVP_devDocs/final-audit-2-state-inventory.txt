@@ -1,0 +1,62 @@
+js/app.js:119:      await persist({onSaved:()=>{render();resume()}});
+js/app.js:152:      const saved=await persist({onSaved:render});
+js/app.js:158:      const saved=await persist({onSaved:()=>{if (["theme", "palette"].includes(k)) applyTheme();render()}});
+js/app.js:172:      const saved=await persist({onSaved:render});
+js/app.js:197:        const saved=await confirmSave(mutation,options);
+js/persistence.js:96:    offerUnsaved(options.retry||(()=>persist(options)),options.message);
+js/persistence.js:101:export const persist=options=>confirmSave(save(),options);
+js/persistence.js:106:  confirmOptions.retry=()=>confirmSave(run(),confirmOptions);
+js/persistence.js:118:  return confirmSave(run(),confirmOptions);
+js/persistence.js:129:    return persist({ ...options, onSaved:async()=>{
+js/state.js:14:    if(entry)setD(fresh(entry.data));
+js/state.js:194:    setD(fresh(copy(working)));
+js/state.js:266:      setD(fresh(copy(remote.data)));
+js/state.js:364:    setD(hydrated);
+js/state.js:456:const saveBeforeImport=async()=>{
+js/state.js:502:const clearAllData=async()=>{
+js/state.js:507:export { loadLocalFallback, perkDB, BAD, badPreserved, badSchema, setAfterInit, setBAD, setSyncHandlers, setConflictHandler, startSync, resumeSync, save, initialiseStorage, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport, clearRecoveryData, clearAllData };
+js/undo.js:42:        setD(structuredClone(snapshot.snapshot));
+js/undo.js:50:      } else setD(structuredClone(snapshot));
+js/data-view.js:28:    const granted = await navigator.storage.persist();
+js/ui.js:2:import { BAD, setBAD, initialiseStorage, resumeSync, clearAllData } from "./state.js";
+js/ui.js:74:      try{cleaned=await clearAllData()}catch(e){console.warn("Could not verify data cleanup.",e)}
+js/ui.js:76:      setBAD(null);setD(fresh({}));close();await initialiseStorage();return true;
+js/ui.js:478:        try{return await persist(options)}finally{if(sh)delete sh.dataset.saving}
+js/views.js:2:import { setBAD, seed, setRel, delRel, saveBeforeImport, getBeforeImport, clearRecoveryData, perkDB } from "./state.js";
+js/views.js:67:setUndoRestore(()=>persist({onSaved:()=>{
+js/views.js:102:      return persist({onSaved:()=>{pushUndo(before);render();toast("Deleted",1)}});
+js/views.js:335:    options.retry=()=>document.querySelector(".sheet")===sh?saveEntity():persist(options);
+js/views.js:336:    const saved=await persist(options);
+js/views.js:372:      options.retry=()=>persist(options);
+js/views.js:373:      const saved=await persist(options);
+js/views.js:479:    const saved=await persist({onSaved:()=>{
+js/views.js:523:    const saved=await confirmSave(setRel(pid,o,t),options);
+js/views.js:532:    const saved=await confirmSave(delRel(pid,oid),options);
+js/views.js:679:    options.retry=()=>document.querySelector(".sheet")===sh?saveRoutine():persist(options);
+js/views.js:680:    const saved=await persist(options);
+js/views.js:741:    options.retry=()=>document.querySelector(".sheet")===sh?saveWake():persist(options);
+js/views.js:742:    const saved=await persist(options);
+js/views.js:778:    options.retry=()=>document.querySelector(".sheet")===sh?saveWorkout():persist(options);
+js/views.js:784:    const saved=await persist(options);
+js/views.js:1119:    options.retry=()=>document.querySelector(".sheet")===sh?saveCapture():persist(options);
+js/views.js:1120:    const saved=await confirmSave(mutation,options);
+js/views.js:1142:      const saved=await persist({onSaved:()=>{delete sh.dataset.saving;if(document.querySelector(".sheet")===sh)closeSheet();render();complete(result)}});
+js/views.js:1157:  const saved=await persist({onSaved:()=>{
+js/views.js:1190:    options.retry=()=>document.querySelector(".sheet")===sh?savePreferences():persist(options);
+js/views.js:1191:    const saved=await persist(options);
+js/views.js:1247:      const copied=await saveBeforeImport();
+js/views.js:1257:    const saved=await persist({sheet:sheetEl,message:"Merged data is not saved. Retry or export a backup before closing.",onSaved:()=>{
+js/views.js:1298:    options.retry=()=>document.querySelector(".sheet")===sheetEl?complete(message):persist(options);
+js/views.js:1299:    const saved=await persist(options);
+js/views.js:1358:    return persist({onSaved:()=>{
+js/views.js:1390:    const saved=await persist({onSaved:()=>{
+js/views.js:1408:    const saved=await persist({onSaved:()=>{
+js/views.js:1489:    return persist({onSaved:()=>{
+js/views.js:1506:    if(result.status==="saved"){D.settings.lastBackup=today();return persist({onSaved:()=>toast("Backup saved to "+result.name)})}
+js/views.js:1541:      if(!await saveBeforeImport())return toast(recoveryCopyError);
+js/views.js:1542:      setD(fresh(o));setBAD(null);seed();
+js/views.js:1543:      return persist({onSaved:()=>{
+js/views.js:1553:    if(!await saveBeforeImport())return toast(recoveryCopyError);
+js/views.js:1554:    setD(fresh(o));seed();
+js/views.js:1555:    return persist({onSaved:()=>{clearUndo();applyTheme();render();toast("Previous data restored")}});
+js/views.js:1559:    setD(fresh({}));setBAD(null);seed();

@@ -1,0 +1,70 @@
+TAP version 13
+# Local storage save failed. Error: Quota exceeded
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/persistence.test.mjs:183:37)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:142:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:308:21)
+#     at persist (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:87:43)
+#     at run (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:113:12)
+# Local storage save failed. Error: Quota exceeded
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/persistence.test.mjs:206:32)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:142:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:308:21)
+#     at persist (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:87:43)
+#     at run (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:113:12)
+# Local storage save failed. Error: Quota exceeded
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/persistence.test.mjs:233:37)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:142:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:308:21)
+#     at persist (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:87:43)
+#     at run (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:113:12)
+# Subtest: confirmed save waits for the commit before running success work (PL-005)
+ok 1 - confirmed save waits for the commit before running success work (PL-005)
+  ---
+  duration_ms: 1.570358
+  type: 'test'
+  ...
+# Subtest: unsaved panel retries and exports the attempted in-memory data (PL-005)
+ok 2 - unsaved panel retries and exports the attempted in-memory data (PL-005)
+  ---
+  duration_ms: 3.968412
+  type: 'test'
+  ...
+# Subtest: unsaved resolution traps focus, blocks outside interactions, and offers a confirmed Reload (P2-AUD-001)
+ok 3 - unsaved resolution traps focus, blocks outside interactions, and offers a confirmed Reload (P2-AUD-001)
+  ---
+  duration_ms: 1.535681
+  type: 'test'
+  ...
+# Subtest: default Retry persists current data before clearing the panel and running success work (PL-005)
+ok 4 - default Retry persists current data before clearing the panel and running success work (PL-005)
+  ---
+  duration_ms: 1.460132
+  type: 'test'
+  ...
+# Subtest: an unresolved unsaved delete blocks later deletes until its Retry completes (P2-AUD-001)
+ok 5 - an unresolved unsaved delete blocks later deletes until its Retry completes (P2-AUD-001)
+  ---
+  duration_ms: 1.832089
+  type: 'test'
+  ...
+# Subtest: overlapping deletes cannot commit or clear an earlier failed attempt (P2-AUD-004)
+ok 6 - overlapping deletes cannot commit or clear an earlier failed attempt (P2-AUD-004)
+  ---
+  duration_ms: 1.046365
+  type: 'test'
+  ...
+# Subtest: confirmed delete retries one attempt and records Undo only after persistence (PL-005)
+ok 7 - confirmed delete retries one attempt and records Undo only after persistence (PL-005)
+  ---
+  duration_ms: 0.858372
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 209.817358

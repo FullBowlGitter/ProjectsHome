@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { D, K, fresh, setD, pushUndo, snapshotCollection } from "../js/core.js";
 import { undoDepth } from "../js/undo.js";
 import { initialiseStorage, save, setSyncHandlers, startSync } from "../js/state.js";
+import { lockMock } from "./idb-mock.mjs";
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const waitFor = async (predicate, label) => {
@@ -50,7 +51,7 @@ const fakeIndexedDB = () => {
 
 test("BroadcastChannel sync notifies saves, ignores self, applies remote state, and protects dirty sheets (AUD-024)", async () => {
   const store = fakeIndexedDB(), values = new Map();
-  const descriptors = new Map(["window", "indexedDB", "localStorage"].map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
+  const descriptors = new Map(["window", "indexedDB", "localStorage", "navigator"].map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
   let remote;
   try {
     Object.defineProperty(globalThis, "window", { configurable: true, writable: true, value: globalThis });
@@ -64,6 +65,7 @@ test("BroadcastChannel sync notifies saves, ignores self, applies remote state, 
         removeItem: key => values.delete(key),
       },
     });
+    Object.defineProperty(globalThis, "navigator", { configurable: true, writable: true, value: { locks: lockMock() } });
     const migrated = fresh({ tasks: [{ id: "migrated", title: "Migrated" }] });
     values.set(K, JSON.stringify({ savedAt: 1, data: migrated }));
     setD(fresh({}));
@@ -112,7 +114,7 @@ test("BroadcastChannel sync notifies saves, ignores self, applies remote state, 
     await waitFor(() => after === 1, "remote application");
     assert.equal(D.tasks[0].id, "remote");
     assert.equal(undoDepth(), 0, "remote state invalidates stale undo snapshots");
-    assert.equal(Object.hasOwn(D, "localOnly"), false, "remote application replaces rather than merges state");
+    assert.equal(Object.hasOwn(D, "localOnly"), true, "remote application preserves non-conflicting local changes");
     assert.deepEqual(D.notes, [], "remote state is normalized");
 
     let allow = false, before = 0;
@@ -141,8 +143,17 @@ test("BroadcastChannel sync notifies saves, ignores self, applies remote state, 
       active--;
       return true;
     }, () => { applied++; });
-    remote.postMessage({ type: "saved", savedAt: Date.now() + 4, senderId: "remote-tab" });
-    remote.postMessage({ type: "saved", savedAt: Date.now() + 5, senderId: "remote-tab" });
+    const firstData = structuredClone(accepted);
+    firstData.tasks = [{ id: "remote-4", title: "remote-4" }];
+    const firstSavedAt = Date.now() + 4;
+    store.records.set("app", { savedAt: firstSavedAt, data: firstData });
+    remote.postMessage({ type: "saved", savedAt: firstSavedAt, senderId: "remote-tab" });
+    await waitFor(() => applied === 1, "first serialized remote application");
+    const secondData = structuredClone(accepted);
+    secondData.tasks = [{ id: "remote-5", title: "remote-5" }];
+    const secondSavedAt = Date.now() + 5;
+    store.records.set("app", { savedAt: secondSavedAt, data: secondData });
+    remote.postMessage({ type: "saved", savedAt: secondSavedAt, senderId: "remote-tab" });
     await waitFor(() => applied === 2, "serialized remote applications");
     assert.equal(maximumActive, 1);
 

@@ -1,5 +1,21 @@
 # PerkyLater changelog
 
+## Unreleased
+- Made cross-tab saves revisioned and conflict-safe, with three-way merges, durable conflict copies, explicit resolution, and deferred dirty-sheet synchronisation
+- Validated stored envelopes and nested data before hydration, preserved corrupt records for recovery, paused unsafe writes, and normalized malformed capture defaults before persistence
+- Refused newer or unknown schema versions before migration, preserved their raw records with an update-required recovery path, and kept supported older migrations idempotent
+- Required a verified durable safety copy before every import or previous-data restore, added local fallback and newest-copy recovery, and aborted without mutation when neither backend could preserve one
+- Required confirmed persistence before success across capture, editors, quick actions, fitness, settings, Undo, exports, imports, restores, wipes, and Morning Brew, with in-memory Retry/Export recovery and post-commit cleanup
+- Kept clean editors valid across remote updates with per-record revision tracking, persistent stale warnings, save/delete mismatch rejection, and fresh baselines when reopened
+- Skipped calendar events without valid modification timestamps and reported them explicitly instead of silently retaining stale content
+- Rejected invalid calendar export filter dates and blocked malformed saved filters from becoming unfiltered exports
+- Exposed required-field instructions and programmatic required, invalid, and error associations, including keyboard-operable custom relationship selectors
+- Made Undo toast dismissal remove expired actions from pointer, keyboard, and accessibility-tree interaction while preserving logical focus
+- Raised search and toolbar form-control text to at least 16px and added narrow-screen and zoom regression checks
+- Decoupled fresh network responses from cache writes while retaining background `waitUntil` writes and offline fallbacks
+- Surfaced persistent-storage status and backup guidance in Backup without blocking startup or fallback actions
+- Aligned static install background and theme colors with the default light presentation while retaining distinct light/dark browser media theme colors
+
 ## 0.1.0
 - Switched to semantic versioning (MAJOR.MINOR.PATCH, currently 0.x while in MVP); the old `v54` integer counter is retired
 - Service worker now uses network-first with a stable cache name (`perkylater-runtime`), so code fixes are picked up automatically without version bumps for cache busting

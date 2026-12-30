@@ -1,0 +1,27 @@
+TAP version 13
+# Could not verify local recovery cleanup for perkylater-mvp-v1-corrupt. Error: Denied
+#     at harness.storage.removeItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:529:56)
+#     at clearStoredKey (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:483:18)
+#     at clearRecoveryData (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:496:5)
+#     at run (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:114:25)
+#     at async confirmSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:88:17)
+#     at async file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:536:20
+#     at async withGlobals (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:151:16)
+#     at async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:519:3)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+# Subtest: wipe warns about incomplete recovery cleanup and renders current recovery actions after Retry (P2-AUD-003/P2-AUD-005)
+ok 1 - wipe warns about incomplete recovery cleanup and renders current recovery actions after Retry (P2-AUD-003/P2-AUD-005)
+  ---
+  duration_ms: 8.298081
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 213.950696

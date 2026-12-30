@@ -1,0 +1,441 @@
+{
+  "result": "PASS",
+  "requiredFields": 16,
+  "axChecks": 48,
+  "keyboard": "PASS",
+  "errors": [],
+  "results": [
+    {
+      "field": "events.title",
+      "stage": "before",
+      "role": "textbox",
+      "name": "Title ",
+      "description": "Required",
+      "required": true,
+      "invalid": "false"
+    },
+    {
+      "field": "events.date",
+      "stage": "before",
+      "role": "Date",
+      "name": "Start date ",
+      "description": "Required",
+      "invalid": "false"
+    },
+    {
+      "field": "events.title",
+      "stage": "invalid",
+      "role": "textbox",
+      "name": "Title ",
+      "description": "Required Add title",
+      "required": true,
+      "invalid": "true"
+    },
+    {
+      "field": "events.date",
+      "stage": "invalid",
+      "role": "Date",
+      "name": "Start date ",
+      "description": "Required Add start date",
+      "invalid": "true"
+    },
+    {
+      "field": "events.title",
+      "stage": "corrected",
+      "role": "textbox",
+      "name": "Title ",
+      "description": "Required",
+      "required": true,
+      "invalid": "false"
+    },
+    {
+      "field": "events.date",
+      "stage": "corrected",
+      "role": "Date",
+      "name": "Start date ",
+      "description": "Required",
+      "invalid": "false"
+    },
+    {
+      "field": "tasks.title",
+      "stage": "before",
+      "role": "textbox",
+      "name": "Task ",
+      "description": "Required",
+      "required": true,
+      "invalid": "false"
+    },
+    {
+      "field": "tasks.title",
+      "stage": "invalid",
+      "role": "textbox",
+      "name": "Task ",
+      "description": "Required Add task",
+      "required": true,
+      "invalid": "true"
+    },
+    {
+      "field": "tasks.title",
+      "stage": "corrected",
+      "role": "textbox",
+      "name": "Task ",
+      "description": "Required",
+      "required": true,
+      "invalid": "false"
+    },
+    {
+      "field": "projects.title",
+      "stage": "before",
+      "role": "textbox",
+      "name": "Project name ",
+      "description": "Required",
+      "required": true,
+      "invalid": "false"
+    },
+    {
+      "field": "projects.title",
+      "stage": "invalid",
+      "role": "textbox",
+      "name": "Project name ",
+      "description": "Required Add project name",
+      "required": true,
+      "invalid": "true"
+    },
+    {
+      "field": "projects.title",
+      "stage": "corrected",
+      "role": "textbox",
+      "name": "Project name ",
+      "description": "Required",
+      "required": true,
+      "invalid": "false"
+    },
+    {
+      "field": "areas.title",
+      "stage": "before",
+      "role": "textbox",
+      "name": "Area (an ongoing responsibility) ",
+      "description": "Required",
+      "required": true,
+      "invalid": "false"
+    },
+    {
+      "field": "areas.title",
+      "stage": "invalid",
+      "role": "textbox",
+      "name": "Area (an ongoing responsibility) ",
+      "description": "Required Add area (an ongoing responsibility)",
+      "required": true,
+      "invalid": "true"
+    },
+    {
+      "field": "areas.title",
+      "stage": "corrected",
+      "role": "textbox",
+      "name": "Area (an ongoing responsibility) ",
+      "description": "Required",
+      "required": true,
+      "invalid": "false"
+    },
+    {
+      "field": "habits.title",
+      "stage": "before",
+      "role": "textbox",
+      "name": "Habit ",
+      "description": "Required",
+      "required": true,
+      "invalid": "false"
+    },
+    {
+      "field": "habits.title",
+      "stage": "invalid",
+      "role": "textbox",
+      "name": "Habit ",
+      "description": "Required Add habit",
+      "required": true,
+      "invalid": "true"
+    },
+    {
+      "field": "habits.title",
+      "stage": "corrected",
+      "role": "textbox",
+      "name": "Habit ",
+      "description": "Required",
+      "required": true,
+      "invalid": "false"
+    },
+    {
+      "field": "notes.body",
+      "stage": "before",
+      "role": "textbox",
+      "name": "Note ",
+      "description": "Required",
+      "required": true,
+      "invalid": "false"
+    },
+    {
+      "field": "notes.body",
+      "stage": "invalid",
+      "role": "textbox",
+      "name": "Note ",
+      "description": "Required Add note",
+      "required": true,
+      "invalid": "true"
+    },
+    {
+      "field": "notes.body",
+      "stage": "corrected",
+      "role": "textbox",
+      "name": "Note ",
+      "description": "Required",
+      "required": true,
+      "invalid": "false"
+    },
+    {
+      "field": "workouts.exercise",
+      "stage": "before",
+      "role": "textbox",
+      "name": "Exercise / activity ",
+      "description": "Required",
+      "required": true,
+      "invalid": "false"
+    },
+    {
+      "field": "workouts.exercise",
+      "stage": "invalid",
+      "role": "textbox",
+      "name": "Exercise / activity ",
+      "description": "Required Add exercise / activity",
+      "required": true,
+      "invalid": "true"
+    },
+    {
+      "field": "workouts.exercise",
+      "stage": "corrected",
+      "role": "textbox",
+      "name": "Exercise / activity ",
+      "description": "Required",
+      "required": true,
+      "invalid": "false"
+    },
+    {
+      "field": "people.name",
+      "stage": "before",
+      "role": "textbox",
+      "name": "Name ",
+      "description": "Required",
+      "required": true,
+      "invalid": "false"
+    },
+    {
+      "field": "people.name",
+      "stage": "invalid",
+      "role": "textbox",
+      "name": "Name ",
+      "description": "Required Add name",
+      "required": true,
+      "invalid": "true"
+    },
+    {
+      "field": "people.name",
+      "stage": "corrected",
+      "role": "textbox",
+      "name": "Name ",
+      "description": "Required",
+      "required": true,
+      "invalid": "false"
+    },
+    {
+      "field": "groups.name",
+      "stage": "before",
+      "role": "textbox",
+      "name": "Group name ",
+      "description": "Required",
+      "required": true,
+      "invalid": "false"
+    },
+    {
+      "field": "groups.name",
+      "stage": "invalid",
+      "role": "textbox",
+      "name": "Group name ",
+      "description": "Required Add group name",
+      "required": true,
+      "invalid": "true"
+    },
+    {
+      "field": "groups.name",
+      "stage": "corrected",
+      "role": "textbox",
+      "name": "Group name ",
+      "description": "Required",
+      "required": true,
+      "invalid": "false"
+    },
+    {
+      "field": "relTypes.name",
+      "stage": "before",
+      "role": "textbox",
+      "name": "Name (neutral) ",
+      "description": "Required",
+      "required": true,
+      "invalid": "false"
+    },
+    {
+      "field": "relTypes.name",
+      "stage": "invalid",
+      "role": "textbox",
+      "name": "Name (neutral) ",
+      "description": "Required Add name (neutral)",
+      "required": true,
+      "invalid": "true"
+    },
+    {
+      "field": "relTypes.name",
+      "stage": "corrected",
+      "role": "textbox",
+      "name": "Name (neutral) ",
+      "description": "Required",
+      "required": true,
+      "invalid": "false"
+    },
+    {
+      "field": "relRules.a",
+      "stage": "before",
+      "role": "combobox",
+      "name": "If X is this of Y ",
+      "description": "Required",
+      "required": true,
+      "expanded": false
+    },
+    {
+      "field": "relRules.b",
+      "stage": "before",
+      "role": "combobox",
+      "name": "and Y is this of Z ",
+      "description": "Required",
+      "required": true,
+      "expanded": false
+    },
+    {
+      "field": "relRules.c",
+      "stage": "before",
+      "role": "combobox",
+      "name": "then X is this of Z ",
+      "description": "Required",
+      "required": true,
+      "expanded": false
+    },
+    {
+      "field": "relRules.a",
+      "stage": "invalid",
+      "role": "combobox",
+      "name": "If X is this of Y ",
+      "description": "Required Add if x is this of y",
+      "required": true,
+      "invalid": "true",
+      "expanded": false
+    },
+    {
+      "field": "relRules.b",
+      "stage": "invalid",
+      "role": "combobox",
+      "name": "and Y is this of Z ",
+      "description": "Required Add and y is this of z",
+      "required": true,
+      "invalid": "true",
+      "expanded": false
+    },
+    {
+      "field": "relRules.c",
+      "stage": "invalid",
+      "role": "combobox",
+      "name": "then X is this of Z ",
+      "description": "Required Add then x is this of z",
+      "required": true,
+      "invalid": "true",
+      "expanded": false
+    },
+    {
+      "field": "relRules.a",
+      "stage": "corrected",
+      "role": "combobox",
+      "name": "If X is this of Y ",
+      "description": "Required",
+      "required": true,
+      "expanded": false
+    },
+    {
+      "field": "relRules.b",
+      "stage": "corrected",
+      "role": "combobox",
+      "name": "and Y is this of Z ",
+      "description": "Required",
+      "required": true,
+      "expanded": false
+    },
+    {
+      "field": "relRules.c",
+      "stage": "corrected",
+      "role": "combobox",
+      "name": "then X is this of Z ",
+      "description": "Required",
+      "required": true,
+      "expanded": false
+    },
+    {
+      "field": "places.name",
+      "stage": "before",
+      "role": "textbox",
+      "name": "Name ",
+      "description": "Required",
+      "required": true,
+      "invalid": "false"
+    },
+    {
+      "field": "places.name",
+      "stage": "invalid",
+      "role": "textbox",
+      "name": "Name ",
+      "description": "Required Add name",
+      "required": true,
+      "invalid": "true"
+    },
+    {
+      "field": "places.name",
+      "stage": "corrected",
+      "role": "textbox",
+      "name": "Name ",
+      "description": "Required",
+      "required": true,
+      "invalid": "false"
+    },
+    {
+      "field": "recipes.title",
+      "stage": "before",
+      "role": "textbox",
+      "name": "Recipe ",
+      "description": "Required",
+      "required": true,
+      "invalid": "false"
+    },
+    {
+      "field": "recipes.title",
+      "stage": "invalid",
+      "role": "textbox",
+      "name": "Recipe ",
+      "description": "Required Add recipe",
+      "required": true,
+      "invalid": "true"
+    },
+    {
+      "field": "recipes.title",
+      "stage": "corrected",
+      "role": "textbox",
+      "name": "Recipe ",
+      "description": "Required",
+      "required": true,
+      "invalid": "false"
+    }
+  ]
+}

@@ -1,21 +1,90 @@
 import { popUndo } from "./undo.js";
 
-let toastTimer;
+let toastTimer, toastGeneration = 0, returnFocus = null, toastFocusOut = null;
+const logicalFocus = element => element?.closest?.("#fabmenu") ? document.querySelector("#fab") : element;
+const clearToastFocusOut = () => {
+  if (toastFocusOut) toastFocusOut.action.removeEventListener("focusout", toastFocusOut.handler);
+  toastFocusOut = null;
+};
 
 export function toast(message, undo) {
   const element = document.querySelector("#toast");
+  if (!element) return;
+  const region = document.querySelector("#toast-region") || element;
+  const action = document.querySelector("#toast-action");
+  const generation = ++toastGeneration;
+  const active = logicalFocus(document.activeElement);
+  const replacingFocusedToast = region.contains?.(document.activeElement) || false;
+  if (!region.contains?.(active)) returnFocus = active;
+  clearTimeout(toastTimer);
+  clearToastFocusOut();
+  const restoreFocus = () => {
+    const fallback = document.querySelector("#fab");
+    const target = returnFocus?.isConnected && returnFocus !== document.body && returnFocus !== document.documentElement ? returnFocus : fallback;
+    target?.focus?.({ preventScroll: true });
+  };
+  const dismiss = (force, focusWasInside = region.contains?.(document.activeElement) || false) => {
+    if (generation !== toastGeneration) return false;
+    if (!force && action?.contains?.(document.activeElement)) { toastTimer = null; return false; }
+    clearTimeout(toastTimer);
+    clearToastFocusOut();
+    toastTimer = null;
+    region.classList.remove("on");
+    region.style.pointerEvents = "";
+    region.hidden = true;
+    if (action) {
+      action.hidden = true;
+      for (const child of action.children || []) child.disabled = true;
+      action.replaceChildren();
+    }
+    element.textContent = "";
+    if (focusWasInside) restoreFocus();
+    return true;
+  };
+  const schedule = () => {
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => dismiss(false), undo ? 5000 : 2700);
+  };
   element.textContent = message;
-  element.classList.add("on");
-  element.style.pointerEvents = undo ? "auto" : "";
-  if (undo) {
+  region.hidden = false;
+  region.classList.add("on");
+  region.style.pointerEvents = undo && action ? "auto" : "";
+  if (action) {
+    for (const child of action.children || []) child.disabled = true;
+    action.replaceChildren();
+    action.hidden = !undo;
+    const onFocusOut = event => {
+      if (generation !== toastGeneration || action.contains(event.relatedTarget)) return;
+      if (event.relatedTarget) { schedule(); return; }
+      queueMicrotask(() => {
+        if (generation === toastGeneration && !action.contains(document.activeElement)) schedule();
+      });
+    };
+    toastFocusOut = { action, handler: onFocusOut };
+    action.addEventListener("focusout", onFocusOut);
+  }
+  if (undo && action) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "sm";
     button.textContent = "Undo";
     button.style.marginLeft = "10px";
-    button.onclick = () => { if (popUndo()) element.classList.remove("on"); };
-    element.append(button);
+    button.setAttribute("aria-describedby", "toast");
+    button.onclick = async () => {
+      if (button.disabled || generation !== toastGeneration) return false;
+      const focusWasInside = region.contains(document.activeElement);
+      button.disabled = true;
+      const restoration = popUndo();
+      dismiss(true, focusWasInside);
+      try { return await restoration; }
+      catch (error) {
+        console.error("Undo restoration failed.", error);
+        if (generation === toastGeneration) toast("Could not restore the last change.");
+        return false;
+      }
+    };
+    action.append(button);
   }
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => element.classList.remove("on"), undo ? 5000 : 2700);
+  schedule();
+  if (replacingFocusedToast) restoreFocus();
 }

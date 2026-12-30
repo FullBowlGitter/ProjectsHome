@@ -1,0 +1,57 @@
+{
+  "result": "PASS",
+  "accepted": "Memory-only navigation; no deep links or route restoration",
+  "results": [
+    {
+      "scenario": "direct index entry",
+      "tab": "today",
+      "url": "http://127.0.0.1:38537/index.html"
+    },
+    {
+      "scenario": "in-memory tab change",
+      "tab": "tasks",
+      "url": "http://127.0.0.1:38537/index.html"
+    },
+    {
+      "scenario": "online reload",
+      "tab": "today",
+      "url": "http://127.0.0.1:38537/index.html"
+    },
+    {
+      "scenario": "direct query URL does not restore a route",
+      "tab": "today",
+      "url": "http://127.0.0.1:38537/index.html?tab=tasks"
+    },
+    {
+      "scenario": "Back does not restore an application tab",
+      "tab": "today",
+      "url": "http://127.0.0.1:38537/index.html"
+    },
+    {
+      "scenario": "Forward does not restore an application tab",
+      "tab": "today",
+      "url": "http://127.0.0.1:38537/index.html?tab=tasks"
+    },
+    {
+      "scenario": "offline reload uses the app shell and default view",
+      "tab": "today",
+      "url": "http://127.0.0.1:38537/index.html?tab=tasks"
+    },
+    {
+      "scenario": "cached modules support in-memory navigation offline",
+      "tab": "tasks",
+      "url": "http://127.0.0.1:38537/index.html?tab=tasks"
+    },
+    {
+      "scenario": "second offline reload does not restore the tab",
+      "tab": "today",
+      "url": "http://127.0.0.1:38537/index.html?tab=tasks"
+    },
+    {
+      "scenario": "offline direct query URL does not restore a route",
+      "tab": "today",
+      "url": "http://127.0.0.1:38537/index.html?tab=tasks"
+    }
+  ],
+  "errors": []
+}

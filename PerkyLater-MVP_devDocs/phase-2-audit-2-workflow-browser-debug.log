@@ -1,0 +1,26 @@
+{"expected":{"results":[false,false],"dueA":"2026-12-29","dueB":"2026-12-29","expectedA":"2027-01-05","tasks":["2026-12-29","2026-12-29"],"timeline":[["2026-12-29","2026-12-29"],["2026-12-29","2026-12-29"],["2026-12-29","2026-12-29"],["2026-12-29","2026-12-29"],["2026-12-29","2026-12-29"],["2026-12-29","2026-12-29"],["2026-12-29","2026-12-29"]],"depth":0},"panel":["Unsaved changes are kept in memory. Retry, export a backup, or reload before continuing.Retry saveExport backupReload app"],"toast":"Resolve the unsaved change before starting another action.Undo","stored":["2026-12-29","2026-12-29"]}
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+
+  [
+-   '2027-01-05',
+    '2026-12-29',
++   '2026-12-29'
+  ]
+
+    at file:///workspace/perkylater-browser/workflow-overlap-check.mjs:77:10 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: [Array],
+  expected: [Array],
+  operator: 'deepStrictEqual',
+  diff: 'simple'
+}
+[
+  {
+    "name": "workflow overlap browser scenario",
+    "status": "failed",
+    "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n  [\n-   '2027-01-05',\n    '2026-12-29',\n+   '2026-12-29'\n  ]\n\n    at file:///workspace/perkylater-browser/workflow-overlap-check.mjs:77:10",
+    "errors": []
+  }
+]

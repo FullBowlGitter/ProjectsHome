@@ -1,0 +1,39 @@
+TAP version 13
+# Subtest: calendar import reports the skipped count when every event lacks a modification timestamp (PL-007)
+not ok 1 - calendar import reports the skipped count when every event lacks a modification timestamp (PL-007)
+  ---
+  duration_ms: 4.608922
+  type: 'test'
+  location: '/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:348:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + 'No valid events were found in that calendar'
+    - '1 invalid or unsupported calendar event was skipped'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: '1 invalid or unsupported calendar event was skipped'
+  actual: 'No valid events were found in that calendar'
+  operator: 'strictEqual'
+  stack: |-
+    file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:353:12
+    file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:172:12
+    withGlobals (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:151:22)
+    withHarness (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:161:10)
+    TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:349:9)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 242.082898

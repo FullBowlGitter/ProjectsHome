@@ -25,7 +25,7 @@ as one JSON document with collections for `tasks`, `habits`, `projects`,
 `rels`/`relTypes`/`relRules`, `days`, and `settings`. Entities have UUIDs plus `created_at` and
 `updated_at` timestamps.
 
-- `index.html` — the app shell (APP_VERSION v26). Open this file to use the app; it loads `styles.css`, `manifest.webmanifest` and the ES modules in `js/`
+- `index.html` — the app shell. Open this file to use the app; it loads `styles.css`, `manifest.webmanifest` and the ES modules in `js/`. The current semantic version is maintained as `APP_VERSION` in `js/model.js`
 - `manifest.webmanifest` + `icons/` — static PWA manifest and icons
 - `js/core.js` — domain logic and shared state (dates, recurrence, streaks, holidays, relationships, schemas)
 - `js/state.js` — storage and persistence (IndexedDB with localStorage fallback)
@@ -34,6 +34,8 @@ as one JSON document with collections for `tasks`, `habits`, `projects`,
 - `js/app.js` — entry point and event wiring
 - `styles.css` — app styles
 - `sw.js` — the service worker that caches the app shell so PerkyLater loads offline (network-first,
-  falling back to the cache). Bump the cache name in this file whenever the app files change.
+  falling back to the cache). It uses the stable `perkylater-runtime` cache name; app changes do not require cache busting.
 - `CHANGELOG.md` — version history for the app.
 - `tests/core.test.mjs` — regression tests for the domain logic. Run with `node --test tests/core.test.mjs`
+
+See the [Release checklist](PerkyLater-MVP/README.md#release-checklist) in the project README for the authoritative versioning, cache-policy, verification, and release instructions.

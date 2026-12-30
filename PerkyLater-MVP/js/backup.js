@@ -146,7 +146,7 @@ const validSettings = settings => {
   const icsExport = settings.icsExport;
   if (icsExport != null) {
     if (!isRecord(icsExport)) return false;
-    if (["dateFrom", "dateTo"].some(key => icsExport[key] != null && typeof icsExport[key] !== "string")) return false;
+    if (["dateFrom", "dateTo"].some(key => icsExport[key] != null && icsExport[key] !== "" && !isDate(icsExport[key]))) return false;
     if (icsExport.kinds != null && !isArray(icsExport.kinds, item => typeof item === "string")) return false;
     if (icsExport.includeBirthdays != null && typeof icsExport.includeBirthdays !== "boolean") return false;
   }

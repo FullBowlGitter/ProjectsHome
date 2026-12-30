@@ -1,0 +1,17 @@
+{
+  "before": {
+    "input": "",
+    "saved": ""
+  },
+  "download": null,
+  "exportedUids": [],
+  "after": {
+    "preferences": {
+      "dateFrom": "not-a-date",
+      "dateTo": "",
+      "kinds": [],
+      "includeBirthdays": false
+    },
+    "toast": ""
+  }
+}

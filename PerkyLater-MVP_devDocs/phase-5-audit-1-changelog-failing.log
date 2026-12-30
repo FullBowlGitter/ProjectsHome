@@ -1,0 +1,61 @@
+TAP version 13
+# Subtest: root contributor guidance links to the authoritative project release policy (PL-015)
+ok 1 - root contributor guidance links to the authoritative project release policy (PL-015)
+  ---
+  duration_ms: 3.602908
+  type: 'test'
+  ...
+# Subtest: navigation documentation matches the accepted memory-only behavior (PL-016)
+ok 2 - navigation documentation matches the accepted memory-only behavior (PL-016)
+  ---
+  duration_ms: 4.272605
+  type: 'test'
+  ...
+# Subtest: Unreleased notes cover every user-facing audit workstream (P5-AUD-001)
+not ok 3 - Unreleased notes cover every user-facing audit workstream (P5-AUD-001)
+  ---
+  duration_ms: 4.288889
+  type: 'test'
+  location: '/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/documentation.test.mjs:26:1'
+  failureType: 'testCodeFailure'
+  error: 'calendar timestamps'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: |-
+    # PerkyLater changelog
+    
+    ## Unreleased
+    - Made cross-tab saves revisioned and conflict-safe, with three-way merges, durable conflict copies, explicit resolution, and deferred dirty-sheet synchronisation
+    - Validated stored envelopes and nested data before hydration, preserved corrupt records for recovery, paused unsafe writes, and normalized malformed capture defaults before persistence
+    - Refused newer or unknown schema versions before migration, preserved their raw records with an update-required recovery path, and kept supported older migrations idempotent
+    - Required a verified durable safety copy before every import or previous-data restore, added local fallback and newest-copy recovery, and aborted without mutation when neither backend could preserve one
+    - Required confirmed persistence before success across capture, editors, quick actions, fitness, settings, Undo, exports, imports, restores, wipes, and Morning Brew, with in-memory Retry/Export recovery and post-commit cleanup
+    - Kept clean editors valid across remote updates with per-record revision tracking, persistent stale warnings, save/delete mismatch rejection, and fresh baselines when reopened
+    - Aligned static install background and theme colors with the default light presentation while retaining distinct light/dark browser media theme colors
+    
+  operator: 'match'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/documentation.test.mjs:36:13)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: project release policy matches the implementation version and cache strategy (PL-015)
+ok 4 - project release policy matches the implementation version and cache strategy (PL-015)
+  ---
+  duration_ms: 1.1425
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 3
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 183.346216

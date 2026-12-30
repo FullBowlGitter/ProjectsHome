@@ -1,0 +1,62 @@
+PASS distinct additions and independent fields online
+PASS edit-versus-delete conflict and recovery online
+PASS distinct additions and independent fields offline
+PASS edit-versus-delete conflict and recovery offline
+PASS dirty sheet deferral and non-conflicting rebase online
+PASS delayed visibility reconciliation after missed notification online
+[
+  {
+    "name": "distinct additions and independent fields",
+    "offline": false,
+    "status": "passed",
+    "revision": 6,
+    "taskIds": [
+      "from-b",
+      "from-a",
+      "shared"
+    ]
+  },
+  {
+    "name": "edit-versus-delete conflict and recovery",
+    "offline": false,
+    "status": "passed",
+    "conflictPage": "B",
+    "resolution": "Keep mine",
+    "revision": 4,
+    "recoveryCopy": true
+  },
+  {
+    "name": "distinct additions and independent fields",
+    "offline": true,
+    "status": "passed",
+    "revision": 6,
+    "taskIds": [
+      "from-b",
+      "from-a",
+      "shared"
+    ]
+  },
+  {
+    "name": "edit-versus-delete conflict and recovery",
+    "offline": true,
+    "status": "passed",
+    "conflictPage": "B",
+    "resolution": "Keep mine",
+    "revision": 4,
+    "recoveryCopy": true
+  },
+  {
+    "name": "dirty sheet deferral and non-conflicting rebase",
+    "offline": false,
+    "status": "passed",
+    "deferred": true,
+    "rebased": true,
+    "revision": 4
+  },
+  {
+    "name": "delayed visibility reconciliation after missed notification",
+    "offline": false,
+    "status": "passed",
+    "visibilityResume": true
+  }
+]

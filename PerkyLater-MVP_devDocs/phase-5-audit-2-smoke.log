@@ -1,0 +1,11 @@
+{
+  "result": {
+    "saved": true,
+    "tasks": [
+      "browser-smoke"
+    ],
+    "locks": "function",
+    "indexdDB": "function"
+  },
+  "errors": []
+}

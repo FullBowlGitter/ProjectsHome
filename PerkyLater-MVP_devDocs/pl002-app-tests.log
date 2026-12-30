@@ -1,0 +1,110 @@
+TAP version 13
+# Subtest: Tasks quick-add stores parsed title, tags, priority, date, and project (AUD-025)
+ok 1 - Tasks quick-add stores parsed title, tags, priority, date, and project (AUD-025)
+  ---
+  duration_ms: 6.210127
+  type: 'test'
+  ...
+# Subtest: Tasks quick-add normalizes malformed defaults and preserves backup validity (final audit)
+not ok 2 - Tasks quick-add normalizes malformed defaults and preserves backup validity (final audit)
+  ---
+  duration_ms: 1.151568
+  type: 'test'
+  location: '/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:93:1'
+  failureType: 'testCodeFailure'
+  error: 'document is not defined'
+  code: 'ERR_TEST_FAILURE'
+  name: 'ReferenceError'
+  stack: |-
+    toast (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/toast.js:6:19)
+    save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:284:28)
+    addRecord (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/capture.js:9:3)
+    addQuickTask (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/app-helpers.js:31:3)
+    file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:98:20
+    withGlobal (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:29:16)
+    TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:95:3)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: dispatcher snooze actions save one task patch, show feedback, and restore (AUD-007)
+ok 3 - dispatcher snooze actions save one task patch, show feedback, and restore (AUD-007)
+  ---
+  duration_ms: 19.528359
+  type: 'test'
+  ...
+# Subtest: dispatcher rejects invalid snooze dates and does not double-snapshot project activation (AUD-007)
+ok 4 - dispatcher rejects invalid snooze dates and does not double-snapshot project activation (AUD-007)
+  ---
+  duration_ms: 2.232874
+  type: 'test'
+  ...
+# Subtest: project activation re-resolves state and refreshes undo after an async confirmation (AUD-007)
+ok 5 - project activation re-resolves state and refreshes undo after an async confirmation (AUD-007)
+  ---
+  duration_ms: 1.156075
+  type: 'test'
+  ...
+# Subtest: card navigation handles data-nav targets once and ignores detail-linked controls (AUD-005)
+ok 6 - card navigation handles data-nav targets once and ignores detail-linked controls (AUD-005)
+  ---
+  duration_ms: 0.458276
+  type: 'test'
+  ...
+# Subtest: add-quote uses the previous element sibling, renders a quote row, and marks the sheet dirty
+ok 7 - add-quote uses the previous element sibling, renders a quote row, and marks the sheet dirty
+  ---
+  duration_ms: 0.857212
+  type: 'test'
+  ...
+# Subtest: service-worker registration allows HTTPS and loopback but not ordinary HTTP (final audit)
+ok 8 - service-worker registration allows HTTPS and loopback but not ordinary HTTP (final audit)
+  ---
+  duration_ms: 0.248761
+  type: 'test'
+  ...
+# Subtest: cross-tab sync accepts only the current schema and explains mismatches
+ok 9 - cross-tab sync accepts only the current schema and explains mismatches
+  ---
+  duration_ms: 0.462271
+  type: 'test'
+  ...
+# Subtest: cross-tab sync preserves clean and dirty sheet behavior and guards stale workflows (AUD-008/AUD-031)
+ok 10 - cross-tab sync preserves clean and dirty sheet behavior and guards stale workflows (AUD-008/AUD-031)
+  ---
+  duration_ms: 0.429858
+  type: 'test'
+  ...
+# Subtest: checklist quick-add Enter uses the delegated button before form-row handling (AUD-010)
+ok 11 - checklist quick-add Enter uses the delegated button before form-row handling (AUD-010)
+  ---
+  duration_ms: 0.50557
+  type: 'test'
+  ...
+# Subtest: modal surface detection blocks sheets, Confirmation, and Recovery (AUD-002/AUD-023)
+ok 12 - modal surface detection blocks sheets, Confirmation, and Recovery (AUD-002/AUD-023)
+  ---
+  duration_ms: 0.235607
+  type: 'test'
+  ...
+# Subtest: Cmd/Ctrl+Z restores the latest snapshot outside editors and modal surfaces (AUD-023)
+ok 13 - Cmd/Ctrl+Z restores the latest snapshot outside editors and modal surfaces (AUD-023)
+  ---
+  duration_ms: 0.370437
+  type: 'test'
+  ...
+# Subtest: global undo leaves native editor, sheet, dialog, and redo shortcuts alone (AUD-023)
+ok 14 - global undo leaves native editor, sheet, dialog, and redo shortcuts alone (AUD-023)
+  ---
+  duration_ms: 0.279352
+  type: 'test'
+  ...
+1..14
+# tests 14
+# suites 0
+# pass 13
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 331.155045

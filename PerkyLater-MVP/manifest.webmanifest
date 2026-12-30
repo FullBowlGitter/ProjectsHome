@@ -3,8 +3,8 @@
   "short_name": "PerkyLater",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#0e0d1a",
-  "theme_color": "#0e0d1a",
+  "background_color": "#f3f2fb",
+  "theme_color": "#f3f2fb",
   "icons": [
     {
       "src": "icons/icon-192.png",

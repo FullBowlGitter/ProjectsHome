@@ -1,0 +1,88 @@
+TAP version 13
+# Subtest: Morning Brew enforces three Do next picks and filters candidates by energy (AUD-031)
+ok 1 - Morning Brew enforces three Do next picks and filters candidates by energy (AUD-031)
+  ---
+  duration_ms: 35.195142
+  type: 'test'
+  ...
+# Subtest: Morning Brew requires recovery from existing over-selection before advancing (Phase 6 audit)
+ok 2 - Morning Brew requires recovery from existing over-selection before advancing (Phase 6 audit)
+  ---
+  duration_ms: 3.066494
+  type: 'test'
+  ...
+# Subtest: Restore clears both parked and dropped state, saves, renders, and rejects invalid transitions (AUD-023)
+ok 3 - Restore clears both parked and dropped state, saves, renders, and rejects invalid transitions (AUD-023)
+  ---
+  duration_ms: 7.961614
+  type: 'test'
+  ...
+# Subtest: checklist quick-add validates input, saves, and restores through task undo (AUD-010)
+ok 4 - checklist quick-add validates input, saves, and restores through task undo (AUD-010)
+  ---
+  duration_ms: 2.889793
+  type: 'test'
+  ...
+# Subtest: checklist conversion creates an isolated child and removes only the selected item (AUD-006)
+ok 5 - checklist conversion creates an isolated child and removes only the selected item (AUD-006)
+  ---
+  duration_ms: 2.084162
+  type: 'test'
+  ...
+# Subtest: checklist conversion rejects invalid parents, indices, and titles without mutation (AUD-006)
+ok 6 - checklist conversion rejects invalid parents, indices, and titles without mutation (AUD-006)
+  ---
+  duration_ms: 6.961636
+  type: 'test'
+  ...
+# Subtest: conversion and checklist toggles restore through tasks collection undo (AUD-006)
+ok 7 - conversion and checklist toggles restore through tasks collection undo (AUD-006)
+  ---
+  duration_ms: 3.280649
+  type: 'test'
+  ...
+# Subtest: checklist and rest actions stamp parents so merges retain their edits (final audit)
+ok 8 - checklist and rest actions stamp parents so merges retain their edits (final audit)
+  ---
+  duration_ms: 2.686868
+  type: 'test'
+  ...
+# Subtest: repeat spawning clears parentTask and does not clone existing children (AUD-006)
+ok 9 - repeat spawning clears parentTask and does not clone existing children (AUD-006)
+  ---
+  duration_ms: 1.367931
+  type: 'test'
+  ...
+# Subtest: completing an unknown recurrence does not spawn an invalid task
+ok 10 - completing an unknown recurrence does not spawn an invalid task
+  ---
+  duration_ms: 0.64533
+  type: 'test'
+  ...
+# Subtest: Stale review Do action enforces the three-priority limit (final audit)
+ok 11 - Stale review Do action enforces the three-priority limit (final audit)
+  ---
+  duration_ms: 0.607681
+  type: 'test'
+  ...
+# Subtest: capture and grocery tasks normalize malformed priorities and preserve backup validity (final audit)
+ok 12 - capture and grocery tasks normalize malformed priorities and preserve backup validity (final audit)
+  ---
+  duration_ms: 4.782749
+  type: 'test'
+  ...
+# Subtest: checklist quick-add controls meet touch, text, and focus rules (AUD-010)
+ok 13 - checklist quick-add controls meet touch, text, and focus rules (AUD-010)
+  ---
+  duration_ms: 1.157275
+  type: 'test'
+  ...
+1..13
+# tests 13
+# suites 0
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 284.465803

@@ -1,0 +1,22 @@
+[
+  {
+    "name": "edit failure preserves the form and blocks close",
+    "status": "passed"
+  },
+  {
+    "name": "edit Retry commits the latest form values",
+    "status": "passed"
+  },
+  {
+    "name": "new-record Retry does not duplicate the attempt",
+    "status": "passed"
+  },
+  {
+    "name": "area promotion Retry preserves one project",
+    "status": "passed"
+  },
+  {
+    "name": "delete Retry commits once and only then records Undo",
+    "status": "passed"
+  }
+]

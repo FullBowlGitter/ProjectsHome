@@ -1,0 +1,206 @@
+TAP version 13
+# Local storage save failed. Error: Quota exceeded
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:119:37)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:141:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:307:21)
+#     at addRecord (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/capture.js:11:10)
+#     at addQuickTask (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/app-helpers.js:31:10)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:120:24
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:63:179
+#     at withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:38:22)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:63:131
+#     at withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:38:22)
+# Subtest: Tasks quick-add stores parsed title, tags, priority, date, and project (AUD-025)
+ok 1 - Tasks quick-add stores parsed title, tags, priority, date, and project (AUD-025)
+  ---
+  duration_ms: 4.79923
+  type: 'test'
+  ...
+# Subtest: Tasks quick-add normalizes malformed defaults and preserves backup validity (final audit)
+ok 2 - Tasks quick-add normalizes malformed defaults and preserves backup validity (final audit)
+  ---
+  duration_ms: 3.496521
+  type: 'test'
+  ...
+# Subtest: quick-add reports storage failure and retries one draft without duplication (PL-005)
+ok 3 - quick-add reports storage failure and retries one draft without duplication (PL-005)
+  ---
+  duration_ms: 1.532063
+  type: 'test'
+  ...
+# Subtest: dispatcher snooze actions save one task patch, show feedback, and restore (AUD-007)
+ok 4 - dispatcher snooze actions save one task patch, show feedback, and restore (AUD-007)
+  ---
+  duration_ms: 18.82585
+  type: 'test'
+  ...
+# Subtest: dispatcher rejects invalid snooze dates and does not double-snapshot project activation (AUD-007)
+ok 5 - dispatcher rejects invalid snooze dates and does not double-snapshot project activation (AUD-007)
+  ---
+  duration_ms: 1.916315
+  type: 'test'
+  ...
+# Subtest: project activation re-resolves state and refreshes undo after an async confirmation (AUD-007)
+ok 6 - project activation re-resolves state and refreshes undo after an async confirmation (AUD-007)
+  ---
+  duration_ms: 1.078507
+  type: 'test'
+  ...
+# Subtest: card navigation handles data-nav targets once and ignores detail-linked controls (AUD-005)
+ok 7 - card navigation handles data-nav targets once and ignores detail-linked controls (AUD-005)
+  ---
+  duration_ms: 0.264459
+  type: 'test'
+  ...
+# Subtest: add-quote uses the previous element sibling, renders a quote row, and marks the sheet dirty
+ok 8 - add-quote uses the previous element sibling, renders a quote row, and marks the sheet dirty
+  ---
+  duration_ms: 0.965111
+  type: 'test'
+  ...
+# Subtest: service-worker registration allows HTTPS and loopback but not ordinary HTTP (final audit)
+ok 9 - service-worker registration allows HTTPS and loopback but not ordinary HTTP (final audit)
+  ---
+  duration_ms: 0.324648
+  type: 'test'
+  ...
+# Subtest: cross-tab sync accepts only the current schema and explains mismatches
+ok 10 - cross-tab sync accepts only the current schema and explains mismatches
+  ---
+  duration_ms: 0.524636
+  type: 'test'
+  ...
+# Subtest: cross-tab sync preserves clean and dirty sheet behavior and guards stale workflows (AUD-008/AUD-031)
+ok 11 - cross-tab sync preserves clean and dirty sheet behavior and guards stale workflows (AUD-008/AUD-031)
+  ---
+  duration_ms: 0.293412
+  type: 'test'
+  ...
+# Subtest: cross-tab sync pauses while an unsaved resolution panel is active (P2-AUD-001)
+not ok 12 - cross-tab sync pauses while an unsaved resolution panel is active (P2-AUD-001)
+  ---
+  duration_ms: 0.626695
+  type: 'test'
+  location: '/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:284:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    true !== false
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  actual: true
+  operator: 'strictEqual'
+  stack: |-
+    file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:288:12
+    withDocument (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:20:16)
+    TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:287:3)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: checklist quick-add Enter uses the delegated button before form-row handling (AUD-010)
+ok 13 - checklist quick-add Enter uses the delegated button before form-row handling (AUD-010)
+  ---
+  duration_ms: 0.582325
+  type: 'test'
+  ...
+# Subtest: modal surface detection blocks sheets, Confirmation, and Recovery (AUD-002/AUD-023)
+ok 14 - modal surface detection blocks sheets, Confirmation, and Recovery (AUD-002/AUD-023)
+  ---
+  duration_ms: 0.194549
+  type: 'test'
+  ...
+# Subtest: Cmd/Ctrl+Z restores the latest snapshot outside editors and modal surfaces (AUD-023)
+ok 15 - Cmd/Ctrl+Z restores the latest snapshot outside editors and modal surfaces (AUD-023)
+  ---
+  duration_ms: 0.453461
+  type: 'test'
+  ...
+# Subtest: global undo leaves native editor, sheet, dialog, and redo shortcuts alone (AUD-023)
+ok 16 - global undo leaves native editor, sheet, dialog, and redo shortcuts alone (AUD-023)
+  ---
+  duration_ms: 0.471688
+  type: 'test'
+  ...
+# Local storage save failed. Error: Quota exceeded
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/persistence.test.mjs:131:37)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:141:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:307:21)
+#     at persist (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:49:43)
+#     at persistDelete (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:54:10)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/persistence.test.mjs:132:24
+#     at withDom (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/persistence.test.mjs:63:18)
+#     at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/persistence.test.mjs:128:9)
+#     at Test.runInAsyncScope (node:async_hooks:214:14)
+#     at Test.run (node:internal/test_runner/test:1047:25)
+# Local storage save failed. Error: Quota exceeded
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/persistence.test.mjs:153:37)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:141:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:307:21)
+#     at persist (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:49:43)
+#     at persistDelete (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:54:10)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/persistence.test.mjs:154:24
+#     at withDom (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/persistence.test.mjs:63:18)
+#     at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/persistence.test.mjs:149:9)
+#     at Test.runInAsyncScope (node:async_hooks:214:14)
+#     at Test.run (node:internal/test_runner/test:1047:25)
+# Subtest: confirmed save waits for the commit before running success work (PL-005)
+ok 17 - confirmed save waits for the commit before running success work (PL-005)
+  ---
+  duration_ms: 1.669455
+  type: 'test'
+  ...
+# Subtest: unsaved panel retries and exports the attempted in-memory data (PL-005)
+ok 18 - unsaved panel retries and exports the attempted in-memory data (PL-005)
+  ---
+  duration_ms: 3.881851
+  type: 'test'
+  ...
+# Subtest: default Retry persists current data before clearing the panel and running success work (PL-005)
+ok 19 - default Retry persists current data before clearing the panel and running success work (PL-005)
+  ---
+  duration_ms: 1.873167
+  type: 'test'
+  ...
+# Subtest: an unresolved unsaved delete blocks later deletes until its Retry completes (P2-AUD-001)
+not ok 20 - an unresolved unsaved delete blocks later deletes until its Retry completes (P2-AUD-001)
+  ---
+  duration_ms: 2.202472
+  type: 'test'
+  location: '/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/persistence.test.mjs:127:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    true !== false
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  actual: true
+  operator: 'strictEqual'
+  stack: |-
+    file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/persistence.test.mjs:134:12
+    async withDom (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/persistence.test.mjs:63:12)
+    async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/persistence.test.mjs:128:3)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: confirmed delete retries one attempt and records Undo only after persistence (PL-005)
+ok 21 - confirmed delete retries one attempt and records Undo only after persistence (PL-005)
+  ---
+  duration_ms: 2.029235
+  type: 'test'
+  ...
+1..21
+# tests 21
+# suites 0
+# pass 19
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 275.161275

@@ -6,6 +6,7 @@ import { D, setD, fresh, today, add, pushUndo, popUndo, runUndoableAction, clear
 import { undoDepth } from "../js/undo.js";
 import { A } from "../js/views.js";
 import { isValidBackup } from "../js/backup.js";
+import { storageMock } from "./storage-mock.mjs";
 
 beforeEach(() => {
   setD(fresh({}));
@@ -58,7 +59,8 @@ async function withActionDomAsync(run) {
     querySelector: selector => selector === "#main" ? main : selector === "#nav" ? nav : selector === "#toast" ? toastEl : null,
     createElement: () => ({ style: {} }),
   };
-  return withDocumentAsync(doc, () => withGlobalAsync("localStorage", { setItem() {} }, () => withGlobalAsync("setTimeout", () => 1, () => withGlobalAsync("clearTimeout", () => {}, () => run({ main, nav, toastEl })))));
+  const storage = storageMock();
+  return withDocumentAsync(doc, () => withGlobalAsync("localStorage", storage, () => withGlobalAsync("setTimeout", () => 1, () => withGlobalAsync("clearTimeout", () => {}, () => run({ main, nav, toastEl, storage })))));
 }
 
 const keyboardEvent = (target, overrides = {}) => ({
@@ -68,12 +70,12 @@ const keyboardEvent = (target, overrides = {}) => ({
   ...overrides,
 });
 
-test("Tasks quick-add stores parsed title, tags, priority, date, and project (AUD-025)", () => {
+test("Tasks quick-add stores parsed title, tags, priority, date, and project (AUD-025)", async () => {
   const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
-  Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: { setItem() {} } });
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: storageMock() });
   try {
     D.projects.push({ id: "p1", title: "Home", status: "Active" });
-    assert.equal(addQuickTask("Task #home !essential @tomorrow +Home"), true);
+    assert.equal(await addQuickTask("Task #home !essential @tomorrow +Home"), true);
     assert.equal(D.tasks.length, 1);
     assert.equal(D.tasks[0].title, "Task");
     assert.deepEqual(D.tasks[0].tags, ["home"]);
@@ -81,7 +83,7 @@ test("Tasks quick-add stores parsed title, tags, priority, date, and project (AU
     assert.equal(D.tasks[0].due, add(today(), 1));
     assert.equal(D.tasks[0].project, "p1");
     assert.equal(D.tasks[0].done, false);
-    assert.equal(addQuickTask("#only-a-tag"), false);
+    assert.equal(await addQuickTask("#only-a-tag"), false);
     assert.equal(D.tasks.length, 1);
   } finally {
     if (original) Object.defineProperty(globalThis, "localStorage", original);
@@ -89,23 +91,39 @@ test("Tasks quick-add stores parsed title, tags, priority, date, and project (AU
   }
 });
 
-test("Tasks quick-add normalizes malformed defaults and preserves backup validity (final audit)", () => {
+test("Tasks quick-add normalizes malformed defaults and preserves backup validity (final audit)", async () => {
   const hostile = JSON.parse('{"toString":null,"valueOf":null}');
-  withGlobal("localStorage", { setItem() {} }, () => {
+  await withGlobalAsync("localStorage", storageMock(), async () => {
     for (const value of [{}, hostile, "constructor", null]) {
       setD(fresh({ settings: { defPrio: value } }));
-      assert.equal(addQuickTask("Task"), true);
+      assert.equal(await addQuickTask("Task"), true);
       assert.equal(D.tasks[0].priority, "Important");
+      assert.equal(isValidBackup(D), true);
     }
     setD(fresh({ settings: { defPrio: hostile } }));
-    assert.equal(addQuickTask("Task !essential"), true);
+    assert.equal(await addQuickTask("Task !essential"), true);
     assert.equal(D.tasks[0].priority, "Essential");
+    assert.equal(isValidBackup(D), true);
     for (const value of ["constructor", "Essential", null]) {
       setD(fresh({ settings: { defPrio: value } }));
-      assert.equal(addQuickTask("Task"), true);
+      assert.equal(await addQuickTask("Task"), true);
       assert.equal(D.tasks[0].priority, value === "Essential" ? "Essential" : "Important");
       assert.equal(isValidBackup(D), true);
     }
+  });
+});
+
+test("quick-add reports storage failure and retries one draft without duplication (PL-005)", async () => {
+  await withActionDomAsync(async ({ storage }) => {
+    const setItem = storage.setItem;
+    storage.setItem = () => { throw new Error("Quota exceeded"); };
+    assert.equal(await addQuickTask("Draft task", "quick-retry"), false);
+    assert.equal(D.tasks.length, 1);
+    assert.equal(D.tasks[0].title, "Draft task");
+    storage.setItem = setItem;
+    assert.equal(await addQuickTask("Draft task edited", "quick-retry"), true);
+    assert.equal(D.tasks.length, 1);
+    assert.equal(D.tasks[0].title, "Draft task edited");
   });
 });
 
@@ -117,7 +135,7 @@ test("dispatcher snooze actions save one task patch, show feedback, and restore 
     assert.equal(D.tasks[0].due, add(originalDue, 7));
     assert.equal(undoDepth(), 1);
     assert.equal(toastEl.textContent, "Snoozed 1 week");
-    assert.equal(popUndo(), true);
+    assert.equal(await popUndo(), true);
     assert.equal(D.tasks[0].due, originalDue);
     assert.equal(undoDepth(), 0);
     assert.equal(await runAction("snooze", { id: "missing" }, null), false);
@@ -137,7 +155,7 @@ test("dispatcher rejects invalid snooze dates and does not double-snapshot proje
     assert.equal(await runAction("pact", { id: "p1" }, null), true);
     assert.equal(D.projects[0].status, "Active");
     assert.equal(undoDepth(), 1);
-    assert.equal(popUndo(), true);
+    assert.equal(await popUndo(), true);
     assert.equal(D.projects[0].status, "Parking lot");
   });
 });
@@ -159,7 +177,7 @@ test("project activation re-resolves state and refreshes undo after an async con
     assert.equal(D.projects.find(p => p.id === "target").title, "Remote title");
     assert.equal(D.projects.find(p => p.id === "target").status, "Active");
     assert.equal(undoDepth(), 1);
-    assert.equal(popUndo(), true);
+    assert.equal(await popUndo(), true);
     assert.equal(D.projects.find(p => p.id === "target").title, "Remote title");
     assert.equal(D.projects.find(p => p.id === "target").status, "Parking lot");
     assert.equal(D.projects.some(p => p.id === "remote0"), true);
@@ -263,6 +281,17 @@ test("cross-tab sync preserves clean and dirty sheet behavior and guards stale w
   })));
 });
 
+test("cross-tab sync pauses while an unsaved resolution panel is active (P2-AUD-001)", () => {
+  const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
+  const doc = { body: { dataset: { unsaved: "1" } }, querySelector: selector => selector === "#toast" ? toastEl : null };
+  withDocument(doc, () => {
+    assert.equal(syncSheetAllowed({ dataset: {} }), false);
+    assert.match(toastEl.textContent, /unsaved|Retry|export/i);
+    delete doc.body.dataset.unsaved;
+    assert.equal(syncSheetAllowed({ dataset: {} }), true);
+  });
+});
+
 test("checklist quick-add Enter uses the delegated button before form-row handling (AUD-010)", () => {
   let clicks = 0;
   const button = { click() { clicks++; } };
@@ -299,25 +328,25 @@ test("modal surface detection blocks sheets, Confirmation, and Recovery (AUD-002
   }
 });
 
-test("Cmd/Ctrl+Z restores the latest snapshot outside editors and modal surfaces (AUD-023)", () => {
+test("Cmd/Ctrl+Z restores the latest snapshot outside editors and modal surfaces (AUD-023)", async () => {
   for (const modifier of [{ ctrlKey: true }, { ctrlKey: false, metaKey: true }]) {
     const body = { tagName: "BODY", isContentEditable: false };
     const doc = { activeElement: body, querySelector: () => null };
-    withDocument(doc, () => {
+    await withDocumentAsync(doc, async () => {
       D.tasks.push({ id: "t1", title: "Before" });
       pushUndo(structuredClone(D));
       D.tasks[0].title = "After";
       const event = keyboardEvent(body, modifier);
-      assert.equal(handleGlobalUndo(event, null), true);
+      assert.equal(await handleGlobalUndo(event, null), true);
       assert.equal(event.defaultPrevented, true);
       assert.equal(D.tasks[0].title, "Before");
       assert.equal(undoDepth(), 0);
-      assert.equal(handleGlobalUndo(keyboardEvent(body, modifier), null), true);
+      assert.equal(await handleGlobalUndo(keyboardEvent(body, modifier), null), true);
     });
   }
 });
 
-test("global undo leaves native editor, sheet, dialog, and redo shortcuts alone (AUD-023)", () => {
+test("global undo leaves native editor, sheet, dialog, and redo shortcuts alone (AUD-023)", async () => {
   const cases = [
     { target: { tagName: "INPUT" }, active: true },
     { target: { tagName: "TEXTAREA" }, active: true },
@@ -333,12 +362,12 @@ test("global undo leaves native editor, sheet, dialog, and redo shortcuts alone 
       activeElement: item.active ? item.target : { tagName: "BODY" },
       querySelector: selector => selector === item.dialog ? {} : null,
     };
-    withDocument(doc, () => {
+    await withDocumentAsync(doc, async () => {
       D.tasks.push({ id: "t1", title: "Before" });
       pushUndo(structuredClone(D));
       D.tasks[0].title = "After";
       const event = keyboardEvent(item.target, item.event);
-      assert.equal(handleGlobalUndo(event, item.sheet || null), false);
+      assert.equal(await handleGlobalUndo(event, item.sheet || null), false);
       assert.equal(event.defaultPrevented, false);
       assert.equal(D.tasks[0].title, "After");
       assert.equal(undoDepth(), 1);

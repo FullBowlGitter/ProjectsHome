@@ -1,0 +1,18 @@
+[
+  {
+    "name": "quick-action failure blocks render, Undo, and toast",
+    "status": "passed"
+  },
+  {
+    "name": "quick-action Retry completes persistence and Undo once",
+    "status": "passed"
+  },
+  {
+    "name": "repeating Done uses one IndexedDB write",
+    "status": "passed"
+  },
+  {
+    "name": "Retry after close preserves the newer sheet",
+    "status": "passed"
+  }
+]

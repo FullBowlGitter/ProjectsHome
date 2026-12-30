@@ -1,0 +1,21 @@
+{"rec":false,"same":false,"toast":"","bad":null,"local":null}
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+false !== true
+
+    at file:///workspace/perkylater-browser/recovery-discard-check.mjs:74:10 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+[
+  {
+    "name": "recovery discard browser scenario",
+    "status": "failed",
+    "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\nfalse !== true\n\n    at file:///workspace/perkylater-browser/recovery-discard-check.mjs:74:10",
+    "errors": []
+  }
+]

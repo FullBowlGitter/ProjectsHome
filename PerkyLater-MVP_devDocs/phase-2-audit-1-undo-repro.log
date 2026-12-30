@@ -1,0 +1,13 @@
+{
+  "completions": [
+    {
+      "call": "second",
+      "result": true
+    },
+    {
+      "call": "first",
+      "result": false
+    }
+  ],
+  "finalTitle": "one"
+}

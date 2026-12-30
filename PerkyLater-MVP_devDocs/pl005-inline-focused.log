@@ -1,0 +1,33 @@
+TAP version 13
+# Local storage save failed. Error: Quota exceeded
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/ui.test.mjs:160:39)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:141:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:307:21)
+#     at persist (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:49:43)
+#     at retry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/ui.js:434:26)
+#     at b.onclick (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/ui.js:437:20)
+#     at async file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/ui.test.mjs:161:7
+#     at async withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/ui.test.mjs:28:16)
+#     at async withDocumentAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/ui.test.mjs:37:16)
+#     at async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/ui.test.mjs:157:5)
+# Subtest: inline project creation enforces WIP, selects the record, closes its dropdown, and marks dirty (AUD-006)
+ok 1 - inline project creation enforces WIP, selects the record, closes its dropdown, and marks dirty (AUD-006)
+  ---
+  duration_ms: 8.068661
+  type: 'test'
+  ...
+# Subtest: inline multi-select creation removes its empty placeholder and marks dirty (AUD-006)
+ok 2 - inline multi-select creation removes its empty placeholder and marks dirty (AUD-006)
+  ---
+  duration_ms: 0.702383
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2900.491484

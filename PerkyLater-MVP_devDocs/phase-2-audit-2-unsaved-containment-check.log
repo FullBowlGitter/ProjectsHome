@@ -1,0 +1,22 @@
+[
+  {
+    "name": "unsaved alertdialog owns focus instead of the underlying sheet trap",
+    "status": "passed"
+  },
+  {
+    "name": "outside Cancel and a second confirmed delete are contained before mutation",
+    "status": "passed"
+  },
+  {
+    "name": "remote sync does not replace attempted in-memory state while resolution is pending",
+    "status": "passed"
+  },
+  {
+    "name": "Retry commits one deletion, preserves the remote edit, and records one Undo",
+    "status": "passed"
+  },
+  {
+    "name": "visibility reset pauses while blocked and replays after Retry",
+    "status": "passed"
+  }
+]

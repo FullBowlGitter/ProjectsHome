@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ask, markSheetDirty, checkProjectWip, markSheetEdited, isSheetDirty, tryClose, addIng, WAKE, wakeOn, wakeStop, field, ingRow, contactRow, quoteRow, wireFormHelpers, msRow, setLogo, clearLogo, attachDialogTrap, stackDialog, sheet, updateFab, burstEl } from "../js/ui.js";
-import { D, setD, fresh, WIP } from "../js/core.js";
+import { ask, markSheetDirty, checkProjectWip, markSheetEdited, isSheetDirty, tryClose, setBeforeSheetClose, addIng, WAKE, wakeOn, wakeStop, field, ingRow, contactRow, quoteRow, wireFormHelpers, msRow, setLogo, clearLogo, attachDialogTrap, stackDialog, sheet, updateFab, burstEl } from "../js/ui.js";
+import { D, setD, fresh, WIP, S } from "../js/core.js";
+import { storageMock } from "./storage-mock.mjs";
 
 function withDocument(mock, run) {
   const original = Object.getOwnPropertyDescriptor(globalThis, "document");
@@ -104,6 +105,33 @@ test("read-only sheets close without requesting discard confirmation (AUD-005)",
   }
 });
 
+test("pre-close hooks delay closing and veto on failure (PL-005)", async () => {
+  const current = { dataset: { tag: "edit" }, remove() { this.removed = true; } };
+  const fab = { innerHTML: "", setAttribute() {}, removeAttribute() {} };
+  const doc = {
+    querySelector: selector => selector === ".sheet" ? current : selector === "#fab" ? fab : null,
+    body: { classList: { contains: () => false, add() {}, remove() {} } },
+    contains: () => false,
+  };
+  try {
+    await withDocumentAsync(doc, async () => {
+      let release;
+      setBeforeSheetClose(() => new Promise(resolve => { release = resolve; }));
+      const closing = tryClose();
+      await Promise.resolve();
+      assert.equal(current.removed, undefined);
+      release(false);
+      assert.equal(await closing, false);
+      assert.equal(current.removed, undefined);
+    });
+    await withDocumentAsync(doc, async () => {
+      setBeforeSheetClose(async () => { await Promise.resolve(); return true; });
+      assert.equal(await tryClose(), true);
+      assert.equal(current.removed, true);
+    });
+  } finally { setBeforeSheetClose(null); }
+});
+
 test("project WIP decisions share capacity, parking, explicit override, and cancellation (AUD-006)", async () => {
   const original = D;
   try {
@@ -149,12 +177,21 @@ test("inline project creation enforces WIP, selects the record, closes its dropd
     querySelector: () => null,
     addEventListener() {},
   };
-  const storage = { setItem() {} };
+  const storage = storageMock();
   try {
     setD(fresh({}));
     for (let i = 0; i < WIP; i++) D.projects.push({ id: "p" + i, status: "Active" });
     await withDocumentAsync(doc, () => withGlobalAsync("localStorage", storage, async () => {
       wireFormHelpers(container, async () => "  New project  ", async () => true);
+      const setItem = storage.setItem;
+      storage.setItem = () => { throw new Error("Quota exceeded"); };
+      await button.onclick();
+      assert.equal(D.projects.length, WIP + 1);
+      assert.equal(options.length, 0);
+      assert.equal(sheetEl.dataset.dirty, undefined);
+      assert.notEqual(toastEl.textContent, "Project created in Parking lot");
+      assert.equal(button.disabled, false);
+      storage.setItem = setItem;
       await button.onclick();
     }));
     assert.equal(D.projects.length, WIP + 1);
@@ -197,7 +234,7 @@ test("inline multi-select creation removes its empty placeholder and marks dirty
   };
   try {
     setD(fresh({}));
-    await withDocumentAsync(doc, () => withGlobalAsync("localStorage", { setItem() {} }, async () => {
+    await withDocumentAsync(doc, () => withGlobalAsync("localStorage", storageMock(), async () => {
       wireFormHelpers(container, async () => "First group");
       await button.onclick();
     }));
@@ -240,6 +277,29 @@ test("custom form controls and repeaters have explicit accessible labels (AUD-00
   const logo = field({ k: "img", l: "Logo image", t: "img" }, "");
   assert.ok(logo.includes('<label for="f_img_file">Logo image</label>'));
   assert.ok(logo.includes('type="file" id="f_img_file"'));
+});
+
+test("every required schema field exposes persistent instructions and required semantics (PL-008)", () => {
+  const requiredFields = Object.entries(S).flatMap(([type, schema]) => schema.req.map(key => ({ type, key, field: schema.f.find(f => f.k === key) })));
+  assert.equal(requiredFields.length, 16);
+  for (const { type, key, field: definition } of requiredFields) {
+    assert.ok(definition, `${type}.${key} has a field definition`);
+    const id = `f_${key}`;
+    const html = field(definition, undefined, true);
+    assert.ok(html.includes(`<small class="req field-requirement" id="${id}_req">Required</small>`), `${type}.${key} has visible required text`);
+    if (definition.t === "ref" || definition.t === "ref+") {
+      const summary = html.match(/<summary\b[^>]*>/)?.[0] || "";
+      assert.match(summary, /role="combobox"/, `${type}.${key} exposes a custom combobox`);
+      assert.match(summary, /aria-required="true"/, `${type}.${key} exposes aria-required`);
+      assert.match(summary, new RegExp(`aria-describedby="${id}_req"`), `${type}.${key} connects its instructions`);
+    } else {
+      const control = html.match(new RegExp(`<(?:input|select|textarea)\\b[^>]*id="${id}"[^>]*>`))?.[0] || "";
+      assert.match(control, /\brequired\b/, `${type}.${key} has native required semantics`);
+      assert.match(control, new RegExp(`aria-describedby="${id}_req"`), `${type}.${key} connects its instructions`);
+    }
+  }
+  const optional = field({ k: "title", l: "Title", t: "text" }, "", false);
+  assert.doesNotMatch(optional, /field-requirement|aria-required|\brequired\b/);
 });
 
 test("pixel bursts honor reduced motion and the effects setting before canvas access (AUD-031)", () => {

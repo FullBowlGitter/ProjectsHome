@@ -1,6 +1,7 @@
 import { $, esc, K, D, toast, today, fmt, PRIO_LIST, PRIO_INFO, normPrio, byText, parseTags, allTags, S, fresh, setD, WIP } from "./core.js";
-import { perkDB, BAD, setBAD, save, initialiseStorage } from "./state.js";
+import { BAD, setBAD, initialiseStorage, resumeSync, clearAllData } from "./state.js";
 import { safeImageSrc } from "./entity-view.js";
+import { persist } from "./persistence.js";
 
 const DIALOG_FOCUSABLE='input:not([type="hidden"]):not([disabled]),textarea:not([disabled]),select:not([disabled]),button:not([disabled]),summary,a[href],[tabindex="0"]';
 const LAYER={sheet:5,recovery:99,modal:100};
@@ -17,7 +18,10 @@ function attachDialogTrap(dialogEl,onEscape){
   const keyHandler=e=>{
     if(topDialog()!==dialogEl)return;
     if(e.key==="Escape"){
-      e.preventDefault();e.stopPropagation();if(onEscape)onEscape();return;
+      const dropdown=e.target?.closest?.("details.dd[open]");
+      e.preventDefault();e.stopPropagation();
+      if(dropdown){dropdown.open=false;const summary=dropdown.querySelector("summary");if(summary?.hasAttribute("aria-expanded"))summary.setAttribute("aria-expanded","false");summary?.focus({preventScroll:true});return}
+      if(onEscape)onEscape();return;
     }
     if(e.key!=="Tab")return;
     const f=dialogFocusable(dialogEl);
@@ -47,9 +51,9 @@ function ask(msg,o={}){
     if(q){q.setAttribute("aria-label",msg);q.focus();q.onkeydown=e=>{if(e.key==="Enter")d.querySelector("#ay").click()}}else d.querySelector("#ay").focus();
   });
 }
-function recovery(msg,raw){
+function recovery(msg,raw,allowWipe=BAD!==null){
   if(document.getElementById("rec"))return;
-  const corrupt=BAD!==null;
+  const corrupt=allowWipe;
   const b=document.createElement("div"),previous=logicalFocus(document.activeElement);
   b.id="rec";b.className="dialog-layer";b.tabIndex=-1;
   b.setAttribute("role","alertdialog");b.setAttribute("aria-modal","true");b.setAttribute("aria-labelledby","rec-title");b.setAttribute("aria-describedby","rec-message");
@@ -59,7 +63,19 @@ function recovery(msg,raw){
   const close=()=>{detach();b.remove();if(previous&&previous.isConnected)previous.focus({preventScroll:true})};
   detach=attachDialogTrap(b,close);
   b.querySelector("#rx").onclick=()=>{const u=URL.createObjectURL(new Blob([raw??localStorage.getItem(K)??JSON.stringify(D)],{type:"application/json"})),a=document.createElement("a");a.href=u;a.download="perkylater-recovery.json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)};
-  if(corrupt)b.querySelector("#rk").onclick=async()=>{if(!await ask("Discard all saved data and start fresh? This cannot be undone.",{ok:"Discard"}))return;setBAD(null);setD(fresh({}));try{localStorage.removeItem(K);localStorage.removeItem(K+"-corrupt")}catch(e){console.warn("Could not clear corrupt data",e)}try{if(perkDB){const tx=perkDB.transaction("state","readwrite");tx.objectStore("state").delete("app")}}catch(e){console.warn("Could not clear IndexedDB data",e)}close();initialiseStorage();};
+  if(corrupt){
+    const button=b.querySelector("#rk");
+    button.onclick=async()=>{
+      if(button.disabled)return false;
+      button.disabled=true;
+      if(!await ask("Discard all saved data and start fresh? This cannot be undone.",{ok:"Discard"})){button.disabled=false;return false}
+      const controls=[...b.querySelectorAll("button")];controls.forEach(control=>control.disabled=true);
+      let cleaned=false;
+      try{cleaned=await clearAllData()}catch(e){console.warn("Could not verify data cleanup.",e)}
+      if(!cleaned){controls.forEach(control=>control.disabled=false);toast("Some data could not be deleted or verified. Retry or save a backup before reloading.");return false}
+      setBAD(null);setD(fresh({}));close();await initialiseStorage();return true;
+    };
+  }
   b.querySelector("#rr").onclick=()=>location.reload();
   b.querySelector("#rd").onclick=close;
   b.querySelector("#rd").focus({preventScroll:true});
@@ -127,7 +143,7 @@ function burstEl(el,col,count=16){
 
 /* ---------------- FORM SHEET ENGINE ---------------- */
 function field(f,v,isRequired=false){
-  const id="f_"+f.k,label=f.l+(isRequired?' <span class="req" aria-hidden="true">*</span>':"");let val=v!=null?v:(typeof f.d==="function"?f.d():f.d);
+  const id="f_"+f.k,label=f.l+(isRequired?' <span class="req" aria-hidden="true">*</span>':""),requirement=isRequired?`<small class="req field-requirement" id="${id}_req">Required</small>`:"",required=isRequired?" required":"",describedBy=isRequired?` aria-describedby="${id}_req"`:"";let val=v!=null?v:(typeof f.d==="function"?f.d():f.d);
   if(f.t==="prio"){
     const cur=normPrio(val);
     return `<div class="lab"><input type="hidden" id="${id}" value="${cur}"><fieldset class="pgrid" data-pgrid="${id}"><legend>${label}</legend>${PRIO_LIST.map(p=>`<button type="button" class="pbtn ${cur===p?"on":""}" data-pv="${p}" aria-pressed="${cur===p}"><span class="pdot"></span>${p}</button>`).join("")}</fieldset><div class="pdesc" id="${id}_d" data-p="${cur}">${esc(PRIO_INFO[cur].desc)}</div></div>`;
@@ -159,19 +175,21 @@ function field(f,v,isRequired=false){
   }
   if(val==null)val="";
   let i;
-  if(f.t==="area")i=`<textarea id="${id}" rows="4">${esc(val)}</textarea>`;
-  else if(f.t==="select")i=`<select id="${id}">${f.o.map(o=>{const[ov,ol]=Array.isArray(o)?o:[o,o];return `<option value="${esc(ov)}" ${String(ov)===String(val)?"selected":""}>${esc(ol)}</option>`}).join("")}</select>`;
+  if(f.t==="area")i=`<textarea id="${id}" rows="4"${required}${describedBy}>${esc(val)}</textarea>`;
+  else if(f.t==="select")i=`<select id="${id}"${required}${describedBy}>${f.o.map(o=>{const[ov,ol]=Array.isArray(o)?o:[o,o];return `<option value="${esc(ov)}" ${String(ov)===String(val)?"selected":""}>${esc(ol)}</option>`}).join("")}</select>`;
   else if(f.t==="ref"||f.t==="ref+"){
     const list=[...D[f.o]].sort(S[f.o].sort||((a,b)=>String(S[f.o].ti(a)).localeCompare(String(S[f.o].ti(b)))));
     const choices=[["","None"],...list.map(r=>[r.id,S[f.o].ti(r)+(f.o==="events"&&r.date?" ("+fmt(r.date)+")":"")])];
     const selected=choices.find(x=>x[0]===val);
-    const dd=`<details class="dd single" data-dd-for="${id}"><summary aria-labelledby="${id}_lbl">${esc(selected?selected[1]:"Choose")}</summary><input type="search" placeholder="Search" aria-label="Search options"><div class="mchips">${choices.map(([value,text])=>`<button type="button" class="mchip ${value===val?"on":""}" data-dd-value="${esc(value)}" aria-pressed="${value===val}">${esc(text)}</button>`).join("")}</div><select id="${id}" data-find hidden>${choices.map(([value,text])=>`<option value="${esc(value)}" ${value===val?"selected":""}>${esc(text)}</option>`).join("")}</select></details>`;
-    if(f.t==="ref+")return `<div class="inl-row"><span class="lbl" id="${id}_lbl">${label}</span><div class="ctl">${dd}<button type="button" class="sm" data-qadd="${f.o}" data-for="${id}">+ New</button></div></div>`;
-    return `<div class="lab"><span class="lbl" id="${id}_lbl">${label}</span>${dd}</div>`;
+    const customRequired=isRequired?` role="combobox" aria-required="true" aria-expanded="false" aria-controls="${id}_options"${describedBy}`:"",listbox=isRequired?` id="${id}_options" role="listbox" aria-labelledby="${id}_lbl"`:"";
+    const dd=`<details class="dd single" data-dd-for="${id}"><summary aria-labelledby="${id}_lbl"${customRequired}>${esc(selected?selected[1]:"Choose")}</summary><input type="search" placeholder="Search" aria-label="Search options"><div class="mchips"${listbox}>${choices.map(([value,text])=>`<button type="button" class="mchip ${value===val?"on":""}" data-dd-value="${esc(value)}" ${isRequired?`role="option" aria-selected="${value===val}"`:`aria-pressed="${value===val}"`}>${esc(text)}</button>`).join("")}</div><select id="${id}" data-find hidden>${choices.map(([value,text])=>`<option value="${esc(value)}" ${value===val?"selected":""}>${esc(text)}</option>`).join("")}</select></details>`;
+    if(f.t==="ref+")return `<div class="inl-row"><span class="lbl" id="${id}_lbl">${label}</span><div class="ctl">${dd}<button type="button" class="sm" data-qadd="${f.o}" data-for="${id}">+ New</button></div>${requirement}</div>`;
+    return `<div class="lab"><span class="lbl" id="${id}_lbl">${label}</span>${dd}${requirement}</div>`;
   }
-  else if(f.t==="date"||f.t==="time")i=`<div class="ctl"><input id="${id}" type="${f.t}" value="${esc(val)}"><button type="button" class="sm" data-clear="${id}" aria-label="Clear this value" ${val?"":"hidden"}>Clear</button></div>`;
-  else i=`<input id="${id}" type="${f.t}" ${f.t==="number"?'inputmode="decimal" step="any"':""} value="${esc(val)}">`;
-  if(f.t==="date"||f.t==="time")return `<div class="lab"><label for="${id}">${label}</label>${i}</div>`;
+  else if(f.t==="date"||f.t==="time")i=`<div class="ctl"><input id="${id}" type="${f.t}" value="${esc(val)}"${required}${describedBy}><button type="button" class="sm" data-clear="${id}" aria-label="Clear this value" ${val?"":"hidden"}>Clear</button></div>`;
+  else i=`<input id="${id}" type="${f.t}" ${f.t==="number"?'inputmode="decimal" step="any"':""} value="${esc(val)}"${required}${describedBy}>`;
+  if(f.t==="date"||f.t==="time")return `<div class="lab"><label for="${id}">${label}</label>${i}${requirement}</div>`;
+  if(isRequired)return `<div class="lab"><label for="${id}">${label}</label>${i}${requirement}</div>`;
   return `<label>${label}${i}</label>`;
 }
 
@@ -193,19 +211,23 @@ const sheetStack=[];
 const sheetHistoryDepth=()=>sheetStack.length;
 function confirmSheetDiscard(){
   const s=document.querySelector(".sheet");
+  if(s?.dataset.saving==="1"){toast("Saving changes…");return Promise.resolve(false)}
   return isSheetDirty(s)?ask("Discard your changes?",{ok:"Discard"}):true;
 }
 async function tryClose(){
   const confirmation=confirmSheetDiscard();
   if(confirmation!==true&&!await confirmation)return false;
-  closeSheet();return true;
+  if(beforeSheetClose&&!await beforeSheetClose())return false;
+  if(document.querySelector(".sheet"))await closeSheet();
+  return true;
 }
 async function trySheetBack(){
   const confirmation=confirmSheetDiscard();
   if(confirmation!==true&&!await confirmation)return false;
+  if(beforeSheetClose&&!await beforeSheetClose())return false;
   const parent=sheetStack.pop();
-  if(!parent){closeSheet();return true}
-  if(await parent.reopen({type:"pop"})===false){closeSheet();return true}
+  if(!parent){if(document.querySelector(".sheet"))await closeSheet();return true}
+  if(await parent.reopen({type:"pop"})===false){if(document.querySelector(".sheet"))await closeSheet();return true}
   return true;
 }
 function sheetBackMarkup(){
@@ -252,16 +274,21 @@ function sheet(h,tag="",inPlace=false,navigation=null){
   sheetTrapCleanup=attachDialogTrap(s,tryClose);
   s.firstElementChild.tabIndex=-1;s.firstElementChild.focus({preventScroll:true});
 }
-let lastFocus=null,onSheetClose=null,sheetTrapCleanup=null;
+let lastFocus=null,onSheetClose=null,beforeSheetClose=null,sheetTrapCleanup=null;
 function closeSheet(restoreFocus=true,preserveStack=false){wakeStop();
   if(!preserveStack)sheetStack.length=0;
   if(sheetTrapCleanup){sheetTrapCleanup();sheetTrapCleanup=null}
-  if(onSheetClose){onSheetClose();onSheetClose=null}
+  let closing;
+  beforeSheetClose=null;
+  if(onSheetClose){closing=onSheetClose();onSheetClose=null}
   const s=document.querySelector(".sheet");
+  if(s?.editorCleanup){s.editorCleanup();s.editorCleanup=null}
   if(s)s.remove();
   document.body.classList.remove("sh");
   updateFab();
   if(restoreFocus&&lastFocus){if(document.contains(lastFocus))lastFocus.focus({preventScroll:true});lastFocus=null}
+  if(s&&!preserveStack)resumeSync();
+  return closing;
 }
 function updateFab(){
   const f=$("#fab"),sh=document.body.classList.contains("sh"),menu=$("#fabmenu");
@@ -301,12 +328,32 @@ const ap=()=>document.querySelectorAll("[data-cond]").forEach(d=>{const e=$("#f_
 function dropdowns(c){
   c.querySelectorAll("details.dd[data-dd-for]").forEach(d=>{
     const sel=d.querySelector("select"),sumEl=d.querySelector("summary"),q=d.querySelector("input[type=search]");
-    const sum=()=>{sumEl.textContent=sel.selectedOptions[0]?.text||"Choose"};
+    const options=()=>[...d.querySelectorAll("[data-dd-value]")].filter(x=>!x.hidden);
+    const syncExpanded=()=>{if(sumEl.hasAttribute("aria-expanded"))sumEl.setAttribute("aria-expanded",String(d.open))};
+    const setOpen=open=>{d.open=open;syncExpanded()};
+    const sum=()=>{
+      sumEl.textContent=sel.selectedOptions[0]?.text||"Choose";
+      d.querySelectorAll("[data-dd-value]").forEach(x=>{const on=x.dataset.ddValue===sel.value;x.classList.toggle("on",on);x.setAttribute(x.getAttribute("role")==="option"?"aria-selected":"aria-pressed",String(on))});
+    };
     d.addEventListener("click",e=>{
       const b=e.target.closest("[data-dd-value]");if(!b)return;
-      sel.value=b.dataset.ddValue;
-      d.querySelectorAll("[data-dd-value]").forEach(x=>{const on=x===b;x.classList.toggle("on",on);x.setAttribute("aria-pressed",String(on))});
-      sum();d.open=false;sel.dispatchEvent(new Event("change",{bubbles:true}));
+      sel.value=b.dataset.ddValue;sum();setOpen(false);sumEl.focus({preventScroll:true});sel.dispatchEvent(new Event("change",{bubbles:true}));
+    });
+    d.addEventListener("toggle",syncExpanded);
+    sumEl.addEventListener("keydown",e=>{
+      if(sumEl.getAttribute("role")!=="combobox"||(e.key!=="ArrowDown"&&e.key!=="ArrowUp"))return;
+      e.preventDefault();setOpen(true);const items=options(),selected=items.find(x=>x.getAttribute("aria-selected")==="true");
+      (selected||items[e.key==="ArrowDown"?0:items.length-1])?.focus();
+    });
+    d.addEventListener("keydown",e=>{
+      const current=e.target.closest?.("[data-dd-value]");if(!current)return;
+      const items=options(),index=items.indexOf(current);let next=null;
+      if(e.key==="ArrowDown")next=items[(index+1)%items.length];
+      else if(e.key==="ArrowUp")next=items[(index-1+items.length)%items.length];
+      else if(e.key==="Home")next=items[0];
+      else if(e.key==="End")next=items[items.length-1];
+      else if(e.key==="Escape"){e.preventDefault();setOpen(false);sumEl.focus({preventScroll:true});return}
+      if(next){e.preventDefault();next.focus()}
     });
     sel.addEventListener("change",sum);
     if(q)q.addEventListener("input",()=>{const v=q.value.toLowerCase();d.querySelectorAll("[data-dd-value]").forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(v))});
@@ -386,34 +433,56 @@ function wireFormHelpers(container,prompt=ask,confirm=ask){
     });
   });
   container.querySelectorAll("[data-qadd]").forEach(b=>b.onclick=async()=>{
-    const targetType=b.dataset.qadd,forId=b.dataset.for;
-    const nm=await prompt("New "+S[targetType].l.toLowerCase()+" name:",{input:true});
-    if(!nm||!nm.trim())return;
-    const now=new Date().toISOString(),nid=crypto.randomUUID();
-    const rec={id:nid,...S[targetType].init(),created_at:now,updated_at:now};
-    if(targetType==="projects"){
-      rec.status=await checkProjectWip(rec.status,"",confirm);
-      if(rec.status===null)return;
-    }
-    rec[S[targetType].req[0]||"name"]=nm.trim();
-    D[targetType].push(rec);save();
-    const el=$("#"+forId);
-    if(el.tagName==="SELECT"){
-      const opt=document.createElement("option");opt.value=nid;opt.textContent=nm.trim();opt.selected=true;
-      const dd=el.closest("details.dd[data-dd-for]");
-      if(dd){
-        dd.querySelectorAll("[data-dd-value]").forEach(x=>{x.classList.remove("on");x.setAttribute("aria-pressed","false")});
-        const btn=document.createElement("button");btn.type="button";btn.className="mchip on";btn.dataset.ddValue=nid;btn.textContent=nm.trim();btn.setAttribute("aria-pressed","true");
-        dd.querySelector(".mchips").append(btn);dd.open=false;
+    if(b.dataset.saving==="1")return false;
+    const targetType=b.dataset.qadd,forId=b.dataset.for,sh=document.querySelector(".sheet");
+    b.dataset.saving="1";b.disabled=true;
+    try{
+      const nm=await prompt("New "+S[targetType].l.toLowerCase()+" name:",{input:true});
+      if(!nm||!nm.trim())return false;
+      const now=new Date().toISOString(),nid=b.dataset.unsavedId||crypto.randomUUID();
+      b.dataset.unsavedId=nid;
+      const rec={id:nid,...S[targetType].init(),created_at:now,updated_at:now};
+      if(targetType==="projects"){
+        rec.status=await checkProjectWip(rec.status,nid,confirm);
+        if(rec.status===null)return false;
       }
-      el.append(opt);el.dispatchEvent(new Event("change",{bubbles:true}));
-    } else {
-      el.querySelectorAll(".mute").forEach(x=>x.remove());
-      const btn=document.createElement("button");btn.type="button";btn.className="mchip on";btn.dataset.mid=nid;btn.textContent=nm.trim();btn.setAttribute("aria-pressed","true");
-      el.insertBefore(btn,b);el.dispatchEvent(new Event("change",{bubbles:true}));
+      rec[S[targetType].req[0]||"name"]=nm.trim();
+      const existing=D[targetType].find(x=>x.id===nid);
+      if(existing)Object.assign(existing,rec,{created_at:existing.created_at});
+      else D[targetType].push(rec);
+      if(sh)sh.dataset.saving="1";
+      const options={onSaved:()=>{
+        delete b.dataset.unsavedId;
+        const el=document.querySelector(".sheet")===sh?$("#"+forId):null,savedRecord=D[targetType].find(x=>x.id===nid)||rec;
+        if(el){
+          if(el.tagName==="SELECT"){
+            const opt=document.createElement("option");opt.value=nid;opt.textContent=nm.trim();opt.selected=true;
+            const dd=el.closest("details.dd[data-dd-for]");
+            if(dd){
+              dd.querySelectorAll("[data-dd-value]").forEach(x=>{x.classList.remove("on");x.setAttribute("aria-pressed","false")});
+              const btn=document.createElement("button");btn.type="button";btn.className="mchip on";btn.dataset.ddValue=nid;btn.textContent=nm.trim();btn.setAttribute("aria-pressed","true");
+              dd.querySelector(".mchips").append(btn);dd.open=false;
+            }
+            el.append(opt);el.dispatchEvent(new Event("change",{bubbles:true}));
+          } else {
+            el.querySelectorAll(".mute").forEach(x=>x.remove());
+            const btn=document.createElement("button");btn.type="button";btn.className="mchip on";btn.dataset.mid=nid;btn.textContent=nm.trim();btn.setAttribute("aria-pressed","true");
+            el.insertBefore(btn,b);el.dispatchEvent(new Event("change",{bubbles:true}));
+          }
+          if(document.querySelector(".sheet")===sh)markSheetDirty();
+        }
+        toast(S[targetType].l+(savedRecord.status==="Parking lot"?" created in Parking lot":" created"));
+      }};
+      const retry=async()=>{
+        if(sh)sh.dataset.saving="1";
+        try{return await persist(options)}finally{if(sh)delete sh.dataset.saving}
+      };
+      options.retry=retry;
+      return await retry();
+    }finally{
+      if(sh)delete sh.dataset.saving;
+      delete b.dataset.saving;b.disabled=false;
     }
-    markSheetDirty();
-    toast(S[targetType].l+(rec.status==="Parking lot"?" created in Parking lot":" created"));
   });
   if(container.querySelector("[data-cond]"))["change","input","click"].forEach(n=>container.addEventListener(n,ap));
 }
@@ -459,8 +528,9 @@ const applyTheme=()=>{
 
 
 const setOnSheetClose=fn=>{onSheetClose=fn};
+const setBeforeSheetClose=fn=>{beforeSheetClose=fn};
 
 const initTheme=()=>{if(!mq)mq=matchMedia("(prefers-color-scheme: dark)");mq.addEventListener("change",applyTheme);applyTheme()};
 
 
-export { ask, recovery, attachDialogTrap, stackDialog, PX, fxResize, burstEl, field, markSheetDirty, checkProjectWip, markSheetEdited, isSheetDirty, confirmSheetDiscard, sheetHistoryDepth, tryClose, sheet, closeSheet, updateFab, ingRow, addIng, contactRow, quoteRow, COND, msRow, setLogo, clearLogo, wireFormHelpers, WAKE, wakeOn, wakeSet, wakeStop, applyTheme, setOnSheetClose, initTheme };
+export { ask, recovery, attachDialogTrap, stackDialog, PX, fxResize, burstEl, field, markSheetDirty, checkProjectWip, markSheetEdited, isSheetDirty, confirmSheetDiscard, sheetHistoryDepth, tryClose, sheet, closeSheet, updateFab, ingRow, addIng, contactRow, quoteRow, COND, msRow, setLogo, clearLogo, wireFormHelpers, WAKE, wakeOn, wakeSet, wakeStop, applyTheme, setOnSheetClose, setBeforeSheetClose, initTheme };

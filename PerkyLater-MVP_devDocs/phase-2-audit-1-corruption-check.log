@@ -1,0 +1,16 @@
+PASS IndexedDB corruption recovery
+PASS simultaneous IndexedDB and local corruption recovery
+[
+  {
+    "name": "IndexedDB corruption recovery",
+    "status": "passed",
+    "recoveryDownload": true,
+    "dual": false
+  },
+  {
+    "name": "simultaneous IndexedDB and local corruption recovery",
+    "status": "passed",
+    "recoveryDownload": true,
+    "dual": true
+  }
+]

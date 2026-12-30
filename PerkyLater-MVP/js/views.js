@@ -1,8 +1,9 @@
-import { $, esc, K, D, toast, p2, pd, today, fileStamp, fmt, add, diffDays, dname, ws, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, eventKind, GR, byText, parseTags, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, S, SCHEMA_VERSION, cleanAddressForMaps, pn, rname, graph, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, sortTasks, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, prLine, invalidateGraph, taskFilt, setD, runUndoableAction, snapshotCollection, snapshotDelete, buildICSLines, buildSingleEventICS, pushUndo, clearUndo, setUndoRestore } from "./core.js";
-import { setBAD, save, seed, setRel, delRel, saveBeforeImport, getBeforeImport, clearBeforeImport, perkDB } from "./state.js";
-import { ask, PX, burstEl, field, markSheetDirty, checkProjectWip, isSheetDirty, confirmSheetDiscard, tryClose, sheet, closeSheet, updateFab, COND, wireFormHelpers, wakeSet, applyTheme, setOnSheetClose } from "./ui.js";
+import { $, esc, K, D, toast, p2, pd, today, fileStamp, fmt, add, diffDays, dname, ws, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, eventKind, GR, byText, parseTags, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, S, SCHEMA_VERSION, cleanAddressForMaps, pn, rname, graph, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, fresh, mergeData, diffMerge, sortTasks, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, prLine, invalidateGraph, taskFilt, setD, runUndoableAction, snapshotCollection, buildICSLines, buildSingleEventICS, pushUndo, clearUndo, setUndoRestore } from "./core.js";
+import { setBAD, seed, setRel, delRel, saveBeforeImport, getBeforeImport, clearRecoveryData, perkDB } from "./state.js";
+import { ask, PX, burstEl, field, markSheetDirty, checkProjectWip, isSheetDirty, confirmSheetDiscard, tryClose, sheet, closeSheet, updateFab, COND, wireFormHelpers, wakeSet, applyTheme, setOnSheetClose, setBeforeSheetClose } from "./ui.js";
 import { readBackupFile, backupLinkStatus, linkBackupFile, saveLinkedBackup, unlinkBackupFile, isValidBackup } from "./backup.js";
 import { quickPreview, addCapturedRecord } from "./capture.js";
+import { confirmSave, persist, persistDelete, persistWithCleanup, clearUnsaved } from "./persistence.js";
 import { reviewTrends, exerciseTrends } from "./trends.js";
 import { action, mapHref, contactActions, contactFormValue, quoteFormValue, peopleQuoteItems, detailHeading, safeImageSrc } from "./entity-view.js";
 import { recipeCard, scaleRecipe } from "./recipe-view.js";
@@ -10,7 +11,7 @@ import { buildWorkoutForm, exerciseHistory } from "./workout.js";
 import { createRestTimer, prepareRestCue } from "./rest-timer.js";
 import { globalSearchText } from "./search.js";
 import { dataView } from "./data-view.js";
-import { parseICS } from "./ics.js";
+import { parseICS, validExportDate } from "./ics.js";
 import { openG, openC, taskQ, setTaskQ } from "./view-state.js";
 import { filterCards, filterRenderedSearch, captureFocus, restoreFocus } from "./view-utils.js";
 import { buildViewIndexes, setRenderIndexes, live, isInbox } from "./view-indexes.js";
@@ -22,12 +23,53 @@ import { MORNING_ENERGY_LEVELS, MORNING_OVERDUE_ACTIONS, morningStepModel } from
 import { syncGroupMembership } from "./relationships.js";
 
 let morningBrewRefresh=null;
-setUndoRestore(()=>{
-  save();render();
+const openEditors=new Set(),staleEditorMessage="This record changed or was removed in another tab. Close this sheet and reopen it before saving.";
+const editorRevision=record=>JSON.stringify(record);
+const trackEditor=(sh,type,id)=>{
+  if(!id)return null;
+  const record=D[type]?.find(item=>item.id===id);
+  if(!record)return null;
+  const entry={sheet:sh,type,id,revision:editorRevision(record)};
+  openEditors.add(entry);
+  sh.editorEntry=entry;
+  sh.editorCleanup=()=>{openEditors.delete(entry);if(sh.editorEntry===entry)delete sh.editorEntry};
+  return entry;
+};
+const stampEditor=(entry,record)=>{if(entry)entry.revision=editorRevision(record)};
+const markStaleEditor=entry=>{
+  if(!entry||entry.sheet.dataset.stale==="1")return;
+  const sh=entry.sheet;
+  sh.dataset.stale="1";
+  sh.querySelectorAll("#sv,#dl,#rd,#wdel,#ap,#wkw").forEach(control=>control.disabled=true);
+  const content=sh.firstElementChild;
+  if(content&&!content.querySelector?.("#stale-editor")){
+    const warning=document.createElement("p");
+    warning.id="stale-editor";warning.className="err";warning.setAttribute("role","alert");warning.textContent=staleEditorMessage;
+    if(content.prepend)content.prepend(warning);
+    else content.insertAdjacentHTML?.("afterbegin",`<p id="stale-editor" class="err" role="alert">${esc(staleEditorMessage)}</p>`);
+  }
+  toast(staleEditorMessage,"warn");
+};
+const checkEditor=entry=>{
+  if(!entry)return null;
+  const record=D[entry.type]?.find(item=>item.id===entry.id);
+  if(record&&editorRevision(record)===entry.revision)return record;
+  markStaleEditor(entry);
+  return null;
+};
+const refreshEditorSheets=()=>{
+  for(const entry of [...openEditors]){
+    if(entry.sheet.isConnected===false){openEditors.delete(entry);continue}
+    const record=D[entry.type]?.find(item=>item.id===entry.id);
+    if(!record||editorRevision(record)!==entry.revision)markStaleEditor(entry);
+  }
+};
+setUndoRestore(()=>persist({onSaved:()=>{
+  render();
   const sh=$(".sheet");
   if(sh?.dataset.tag==="hist"&&sh.dataset.histId&&sh.dataset.histYm)habHistSheet(sh.dataset.histId,sh.dataset.histYm,true);
   if(sh?.dataset.tag==="morning-brew")morningBrewRefresh?.();
-});
+}}));
 
 const selOf=x=>Array.isArray(x)?x:(x?[x]:[]);
 const msel=(f,opts,sel)=>{
@@ -53,16 +95,14 @@ function swMake(row){
   w.className="swrap";b.type="button";b.className="swdel";b.textContent="Delete";b.setAttribute("aria-label","Delete");
   const info={k:k?"chk":"ent",type:row.dataset.type,id:row.dataset.id,i:row.dataset.i};if(info.k==="ent"&&info.id==="me"){b.disabled=true;return;}
   b.onclick=async()=>{
-    if(info.k==="ent"&&!["tasks","notes","habits"].includes(info.type)&&!(await ask("Delete this "+(S[info.type]?.l||"item").toLowerCase()+"?",{ok:"Delete"})))return;
-    let before;
+    if(info.k==="ent"&&!["tasks","notes","habits"].includes(info.type)&&!(await ask("Delete this "+(S[info.type]?.l||"item").toLowerCase()+"?",{ok:"Delete"})))return false;
     if(info.k==="chk"){
-      const task=D.tasks.find(x=>x.id===info.id);if(!task||!Array.isArray(task.checklist))return;
-      before=snapshotCollection("tasks");task.checklist.splice(+info.i,1);task.updated_at=new Date().toISOString();
-    }else{
-      if(!Array.isArray(D[info.type])||!D[info.type].some(x=>x.id===info.id))return;
-      before=snapshotDelete(info.type,info.id);if(!deleteEntity(info.type,info.id))return;
+      const task=D.tasks.find(x=>x.id===info.id);if(!task||!Array.isArray(task.checklist))return false;
+      const before=snapshotCollection("tasks");task.checklist.splice(+info.i,1);task.updated_at=new Date().toISOString();
+      return persist({onSaved:()=>{pushUndo(before);render();toast("Deleted",1)}});
     }
-    pushUndo(before);save();render();toast("Deleted",1);
+    if(!Array.isArray(D[info.type])||!D[info.type].some(x=>x.id===info.id))return false;
+    return persistDelete(info.type,info.id,{onSaved:()=>{render();toast("Deleted",1)}});
   };
   row.before(w);w.append(b,row);
 }
@@ -157,7 +197,8 @@ function edit(type,id,pre,navigation=null){
     const w=D.workouts.find(x=>x.id===id);
     if(w&&w.session){workoutSheet(w.routine||null,id);return}
   }
-  const sc=S[type],r=id?D[type].find(x=>x.id===id):{...(pre||{})};
+  const sc=S[type];
+  let r=id?D[type].find(x=>x.id===id):{...(pre||{})},saveId=id||"",promotionId="";
   let extra="";
   if(type==="tasks"&&id){
     const linked=D.people.filter(p=>Array.isArray(r.people)&&r.people.includes(p.id));
@@ -206,6 +247,7 @@ function edit(type,id,pre,navigation=null){
   sheet(`<h2>${id?"Edit":"New"} ${sc.l.toLowerCase()}</h2>${sc.f.map(f=>{const h=field(f,r[f.k],sc.req.includes(f.k)),c=COND[type+"."+f.k];return c?`<div data-cond="${c[0]}" data-in="${c[1]}">${h}</div>`:h}).join("")}${extra}<div class="row"><button type="button" class="pri" id="sv">Save</button><button type="button" id="cn">Cancel</button>${id&&id!=="me"?'<button type="button" class="dng" id="dl">Delete</button>':""}</div>`,"edit",false,navigation);
   const sh=$(".sheet");
   sh.sheetContext={type,id:id||null,mode:"edit",pre:pre||null,title:id?sc.ti(r):"New "+sc.l.toLowerCase()};
+  const editorEntry=trackEditor(sh,type,id);
   wireFormHelpers(sh);
   const clearOnEdit=e=>{
     const target=e.target,tag=target.closest("[data-tagpick]"),dd=target.closest("[data-dd-for],[data-dd-multi]");
@@ -227,10 +269,12 @@ function edit(type,id,pre,navigation=null){
   sh.querySelectorAll("[data-jt]").forEach(x=>x.onclick=()=>openEntity("tasks",x.dataset.jt));
   if($("#grp_mem"))$("#grp_mem").addEventListener("click",e=>{const b=e.target.closest(".mchip[data-mid]");if(b){b.classList.toggle("on");markSheetDirty()}});
   $("#cn").onclick=tryClose;
-  $("#sv").onclick=async()=>{
+  const saveEntity=async()=>{
+    if(sh.dataset.saving==="1")return false;
+    if(sh.dataset.stale==="1"){toast(staleEditorMessage,"warn");return false}
     const o={};
     if(type==="projects"){
-      const status=await checkProjectWip($("#f_status").value,id);
+      const status=await checkProjectWip($("#f_status").value,id||saveId);
       if(status===null)return;
       $("#f_status").value=status;
     }
@@ -260,32 +304,88 @@ function edit(type,id,pre,navigation=null){
       const fc=validationControl($("#f_"+mf[0].k));if(fc?.focus)fc.focus({preventScroll:true});
       return;
     }
-    const er=sc.chk&&sc.chk(o,id);if(er)return toast(er);
-    const now=new Date().toISOString(),nid=id||crypto.randomUUID();
-    if(id)Object.assign(r,o,{updated_at:now});
-    else D[type].push({id:nid,...sc.init(),...o,created_at:now,updated_at:now});
-    if(type==="people"&&$("#f__rel")){const q=$("#f__rel"),v=q.value;if(v!==q.dataset.was){if(v)setRel(nid,"me",v);else delRel(nid,"me")}}
+    const er=sc.chk&&sc.chk(o,id||saveId);if(er)return toast(er);
+    const now=new Date().toISOString(),nid=saveId||id||crypto.randomUUID(),fromNote=r?._fromNote;
+    if(id){
+      r=editorEntry?checkEditor(editorEntry):D[type].find(x=>x.id===id);
+      if(!r){if(!editorEntry)toast("This record no longer exists. Close this sheet before retrying.");return false}
+      Object.assign(r,o,{updated_at:now});
+    }else{
+      r=D[type].find(x=>x.id===nid);
+      if(r)Object.assign(r,o,{updated_at:now});
+      else{r={id:nid,...sc.init(),...o,created_at:now,updated_at:now};D[type].push(r)}
+    }
+    stampEditor(editorEntry,r);
+    saveId=nid;
+    if(type==="people"&&$("#f__rel")){const q=$("#f__rel"),v=q.value;if(v!==q.dataset.was){if(v)setRel(nid,"me",v,false);else delRel(nid,"me",false)}}
     if(type==="groups"&&$("#grp_mem")){
       const chosen=new Set([...$("#grp_mem").querySelectorAll(".mchip.on[data-mid]")].map(b=>b.dataset.mid));
       syncGroupMembership(nid,chosen,now);
     }
-    if(r._fromNote){const n=D.notes.find(x=>x.id===r._fromNote);if(n){n.status="Processed";n.updated_at=now}}
+    if(fromNote){const n=D.notes.find(x=>x.id===fromNote);if(n){n.status="Processed";n.updated_at=now}}
     if(["people","events","rels","relTypes","relRules"].includes(type))invalidateGraph();
     if(["workouts","routines"].includes(type))invalidateSets();
-    save();closeSheet();render();
+    const button=$("#sv"),cancel=$("#cn"),remove=$("#dl");
+    sh.dataset.saving="1";button.disabled=true;cancel.disabled=true;if(remove)remove.disabled=true;
+    const options={onSaved:()=>{
+      delete sh.dataset.saving;
+      if(document.querySelector(".sheet")===sh)closeSheet();
+      render();
+    }};
+    options.retry=()=>document.querySelector(".sheet")===sh?saveEntity():persist(options);
+    const saved=await persist(options);
+    if(!saved){delete sh.dataset.saving;button.disabled=false;cancel.disabled=false;if(remove)remove.disabled=false}
+    return saved;
   };
+  $("#sv").onclick=saveEntity;
   if($("#dl"))$("#dl").onclick=async()=>{
-    if(await ask("Delete this "+sc.l.toLowerCase()+"?")){const before=snapshotDelete(type,id);if(deleteEntity(type,id)){pushUndo(before);save();closeSheet();render();toast(sc.l+" deleted",1)}
-    }
+    if(sh.dataset.saving==="1")return false;
+    if(sh.dataset.stale==="1"){toast(staleEditorMessage,"warn");return false}
+    if(!await ask("Delete this "+sc.l.toLowerCase()+"?"))return false;
+    if(!checkEditor(editorEntry))return false;
+    const button=$("#sv"),cancel=$("#cn"),remove=$("#dl");
+    sh.dataset.saving="1";button.disabled=true;cancel.disabled=true;remove.disabled=true;
+    const options={onSaved:()=>{
+      delete sh.dataset.saving;
+      if(document.querySelector(".sheet")===sh)closeSheet();
+      render();toast(sc.l+" deleted",1);
+    }};
+    const saved=await persistDelete(type,id,options);
+    if(!saved){delete sh.dataset.saving;button.disabled=false;cancel.disabled=false;remove.disabled=false}
+    return saved;
   };
   if($("#rl"))$("#rl").onclick=()=>relSheet(id);
-  if($("#ap"))$("#ap").onclick=()=>{const a=D.areas.find(x=>x.id===id),full=D.projects.filter(x=>x.status==="Active").length>=WIP,n=new Date().toISOString();D.projects.push({id:crypto.randomUUID(),...S.projects.init(),title:a.title,logo:a.logo||"",area:id,status:full?"Parking lot":"Active",created_at:n,updated_at:n});save();closeSheet();render();toast(full?"Created in the parking lot: "+WIP+" projects are already active":"Project created")};
+  if($("#ap")){
+    const promote=async()=>{
+      if(sh.dataset.saving==="1")return false;
+      if(sh.dataset.stale==="1"){toast(staleEditorMessage,"warn");return false}
+      const a=checkEditor(editorEntry);if(!a)return false;
+      const full=D.projects.filter(x=>x.status==="Active"&&x.id!==promotionId).length>=WIP,n=new Date().toISOString(),nid=promotionId||crypto.randomUUID(),button=$("#ap"),cancel=$("#cn"),saveButton=$("#sv"),remove=$("#dl");
+      const project={id:nid,...S.projects.init(),title:a.title,logo:a.logo||"",area:id,status:full?"Parking lot":"Active",created_at:n,updated_at:n},existing=D.projects.find(x=>x.id===nid);
+      if(existing)Object.assign(existing,project,{created_at:existing.created_at});else D.projects.push(project);
+      promotionId=nid;sh.dataset.saving="1";button.disabled=true;cancel.disabled=true;saveButton.disabled=true;if(remove)remove.disabled=true;
+      const options={onSaved:()=>{
+        delete sh.dataset.saving;
+        if(document.querySelector(".sheet")===sh)closeSheet();
+        render();toast(full?"Created in the parking lot: "+WIP+" projects are already active":"Project created");
+      }};
+      options.retry=()=>persist(options);
+      const saved=await persist(options);
+      if(!saved){delete sh.dataset.saving;button.disabled=false;cancel.disabled=false;saveButton.disabled=false;if(remove)remove.disabled=false}
+      return saved;
+    };
+    $("#ap").onclick=promote;
+  }
   if($("#plt"))$("#plt").onclick=()=>openEntity("tasks",null,{pre:{places:[id]}});
   if($("#pt"))$("#pt").onclick=()=>openEntity("tasks",null,{pre:{project:id}});
   if($("#hh"))$("#hh").onclick=()=>habHistSheet(id,today().slice(0,7));
   if($("#icsone"))$("#icsone").onclick=()=>exportSingleEventICS(id);
-  if($("#n2t"))$("#n2t").onclick=()=>openEntity("tasks",null,{pre:{title:r.title||r.body.split("\n")[0].slice(0,80),notes:r.body,tags:parseTags(r.tags),_fromNote:r.id}});
-  if($("#n2e"))$("#n2e").onclick=()=>openEntity("events",null,{pre:{title:r.title||r.body.split("\n")[0].slice(0,80),notes:r.body,date:today(),_fromNote:r.id}});
+  const conversionSource=()=>{
+    if(sh.dataset.stale==="1"){toast(staleEditorMessage,"warn");return null}
+    return editorEntry?checkEditor(editorEntry):r;
+  };
+  if($("#n2t"))$("#n2t").onclick=()=>{const n=conversionSource();if(n)openEntity("tasks",null,{pre:{title:n.title||n.body.split("\n")[0].slice(0,80),notes:n.body,tags:parseTags(n.tags),_fromNote:n.id}})};
+  if($("#n2e"))$("#n2e").onclick=()=>{const n=conversionSource();if(n)openEntity("events",null,{pre:{title:n.title||n.body.split("\n")[0].slice(0,80),notes:n.body,date:today(),_fromNote:n.id}})};
 }
 
 
@@ -368,16 +468,19 @@ function habHistSheet(id,ym,inPlace=false){
   `,"hist",inPlace);
   const sh=$(".sheet");
   sh.dataset.histId=id;sh.dataset.histYm=ym;
-  sh.querySelectorAll("[data-hd]").forEach(b=>b.onclick=()=>runUndoableAction(()=>{
+  sh.querySelectorAll("[data-hd]").forEach(b=>b.onclick=()=>runUndoableAction(async(snapshot,complete)=>{
     const habit=D.habits.find(x=>x.id===id);if(!habit)return false;
     const d=b.dataset.hd;
     if(!Array.isArray(habit.log))habit.log=[];
     const i=habit.log.indexOf(d),added=i<0;
-    if(added){habit.log.push(d);burstEl(b,["#1fa463","#5ef2a4","#ffe57f"],12)}
-    else habit.log.splice(i,1);
+    if(added)habit.log.push(d);else habit.log.splice(i,1);
     habit.updated_at=new Date().toISOString();
-    save();render();habHistSheet(id,ym,true);
-    return added?"Habit day completed":"Habit day reopened";
+    const result=added?"Habit day completed":"Habit day reopened";
+    const saved=await persist({onSaved:()=>{
+      if(added&&b.isConnected)burstEl(b,["#1fa463","#5ef2a4","#ffe57f"],12);
+      render();if(document.querySelector(".sheet")===sh)habHistSheet(id,ym,true);complete(result);
+    }});
+    return saved?result:false;
   },"habits","Habit history updated"));
   $("#hprev").onclick=()=>{const n=new Date(y,m-2,1);habHistSheet(id,n.getFullYear()+"-"+p2(n.getMonth()+1),true)};
   $("#hnext").onclick=()=>{const n=new Date(y,m,1);habHistSheet(id,n.getFullYear()+"-"+p2(n.getMonth()+1),true)};
@@ -409,13 +512,27 @@ function relEdit(pid,oid){
   const opts=D.relTypes.filter(t=>t.mode!=="Group").map(t=>`<option value="${esc(t.id)}" ${cur&&cur.t===t.id?"selected":""}>${esc(rname(t.id,q))}</option>`).join("");
   sheet(`<h2>${oid?"Change":"Add"} relationship</h2>${oid?`<p class="mute">${esc(q.me?"You":q.name)} and ${esc(pn(oid))}</p>`:`<label>Other person<select id="ro"><option value="">Choose person</option>${D.people.filter(x=>x.id!==pid).map(x=>`<option value="${esc(x.id)}">${esc(x.me?"You":S.people.ti(x))}</option>`).join("")}</select></label>`}<label>${q.me?"You are":esc(q.name)+" is"} the…<select id="rt"><option value="">Choose a type</option>${opts}<option value="-">Not related (hide inherited link)</option></select></label><div class="row"><button type="button" class="pri" id="rs">Save</button><button type="button" id="rc">Cancel</button>${cur&&cur.s==="you"?`<button type="button" class="dng" id="rd">Remove my setting</button>`:""}</div>${cur&&cur.s!=="you"?`<p class="mute">This link is inherited. Saving a choice replaces it for this pair only.</p>`:""}`,"rel",true);
   $("#rc").onclick=()=>relSheet(pid);
-  $("#rs").onclick=()=>{
+  $("#rs").onclick=async()=>{
+    const sh=$(".sheet");if(sh.dataset.saving==="1")return false;
     const o=oid||$("#ro").value,t=$("#rt").value;
     if(!t)return toast("Choose a type");
     if(!o)return toast("Choose the other person");
-    setRel(pid,o,t);relSheet(pid);
+    const saveButton=$("#rs"),cancel=$("#rc"),remove=$("#rd");
+    sh.dataset.saving="1";saveButton.disabled=true;cancel.disabled=true;if(remove)remove.disabled=true;
+    const options={onSaved:()=>{delete sh.dataset.saving;if(document.querySelector(".sheet")===sh)relSheet(pid);else render()}};
+    const saved=await confirmSave(setRel(pid,o,t),options);
+    if(!saved){delete sh.dataset.saving;saveButton.disabled=false;cancel.disabled=false;if(remove)remove.disabled=false}
+    return saved;
   };
-  if($("#rd"))$("#rd").onclick=()=>{delRel(pid,oid);relSheet(pid)};
+  if($("#rd"))$("#rd").onclick=async()=>{
+    const sh=$(".sheet");if(sh.dataset.saving==="1")return false;
+    const saveButton=$("#rs"),cancel=$("#rc"),remove=$("#rd");
+    sh.dataset.saving="1";saveButton.disabled=true;cancel.disabled=true;remove.disabled=true;
+    const options={onSaved:()=>{delete sh.dataset.saving;if(document.querySelector(".sheet")===sh)relSheet(pid);else render()}};
+    const saved=await confirmSave(delRel(pid,oid),options);
+    if(!saved){delete sh.dataset.saving;saveButton.disabled=false;cancel.disabled=false;remove.disabled=false}
+    return saved;
+  };
 }
 
 
@@ -505,7 +622,7 @@ const exList=()=>`<datalist id="exl">${[...new Set([...Object.values(PLANS).flat
 function routineSheet(id,run){
   if(run)return workoutSheet(id);
   D.routines=D.routines||[];
-  const x=D.routines.find(q=>q.id===id)||{title:"",notes:"",ex:[]};
+  let x=D.routines.find(q=>q.id===id)||{title:"",notes:"",ex:[]},saveId=id||"";
   const row=e=>`<div class="rx grp"><label>Exercise<input data-k="n" list="exl" value="${esc(e.n)}"></label><div class="bar-row">${[["s","Sets"],["r","Reps"],["w","kg"]].map(([k,l])=>`<label>${l}<input data-k="${k}" type="number" inputmode="decimal" step="any" value="${esc(e[k]??"")}"></label>`).join("")}</div><label>Note<input data-k="note" placeholder="Seat height, tempo, cues" value="${esc(e.note||"")}"></label><button type="button" class="sm" data-act="remove-row">Remove</button></div>`;
   sheet(`<h2>${id?"Edit fitness routine":"New fitness routine"}</h2>
     <label>Name<input id="rn" value="${esc(x.title)}"></label>
@@ -514,23 +631,61 @@ function routineSheet(id,run){
     <div id="rows">${x.ex.map(row).join("")}</div>
     <div class="row"><button type="button" id="ra">Add exercise</button></div>
     <div class="row"><button type="button" class="pri" id="sv">Save</button><button type="button" id="cx">Cancel</button>${id?`<button type="button" class="dng" id="rd">Delete</button>`:""}</div>`);
-  const rows=$("#rows");
+  const sh=$(".sheet"),rows=$("#rows"),editorEntry=trackEditor(sh,"routines",id);
   $("#ra").onclick=()=>{rows.insertAdjacentHTML("beforeend",row({n:"",s:3,r:10,w:""}));markSheetDirty()};
   $("#cx").onclick=tryClose;
   if($("#rp"))$("#rp").onchange=e=>{rows.innerHTML=PLANS[e.target.value].map(n=>row({n,s:3,r:10,w:""})).join("");if(!$("#rn").value)$("#rn").value=e.target.value};
-  if($("#rd"))$("#rd").onclick=async()=>{if(await ask("Delete this fitness routine? Logged workouts stay in your fitness log.")){const before=snapshotDelete("routines",id);if(deleteEntity("routines",id)){pushUndo(before);save();closeSheet();render();toast("Routine deleted",1)}}};
-  $("#sv").onclick=()=>{
+  if($("#rd"))$("#rd").onclick=async()=>{
+    const button=$("#sv"),cancel=$("#cx"),remove=$("#rd");
+    if(sh.dataset.saving==="1"||document.querySelector(".sheet")!==sh)return false;
+    if(sh.dataset.stale==="1"){toast(staleEditorMessage,"warn");return false}
+    if(!await ask("Delete this fitness routine? Logged workouts stay in your fitness log."))return false;
+    if(sh.dataset.saving==="1"||document.querySelector(".sheet")!==sh)return false;
+    if(!checkEditor(editorEntry))return false;
+    sh.dataset.saving="1";button.disabled=true;cancel.disabled=true;remove.disabled=true;
+    const options={onSaved:()=>{
+      delete sh.dataset.saving;
+      if(document.querySelector(".sheet")===sh)closeSheet();
+      render();toast("Routine deleted",1);
+    }};
+    const saved=await persistDelete("routines",id,options);
+    if(!saved){delete sh.dataset.saving;button.disabled=false;cancel.disabled=false;remove.disabled=false}
+    return saved;
+  };
+  const saveRoutine=async()=>{
+    if(sh.dataset.saving==="1")return false;
+    if(sh.dataset.stale==="1"){toast(staleEditorMessage,"warn");return false}
     const title=$("#rn").value.trim();if(!title)return toast("Add a name");
     const ex=[...rows.querySelectorAll(".rx")].map(el=>{const o={};el.querySelectorAll("[data-k]").forEach(i=>o[i.dataset.k]=i.value.trim());return o}).filter(o=>o.n);
-    const now=new Date().toISOString();
-    Object.assign(x,{title,notes:$("#rnt").value.trim(),ex,updated_at:now});
-    if(!id){x.id=crypto.randomUUID();x.created_at=now;D.routines.push(x)}
-    invalidateSets();save();closeSheet();render();toast("Fitness routine saved");
+    const now=new Date().toISOString(),nid=saveId||id||crypto.randomUUID();
+    if(id){
+      x=editorEntry?checkEditor(editorEntry):D.routines.find(q=>q.id===nid);
+      if(!x){if(!editorEntry)toast("This routine no longer exists. Close this sheet before retrying.");return false}
+    }else{
+      x=D.routines.find(q=>q.id===nid);
+      if(saveId&&!x)return toast("This routine no longer exists. Close this sheet before retrying.");
+    }
+    if(x)Object.assign(x,{title,notes:$("#rnt").value.trim(),ex,updated_at:now});
+    else{x={id:nid,title,notes:$("#rnt").value.trim(),ex,created_at:now,updated_at:now};D.routines.push(x)}
+    stampEditor(editorEntry,x);
+    saveId=nid;invalidateSets();
+    const button=$("#sv"),cancel=$("#cx"),remove=$("#rd");
+    sh.dataset.saving="1";button.disabled=true;cancel.disabled=true;if(remove)remove.disabled=true;
+    const options={onSaved:()=>{
+      delete sh.dataset.saving;
+      if(document.querySelector(".sheet")===sh)closeSheet();
+      render();toast("Fitness routine saved");
+    }};
+    options.retry=()=>document.querySelector(".sheet")===sh?saveRoutine():persist(options);
+    const saved=await persist(options);
+    if(!saved){delete sh.dataset.saving;button.disabled=false;cancel.disabled=false;if(remove)remove.disabled=false}
+    return saved;
   };
+  $("#sv").onclick=saveRoutine;
 }
 function workoutSheet(rid,sessionId=null){
-  const existing=sessionId?D.workouts.find(q=>q.id===sessionId):null;
-  const routine=D.routines.find(q=>q.id===rid);
+  let existing=sessionId?D.workouts.find(q=>q.id===sessionId):null,saveId=sessionId||"";
+  const hadExisting=!!existing,routine=D.routines.find(q=>q.id===rid);
   const form=buildWorkoutForm(existing,routine);if(!form)return;
   const{x,model,title}=form;
   const mins=D.settings.wakeMin??3;
@@ -541,6 +696,7 @@ function workoutSheet(rid,sessionId=null){
     <div id="wk"></div>
     <label>Notes for this workout<textarea id="wn">${esc(existing?.notes||"")}</textarea></label><div class="row"><button type="button" class="sm" data-rest="60">Rest 60s</button><button type="button" class="sm" data-rest="90">Rest 90s</button><button type="button" class="sm" data-rest="120">Rest 120s</button><button type="button" class="sm" id="rest-add">+30s</button><button type="button" class="sm" id="rest-stop">Stop</button><span id="rest-clock" class="mute" aria-live="polite"></span></div>
     <div class="row"><button type="button" class="pri" id="sv">${existing?"Save changes":"Finish workout"}</button><button type="button" id="cx">Cancel</button>${existing?'<button type="button" class="dng" id="wdel">Delete</button>':""}</div>`);
+  const sh=$(".sheet"),editorEntry=trackEditor(sh,sessionId?"workouts":"routines",sessionId||rid);
   const restTimer=createRestTimer({
     onTick:left=>{const out=$("#rest-clock");if(out)out.textContent="Rest: "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0")},
     onComplete:()=>{const out=$("#rest-clock");if(out)out.textContent="Rest complete"},
@@ -574,18 +730,78 @@ function workoutSheet(rid,sessionId=null){
     else if(b.id==="wx"){model.push({n:"",plan:"",note:"",sets:[{r:"",w:""}]});changed=true}
     draw();if(changed)markSheetDirty();
   };
-  $("#wkw").onchange=e=>{D.settings.wakeMin=+e.target.value;save();wakeSet(e.target.value)};
+  const saveWake=async()=>{
+    if(sh.dataset.saving==="1")return false;
+    if(sh.dataset.stale==="1"){toast(staleEditorMessage,"warn");return false}
+    const select=$("#wkw"),controls=[select,$("#sv"),$("#cx"),$("#wdel")].filter(Boolean);
+    D.settings.wakeMin=+select.value;sh.dataset.saving="1";controls.forEach(x=>x.disabled=true);
+    const options={onSaved:()=>{
+      delete sh.dataset.saving;controls.forEach(x=>x.disabled=false);wakeSet(D.settings.wakeMin);
+    }};
+    options.retry=()=>document.querySelector(".sheet")===sh?saveWake():persist(options);
+    const saved=await persist(options);
+    if(!saved){delete sh.dataset.saving;controls.forEach(x=>x.disabled=false)}
+    return saved;
+  };
+  $("#wkw").onchange=saveWake;
   wakeSet(mins);
   $("#cx").onclick=tryClose;
-  $("#sv").onclick=()=>{
+  const saveWorkout=async()=>{
+    if(sh.dataset.saving==="1")return false;
+    if(sh.dataset.stale==="1"){toast(staleEditorMessage,"warn");return false}
     grab();
     const ents=model.filter(e=>e.n.trim()).map(e=>({n:e.n.trim(),note:e.note.trim(),sets:e.sets.filter(s=>+s.r||+s.w).map(s=>({r:s.r,w:s.w}))})).filter(e=>e.sets.length);
     if(!ents.length)return toast("Add reps or weight for at least one set");
-    const t=new Date().toISOString(),wdate=$("#wd").value||today();
-    if(existing)Object.assign(existing,{exercise:title,date:wdate,notes:$("#wn").value.trim(),session:ents,sets:ents.reduce((a,e)=>a+e.sets.length,0),updated_at:t});else D.workouts.push({id:crypto.randomUUID(),...S.workouts.init(),exercise:title,date:wdate,routine:x.id,notes:$("#wn").value.trim(),session:ents,sets:ents.reduce((a,e)=>a+e.sets.length,0),created_at:t,updated_at:t});
-    invalidateSets();save();closeSheet();render();toast(existing?"Workout updated":"Workout saved to your fitness log");
+    const now=new Date().toISOString(),wdate=$("#wd").value||today(),nid=saveId||sessionId||crypto.randomUUID();
+    let source;
+    if(sessionId){
+      existing=editorEntry?checkEditor(editorEntry):D.workouts.find(q=>q.id===nid);
+      if(!existing){if(!editorEntry)toast("This workout changed elsewhere. Close this sheet and reopen it.","warn");return false}
+      source=existing;
+    }else{
+      source=editorEntry?checkEditor(editorEntry):D.routines.find(q=>q.id===rid);
+      if(!source){if(!editorEntry)toast("This workout changed elsewhere. Close this sheet and reopen it.","warn");return false}
+      existing=D.workouts.find(q=>q.id===nid);
+      if(saveId&&!existing){toast("This workout changed elsewhere. Close this sheet and reopen it.","warn");return false}
+    }
+    const values={exercise:title,date:wdate,notes:$("#wn").value.trim(),session:ents,sets:ents.reduce((a,e)=>a+e.sets.length,0),updated_at:now};
+    if(existing)Object.assign(existing,values);
+    else{
+      existing={id:nid,...S.workouts.init(),...values,routine:source.id,created_at:now};
+      D.workouts.push(existing);
+    }
+    stampEditor(editorEntry,source);
+    saveId=nid;invalidateSets();
+    const controls=[$("#sv"),$("#cx"),$("#wdel"),$("#wkw")].filter(Boolean);
+    sh.dataset.saving="1";controls.forEach(control=>control.disabled=true);
+    const options={sheet:sh,message:"Unsaved workout changes are kept in this sheet. Retry or export a backup before closing."};
+    options.retry=()=>document.querySelector(".sheet")===sh?saveWorkout():persist(options);
+    options.onSaved=()=>{
+      delete sh.dataset.saving;
+      if(document.querySelector(".sheet")===sh)closeSheet();
+      render();toast(hadExisting?"Workout updated":"Workout saved to your fitness log");
+    };
+    const saved=await persist(options);
+    if(!saved){delete sh.dataset.saving;controls.forEach(control=>control.disabled=false)}
+    return saved;
   };
-  if(existing)$("#wdel").onclick=async()=>{if(await ask("Delete this workout entry?")){const before=snapshotDelete("workouts",existing.id);if(deleteEntity("workouts",existing.id)){pushUndo(before);save();closeSheet();render();toast("Workout deleted",1)}}};
+  $("#sv").onclick=saveWorkout;
+  if(existing)$("#wdel").onclick=async()=>{
+    const controls=[$("#sv"),$("#cx"),$("#wdel"),$("#wkw")].filter(Boolean),id=existing.id;
+    if(sh.dataset.saving==="1"||document.querySelector(".sheet")!==sh)return false;
+    if(sh.dataset.stale==="1"){toast(staleEditorMessage,"warn");return false}
+    if(!await ask("Delete this workout entry?"))return false;
+    if(sh.dataset.saving==="1"||document.querySelector(".sheet")!==sh)return false;
+    if(!checkEditor(editorEntry))return false;
+    sh.dataset.saving="1";controls.forEach(control=>control.disabled=true);
+    const saved=await persistDelete("workouts",id,{sheet:sh,message:"Workout deletion is not saved. Retry or export a backup before closing.",onSaved:()=>{
+      delete sh.dataset.saving;
+      if(document.querySelector(".sheet")===sh)closeSheet();
+      invalidateSets();render();toast("Workout deleted",1);
+    }});
+    if(!saved){delete sh.dataset.saving;controls.forEach(control=>control.disabled=false)}
+    return saved;
+  };
 }
 function exerciseSheet(n){
   const m=prsOf(n),ks=Object.keys(m).map(Number).sort((a,b)=>a-b),history=exerciseHistory(D.workouts,D.routines,n);
@@ -856,6 +1072,16 @@ function capture(){qk="Note";qp=normPrio(D.settings.defPrio);
     </div>
     <p class="mute" id="qh"></p>
     <div class="row"><button type="button" class="pri" id="qs">Save</button><button type="button" id="cn">Cancel</button></div>`,"cap");
+  let captureId=null;
+  const discardAttempt=()=>{
+    if(!captureId)return;
+    for(const type of ["tasks","events","notes"]){
+      const records=D[type];
+      for(let i=records.length-1;i>=0;i--)if(records[i].id===captureId)records.splice(i,1);
+    }
+    captureId=null;clearUnsaved();
+  };
+  setOnSheetClose(discardAttempt);
   const hint=()=>{
     $("#qh").textContent={Note:"Saved as an unprocessed note.",Task:"Saved to your Inbox. Add details later, or not at all.",Event:"Saved as an all-day event today."}[qk];
     $("#qpbox").hidden=qk!=="Task";
@@ -874,27 +1100,48 @@ function capture(){qk="Note";qp=normPrio(D.settings.defPrio);
     hint();
   });
   $("#cn").onclick=tryClose;
-  $("#qs").onclick=()=>{
+  const saveCapture=async()=>{
+    const sh=$(".sheet");
+    if(sh?.dataset.saving==="1")return false;
     const v=$("#qx").value.trim();if(!v)return toast("Type something first");
-    if(!addCapturedRecord(qk,v,qp))return toast("Add a title as well as tokens");
-    burstEl($("#qs"),["#5b4bdb","#8f5cf0","#ffe57f"],14);
-    closeSheet();render();toast("Saved as "+qk.toLowerCase());
+    const previousId=captureId,id=previousId||crypto.randomUUID(),button=$("#qs"),cancel=$("#cn");
+    captureId=id;
+    const mutation=addCapturedRecord(qk,v,qp,id);
+    if(!mutation){captureId=previousId;return toast("Add a title as well as tokens")}
+    sh.dataset.saving="1";button.disabled=true;cancel.disabled=true;
+    document.querySelectorAll("[data-q]").forEach(b=>b.disabled=true);
+    const options={onSaved:()=>{
+      captureId=null;delete sh.dataset.saving;
+      if(button.isConnected)burstEl(button,["#5b4bdb","#8f5cf0","#ffe57f"],14);
+      if(document.querySelector(".sheet")===sh)closeSheet();
+      render();toast("Saved as "+qk.toLowerCase());
+    }};
+    options.retry=()=>document.querySelector(".sheet")===sh?saveCapture():persist(options);
+    const saved=await confirmSave(mutation,options);
+    if(!saved){delete sh.dataset.saving;button.disabled=false;cancel.disabled=false}
+    return saved;
   };
+  $("#qs").onclick=saveCapture;
   $("#qx").focus();
 }
 
 function dayEdit(s){
   const t=dayType(s);
   sheet(`<h2>${dname(s)}</h2><p class="mute">Currently ${esc(t.t.toLowerCase())}${t.why?" ("+esc(t.why)+")":""}.</p><label>Day type<select id="dt"><option value="">Automatic</option>${DT.map(o=>`<option ${D.days[s]===o?"selected":""}>${o}</option>`).join("")}</select></label><div class="row"><button type="button" class="pri" id="sv">Save</button><button type="button" id="cn">Cancel</button></div>`,"day");
+  const sh=$(".sheet");
   $("#cn").onclick=tryClose;
-  $("#sv").onclick=()=>{
+  $("#sv").onclick=async()=>{
+    if(sh.dataset.saving==="1")return false;
     const v=$("#dt").value;
     if(v&&!DT.includes(v))return toast("Choose a valid day type");
-    if(v===(D.days[s]||"")){closeSheet();return}
-    return runUndoableAction(()=>{
+    if(v===(D.days[s]||"")){closeSheet();return true}
+    return runUndoableAction(async(snapshot,complete)=>{
       if(v)D.days[s]=v;else delete D.days[s];
-      save();closeSheet();render();
-      return v?"Day type updated":"Day override cleared";
+      const result=v?"Day type updated":"Day override cleared",button=$("#sv"),cancel=$("#cn");
+      sh.dataset.saving="1";button.disabled=true;cancel.disabled=true;
+      const saved=await persist({onSaved:()=>{delete sh.dataset.saving;if(document.querySelector(".sheet")===sh)closeSheet();render();complete(result)}});
+      if(!saved){delete sh.dataset.saving;button.disabled=false;cancel.disabled=false}
+      return saved?result:false;
     },"days","Day type updated");
   };
 }
@@ -905,6 +1152,13 @@ const checklistIndex=value=>{
   if(!["string","number"].includes(typeof value))return-1;
   const index=Number(value);
   return Number.isSafeInteger(index)&&index>=0&&String(index)===String(value)?index:-1;
+};
+const persistRender=async(result=true,complete=null)=>{
+  const saved=await persist({onSaved:()=>{
+    render();
+    if(complete)complete(result);
+  }});
+  return saved?result:false;
 };
 
 const backupPayload=()=>({app:"perkylater-mvp",schema_version:SCHEMA_VERSION,app_version:APP_VERSION,exported_at:new Date().toISOString(),data:D});
@@ -919,39 +1173,60 @@ function exportSingleEventICS(eventId){
 }
 function exportCalendarSheet(){
   const saved=D.settings.icsExport||{},kinds=Object.keys(EK).filter(k=>k!=="Birthday");
-  const state={dateFrom:typeof saved.dateFrom==="string"?saved.dateFrom:"",dateTo:typeof saved.dateTo==="string"?saved.dateTo:"",kinds:Array.isArray(saved.kinds)?[...new Set(saved.kinds.filter(k=>kinds.includes(k)))]:[],includeBirthdays:saved.includeBirthdays!==false},summary=()=>state.kinds.length?state.kinds.join(", "):"All";
-  sheet(`<h2>Export calendar</h2><p class="mute">Recurring events are filtered by their start date, not by occurrences in the selected range. Birthdays are controlled separately.</p><div class="lab"><label for="ics-from">From date</label><input type="date" id="ics-from" value="${esc(state.dateFrom)}"></div><div class="lab"><label for="ics-to">To date</label><input type="date" id="ics-to" value="${esc(state.dateTo)}"></div><div class="lab"><span class="lbl2" id="ics-kinds-label">Event types</span><details class="dd multi"><summary id="ics-kinds-summary" aria-labelledby="ics-kinds-label">${esc(summary())}</summary><div class="mchips ics-kinds"><button type="button" class="mchip ${state.kinds.length?"":"on"}" data-ics-kind="" data-tv="" aria-pressed="${!state.kinds.length}">All</button>${kinds.map(k=>`<button type="button" class="mchip ${state.kinds.includes(k)?"on":""}" data-ics-kind="${esc(k)}" data-tv="${esc(k)}" aria-pressed="${state.kinds.includes(k)}">${esc(k)}</button>`).join("")}</div></details></div><label><input type="checkbox" id="ics-birthdays" ${state.includeBirthdays?"checked":""}> Include birthdays</label><div class="row"><button type="button" class="pri" id="ics-download">Export .ics</button><button type="button" id="ics-cancel">Cancel</button></div>`,"ics-export");
-  const sh=$(".sheet"),persist=()=>{
+  const state={dateFrom:saved.dateFrom??"",dateTo:saved.dateTo??"",kinds:Array.isArray(saved.kinds)?[...new Set(saved.kinds.filter(k=>kinds.includes(k)))]:[],includeBirthdays:saved.includeBirthdays!==false},validDates=()=>{
+    const valid=[state.dateFrom,state.dateTo].every(value=>value===""||validExportDate(value));
+    if(!valid)toast("Re-enter or clear the calendar export dates");
+    return valid;
+  },inputDate=value=>validExportDate(value)?value:"",summary=()=>state.kinds.length?state.kinds.join(", "):"All";
+  sheet(`<h2>Export calendar</h2><p class="mute">Recurring events are filtered by their start date, not by occurrences in the selected range. Birthdays are controlled separately.</p><div class="lab"><label for="ics-from">From date</label><input type="date" id="ics-from" value="${esc(inputDate(state.dateFrom))}"></div><div class="lab"><label for="ics-to">To date</label><input type="date" id="ics-to" value="${esc(inputDate(state.dateTo))}"></div><div class="lab"><span class="lbl2" id="ics-kinds-label">Event types</span><details class="dd multi"><summary id="ics-kinds-summary" aria-labelledby="ics-kinds-label">${esc(summary())}</summary><div class="mchips ics-kinds"><button type="button" class="mchip ${state.kinds.length?"":"on"}" data-ics-kind="" data-tv="" aria-pressed="${!state.kinds.length}">All</button>${kinds.map(k=>`<button type="button" class="mchip ${state.kinds.includes(k)?"on":""}" data-ics-kind="${esc(k)}" data-tv="${esc(k)}" aria-pressed="${state.kinds.includes(k)}">${esc(k)}</button>`).join("")}</div></details></div><label><input type="checkbox" id="ics-birthdays" ${state.includeBirthdays?"checked":""}> Include birthdays</label><div class="row"><button type="button" class="pri" id="ics-download">Export .ics</button><button type="button" id="ics-cancel">Cancel</button></div>`,"ics-export");
+  const sh=$(".sheet"),savePreferences=async()=>{
+    if(sh.dataset.saving==="1"||!validDates())return false;
     D.settings.icsExport={dateFrom:state.dateFrom,dateTo:state.dateTo,kinds:[...state.kinds],includeBirthdays:state.includeBirthdays};
-    save();delete sh.dataset.dirty;
+    const controls=[...sh.querySelectorAll("input,button")];
+    sh.dataset.saving="1";sh.dataset.dirty="1";controls.forEach(control=>control.disabled=true);
+    const options={sheet:sh,message:"Calendar export preferences are not saved. Retry or export a backup before closing.",onSaved:()=>{
+      delete sh.dataset.saving;delete sh.dataset.dirty;controls.forEach(control=>control.disabled=false);
+    }};
+    options.retry=()=>document.querySelector(".sheet")===sh?savePreferences():persist(options);
+    const saved=await persist(options);
+    if(!saved){delete sh.dataset.saving;controls.forEach(control=>control.disabled=false)}
+    return saved;
   },syncKinds=()=>{
     sh.querySelectorAll("[data-ics-kind]").forEach(b=>{const value=b.dataset.icsKind,selected=value?state.kinds.includes(value):!state.kinds.length;b.classList.toggle("on",selected);b.setAttribute("aria-pressed",String(selected))});
     $("#ics-kinds-summary").textContent=summary();
   };
-  sh.addEventListener("change",e=>{
+  sh.addEventListener("change",async e=>{
     const target=e.target;
     if(target.id==="ics-from")state.dateFrom=target.value;
     else if(target.id==="ics-to")state.dateTo=target.value;
     else if(target.id==="ics-birthdays")state.includeBirthdays=target.checked;
     else return;
-    persist();
+    await savePreferences();
   });
-  sh.querySelectorAll("[data-ics-kind]").forEach(b=>b.onclick=()=>{
+  sh.querySelectorAll("[data-ics-kind]").forEach(b=>b.onclick=async()=>{
+    if(sh.dataset.saving==="1")return false;
     const value=b.dataset.icsKind;
     if(value)state.kinds=state.kinds.includes(value)?state.kinds.filter(k=>k!==value):[...state.kinds,value];
     else state.kinds=[];
-    persist();syncKinds();
+    syncKinds();
+    return savePreferences();
   });
   $("#ics-cancel").onclick=tryClose;
-  $("#ics-download").onclick=()=>{
+  $("#ics-download").onclick=async()=>{
+    if(sh.dataset.saving==="1"||!validDates())return false;
     state.dateFrom=$("#ics-from").value;state.dateTo=$("#ics-to").value;state.includeBirthdays=$("#ics-birthdays").checked;
+    if(!validDates())return false;
     if(state.dateFrom&&state.dateTo&&state.dateFrom>state.dateTo)return toast("From date must be on or before to date");
-    persist();
+    if(!await savePreferences())return false;
     const lines=buildICSLines({dateFrom:state.dateFrom,dateTo:state.dateTo,kinds:[...state.kinds],includeBirthdays:state.includeBirthdays});
     if(!lines.includes("BEGIN:VEVENT"))return toast("No events match these filters");
-    downloadText(lines.join("\r\n")+"\r\n","text/calendar;charset=utf-8","perkylater-calendar.ics");closeSheet();toast("Calendar export downloaded");
+    downloadText(lines.join("\r\n")+"\r\n","text/calendar;charset=utf-8","perkylater-calendar.ics");
+    if(document.querySelector(".sheet")===sh)closeSheet();
+    toast("Calendar export downloaded");
+    return true;
   };
 }
+const recoveryCopyError="Could not create a recovery copy. Nothing was changed.";
 function mergePreviewSheet(o){
   const diff=diffMerge(D,o),previewValue=value=>{
     const text=JSON.stringify(value);
@@ -961,18 +1236,32 @@ function mergePreviewSheet(o){
     return `<section><h3>${title} (${items.length})</h3>${rows?`<ul>${rows}</ul>`:'<p class="mute">None</p>'}${items.length>20?`<p class="mute">…and ${items.length-20} more</p>`:""}</section>`;
   };
   sheet(`<h2>Preview merge</h2><p class="mute">Review the changes before merging this backup.</p>${section("Added",diff.added)}${section("Updated",diff.updated,true)}${section("Log Merged",diff.logMerged,true)}<p class="mute">${diff.unchanged.length} unchanged. Merge does not delete records.</p><div class="row"><button type="button" class="pri" id="sv">Confirm merge</button><button type="button" id="cn">Cancel</button></div>`,"merge-preview");
-  const sheetEl=document.querySelector(".sheet");
-  let confirming=false;
-  $("#cn").onclick=closeSheet;
-  $("#sv").onclick=async()=>{
-    if(confirming)return;
-    confirming=true;
-    $("#sv").disabled=true;
-    $("#cn").disabled=true;
-    await saveBeforeImport();
-    if(document.querySelector(".sheet")!==sheetEl)return;
-    const r=mergeData(D,o);
-    seed();applyTheme();save();closeSheet();render();toast("Merged: "+r.added+" added, "+r.updated+" updated");
+  const sheetEl=document.querySelector(".sheet"),confirm=$("#sv"),cancel=$("#cn");
+  let confirming=false,merged=false,result;
+  cancel.onclick=closeSheet;
+  confirm.onclick=async()=>{
+    if(confirming)return false;
+    confirming=true;sheetEl.dataset.saving="1";
+    confirm.disabled=true;cancel.disabled=true;
+    if(!merged){
+      const copied=await saveBeforeImport();
+      if(document.querySelector(".sheet")!==sheetEl)return false;
+      if(!copied){
+        confirming=false;delete sheetEl.dataset.saving;
+        confirm.disabled=false;cancel.disabled=false;
+        toast(recoveryCopyError);
+        return false;
+      }
+      result=mergeData(D,o);seed();merged=true;
+    }
+    const saved=await persist({sheet:sheetEl,message:"Merged data is not saved. Retry or export a backup before closing.",onSaved:()=>{
+      delete sheetEl.dataset.saving;
+      applyTheme();
+      if(document.querySelector(".sheet")===sheetEl)closeSheet();
+      render();toast("Merged: "+result.added+" added, "+result.updated+" updated");
+    }});
+    if(!saved){confirming=false;delete sheetEl.dataset.saving;confirm.disabled=false;cancel.disabled=false}
+    return saved;
   };
 }
 
@@ -980,55 +1269,96 @@ function importCalendar(text){
   let parsed;
   try{parsed=parseICS(text)}
   catch{return toast("That file is not a valid iCalendar calendar")}
-  if(!parsed.events.length)return toast("No valid events were found in that calendar");
+  const skippedMessage=()=>parsed.skipped+" invalid or unsupported calendar event"+(parsed.skipped===1?" was":"s were")+" skipped";
+  if(!parsed.events.length)return toast(parsed.skipped?skippedMessage():"No valid events were found in that calendar");
   const candidate={events:parsed.events,places:parsed.places};
   if(!isValidBackup(candidate))return toast("That calendar contains unsupported event data");
   mergePreviewSheet(candidate);
-  if(parsed.skipped)toast(parsed.skipped+" invalid or unsupported calendar event"+(parsed.skipped===1?" was":"s were")+" skipped");
+  if(parsed.skipped)toast(skippedMessage());
   return true;
 }
 
 function morningBrewSheet(){
   const date=today();if(D.settings.lastTriage===date)return false;
-  let step=1,open=true;
+  let step=1,open=true,finishing=false;
+  const complete=async message=>{
+    if(!open||finishing)return false;
+    const sheetEl=document.querySelector(".sheet"),controls=[...sheetEl.querySelectorAll("button,input,select,textarea")];
+    finishing=true;sheetEl.dataset.saving="1";sheetEl.dataset.dirty="1";controls.forEach(control=>control.disabled=true);
+    D.settings.lastTriage=date;
+    const options={sheet:sheetEl,message:"Morning Brew status is not saved. Retry or export a backup before closing.",onSaved:()=>{
+      delete sheetEl.dataset.saving;
+      const ownsSheet=document.querySelector(".sheet")===sheetEl;
+      if(ownsSheet&&message){const finish=sheetEl.querySelector("#triage-finish");if(finish)burstEl(finish,["#f97316","#eab308","#22c55e","#3b82f6","#ec4899"],18)}
+      if(ownsSheet)closeSheet();
+      render();
+      if(ownsSheet)document.querySelector('[data-a="cap"]')?.focus({preventScroll:true});
+      if(message)toast(message);
+    }};
+    options.retry=()=>document.querySelector(".sheet")===sheetEl?complete(message):persist(options);
+    const saved=await persist(options);
+    if(!saved){finishing=false;delete sheetEl.dataset.saving;controls.forEach(control=>control.disabled=false)}
+    return saved;
+  };
   const draw=()=>{
-    if(!open)return;
+    if(!open||finishing)return;
     const model=morningStepModel(step,date);
     sheet(model.html,"morning-brew",true);
     if(step===1)model.tasks.forEach((task,index)=>MORNING_OVERDUE_ACTIONS.forEach((name,actionIndex)=>{
       const button=$(`#triage-action-${index}-${actionIndex}`);if(!button)return;
       button.onclick=async()=>{
-        const data=name==="tstale"?{id:task.id,v:"park"}:{id:task.id};
-        await runUndoableAction(()=>A[name](data,null),UNDO_COLLECTIONS[name],UNDO[name]);
-        if(step===1)draw();
+        const data=name==="tstale"?{id:task.id,v:"park"}:{id:task.id};let drawn=false;
+        await runUndoableAction((snapshot,complete)=>A[name](data,null,null,snapshot,result=>{
+          const outcome=complete(result);
+          if(outcome&&!drawn){drawn=true;if(step===1)draw()}
+          return outcome;
+        }),UNDO_COLLECTIONS[name],UNDO[name]);
       };
     }));
     if(step===2){
       model.tasks.forEach((task,index)=>{
         const button=$(`#triage-next-${index}`);if(!button)return;
-        button.onclick=async()=>{await runUndoableAction(()=>A.trnext({id:task.id}),"tasks",UNDO.trnext);if(step===2)draw()};
+        button.onclick=async()=>{
+          let drawn=false;
+          await runUndoableAction((snapshot,complete)=>A.trnext({id:task.id},null,null,snapshot,result=>{
+            const outcome=complete(result);
+            if(outcome&&!drawn){drawn=true;if(step===2)draw()}
+            return outcome;
+          }),"tasks",UNDO.trnext);
+        };
       });
       MORNING_ENERGY_LEVELS.forEach((value,index)=>{
         const button=$(`#triage-energy-${index}`);if(!button)return;
-        button.onclick=()=>{A.ten({v:value});if(step===2)draw()};
+        button.onclick=async()=>{
+          let drawn=false;
+          await A.ten({v:value},null,result=>{
+            if(result&&!drawn){drawn=true;if(step===2)draw()}
+            return result;
+          });
+        };
       });
     }
-    const dismiss=$("#triage-dismiss");if(dismiss)dismiss.onclick=()=>closeSheet();
-    const back=$("#triage-back");if(back)back.onclick=()=>{step=Math.max(1,step-1);draw()};
+    const dismiss=$("#triage-dismiss");if(dismiss)dismiss.onclick=()=>complete();
+    const back=$("#triage-back");if(back)back.onclick=()=>{if(finishing)return;step=Math.max(1,step-1);draw()};
     const next=$("#triage-next");if(next)next.onclick=()=>{
+      if(finishing)return;
       if(step===2&&model.selected>3){toast(`Remove ${model.selected-3} Do next ${model.selected-3===1?"priority":"priorities"} to continue`);return}
       step=Math.min(3,step+1);draw();
     };
-    const finish=$("#triage-finish");if(finish)finish.onclick=()=>{if(!open)return;burstEl(finish,["#f97316","#eab308","#22c55e","#3b82f6","#ec4899"],18);closeSheet();toast("Your day is ready")};
+    const finish=$("#triage-finish");if(finish)finish.onclick=()=>complete("Your day is ready");
   };
   draw();
   morningBrewRefresh=draw;
+  setBeforeSheetClose(()=>complete());
   setOnSheetClose(()=>{
-    open=false;
+    open=false;finishing=false;
     if(morningBrewRefresh===draw)morningBrewRefresh=null;
     if(D.settings.lastTriage===today())return;
-    D.settings.lastTriage=today();save();render();
-    document.querySelector('[data-a="cap"]')?.focus({preventScroll:true});
+    D.settings.lastTriage=today();
+    return persist({onSaved:()=>{
+      render();
+      if(!document.querySelector(".sheet"))document.querySelector('[data-a="cap"]')?.focus({preventScroll:true});
+    }});
   });
   return true;
 }
@@ -1043,10 +1373,10 @@ const A={
   notes:()=>{tab="more";sub="notes";listQ="";render()},
   edit:d=>openEntity(d.type,d.id),
   new:d=>edit(d.type,null,d.date?{date:d.date}:d.due?{due:d.due}:null),
-  tog:(d,el)=>{
+  tog:async(d,el,confirm,snapshot,complete)=>{
     const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;
     k.done=!k.done;k.updated_at=new Date().toISOString();k.doneOn=k.done?today():"";
-    if(k.done)burstEl(el,[PRIO_INFO[normPrio(k.priority)].hex,"#ffe57f","#ffffff"],18);
+    const completed=k.done;let result=true;
     if(k.done&&k.repeat&&k.repeat!=="None"&&k.due&&!k.spawned){
       const n=nextDue(k.due,k.repeat);
       if(n){
@@ -1054,27 +1384,32 @@ const A={
         const c=structuredClone(k);
         Object.assign(c,{id:crypto.randomUUID(),done:false,spawned:false,parentTask:"",due:n,start:k.start?add(n,-off):k.start,created_at:now,updated_at:now});
         (c.checklist||[]).forEach(x=>x.done=false);c.doneOn="";
-        k.spawned=true;D.tasks.push(c);
-        save();render();return "Repeats: next due "+fmt(n);
+        k.spawned=true;D.tasks.push(c);result="Repeats: next due "+fmt(n);
       }
     }
-    save();render();return true;
+    const saved=await persist({onSaved:()=>{
+      if(completed)burstEl(el,[PRIO_INFO[normPrio(k.priority)].hex,"#ffe57f","#ffffff"],18);
+      render();if(complete)complete(result);
+    }});
+    return saved?result:false;
   },
-  hrest:d=>{const h=D.habits.find(x=>x.id===d.id),t=today();if(!h)return false;h.rest=h.rest||[];const i=h.rest.indexOf(t);i<0?h.rest.push(t):h.rest.splice(i,1);h.updated_at=new Date().toISOString();save();render();return true},
-  pact:async(d,el,confirm=ask,snapshot=()=>{})=>{let x=D.projects.find(q=>q.id===d.id);if(!x)return false;const status=await checkProjectWip("Active",x.id,confirm,x.status);if(status===null)return false;x=D.projects.find(q=>q.id===d.id);if(!x||x.status===status)return false;snapshot();x.status=status;x.updated_at=new Date().toISOString();save();render();return status==="Active"?true:"Project moved to Parking lot"},
-  hab:(d,el)=>{
+  hrest:async(d,el,confirm,snapshot,complete)=>{const h=D.habits.find(x=>x.id===d.id),t=today();if(!h)return false;h.rest=h.rest||[];const i=h.rest.indexOf(t);i<0?h.rest.push(t):h.rest.splice(i,1);h.updated_at=new Date().toISOString();return persistRender(true,complete)},
+  pact:async(d,el,confirm=ask,snapshot=()=>{},complete)=>{let x=D.projects.find(q=>q.id===d.id);if(!x)return false;const status=await checkProjectWip("Active",x.id,confirm,x.status);if(status===null)return false;x=D.projects.find(q=>q.id===d.id);if(!x||x.status===status)return false;snapshot();x.status=status;x.updated_at=new Date().toISOString();return persistRender(status==="Active"?true:"Project moved to Parking lot",complete)},
+  hab:async(d,el,confirm,snapshot,complete)=>{
     const h=D.habits.find(x=>x.id===d.id),t=today();if(!h)return false;
-    let message=true;
+    let message=true,added=false,big=false;
     h.log=h.log||[];const i=h.log.indexOf(t);
     if(i<0){
-      h.log.push(t);
-      const st=habStreak(h);
-      const big=[3,7,14,21,30,50,100].includes(st.cur);
-      burstEl(el,big?["#f97316","#eab308","#22c55e","#3b82f6","#ec4899"]:["#1fa463","#5ef2a4","#ffe57f"],big?28:16);
+      added=true;h.log.push(t);
+      const st=habStreak(h);big=[3,7,14,21,30,50,100].includes(st.cur);
       if(big)message=`🔥 ${st.cur}${st.unit} streak on ${h.title}!`;
     } else h.log.splice(i,1);
     h.updated_at=new Date().toISOString();
-    save();render();return message;
+    const saved=await persist({onSaved:()=>{
+      if(added)burstEl(el,big?["#f97316","#eab308","#22c55e","#3b82f6","#ec4899"]:["#1fa463","#5ef2a4","#ffe57f"],big?28:16);
+      render();if(complete)complete(message);
+    }});
+    return saved?message:false;
   },
   hhist:d=>habHistSheet(d.id,today().slice(0,7)),
   day:d=>{sel=d.d;render()},
@@ -1083,9 +1418,9 @@ const A={
   mo:d=>{const[y,m]=cm.split("-").map(Number),n=new Date(y,m-1+Number(d.n),1);cm=n.getFullYear()+"-"+p2(n.getMonth()+1);render()},
   sub:d=>{sub=d.k||null;listQ="";render();$("#main").scrollTop=0},
   rt:d=>routineSheet(d.id,d.run),
-  achk:d=>{const area=D.areas.find(q=>q.id===d.id),x=area?.checklist?.[+d.i];if(!x)return false;x.done=!x.done;area.updated_at=new Date().toISOString();save();render();return true},
+  achk:async(d,el,confirm,snapshot,complete)=>{const area=D.areas.find(q=>q.id===d.id),x=area?.checklist?.[+d.i];if(!x)return false;x.done=!x.done;area.updated_at=new Date().toISOString();return persistRender(true,complete)},
   tcl:d=>{openC.has(d.id)?openC.delete(d.id):openC.add(d.id);render()},
-  chk2task:d=>{
+  chk2task:async(d,el,confirm,snapshot,complete)=>{
     const parent=D.tasks.find(q=>q.id===d.id);
     if(!parent||!Array.isArray(parent.checklist))return false;
     const index=checklistIndex(d.i);
@@ -1100,16 +1435,16 @@ const A={
       tags:parseTags(parent.tags),parentTask:parent.id,checklist:[],created_at:now,updated_at:now
     };
     parent.checklist.splice(index,1);parent.updated_at=now;D.tasks.push(child);
-    save();render();return true;
+    return persistRender(true,complete);
   },
-  tchk:d=>{
+  tchk:async(d,el,confirm,snapshot,complete)=>{
     const parent=D.tasks.find(q=>q.id===d.id);
     if(!parent||!Array.isArray(parent.checklist))return false;
     const index=checklistIndex(d.i),x=parent.checklist[index];
     if(index<0||!x)return false;
-    x.done=!x.done;parent.updated_at=new Date().toISOString();save();render();return true;
+    x.done=!x.done;parent.updated_at=new Date().toISOString();return persistRender(true,complete);
   },
-  cladd:(d,el)=>{
+  cladd:async(d,el,confirm,snapshot,complete)=>{
     const k=D.tasks.find(x=>x.id===d?.id);
     if(!k)return false;
     const input=el?.closest?.(".cl")?.querySelector(".cl-add-input");
@@ -1119,11 +1454,11 @@ const A={
     k.checklist=k.checklist||[];
     k.checklist.push({done:false,t:text});
     k.updated_at=new Date().toISOString();
-    save();render();return true;
+    return persistRender(true,complete);
   },
   exh:d=>exerciseSheet(d.n),
   rscale:d=>{scaleRecipe(d.id,d.v);render()},
-  groceries:d=>{
+  groceries:async(d,el,confirm,snapshot,complete)=>{
     const r=D.recipes.find(x=>x.id===d.id);if(!r)return false;
     const items=recipeChecklist(r,scaleRecipe(r.id));if(!items.length){toast("Add ingredients first");return false}
     const title="Groceries: "+r.title,now=new Date().toISOString();
@@ -1134,27 +1469,30 @@ const A={
       if(!additions.length){toast("Ingredients already added");return false}
       task.checklist.push(...additions);task.updated_at=now;
     }else D.tasks.push({id:crypto.randomUUID(),...S.tasks.init(),title,done:false,priority:normPrio(D.settings.defPrio),tags:["groceries"],people:[],checklist:items,created_at:now,updated_at:now});
-    save();render();return true;
+    return persistRender(true,complete);
   },
-  ten:d=>{D.settings.energy=d.v;save();render()},
-  trtoday:d=>{const k=D.tasks.find(x=>x.id===d.id&&live(x));if(!k||k.due===today())return false;k.due=today();k.updated_at=new Date().toISOString();save();render();return "Task moved to today"},
-  trnext:d=>{
+  ten:async(d,el,complete)=>{D.settings.energy=d.v;return persistRender(true,complete)},
+  trtoday:async(d,el,confirm,snapshot,complete)=>{const k=D.tasks.find(x=>x.id===d.id&&live(x));if(!k||k.due===today())return false;k.due=today();k.updated_at=new Date().toISOString();return persistRender("Task moved to today",complete)},
+  trnext:async(d,el,confirm,snapshot,complete)=>{
     const k=D.tasks.find(x=>x.id===d.id&&live(x));if(!k)return false;
     if(!k.next&&D.tasks.filter(x=>live(x)&&x.next).length>=3){toast("Choose up to 3 Do next priorities");return false}
-    k.next=!k.next;k.updated_at=new Date().toISOString();save();render();return k.next?"Added to Do next":"Removed from Do next";
+    k.next=!k.next;k.updated_at=new Date().toISOString();return persistRender(k.next?"Added to Do next":"Removed from Do next",complete);
   },
-  snooze:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;const base=k.due||today();if(typeof base!=="string"||add(base,0)!==base){toast("Set a valid due date before snoozing");return false}k.due=add(base,7);k.updated_at=new Date().toISOString();save();render();return "Snoozed 1 week"},
-  tstale:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;if(d.v==="do"){if(!k.next&&D.tasks.filter(x=>live(x)&&x.next).length>=3){toast("Choose up to 3 Do next priorities");return false}k.next=true}else if(d.v==="park")k.parked=true;else k.dropped=true;k.updated_at=new Date().toISOString();save();render();return true},
-  tunpark:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k||(!k.parked&&!k.dropped))return false;k.parked=false;k.dropped=false;k.updated_at=new Date().toISOString();save();render();return true},
+  snooze:async(d,el,confirm,snapshot,complete)=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;const base=k.due||today();if(typeof base!=="string"||add(base,0)!==base){toast("Set a valid due date before snoozing");return false}k.due=add(base,7);k.updated_at=new Date().toISOString();return persistRender("Snoozed 1 week",complete)},
+  tstale:async(d,el,confirm,snapshot,complete)=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;if(d.v==="do"){if(!k.next&&D.tasks.filter(x=>live(x)&&x.next).length>=3){toast("Choose up to 3 Do next priorities");return false}k.next=true}else if(d.v==="park")k.parked=true;else k.dropped=true;k.updated_at=new Date().toISOString();return persistRender(true,complete)},
+  tunpark:async(d,el,confirm,snapshot,complete)=>{const k=D.tasks.find(x=>x.id===d.id);if(!k||(!k.parked&&!k.dropped))return false;k.parked=false;k.dropped=false;k.updated_at=new Date().toISOString();return persistRender(true,complete)},
   fitnesscsv:()=>{const sets=allSets();if(!sets.length)return toast("No fitness sets to export");downloadText(fitnessCSV(sets),"text/csv;charset=utf-8","perkylater-fitness-"+today()+".csv");toast("Fitness CSV downloaded")},
   recipesmd:()=>{if(!D.recipes.length)return toast("No recipes to export");downloadText(recipesMarkdown(D.recipes),"text/markdown;charset=utf-8","perkylater-recipes-"+today()+".md");toast("Recipes Markdown downloaded")},
   tasksmd:()=>{const tasks=currentTaskExportList();if(!tasks.length)return toast("No tasks match this filter");downloadText(tasksMarkdown(tasks),"text/markdown;charset=utf-8","perkylater-tasks-"+today()+".md");toast("Tasks Markdown downloaded")},
-  dljson:()=>{
-    const blob=new Blob([JSON.stringify(backupPayload(),null,2)],{type:"application/json"});
-    const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="perkylater-backup-"+fileStamp()+".json";a.click();D.settings.lastBackup=today();save();
-    if(tab==="today"&&!sub)render();
-    setTimeout(()=>URL.revokeObjectURL(a.href),1500);
-    toast("Backup file downloaded");
+  dljson:async()=>{
+    D.settings.lastBackup=today();
+    return persist({onSaved:()=>{
+      const blob=new Blob([JSON.stringify(backupPayload(),null,2)],{type:"application/json"});
+      const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="perkylater-backup-"+fileStamp()+".json";a.click();
+      if(tab==="today"&&!sub)render();
+      setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+      toast("Backup file downloaded");
+    }});
   },
   linkbackup:async()=>{
     const result=await linkBackupFile({db:perkDB});
@@ -1165,7 +1503,7 @@ const A={
   },
   savebackup:async()=>{
     const result=await saveLinkedBackup(backupPayload(),{db:perkDB});
-    if(result.status==="saved"){D.settings.lastBackup=today();await save();toast("Backup saved to "+result.name)}
+    if(result.status==="saved"){D.settings.lastBackup=today();return persist({onSaved:()=>toast("Backup saved to "+result.name)})}
     else if(result.status==="missing")toast("Link a local backup file first, or use Download .json.");
     else if(result.status==="denied")toast("Permission was not granted. Use Download .json instead.");
     else if(result.status==="error")toast("Could not save the linked file. Use Download .json instead.");
@@ -1200,23 +1538,32 @@ const A={
       if(!await ask("Replace everything on this device? You have "+cnt(D)+" items and the backup has "+cnt(o)+". Anything that isn't in the backup will be lost.",{ok:"Continue"}))return;
       const w=await ask("Last check. Type REPLACE to swap all your data for the backup.",{input:true,ok:"Replace everything"});
       if(!w||w.trim().toUpperCase()!=="REPLACE")return toast("Nothing was changed");
-      await saveBeforeImport();
-      setD(fresh(o));clearUndo();setBAD(null);try{localStorage.removeItem(K+"-corrupt")}catch(e){console.warn("Could not clear corrupt backup marker",e)}
-      seed();applyTheme();save();render();toast("Backup restored. Your previous data was kept as a safety copy.");
+      if(!await saveBeforeImport())return toast(recoveryCopyError);
+      setD(fresh(o));setBAD(null);seed();
+      return persist({onSaved:()=>{
+        clearUndo();try{localStorage.removeItem(K+"-corrupt")}catch(e){console.warn("Could not clear corrupt backup marker",e)}
+        applyTheme();render();toast("Backup restored. Your previous data was kept as a safety copy.");
+      }});
     }else mergePreviewSheet(o);
   },
   prev:async()=>{
     const o=await getBeforeImport();
     if(!o||typeof o!=="object")return toast("No earlier copy was found");
     if(!await ask("Restore the data you had before the last import? What is on this device now will be swapped out, and kept as a new safety copy.",{ok:"Restore"}))return;
-    await saveBeforeImport();
-    setD(fresh(o));clearUndo();seed();applyTheme();save();render();toast("Previous data restored");
+    if(!await saveBeforeImport())return toast(recoveryCopyError);
+    setD(fresh(o));seed();
+    return persist({onSaved:()=>{clearUndo();applyTheme();render();toast("Previous data restored")}});
   },
   wipe:async()=>{
-    if(await ask("Delete all PerkyLater data on this device? This cannot be undone.")){
-      setD(fresh({}));clearUndo();setBAD(null);clearBeforeImport();try{localStorage.removeItem(K+"-corrupt")}catch(e){console.warn("Could not clear recovery data",e)}
-      seed();applyTheme();save();render();toast("All data deleted");
-    }
+    if(!await ask("Delete all PerkyLater data on this device? This cannot be undone."))return false;
+    setD(fresh({}));setBAD(null);seed();
+    return persistWithCleanup(clearRecoveryData,{
+      message:"Wipe has not been confirmed. Retry or export a backup before reloading.",
+      cleanupMessage:"App data was reset, but some recovery copies could not be deleted. Retry cleanup or reload to review the preserved copies.",
+      onCommitted:()=>clearUndo(),
+      onSettled:()=>{applyTheme();render()},
+      onSaved:()=>toast("All data deleted"),
+    });
   }
 };
 
@@ -1229,4 +1576,4 @@ const fabGo=async()=>{
 const goTab=t=>{tab=t;sub=null;listQ="";render();const m=document.querySelector("#main");if(m)m.scrollTop=0};
 
 
-export { lvState, SW, swReset, swMake, views, render, globalSearch, capture, UNDO, UNDO_COLLECTIONS, A, fabGo, goTab, currentSub, openEntity, importCalendar };
+export { lvState, SW, swReset, swMake, views, render, globalSearch, capture, UNDO, UNDO_COLLECTIONS, A, fabGo, goTab, currentSub, openEntity, importCalendar, refreshEditorSheets };

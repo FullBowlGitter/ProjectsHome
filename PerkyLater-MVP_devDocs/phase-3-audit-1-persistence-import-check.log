@@ -1,0 +1,18 @@
+[
+  {
+    "name": "merge dual main-storage failure blocks success and retry does not duplicate work",
+    "status": "passed"
+  },
+  {
+    "name": "replace dual main-storage failure preserves cleanup until Retry commits",
+    "status": "passed"
+  },
+  {
+    "name": "previous-restore dual main-storage failure blocks success and Undo cleanup",
+    "status": "passed"
+  },
+  {
+    "name": "wipe dual main-storage failure preserves recovery evidence until Retry commits",
+    "status": "passed"
+  }
+]

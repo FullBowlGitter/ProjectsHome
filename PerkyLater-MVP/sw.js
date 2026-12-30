@@ -12,7 +12,7 @@ const FILES = [
   "./js/events.js", "./js/calendar.js", "./js/habits.js", "./js/fitness.js",
   "./js/relationships.js", "./js/cache.js", "./js/areas.js", "./js/tasks.js", "./js/ics.js",
   "./js/core.js", "./js/data-state.js", "./js/undo.js", "./js/toast.js",
-  "./js/state.js", "./js/ui.js", "./js/backup.js",
+  "./js/state.js", "./js/sync-merge.js", "./js/persistence.js", "./js/ui.js", "./js/backup.js",
   "./js/capture.js", "./js/trends.js", "./js/entity-view.js", "./js/recipe-view.js",
   "./js/workout.js", "./js/rest-timer.js", "./js/search.js", "./js/data-view.js", "./js/view-state.js",
   "./js/filters.js", "./js/view-utils.js", "./js/view-indexes.js", "./js/card-utils.js",
@@ -36,14 +36,17 @@ self.addEventListener("activate", e => {
 self.addEventListener("fetch", e => {
   const r = e.request, url = new URL(r.url);
   if (r.method !== "GET" || url.origin !== location.origin) return;
-  const net = fetch(r).then(async res => {
+  let cacheWrite = Promise.resolve();
+  const net = fetch(r).then(res => {
     if (res.ok) {
-      const c = await caches.open(V);
-      try { await c.put(r, res.clone()); } catch (err) { console.warn("Cache write failed.", err); }
+      try {
+        const copy = res.clone();
+        cacheWrite = Promise.resolve().then(() => caches.open(V)).then(c => c.put(r, copy)).catch(err => console.warn("Cache write failed.", err));
+      } catch (err) { console.warn("Cache write failed.", err); }
     }
     return res;
   }).catch(() => null);
-  e.waitUntil(net);
+  e.waitUntil(net.then(() => cacheWrite));
   e.respondWith((async () => {
     const fresh = await net;
     if (fresh) return fresh;

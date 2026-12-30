@@ -1,0 +1,2642 @@
+TAP version 13
+# Subtest: audited controls have 44px targets and modal FAB is unreachable
+ok 1 - audited controls have 44px targets and modal FAB is unreachable
+  ---
+  duration_ms: 1.178734
+  type: 'test'
+  ...
+# Subtest: specific form-control rules preserve the 16px text minimum (PL-010)
+ok 2 - specific form-control rules preserve the 16px text minimum (PL-010)
+  ---
+  duration_ms: 0.368067
+  type: 'test'
+  ...
+# Subtest: semantic foreground tokens replace hardcoded filled-control text
+ok 3 - semantic foreground tokens replace hardcoded filled-control text
+  ---
+  duration_ms: 0.320397
+  type: 'test'
+  ...
+# Subtest: static inline layouts and magic layers are removed
+ok 4 - static inline layouts and magic layers are removed
+  ---
+  duration_ms: 0.840252
+  type: 'test'
+  ...
+# Local storage save failed. Error: Quota exceeded
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:119:37)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:142:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:308:21)
+#     at addRecord (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/capture.js:11:10)
+#     at addQuickTask (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/app-helpers.js:43:10)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:120:24
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:63:179
+#     at withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:38:22)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:63:131
+#     at withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:38:22)
+# Subtest: Tasks quick-add stores parsed title, tags, priority, date, and project (AUD-025)
+ok 5 - Tasks quick-add stores parsed title, tags, priority, date, and project (AUD-025)
+  ---
+  duration_ms: 18.643129
+  type: 'test'
+  ...
+# Subtest: Tasks quick-add normalizes malformed defaults and preserves backup validity (final audit)
+ok 6 - Tasks quick-add normalizes malformed defaults and preserves backup validity (final audit)
+  ---
+  duration_ms: 4.175676
+  type: 'test'
+  ...
+# Subtest: quick-add reports storage failure and retries one draft without duplication (PL-005)
+ok 7 - quick-add reports storage failure and retries one draft without duplication (PL-005)
+  ---
+  duration_ms: 2.504648
+  type: 'test'
+  ...
+# Subtest: dispatcher snooze actions save one task patch, show feedback, and restore (AUD-007)
+ok 8 - dispatcher snooze actions save one task patch, show feedback, and restore (AUD-007)
+  ---
+  duration_ms: 21.706727
+  type: 'test'
+  ...
+# Subtest: dispatcher rejects invalid snooze dates and does not double-snapshot project activation (AUD-007)
+ok 9 - dispatcher rejects invalid snooze dates and does not double-snapshot project activation (AUD-007)
+  ---
+  duration_ms: 1.956489
+  type: 'test'
+  ...
+# Subtest: project activation re-resolves state and refreshes undo after an async confirmation (AUD-007)
+ok 10 - project activation re-resolves state and refreshes undo after an async confirmation (AUD-007)
+  ---
+  duration_ms: 1.052009
+  type: 'test'
+  ...
+# Subtest: card navigation handles data-nav targets once and ignores detail-linked controls (AUD-005)
+ok 11 - card navigation handles data-nav targets once and ignores detail-linked controls (AUD-005)
+  ---
+  duration_ms: 0.316057
+  type: 'test'
+  ...
+# Subtest: add-quote uses the previous element sibling, renders a quote row, and marks the sheet dirty
+ok 12 - add-quote uses the previous element sibling, renders a quote row, and marks the sheet dirty
+  ---
+  duration_ms: 1.0135
+  type: 'test'
+  ...
+# Subtest: service-worker registration allows HTTPS and loopback but not ordinary HTTP (final audit)
+ok 13 - service-worker registration allows HTTPS and loopback but not ordinary HTTP (final audit)
+  ---
+  duration_ms: 0.380399
+  type: 'test'
+  ...
+# Subtest: cross-tab sync accepts only the current schema and explains mismatches
+ok 14 - cross-tab sync accepts only the current schema and explains mismatches
+  ---
+  duration_ms: 0.632383
+  type: 'test'
+  ...
+# Subtest: cross-tab sync preserves clean and dirty sheet behavior and guards stale workflows (AUD-008/AUD-031)
+ok 15 - cross-tab sync preserves clean and dirty sheet behavior and guards stale workflows (AUD-008/AUD-031)
+  ---
+  duration_ms: 0.294623
+  type: 'test'
+  ...
+# Subtest: cross-tab sync pauses while an unsaved resolution panel is active (P2-AUD-001)
+ok 16 - cross-tab sync pauses while an unsaved resolution panel is active (P2-AUD-001)
+  ---
+  duration_ms: 0.367819
+  type: 'test'
+  ...
+# Subtest: checklist quick-add Enter uses the delegated button before form-row handling (AUD-010)
+ok 17 - checklist quick-add Enter uses the delegated button before form-row handling (AUD-010)
+  ---
+  duration_ms: 0.537791
+  type: 'test'
+  ...
+# Subtest: modal surface detection blocks sheets, Confirmation, and Recovery (AUD-002/AUD-023)
+ok 18 - modal surface detection blocks sheets, Confirmation, and Recovery (AUD-002/AUD-023)
+  ---
+  duration_ms: 0.172136
+  type: 'test'
+  ...
+# Subtest: Cmd/Ctrl+Z restores the latest snapshot outside editors and modal surfaces (AUD-023)
+ok 19 - Cmd/Ctrl+Z restores the latest snapshot outside editors and modal surfaces (AUD-023)
+  ---
+  duration_ms: 0.452598
+  type: 'test'
+  ...
+# Subtest: global undo leaves native editor, sheet, dialog, and redo shortcuts alone (AUD-023)
+ok 20 - global undo leaves native editor, sheet, dialog, and redo shortcuts alone (AUD-023)
+  ---
+  duration_ms: 0.431494
+  type: 'test'
+  ...
+# Could not save the linked backup file. Error: Full
+#     at Object.write (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/backup.test.mjs:270:63)
+#     at saveLinkedBackup (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/backup.js:74:20)
+#     at async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/backup.test.mjs:272:20)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+# Subtest: backup validation accepts current data and supported legacy shapes (final audit)
+ok 21 - backup validation accepts current data and supported legacy shapes (final audit)
+  ---
+  duration_ms: 4.088228
+  type: 'test'
+  ...
+# Subtest: backup validation rejects malformed records and nested fields before restore (final audit)
+ok 22 - backup validation rejects malformed records and nested fields before restore (final audit)
+  ---
+  duration_ms: 0.62198
+  type: 'test'
+  ...
+# Subtest: backup validation checks known setting types without rejecting legacy strings or nulls (final audit)
+ok 23 - backup validation checks known setting types without rejecting legacy strings or nulls (final audit)
+  ---
+  duration_ms: 1.428162
+  type: 'test'
+  ...
+# Subtest: backup file reads reset the input before restore and allow the same file again (AUD-025)
+ok 24 - backup file reads reset the input before restore and allow the same file again (AUD-025)
+  ---
+  duration_ms: 1.228942
+  type: 'test'
+  ...
+# Subtest: backup read errors reset the input and show feedback (AUD-025)
+ok 25 - backup read errors reset the input and show feedback (AUD-025)
+  ---
+  duration_ms: 0.435298
+  type: 'test'
+  ...
+# Subtest: linked backup availability and status preserve the unsupported fallback (AUD-030)
+ok 26 - linked backup availability and status preserve the unsupported fallback (AUD-030)
+  ---
+  duration_ms: 0.442051
+  type: 'test'
+  ...
+# Subtest: backup filenames include local time with seconds so same-day backups do not collide
+ok 27 - backup filenames include local time with seconds so same-day backups do not collide
+  ---
+  duration_ms: 0.123414
+  type: 'test'
+  ...
+# Subtest: linking a backup requests readwrite permission and stores only the handle in IndexedDB (AUD-030)
+ok 28 - linking a backup requests readwrite permission and stores only the handle in IndexedDB (AUD-030)
+  ---
+  duration_ms: 0.459248
+  type: 'test'
+  ...
+# Subtest: link denial and picker cancellation do not persist a handle (AUD-030)
+ok 29 - link denial and picker cancellation do not persist a handle (AUD-030)
+  ---
+  duration_ms: 0.396406
+  type: 'test'
+  ...
+# Subtest: saving a linked backup uses an existing grant and closes a complete JSON write (AUD-030)
+ok 30 - saving a linked backup uses an existing grant and closes a complete JSON write (AUD-030)
+  ---
+  duration_ms: 0.443773
+  type: 'test'
+  ...
+# Subtest: linked saves handle missing handles, denied permission, and aborted writes (AUD-030)
+ok 31 - linked saves handle missing handles, denied permission, and aborted writes (AUD-030)
+  ---
+  duration_ms: 1.408444
+  type: 'test'
+  ...
+# Subtest: unlinking forgets only the stored handle (AUD-030)
+ok 32 - unlinking forgets only the stored handle (AUD-030)
+  ---
+  duration_ms: 0.163388
+  type: 'test'
+  ...
+# Subtest: bundle integrity accepts the complete application precache (AUD-019)
+ok 33 - bundle integrity accepts the complete application precache (AUD-019)
+  ---
+  duration_ms: 122.904973
+  type: 'test'
+  ...
+# Subtest: bundle integrity reports non-semver versions, missing assets, bare imports, and stale entries (AUD-019)
+ok 34 - bundle integrity reports non-semver versions, missing assets, bare imports, and stale entries (AUD-019)
+  ---
+  duration_ms: 102.79895
+  type: 'test'
+  ...
+# (node:3615) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: date helpers round-trip
+ok 35 - date helpers round-trip
+  ---
+  duration_ms: 3.389475
+  type: 'test'
+  ...
+# Subtest: recurrence: daily/weekly/yearly and until
+ok 36 - recurrence: daily/weekly/yearly and until
+  ---
+  duration_ms: 0.359473
+  type: 'test'
+  ...
+# Subtest: nextDue returns bounded case-insensitive occurrences and rejects invalid recurrence
+ok 37 - nextDue returns bounded case-insensitive occurrences and rejects invalid recurrence
+  ---
+  duration_ms: 0.5239
+  type: 'test'
+  ...
+# Subtest: daily best streak ignores rest days (AUD-012)
+ok 38 - daily best streak ignores rest days (AUD-012)
+  ---
+  duration_ms: 0.324017
+  type: 'test'
+  ...
+# Subtest: daily streak: consecutive days and gaps
+ok 39 - daily streak: consecutive days and gaps
+  ---
+  duration_ms: 0.443972
+  type: 'test'
+  ...
+# Subtest: weekly streak counts qualifying weeks
+ok 40 - weekly streak counts qualifying weeks
+  ---
+  duration_ms: 0.344424
+  type: 'test'
+  ...
+# Subtest: weekly and monthly rest days bridge targets without inflating streaks
+ok 41 - weekly and monthly rest days bridge targets without inflating streaks
+  ---
+  duration_ms: 0.535887
+  type: 'test'
+  ...
+# Subtest: habDue: daily habits always show
+ok 42 - habDue: daily habits always show
+  ---
+  duration_ms: 0.225056
+  type: 'test'
+  ...
+# Subtest: onHome respects rest days
+ok 43 - onHome respects rest days
+  ---
+  duration_ms: 0.209279
+  type: 'test'
+  ...
+# Subtest: public holidays: fixed dates and weekends
+ok 44 - public holidays: fixed dates and weekends
+  ---
+  duration_ms: 0.52622
+  type: 'test'
+  ...
+# Subtest: South Australian Proclamation Day keeps its name on substitute days
+ok 45 - South Australian Proclamation Day keeps its name on substitute days
+  ---
+  duration_ms: 0.147566
+  type: 'test'
+  ...
+# Subtest: relationship graph infers transitive links
+ok 46 - relationship graph infers transitive links
+  ---
+  duration_ms: 0.327493
+  type: 'test'
+  ...
+# Subtest: prototype-named enum values use safe metadata, holiday, recurrence, and quick-input fallbacks (final audit)
+ok 47 - prototype-named enum values use safe metadata, holiday, recurrence, and quick-input fallbacks (final audit)
+  ---
+  duration_ms: 4.774936
+  type: 'test'
+  ...
+# Subtest: mergeData merges collections and scopes log/rest to habits
+ok 48 - mergeData merges collections and scopes log/rest to habits
+  ---
+  duration_ms: 9.795543
+  type: 'test'
+  ...
+# Subtest: group membership and area reset mutations advance merge timestamps (final audit)
+ok 49 - group membership and area reset mutations advance merge timestamps (final audit)
+  ---
+  duration_ms: 0.952359
+  type: 'test'
+  ...
+# Subtest: diffMerge is pure and matches additions updates unchanged and days (AUD-008)
+ok 50 - diffMerge is pure and matches additions updates unchanged and days (AUD-008)
+  ---
+  duration_ms: 0.656754
+  type: 'test'
+  ...
+# Subtest: diffMerge does not create missing local collections or days (AUD-008)
+ok 51 - diffMerge does not create missing local collections or days (AUD-008)
+  ---
+  duration_ms: 1.873227
+  type: 'test'
+  ...
+# Subtest: diffMerge reports actual habit and routine union results (AUD-008)
+ok 52 - diffMerge reports actual habit and routine union results (AUD-008)
+  ---
+  duration_ms: 1.355443
+  type: 'test'
+  ...
+# Subtest: merge diff and updates treat __proto__ as own data without changing prototypes (AUD-008)
+ok 53 - merge diff and updates treat __proto__ as own data without changing prototypes (AUD-008)
+  ---
+  duration_ms: 0.450665
+  type: 'test'
+  ...
+# Subtest: merge handles prototype-named top-level collections and day keys as own data (final audit)
+ok 54 - merge handles prototype-named top-level collections and day keys as own data (final audit)
+  ---
+  duration_ms: 0.502882
+  type: 'test'
+  ...
+# Subtest: diffMerge displays days relationships standard and fallback names (AUD-008)
+ok 55 - diffMerge displays days relationships standard and fallback names (AUD-008)
+  ---
+  duration_ms: 0.422505
+  type: 'test'
+  ...
+# Subtest: buildICSLines exports events and birthdays
+ok 56 - buildICSLines exports events and birthdays
+  ---
+  duration_ms: 0.881283
+  type: 'test'
+  ...
+# Subtest: buildICSLines normalizes recurrence and omits unknown rules
+ok 57 - buildICSLines normalizes recurrence and omits unknown rules
+  ---
+  duration_ms: 0.562764
+  type: 'test'
+  ...
+# Subtest: buildICSLines filters inclusively by start date and kind without mutating inputs (AUD-009)
+ok 58 - buildICSLines filters inclusively by start date and kind without mutating inputs (AUD-009)
+  ---
+  duration_ms: 0.884958
+  type: 'test'
+  ...
+# Subtest: buildICSLines filters recurring events by start date rather than occurrences (AUD-009)
+ok 59 - buildICSLines filters recurring events by start date rather than occurrences (AUD-009)
+  ---
+  duration_ms: 0.512228
+  type: 'test'
+  ...
+# Subtest: single-event ICS keeps UID, suppresses birthdays, and preserves filtered folding (AUD-009)
+ok 60 - single-event ICS keeps UID, suppresses birthdays, and preserves filtered folding (AUD-009)
+  ---
+  duration_ms: 2.80916
+  type: 'test'
+  ...
+# Subtest: storage entry normalization and newest-wins
+ok 61 - storage entry normalization and newest-wins
+  ---
+  duration_ms: 0.598228
+  type: 'test'
+  ...
+# Subtest: deleteEntity removes records and cascades references
+ok 62 - deleteEntity removes records and cascades references
+  ---
+  duration_ms: 0.625139
+  type: 'test'
+  ...
+# Subtest: task hierarchy schema initializes child defaults and prevents circular parents (AUD-006)
+ok 63 - task hierarchy schema initializes child defaults and prevents circular parents (AUD-006)
+  ---
+  duration_ms: 0.270505
+  type: 'test'
+  ...
+# Subtest: deleting tasks orphans direct children without deleting descendants (AUD-006)
+ok 64 - deleting tasks orphans direct children without deleting descendants (AUD-006)
+  ---
+  duration_ms: 0.163119
+  type: 'test'
+  ...
+# Subtest: deleteEntity relTypes cascades to rels, rules and inverses
+ok 65 - deleteEntity relTypes cascades to rels, rules and inverses
+  ---
+  duration_ms: 0.128383
+  type: 'test'
+  ...
+# Subtest: VIC Melbourne Cup is the first Tuesday of November (AUD-013)
+ok 66 - VIC Melbourne Cup is the first Tuesday of November (AUD-013)
+  ---
+  duration_ms: 0.122616
+  type: 'test'
+  ...
+# Subtest: ACT Reconciliation Day is the first Monday on or after 27 May (AUD-013)
+ok 67 - ACT Reconciliation Day is the first Monday on or after 27 May (AUD-013)
+  ---
+  duration_ms: 0.555523
+  type: 'test'
+  ...
+# Subtest: iCalendar all-day DTEND is exclusive (AUD-014)
+ok 68 - iCalendar all-day DTEND is exclusive (AUD-014)
+  ---
+  duration_ms: 10.306342
+  type: 'test'
+  ...
+# Subtest: iCalendar UNTIL matches the DTSTART value type (AUD-014)
+ok 69 - iCalendar UNTIL matches the DTSTART value type (AUD-014)
+  ---
+  duration_ms: 4.541602
+  type: 'test'
+  ...
+# Subtest: cnt and normPrio helpers
+ok 70 - cnt and normPrio helpers
+  ---
+  duration_ms: 0.649171
+  type: 'test'
+  ...
+# Subtest: task defaults normalize malformed priority settings (final audit)
+ok 71 - task defaults normalize malformed priority settings (final audit)
+  ---
+  duration_ms: 0.392204
+  type: 'test'
+  ...
+# Subtest: undo restores structured snapshots and keeps ten entries (AUD-025)
+ok 72 - undo restores structured snapshots and keeps ten entries (AUD-025)
+  ---
+  duration_ms: 1.491613
+  type: 'test'
+  ...
+# Subtest: popUndo waits for restore persistence and reports failure (PL-005)
+ok 73 - popUndo waits for restore persistence and reports failure (PL-005)
+  ---
+  duration_ms: 1.423333
+  type: 'test'
+  ...
+# Subtest: popUndo serializes rapid restorations in invocation order (P2-AUD-002)
+ok 74 - popUndo serializes rapid restorations in invocation order (P2-AUD-002)
+  ---
+  duration_ms: 1.192151
+  type: 'test'
+  ...
+# Subtest: clearUndo cancels queued restorations but lets the running restoration finish (P2-AUD-002)
+ok 75 - clearUndo cancels queued restorations but lets the running restoration finish (P2-AUD-002)
+  ---
+  duration_ms: 0.535807
+  type: 'test'
+  ...
+# Subtest: a failed restoration cancels Undo calls queued behind it (P2-AUD-001/P2-AUD-002)
+ok 76 - a failed restoration cancels Undo calls queued behind it (P2-AUD-001/P2-AUD-002)
+  ---
+  duration_ms: 0.503136
+  type: 'test'
+  ...
+# Subtest: a rejected restoration releases the Undo queue for later calls (P2-AUD-002)
+ok 77 - a rejected restoration releases the Undo queue for later calls (P2-AUD-002)
+  ---
+  duration_ms: 1.563439
+  type: 'test'
+  ...
+# Subtest: collection undo patches restore only their target and remain isolated (AUD-020)
+ok 78 - collection undo patches restore only their target and remain isolated (AUD-020)
+  ---
+  duration_ms: 1.064574
+  type: 'test'
+  ...
+# Subtest: object collection undo restores day overrides without replacing unrelated state (AUD-007)
+ok 79 - object collection undo restores day overrides without replacing unrelated state (AUD-007)
+  ---
+  duration_ms: 0.720094
+  type: 'test'
+  ...
+# Subtest: delete snapshots use leaf collections except for cascades, children, and saved filters (AUD-025)
+ok 80 - delete snapshots use leaf collections except for cascades, children, and saved filters (AUD-025)
+  ---
+  duration_ms: 1.116663
+  type: 'test'
+  ...
+# Subtest: full delete undo restores ephemeral project and place task filters (AUD-025)
+ok 81 - full delete undo restores ephemeral project and place task filters (AUD-025)
+  ---
+  duration_ms: 0.795176
+  type: 'test'
+  ...
+# Subtest: fresh defaults and the shared live-task predicate support indexed projects (AUD-016/AUD-019)
+ok 82 - fresh defaults and the shared live-task predicate support indexed projects (AUD-016/AUD-019)
+  ---
+  duration_ms: 0.5899
+  type: 'test'
+  ...
+# Subtest: note summaries and sorting tolerate missing or invalid timestamps (AUD-018)
+ok 83 - note summaries and sorting tolerate missing or invalid timestamps (AUD-018)
+  ---
+  duration_ms: 0.441359
+  type: 'test'
+  ...
+# Subtest: birthday caches invalidate after people edits and data replacement (AUD-019)
+ok 84 - birthday caches invalidate after people edits and data replacement (AUD-019)
+  ---
+  duration_ms: 1.11657
+  type: 'test'
+  ...
+# Subtest: indexed relationship closure matches the reference algorithm and explicit precedence (AUD-019)
+ok 85 - indexed relationship closure matches the reference algorithm and explicit precedence (AUD-019)
+  ---
+  duration_ms: 0.976218
+  type: 'test'
+  ...
+# Subtest: eventsForDates indexes recurring events and birthdays across a range (AUD-023)
+ok 86 - eventsForDates indexes recurring events and birthdays across a range (AUD-023)
+  ---
+  duration_ms: 0.506702
+  type: 'test'
+  ...
+# Subtest: event range prefilters match the reference algorithm at multi-day boundaries (AUD-024)
+ok 87 - event range prefilters match the reference algorithm at multi-day boundaries (AUD-024)
+  ---
+  duration_ms: 0.820419
+  type: 'test'
+  ...
+# Subtest: event range optimization preserves impossible-date reference behavior (Phase 4 audit)
+ok 88 - event range optimization preserves impossible-date reference behavior (Phase 4 audit)
+  ---
+  duration_ms: 0.332081
+  type: 'test'
+  ...
+# Subtest: event range cache is reused and invalidated for event and people changes (AUD-024)
+ok 89 - event range cache is reused and invalidated for event and people changes (AUD-024)
+  ---
+  duration_ms: 0.329934
+  type: 'test'
+  ...
+# Subtest: event merges invalidate cached date membership (AUD-024)
+ok 90 - event merges invalidate cached date membership (AUD-024)
+  ---
+  duration_ms: 0.446802
+  type: 'test'
+  ...
+# Subtest: tag cache is reused and invalidated by graph changes and data replacement (AUD-025)
+ok 91 - tag cache is reused and invalidated by graph changes and data replacement (AUD-025)
+  ---
+  duration_ms: 0.290869
+  type: 'test'
+  ...
+# Subtest: sessionVolume calculates sets times reps times weight (AUD-026)
+ok 92 - sessionVolume calculates sets times reps times weight (AUD-026)
+  ---
+  duration_ms: 0.132354
+  type: 'test'
+  ...
+# Subtest: workout set cache is reused until invalidated (AUD-023)
+ok 93 - workout set cache is reused until invalidated (AUD-023)
+  ---
+  duration_ms: 1.02453
+  type: 'test'
+  ...
+# Subtest: taskProjectsOn projects recurring tasks without mutating them (AUD-029)
+ok 94 - taskProjectsOn projects recurring tasks without mutating them (AUD-029)
+  ---
+  duration_ms: 0.815482
+  type: 'test'
+  ...
+# Subtest: habitScheduledOn respects weekly/monthly days and rest days (AUD-029)
+ok 95 - habitScheduledOn respects weekly/monthly days and rest days (AUD-029)
+  ---
+  duration_ms: 2.189815
+  type: 'test'
+  ...
+# Subtest: recipeChecklist scales quantities and preserves freeform amounts (AUD-031)
+ok 96 - recipeChecklist scales quantities and preserves freeform amounts (AUD-031)
+  ---
+  duration_ms: 1.165878
+  type: 'test'
+  ...
+# Subtest: Quick Capture strips tags without creating empty Task or Event titles (AUD-008/AUD-018)
+ok 97 - Quick Capture strips tags without creating empty Task or Event titles (AUD-008/AUD-018)
+  ---
+  duration_ms: 2.004943
+  type: 'test'
+  ...
+# Subtest: Event tags are editable and shared with the tag picker (AUD-008)
+ok 98 - Event tags are editable and shared with the tag picker (AUD-008)
+  ---
+  duration_ms: 1.284677
+  type: 'test'
+  ...
+# Subtest: parked events are hidden from queries, day types, and iCalendar (AUD-017)
+ok 99 - parked events are hidden from queries, day types, and iCalendar (AUD-017)
+  ---
+  duration_ms: 3.252939
+  type: 'test'
+  ...
+# Subtest: routine deletion clears historical workout references (AUD-010)
+ok 100 - routine deletion clears historical workout references (AUD-010)
+  ---
+  duration_ms: 0.636318
+  type: 'test'
+  ...
+# Subtest: deleteEntity completes people and group cascades with timestamps (AUD-011)
+ok 101 - deleteEntity completes people and group cascades with timestamps (AUD-011)
+  ---
+  duration_ms: 5.868652
+  type: 'test'
+  ...
+# Subtest: deleteEntity prunes task and saved filters and only stamps modified parents (AUD-011)
+ok 102 - deleteEntity prunes task and saved filters and only stamps modified parents (AUD-011)
+  ---
+  duration_ms: 7.609628
+  type: 'test'
+  ...
+# Subtest: ACT Canberra Day is the second Monday in March (AUD-012)
+ok 103 - ACT Canberra Day is the second Monday in March (AUD-012)
+  ---
+  duration_ms: 2.065834
+  type: 'test'
+  ...
+# Subtest: Feb 29 birthdays map correctly in non-leap and leap years (AUD-012)
+ok 104 - Feb 29 birthdays map correctly in non-leap and leap years (AUD-012)
+  ---
+  duration_ms: 1.27676
+  type: 'test'
+  ...
+# Subtest: Feb 29 age and birthday announcements agree on Feb 28 in non-leap years
+ok 105 - Feb 29 age and birthday announcements agree on Feb 28 in non-leap years
+  ---
+  duration_ms: 1.459556
+  type: 'test'
+  ...
+# Subtest: timed multi-day iCalendar ends use the DTSTART value type (AUD-012)
+ok 106 - timed multi-day iCalendar ends use the DTSTART value type (AUD-012)
+  ---
+  duration_ms: 0.774693
+  type: 'test'
+  ...
+# Subtest: iCalendar folding preserves UTF-8 content and 75-octet physical lines (AUD-012)
+ok 107 - iCalendar folding preserves UTF-8 content and 75-octet physical lines (AUD-012)
+  ---
+  duration_ms: 1.973044
+  type: 'test'
+  ...
+# Subtest: standalone strength workouts contribute sets and personal bests (AUD-014)
+ok 108 - standalone strength workouts contribute sets and personal bests (AUD-014)
+  ---
+  duration_ms: 1.5608
+  type: 'test'
+  ...
+# Subtest: non-finite legacy routine counts use one safe set in forms history and trends (final audit)
+ok 109 - non-finite legacy routine counts use one safe set in forms history and trends (final audit)
+  ---
+  duration_ms: 18.722915
+  type: 'test'
+  ...
+# Subtest: parseQuickInput extracts tags, priority, dates, and fuzzy active projects (AUD-025)
+ok 110 - parseQuickInput extracts tags, priority, dates, and fuzzy active projects (AUD-025)
+  ---
+  duration_ms: 1.046697
+  type: 'test'
+  ...
+# Subtest: parseQuickInput preserves invalid, unmatched, and disallowed tokens (AUD-025)
+ok 111 - parseQuickInput preserves invalid, unmatched, and disallowed tokens (AUD-025)
+  ---
+  duration_ms: 0.258785
+  type: 'test'
+  ...
+# Subtest: parseQuickInput preserves prototype-named and unknown date tokens (final audit)
+ok 112 - parseQuickInput preserves prototype-named and unknown date tokens (final audit)
+  ---
+  duration_ms: 0.201852
+  type: 'test'
+  ...
+# Subtest: parseQuickInput supports quoted projects and Event-only times (AUD-026)
+ok 113 - parseQuickInput supports quoted projects and Event-only times (AUD-026)
+  ---
+  duration_ms: 1.116232
+  type: 'test'
+  ...
+# Subtest: selective exporters escape content and handle empty inputs (AUD-026)
+ok 114 - selective exporters escape content and handle empty inputs (AUD-026)
+  ---
+  duration_ms: 0.47349
+  type: 'test'
+  ...
+# Subtest: Fitness CSV neutralizes spreadsheet formulas without changing numeric cells (final audit)
+ok 115 - Fitness CSV neutralizes spreadsheet formulas without changing numeric cells (final audit)
+  ---
+  duration_ms: 0.099974
+  type: 'test'
+  ...
+# Subtest: toast timing has no legacy undo===2 branch (AUD-018)
+ok 116 - toast timing has no legacy undo===2 branch (AUD-018)
+  ---
+  duration_ms: 0.813543
+  type: 'test'
+  ...
+# Subtest: contact cleaning preserves display-independent dial, email, and map action rules
+ok 117 - contact cleaning preserves display-independent dial, email, and map action rules
+  ---
+  duration_ms: 0.372275
+  type: 'test'
+  ...
+# Subtest: people and places use contact arrays and summarize the first relevant method
+ok 118 - people and places use contact arrays and summarize the first relevant method
+  ---
+  duration_ms: 0.349144
+  type: 'test'
+  ...
+# Subtest: people quotes are optional schema-v4 data with an initialized empty array
+ok 119 - people quotes are optional schema-v4 data with an initialized empty array
+  ---
+  duration_ms: 0.611409
+  type: 'test'
+  ...
+# Subtest: relationship names stay neutral without discarding legacy data (AUD-003)
+ok 120 - relationship names stay neutral without discarding legacy data (AUD-003)
+  ---
+  duration_ms: 0.299651
+  type: 'test'
+  ...
+# Subtest: APP_VERSION follows semantic versioning (MAJOR.MINOR.PATCH)
+ok 121 - APP_VERSION follows semantic versioning (MAJOR.MINOR.PATCH)
+  ---
+  duration_ms: 0.095234
+  type: 'test'
+  ...
+# Subtest: Quick Menu preserves keyboard infrastructure and adds schema-aware create actions (AUD-004/AUD-023)
+ok 122 - Quick Menu preserves keyboard infrastructure and adds schema-aware create actions (AUD-004/AUD-023)
+  ---
+  duration_ms: 6.492469
+  type: 'test'
+  ...
+# Local storage save failed. Error: Quota exceeded
+#     at harness.storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/ics-export.test.mjs:265:45)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:142:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:308:21)
+#     at persist (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:101:43)
+#     at savePreferences (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1187:23)
+#     at $.onclick (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1215:15)
+#     at FakeElement.click (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/ics-export.test.mjs:120:54)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/ics-export.test.mjs:266:54
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/ics-export.test.mjs:177:24
+#     at withGlobals (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/ics-export.test.mjs:158:22)
+# Subtest: bulk ICS sheet persists filters, preserves chip focus, and downloads only matching events (AUD-009)
+ok 123 - bulk ICS sheet persists filters, preserves chip focus, and downloads only matching events (AUD-009)
+  ---
+  duration_ms: 13.2284
+  type: 'test'
+  ...
+# Subtest: bulk ICS sheet rejects reversed and empty exports without downloading or closing (AUD-009)
+ok 124 - bulk ICS sheet rejects reversed and empty exports without downloading or closing (AUD-009)
+  ---
+  duration_ms: 1.736115
+  type: 'test'
+  ...
+# Subtest: bulk ICS storage failure blocks download and Retry commits preferences first (PL-005)
+ok 125 - bulk ICS storage failure blocks download and Retry commits preferences first (PL-005)
+  ---
+  duration_ms: 5.112878
+  type: 'test'
+  ...
+# Subtest: event detail exports one stable UID and refuses an empty parked export (AUD-009)
+ok 126 - event detail exports one stable UID and refuses an empty parked export (AUD-009)
+  ---
+  duration_ms: 1.855726
+  type: 'test'
+  ...
+# Subtest: ICS export escapes own UIDs and preserves their exact IDs on reimport (final audit)
+ok 127 - ICS export escapes own UIDs and preserves their exact IDs on reimport (final audit)
+  ---
+  duration_ms: 1.482733
+  type: 'test'
+  ...
+# Subtest: ICS export omits malformed temporal fields instead of emitting injected lines (final audit)
+ok 128 - ICS export omits malformed temporal fields instead of emitting injected lines (final audit)
+  ---
+  duration_ms: 0.405755
+  type: 'test'
+  ...
+# Subtest: event edit and ICS filter controls retain accessible wiring and target sizes (AUD-009)
+ok 129 - event edit and ICS filter controls retain accessible wiring and target sizes (AUD-009)
+  ---
+  duration_ms: 1.641479
+  type: 'test'
+  ...
+# Subtest: exercise history opens the selected workout with rest controls (AUD-027)
+ok 130 - exercise history opens the selected workout with rest controls (AUD-027)
+  ---
+  duration_ms: 19.674148
+  type: 'test'
+  ...
+# Subtest: ICS import unfolds lines, decodes text, and converts exclusive all-day ends (AUD-028)
+ok 131 - ICS import unfolds lines, decodes text, and converts exclusive all-day ends (AUD-028)
+  ---
+  duration_ms: 3.782514
+  type: 'test'
+  ...
+# Subtest: ICS import supports floating times and simple recurrence (AUD-028)
+ok 132 - ICS import supports floating times and simple recurrence (AUD-028)
+  ---
+  duration_ms: 0.389881
+  type: 'test'
+  ...
+# Subtest: ICS import converts UTC and named-timezone times to local wall time (AUD-028)
+ok 133 - ICS import converts UTC and named-timezone times to local wall time (AUD-028)
+  ---
+  duration_ms: 13.626368
+  type: 'test'
+  ...
+# Subtest: ICS import skips invalid, duplicate, cancelled, override, and unsupported-recurrence events (AUD-028)
+ok 134 - ICS import skips invalid, duplicate, cancelled, override, and unsupported-recurrence events (AUD-028)
+  ---
+  duration_ms: 0.633809
+  type: 'test'
+  ...
+# Subtest: PerkyLater ICS round-trips preserve local-only fields, place identity, and modification time (Phase 5 audit)
+ok 135 - PerkyLater ICS round-trips preserve local-only fields, place identity, and modification time (Phase 5 audit)
+  ---
+  duration_ms: 1.730007
+  type: 'test'
+  ...
+# Subtest: ICS import skips missing and invalid modification timestamps but accepts each supported alternative (PL-007)
+ok 136 - ICS import skips missing and invalid modification timestamps but accepts each supported alternative (PL-007)
+  ---
+  duration_ms: 0.451898
+  type: 'test'
+  ...
+# Subtest: timestamp-less same-UID changes are explicitly skipped while timestamped updates still merge (PL-007)
+ok 137 - timestamp-less same-UID changes are explicitly skipped while timestamped updates still merge (PL-007)
+  ---
+  duration_ms: 0.379613
+  type: 'test'
+  ...
+# Subtest: ICS import rejects malformed calendars and preserves existing PerkyLater export IDs
+ok 138 - ICS import rejects malformed calendars and preserves existing PerkyLater export IDs
+  ---
+  duration_ms: 1.020327
+  type: 'test'
+  ...
+# Could not save the IndexedDB pre-import snapshot; trying local storage. Error: Forced IndexedDB write failure: before-import
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/idb-mock.mjs:29:47
+#     at node:internal/process/task_queues:149:7
+#     at AsyncResource.runInAsyncScope (node:async_hooks:214:14)
+#     at AsyncResource.runMicrotask (node:internal/process/task_queues:146:8)
+# Could not save the IndexedDB pre-import snapshot; trying local storage. Error: Forced IndexedDB write failure: before-import
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/idb-mock.mjs:29:47
+#     at node:internal/process/task_queues:149:7
+#     at AsyncResource.runInAsyncScope (node:async_hooks:214:14)
+#     at AsyncResource.runMicrotask (node:internal/process/task_queues:146:8)
+# Could not save the local pre-import snapshot. Error: Quota exceeded
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/import-safety.test.mjs:47:47)
+#     at saveBeforeImport (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:465:18)
+#     at async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/import-safety.test.mjs:52:18)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+# Could not verify IndexedDB recovery cleanup for before-import. Error: Forced IndexedDB delete failure: before-import
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/idb-mock.mjs:40:26
+#     at node:internal/process/task_queues:149:7
+#     at AsyncResource.runInAsyncScope (node:async_hooks:214:14)
+#     at AsyncResource.runMicrotask (node:internal/process/task_queues:146:8)
+# Subtest: pre-import safety copies are durable, newest after reload, and failure is non-destructive (PL-004)
+ok 139 - pre-import safety copies are durable, newest after reload, and failure is non-destructive (PL-004)
+  ---
+  duration_ms: 20.052739
+  type: 'test'
+  ...
+# Could not verify IndexedDB recovery cleanup for before-import. Error: Forced IndexedDB delete failure: before-import
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/idb-mock.mjs:40:26
+#     at node:internal/process/task_queues:149:7
+#     at AsyncResource.runInAsyncScope (node:async_hooks:214:14)
+#     at AsyncResource.runMicrotask (node:internal/process/task_queues:146:8)
+# Could not verify local recovery cleanup for perkylater-mvp-v1-sync-conflict. Error: Denied
+#     at storage.removeItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/import-safety.test.mjs:125:47)
+#     at clearStoredKey (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:483:18)
+#     at async Promise.all (index 2)
+#     at async clearRecoveryData (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:494:17)
+#     at async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/import-safety.test.mjs:128:18)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+# Could not verify IndexedDB recovery cleanup for app. Error: Forced IndexedDB delete failure: app
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/idb-mock.mjs:40:26
+#     at node:internal/process/task_queues:149:7
+#     at AsyncResource.runInAsyncScope (node:async_hooks:214:14)
+#     at AsyncResource.runMicrotask (node:internal/process/task_queues:146:8)
+# Could not verify local recovery cleanup for perkylater-mvp-v1. Error: Denied
+#     at storage.removeItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/import-safety.test.mjs:145:28)
+#     at clearStoredKey (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:483:18)
+#     at async Promise.all (index 0)
+#     at async clearAllData (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:503:17)
+#     at async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/import-safety.test.mjs:148:18)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+# Subtest: clearBeforeImport waits for IndexedDB deletion and preserves an aborted snapshot (P2-AUD-003)
+ok 140 - clearBeforeImport waits for IndexedDB deletion and preserves an aborted snapshot (P2-AUD-003)
+  ---
+  duration_ms: 3.443034
+  type: 'test'
+  ...
+# Subtest: recovery cleanup verifies every backend and preserves partial remnants for Retry (P2-AUD-003)
+ok 141 - recovery cleanup verifies every backend and preserves partial remnants for Retry (P2-AUD-003)
+  ---
+  duration_ms: 2.738972
+  type: 'test'
+  ...
+# Local storage save failed. Error: Quota exceeded
+#     at harness.storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:373:26)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:142:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:308:21)
+#     at persist (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:101:43)
+#     at confirm.onclick (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1252:23)
+#     at async file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:262:18
+#     at async withGlobals (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:151:16)
+#     at async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:256:3)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+# Could not save the local pre-import snapshot. Error: Quota exceeded
+#     at harness.storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:364:45)
+#     at saveBeforeImport (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:465:18)
+#     at confirm.onclick (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1242:26)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:404:19
+#     at async withGlobals (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:151:16)
+#     at async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:398:3)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+# Could not save the local pre-import snapshot. Error: Quota exceeded
+#     at harness.storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:364:45)
+#     at saveBeforeImport (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:465:18)
+#     at Object.restore (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1536:17)
+# Local storage save failed. Error: Quota exceeded
+#     at harness.storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:373:26)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:142:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:308:21)
+#     at persist (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:101:43)
+#     at Object.restore (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1538:14)
+#     at async file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:439:18
+#     at async withGlobals (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:151:16)
+#     at async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:434:3)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+# Could not save the local pre-import snapshot. Error: Quota exceeded
+#     at harness.storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:364:45)
+#     at saveBeforeImport (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:465:18)
+#     at Object.prev (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1548:15)
+#     at async file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:470:5
+#     at async withGlobals (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:151:16)
+#     at async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:459:3)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+# Local storage save failed. Error: Quota exceeded
+#     at harness.storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:373:26)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:142:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:308:21)
+#     at persist (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:101:43)
+#     at Object.prev (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1550:12)
+#     at async file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:488:18
+#     at async withGlobals (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:151:16)
+#     at async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:479:3)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+# Local storage save failed. Error: Quota exceeded
+#     at harness.storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:373:26)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:142:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:308:21)
+#     at run (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:109:17)
+#     at persistWithCleanup (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:118:22)
+#     at Object.wipe (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1555:12)
+#     at async file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:512:18
+#     at async withGlobals (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:151:16)
+#     at async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:503:3)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+# Could not verify local recovery cleanup for perkylater-mvp-v1-corrupt. Error: Denied
+#     at harness.storage.removeItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:542:56)
+#     at clearStoredKey (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:483:18)
+#     at clearRecoveryData (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:496:5)
+#     at run (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:114:25)
+#     at async confirmSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:88:17)
+#     at async file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:549:20
+#     at async withGlobals (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:151:16)
+#     at async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:532:3)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+# Could not save the local pre-import snapshot. Error: Quota exceeded
+#     at harness.storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:364:45)
+#     at saveBeforeImport (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:465:18)
+#     at confirm.onclick (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1242:26)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:584:44
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:172:12
+#     at withGlobals (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:151:22)
+#     at withHarness (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:161:10)
+#     at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:573:9)
+#     at Test.runInAsyncScope (node:async_hooks:214:14)
+#     at Test.run (node:internal/test_runner/test:1047:25)
+# Subtest: merge preview renders escaped actual changes, caps each section, and states unchanged and deletion behavior (AUD-008)
+ok 142 - merge preview renders escaped actual changes, caps each section, and states unchanged and deletion behavior (AUD-008)
+  ---
+  duration_ms: 26.3802
+  type: 'test'
+  ...
+# Subtest: merge confirmation takes one safety copy, prevents duplicate submission, and commits in order (AUD-008)
+ok 143 - merge confirmation takes one safety copy, prevents duplicate submission, and commits in order (AUD-008)
+  ---
+  duration_ms: 5.701508
+  type: 'test'
+  ...
+# Subtest: merge confirmation holds success and avoids duplicate work when the main save fails (PL-005)
+ok 144 - merge confirmation holds success and avoids duplicate work when the main save fails (PL-005)
+  ---
+  duration_ms: 5.103017
+  type: 'test'
+  ...
+# Subtest: cancelling merge preview closes without a safety copy or data mutation (AUD-008)
+ok 145 - cancelling merge preview closes without a safety copy or data mutation (AUD-008)
+  ---
+  duration_ms: 12.055556
+  type: 'test'
+  ...
+# Subtest: calendar import previews events and places before one confirmed safety-copy merge (AUD-028)
+ok 146 - calendar import previews events and places before one confirmed safety-copy merge (AUD-028)
+  ---
+  duration_ms: 6.403968
+  type: 'test'
+  ...
+# Subtest: calendar import rejects malformed and empty files without opening a merge (AUD-028)
+ok 147 - calendar import rejects malformed and empty files without opening a merge (AUD-028)
+  ---
+  duration_ms: 0.722808
+  type: 'test'
+  ...
+# Subtest: calendar import reports the skipped count when every event lacks a modification timestamp (PL-007)
+ok 148 - calendar import reports the skipped count when every event lacks a modification timestamp (PL-007)
+  ---
+  duration_ms: 0.406484
+  type: 'test'
+  ...
+# Subtest: merge confirmation aborts without a durable safety copy and can be retried (PL-004)
+ok 149 - merge confirmation aborts without a durable safety copy and can be retried (PL-004)
+  ---
+  duration_ms: 2.978428
+  type: 'test'
+  ...
+# Subtest: replace restore aborts before mutation when its safety copy fails (PL-004)
+ok 150 - replace restore aborts before mutation when its safety copy fails (PL-004)
+  ---
+  duration_ms: 0.843253
+  type: 'test'
+  ...
+# Subtest: replace holds success and recovery cleanup until the main save commits (PL-005)
+ok 151 - replace holds success and recovery cleanup until the main save commits (PL-005)
+  ---
+  duration_ms: 1.884309
+  type: 'test'
+  ...
+# Subtest: previous restore aborts and retains the earlier safety copy when a new copy fails (PL-004)
+ok 152 - previous restore aborts and retains the earlier safety copy when a new copy fails (PL-004)
+  ---
+  duration_ms: 0.720326
+  type: 'test'
+  ...
+# Subtest: previous restore holds success and Undo cleanup until the main save commits (PL-005)
+ok 153 - previous restore holds success and Undo cleanup until the main save commits (PL-005)
+  ---
+  duration_ms: 1.51816
+  type: 'test'
+  ...
+# Subtest: wipe preserves recovery evidence and Undo until the main save commits (PL-005)
+ok 154 - wipe preserves recovery evidence and Undo until the main save commits (PL-005)
+  ---
+  duration_ms: 1.75069
+  type: 'test'
+  ...
+# Subtest: wipe warns about incomplete recovery cleanup and renders current recovery actions after Retry (P2-AUD-003/P2-AUD-005)
+ok 155 - wipe warns about incomplete recovery cleanup and renders current recovery actions after Retry (P2-AUD-003/P2-AUD-005)
+  ---
+  duration_ms: 1.618604
+  type: 'test'
+  ...
+# Subtest: calendar import aborts its confirmed merge when the safety copy fails (PL-004)
+ok 156 - calendar import aborts its confirmed merge when the safety copy fails (PL-004)
+  ---
+  duration_ms: 1.14791
+  type: 'test'
+  ...
+# Subtest: Morning Brew models only live overdue tasks and active or started energy candidates (AUD-031)
+ok 157 - Morning Brew models only live overdue tasks and active or started energy candidates (AUD-031)
+  ---
+  duration_ms: 3.954699
+  type: 'test'
+  ...
+# Subtest: Morning Brew markup escapes records and exposes live status and toggle semantics (AUD-031)
+ok 158 - Morning Brew markup escapes records and exposes live status and toggle semantics (AUD-031)
+  ---
+  duration_ms: 0.792028
+  type: 'test'
+  ...
+# Subtest: Morning Brew explains and blocks existing over-selection until recovery (Phase 6 audit)
+ok 159 - Morning Brew explains and blocks existing over-selection until recovery (Phase 6 audit)
+  ---
+  duration_ms: 7.896522
+  type: 'test'
+  ...
+# Subtest: Morning Brew evaluates habits on the captured agenda date (Phase 6 audit)
+ok 160 - Morning Brew evaluates habits on the captured agenda date (Phase 6 audit)
+  ---
+  duration_ms: 0.262165
+  type: 'test'
+  ...
+# Subtest: Morning Brew agenda and candidate empty states remain usable (AUD-031)
+ok 161 - Morning Brew agenda and candidate empty states remain usable (AUD-031)
+  ---
+  duration_ms: 1.136333
+  type: 'test'
+  ...
+# Local storage save failed. Error: Quota exceeded
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/persistence.test.mjs:183:37)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:142:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:308:21)
+#     at persist (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:101:43)
+#     at run (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:129:12)
+# Local storage save failed. Error: Quota exceeded
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/persistence.test.mjs:231:32)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:142:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:308:21)
+#     at persist (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:101:43)
+#     at run (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:129:12)
+# Local storage save failed. Error: Quota exceeded
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/persistence.test.mjs:258:37)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:142:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:308:21)
+#     at persist (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:101:43)
+#     at run (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:129:12)
+# Subtest: confirmed save waits for the commit before running success work (PL-005)
+ok 162 - confirmed save waits for the commit before running success work (PL-005)
+  ---
+  duration_ms: 1.979122
+  type: 'test'
+  ...
+# Subtest: unsaved panel retries and exports the attempted in-memory data (PL-005)
+ok 163 - unsaved panel retries and exports the attempted in-memory data (PL-005)
+  ---
+  duration_ms: 4.422923
+  type: 'test'
+  ...
+# Subtest: unsaved resolution traps focus, blocks outside interactions, and offers a confirmed Reload (P2-AUD-001)
+ok 164 - unsaved resolution traps focus, blocks outside interactions, and offers a confirmed Reload (P2-AUD-001)
+  ---
+  duration_ms: 1.648294
+  type: 'test'
+  ...
+# Subtest: default Retry persists current data before clearing the panel and running success work (PL-005)
+ok 165 - default Retry persists current data before clearing the panel and running success work (PL-005)
+  ---
+  duration_ms: 1.581345
+  type: 'test'
+  ...
+# Subtest: an unresolved unsaved delete blocks later deletes until its Retry completes (P2-AUD-001)
+ok 166 - an unresolved unsaved delete blocks later deletes until its Retry completes (P2-AUD-001)
+  ---
+  duration_ms: 2.01733
+  type: 'test'
+  ...
+# Subtest: pending confirmation contains trusted interactions without blocking scrolling or Tab (P2-AUD-004)
+ok 167 - pending confirmation contains trusted interactions without blocking scrolling or Tab (P2-AUD-004)
+  ---
+  duration_ms: 0.447745
+  type: 'test'
+  ...
+# Subtest: overlapping deletes cannot commit or clear an earlier failed attempt (P2-AUD-004)
+ok 168 - overlapping deletes cannot commit or clear an earlier failed attempt (P2-AUD-004)
+  ---
+  duration_ms: 1.009287
+  type: 'test'
+  ...
+# Subtest: confirmed delete retries one attempt and records Undo only after persistence (PL-005)
+ok 169 - confirmed delete retries one attempt and records Undo only after persistence (PL-005)
+  ---
+  duration_ms: 0.836136
+  type: 'test'
+  ...
+# Local storage save failed. Error: Quota exceeded
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/quick-persistence.test.mjs:81:37)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:142:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:308:21)
+#     at persist (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:101:43)
+#     at persistRender (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1157:21)
+#     at snooze (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1476:301)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/app-helpers.js:25:81
+#     at runUndoableAction (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/core.js:30:22)
+#     at run (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/app-helpers.js:25:39)
+# Local storage save failed. Error: Quota exceeded
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/quick-persistence.test.mjs:108:32)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:142:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:308:21)
+#     at persist (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:101:43)
+#     at persistRender (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1157:21)
+#     at snooze (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1476:301)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/app-helpers.js:25:81
+#     at runUndoableAction (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/core.js:30:22)
+#     at run (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/app-helpers.js:25:39)
+# Subtest: quick-action failure has no success effects and Retry completes Undo once (PL-005)
+ok 170 - quick-action failure has no success effects and Retry completes Undo once (PL-005)
+  ---
+  duration_ms: 24.233464
+  type: 'test'
+  ...
+# Subtest: overlapping quick actions cannot commit or clear an earlier failed attempt (P2-AUD-004)
+ok 171 - overlapping quick actions cannot commit or clear an earlier failed attempt (P2-AUD-004)
+  ---
+  duration_ms: 12.216171
+  type: 'test'
+  ...
+# Subtest: repeating Done persists the completion and spawned occurrence in one write (PL-005)
+ok 172 - repeating Done persists the completion and spawned occurrence in one write (PL-005)
+  ---
+  duration_ms: 1.493107
+  type: 'test'
+  ...
+# Subtest: rest timer supports +30s, Stop, stale callbacks, and one completion cue (AUD-027)
+ok 173 - rest timer supports +30s, Stop, stale callbacks, and one completion cue (AUD-027)
+  ---
+  duration_ms: 1.60086
+  type: 'test'
+  ...
+# Subtest: rest cue prepares Web Audio and vibrates on completion, with a silent fallback (AUD-027)
+ok 174 - rest cue prepares Web Audio and vibrates on completion, with a silent fallback (AUD-027)
+  ---
+  duration_ms: 0.525467
+  type: 'test'
+  ...
+# Subtest: habit history day toggles share undo feedback and refresh after each restore (AUD-007)
+ok 175 - habit history day toggles share undo feedback and refresh after each restore (AUD-007)
+  ---
+  duration_ms: 27.585608
+  type: 'test'
+  ...
+# Subtest: entity drill-down restores each parent through 44px Back breadcrumbs (AUD-008/AUD-029)
+ok 176 - entity drill-down restores each parent through 44px Back breadcrumbs (AUD-008/AUD-029)
+  ---
+  duration_ms: 4.784907
+  type: 'test'
+  ...
+# Subtest: Back honors dirty cancellation and explicit full close clears entity history (AUD-008/AUD-029)
+ok 177 - Back honors dirty cancellation and explicit full close clears entity history (AUD-008/AUD-029)
+  ---
+  duration_ms: 1.487245
+  type: 'test'
+  ...
+# Subtest: Back closes cleanly when its parent was deleted and forward dirty jumps confirm first (AUD-008/AUD-029)
+ok 178 - Back closes cleanly when its parent was deleted and forward dirty jumps confirm first (AUD-008/AUD-029)
+  ---
+  duration_ms: 0.700001
+  type: 'test'
+  ...
+# Subtest: editor save rejects a same-ID remote replacement without a refresh notification (PL-006)
+ok 179 - editor save rejects a same-ID remote replacement without a refresh notification (PL-006)
+  ---
+  duration_ms: 1.301815
+  type: 'test'
+  ...
+# Subtest: remote refresh marks only affected editors and reopening uses a fresh baseline (PL-006)
+ok 180 - remote refresh marks only affected editors and reopening uses a fresh baseline (PL-006)
+  ---
+  duration_ms: 0.602453
+  type: 'test'
+  ...
+# Subtest: linked-task, relation, and global-search markup escapes imported IDs (final audit)
+ok 181 - linked-task, relation, and global-search markup escapes imported IDs (final audit)
+  ---
+  duration_ms: 1.373292
+  type: 'test'
+  ...
+# Subtest: Global Search and Quick Capture focus mounted inputs synchronously (final audit)
+ok 182 - Global Search and Quick Capture focus mounted inputs synchronously (final audit)
+  ---
+  duration_ms: 2.124919
+  type: 'test'
+  ...
+# Subtest: routine saves stamp new and edited records so merges retain exercise changes (final audit)
+ok 183 - routine saves stamp new and edited records so merges retain exercise changes (final audit)
+  ---
+  duration_ms: 19.750332
+  type: 'test'
+  ...
+# Subtest: day overrides use object-scoped undo and skip invalid or unchanged saves (AUD-007)
+ok 184 - day overrides use object-scoped undo and skip invalid or unchanged saves (AUD-007)
+  ---
+  duration_ms: 4.755299
+  type: 'test'
+  ...
+# Subtest: Morning Brew completes all three steps with undoable tasks and a daily finish state (AUD-031)
+ok 185 - Morning Brew completes all three steps with undoable tasks and a daily finish state (AUD-031)
+  ---
+  duration_ms: 7.093875
+  type: 'test'
+  ...
+# Subtest: Morning Brew refreshes the current step after undo (AUD-031)
+ok 186 - Morning Brew refreshes the current step after undo (AUD-031)
+  ---
+  duration_ms: 3.917187
+  type: 'test'
+  ...
+# Subtest: Morning Brew overdue actions preserve snooze, park, and repeating Done behavior (AUD-031)
+ok 187 - Morning Brew overdue actions preserve snooze, park, and repeating Done behavior (AUD-031)
+  ---
+  duration_ms: 23.177506
+  type: 'test'
+  ...
+# Subtest: Morning Brew enforces three Do next picks and filters candidates by energy (AUD-031)
+ok 188 - Morning Brew enforces three Do next picks and filters candidates by energy (AUD-031)
+  ---
+  duration_ms: 9.632738
+  type: 'test'
+  ...
+# Subtest: Morning Brew requires recovery from existing over-selection before advancing (Phase 6 audit)
+ok 189 - Morning Brew requires recovery from existing over-selection before advancing (Phase 6 audit)
+  ---
+  duration_ms: 1.557016
+  type: 'test'
+  ...
+# Subtest: Morning Brew Not now and close-during-action dismiss once without reopening (AUD-031)
+ok 190 - Morning Brew Not now and close-during-action dismiss once without reopening (AUD-031)
+  ---
+  duration_ms: 1.982886
+  type: 'test'
+  ...
+# Subtest: saving sheets cannot be discarded while persistence is pending (PL-005)
+ok 191 - saving sheets cannot be discarded while persistence is pending (PL-005)
+  ---
+  duration_ms: 1.34766
+  type: 'test'
+  ...
+# Could not verify local recovery cleanup for perkylater-mvp-v1-before-import. Error: Denied
+#     at localStorage.removeItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/state.test.mjs:227:43)
+#     at clearStoredKey (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:483:18)
+#     at clearBeforeImport (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:489:23)
+#     at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/state.test.mjs:229:24)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+# Subtest: seed preserves legacy person data and uses neutral five-position relation types
+ok 192 - seed preserves legacy person data and uses neutral five-position relation types
+  ---
+  duration_ms: 4.044428
+  type: 'test'
+  ...
+# Subtest: seed reports real mutations and is idempotent
+ok 193 - seed reports real mutations and is idempotent
+  ---
+  duration_ms: 0.368775
+  type: 'test'
+  ...
+# Subtest: seed keeps prototype-named legacy enums cloneable and idempotent (final audit)
+ok 194 - seed keeps prototype-named legacy enums cloneable and idempotent (final audit)
+  ---
+  duration_ms: 1.495688
+  type: 'test'
+  ...
+# Subtest: save invalidates the reused tag cache after local persistence (AUD-025)
+ok 195 - save invalidates the reused tag cache after local persistence (AUD-025)
+  ---
+  duration_ms: 1.120595
+  type: 'test'
+  ...
+# Subtest: seed migrates legacy recipe ingredients and deletes stale source text (AUD-018)
+ok 196 - seed migrates legacy recipe ingredients and deletes stale source text (AUD-018)
+  ---
+  duration_ms: 0.90818
+  type: 'test'
+  ...
+# Subtest: seed removes legacy undefined list filters and preserves valid filters (AUD-005)
+ok 197 - seed removes legacy undefined list filters and preserves valid filters (AUD-005)
+  ---
+  duration_ms: 0.358489
+  type: 'test'
+  ...
+# Subtest: seed omits legacy Group relation types on fresh and existing data (AUD-018)
+ok 198 - seed omits legacy Group relation types on fresh and existing data (AUD-018)
+  ---
+  duration_ms: 0.152161
+  type: 'test'
+  ...
+# Subtest: seed retains the one-time legacy group migration without relation-type backfill (AUD-018)
+ok 199 - seed retains the one-time legacy group migration without relation-type backfill (AUD-018)
+  ---
+  duration_ms: 0.212871
+  type: 'test'
+  ...
+# Subtest: seed upgrades schema-v3 task data without rewriting hierarchy links (AUD-006)
+ok 200 - seed upgrades schema-v3 task data without rewriting hierarchy links (AUD-006)
+  ---
+  duration_ms: 0.292531
+  type: 'test'
+  ...
+# Subtest: seed migrates full and partial legacy contacts for people and places exactly once
+ok 201 - seed migrates full and partial legacy contacts for people and places exactly once
+  ---
+  duration_ms: 0.545486
+  type: 'test'
+  ...
+# Subtest: seed handles empty, partial, and coexisting legacy contact data without inventing rows
+ok 202 - seed handles empty, partial, and coexisting legacy contact data without inventing rows
+  ---
+  duration_ms: 0.26695
+  type: 'test'
+  ...
+# Subtest: seed migrates legacy values merged into empty current contact arrays
+ok 203 - seed migrates legacy values merged into empty current contact arrays
+  ---
+  duration_ms: 0.508656
+  type: 'test'
+  ...
+# Subtest: Merge cannot mutate the pre-import snapshot and restores are isolated (AUD-009)
+ok 204 - Merge cannot mutate the pre-import snapshot and restores are isolated (AUD-009)
+  ---
+  duration_ms: 0.348182
+  type: 'test'
+  ...
+# Subtest: clearBeforeImport reports denied local cleanup and keeps the snapshot discoverable (P2-AUD-003)
+ok 205 - clearBeforeImport reports denied local cleanup and keeps the snapshot discoverable (P2-AUD-003)
+  ---
+  duration_ms: 1.375934
+  type: 'test'
+  ...
+# Subtest: seed refuses newer and unknown schema versions before mutation
+ok 206 - seed refuses newer and unknown schema versions before mutation
+  ---
+  duration_ms: 0.477172
+  type: 'test'
+  ...
+# Saved application data could not be read. StoredDataError: Invalid stored application data
+#     at parseStoreEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:60:50)
+#     at parseLocalEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:66:10)
+#     ... 3 lines matching cause stack trace ...
+#     at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3) {
+#   backend: 'local',
+#   raw: '{"savedAt":2,"data":{"areas":[],"events":[],"habits":[],"tasks":"local-bad","projects":[],"workouts":[],"routines":[],"people":[],"groups":[],"places":[],"recipes":[],"notes":[],"days":{},"rels":[],"relTypes":[],"relRules":[],"settings":{"theme":"System","palette":"Indigo Brew","fx":"Full","weekStart":"Monday","holidayRegion":"NSW","homeFlow":"Off","defKind":"Event","defGroup":"Anytime","defPrio":"Important","energy":"Any","wakeMin":3,"look":"30","taskGroup":"Project","taskSort":"Priority","qa1":"areas","qa2":"projects","qa3":"routines","schemaVersion":4}}}',
+#   [cause]: Error: The stored application data is malformed
+#       at parseStoreEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:56:41)
+#       at parseLocalEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:66:10)
+#       at loadLocalFallback (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:13:17)
+#       at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-corruption-idb.test.mjs:91:5)
+#       at async Test.run (node:internal/test_runner/test:1054:7)
+#       at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+# }
+# Subtest: IndexedDB startup preserves and refuses malformed stored data without saving or broadcasting
+ok 207 - IndexedDB startup preserves and refuses malformed stored data without saving or broadcasting
+  ---
+  duration_ms: 13.505605
+  type: 'test'
+  ...
+# Saved application data could not be read. StoredDataError: Invalid stored application data
+#     at parseLocalEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:65:44)
+#     at loadLocalFallback (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:13:17)
+#     ... 4 lines matching cause stack trace ...
+#     at startSubtestAfterBootstrap (node:internal/test_runner/harness:296:17) {
+#   backend: 'local',
+#   raw: '{',
+#   [cause]: SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 2)
+#       at JSON.parse (<anonymous>)
+#       at parseLocalEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:65:18)
+#       at loadLocalFallback (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:13:17)
+#       at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-corruption-local.test.mjs:39:7)
+#       at Test.runInAsyncScope (node:async_hooks:214:14)
+#       at Test.run (node:internal/test_runner/test:1047:25)
+#       at Test.start (node:internal/test_runner/test:944:17)
+#       at startSubtestAfterBootstrap (node:internal/test_runner/harness:296:17)
+# }
+# IndexedDB could not be inspected during corruption recovery. Error: IndexedDB unavailable
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:27:39
+#     at new Promise (<anonymous>)
+#     at openPerkDB (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:26:22)
+#     at initialiseStorage (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:338:20)
+#     at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-corruption-local.test.mjs:40:13)
+#     at Test.runInAsyncScope (node:async_hooks:214:14)
+#     at Test.run (node:internal/test_runner/test:1047:25)
+#     at Test.start (node:internal/test_runner/test:944:17)
+#     at startSubtestAfterBootstrap (node:internal/test_runner/harness:296:17)
+# Saved application data could not be read. StoredDataError: Invalid stored application data
+#     at parseStoreEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:60:50)
+#     at parseLocalEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:66:10)
+#     ... 3 lines matching cause stack trace ...
+#     at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3) {
+#   backend: 'local',
+#   raw: '{"savedAt":"invalid","data":{"areas":[],"events":[],"habits":[],"tasks":[],"projects":[],"workouts":[],"routines":[],"people":[],"groups":[],"places":[],"recipes":[],"notes":[],"days":{},"rels":[],"relTypes":[],"relRules":[],"settings":{"theme":"System","palette":"Indigo Brew","fx":"Full","weekStart":"Monday","holidayRegion":"NSW","homeFlow":"Off","defKind":"Event","defGroup":"Anytime","defPrio":"Important","energy":"Any","wakeMin":3,"look":"30","taskGroup":"Project","taskSort":"Priority","qa1":"areas","qa2":"projects","qa3":"routines","schemaVersion":4}}}',
+#   [cause]: Error: The stored envelope has an invalid timestamp
+#       at parseStoreEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:54:57)
+#       at parseLocalEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:66:10)
+#       at loadLocalFallback (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:13:17)
+#       at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-corruption-local.test.mjs:39:7)
+#       at async Test.run (node:internal/test_runner/test:1054:7)
+#       at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+# }
+# IndexedDB could not be inspected during corruption recovery. Error: IndexedDB unavailable
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:27:39
+#     at new Promise (<anonymous>)
+#     at openPerkDB (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:26:22)
+#     at initialiseStorage (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:338:20)
+#     at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-corruption-local.test.mjs:40:13)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+# Saved application data could not be read. StoredDataError: Invalid stored application data
+#     at parseStoreEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:60:50)
+#     at parseLocalEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:66:10)
+#     ... 3 lines matching cause stack trace ...
+#     at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3) {
+#   backend: 'local',
+#   raw: '{"savedAt":1,"revision":-1,"data":{"areas":[],"events":[],"habits":[],"tasks":[],"projects":[],"workouts":[],"routines":[],"people":[],"groups":[],"places":[],"recipes":[],"notes":[],"days":{},"rels":[],"relTypes":[],"relRules":[],"settings":{"theme":"System","palette":"Indigo Brew","fx":"Full","weekStart":"Monday","holidayRegion":"NSW","homeFlow":"Off","defKind":"Event","defGroup":"Anytime","defPrio":"Important","energy":"Any","wakeMin":3,"look":"30","taskGroup":"Project","taskSort":"Priority","qa1":"areas","qa2":"projects","qa3":"routines","schemaVersion":4}}}',
+#   [cause]: Error: The stored envelope has an invalid revision
+#       at parseStoreEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:55:111)
+#       at parseLocalEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:66:10)
+#       at loadLocalFallback (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:13:17)
+#       at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-corruption-local.test.mjs:39:7)
+#       at async Test.run (node:internal/test_runner/test:1054:7)
+#       at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+# }
+# IndexedDB could not be inspected during corruption recovery. Error: IndexedDB unavailable
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:27:39
+#     at new Promise (<anonymous>)
+#     at openPerkDB (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:26:22)
+#     at initialiseStorage (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:338:20)
+#     at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-corruption-local.test.mjs:40:13)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+# Saved application data could not be read. StoredDataError: Invalid stored application data
+#     at parseStoreEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:60:50)
+#     at parseLocalEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:66:10)
+#     ... 3 lines matching cause stack trace ...
+#     at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3) {
+#   backend: 'local',
+#   raw: '{"savedAt":1,"data":{"areas":[],"events":[],"habits":[],"tasks":"bad","projects":[],"workouts":[],"routines":[],"people":[],"groups":[],"places":[],"recipes":[],"notes":[],"days":{},"rels":[],"relTypes":[],"relRules":[],"settings":{"theme":"System","palette":"Indigo Brew","fx":"Full","weekStart":"Monday","holidayRegion":"NSW","homeFlow":"Off","defKind":"Event","defGroup":"Anytime","defPrio":"Important","energy":"Any","wakeMin":3,"look":"30","taskGroup":"Project","taskSort":"Priority","qa1":"areas","qa2":"projects","qa3":"routines","schemaVersion":4}}}',
+#   [cause]: Error: The stored application data is malformed
+#       at parseStoreEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:56:41)
+#       at parseLocalEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:66:10)
+#       at loadLocalFallback (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:13:17)
+#       at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-corruption-local.test.mjs:39:7)
+#       at async Test.run (node:internal/test_runner/test:1054:7)
+#       at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+# }
+# IndexedDB could not be inspected during corruption recovery. Error: IndexedDB unavailable
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:27:39
+#     at new Promise (<anonymous>)
+#     at openPerkDB (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:26:22)
+#     at initialiseStorage (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:338:20)
+#     at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-corruption-local.test.mjs:40:13)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+# Saved application data could not be read. StoredDataError: Invalid stored application data
+#     at parseStoreEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:60:50)
+#     at parseLocalEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:66:10)
+#     ... 3 lines matching cause stack trace ...
+#     at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3) {
+#   backend: 'local',
+#   raw: '{"savedAt":1,"data":{"areas":[],"events":[{"title":"Event","date":"2026-02-30"}],"habits":[],"tasks":[],"projects":[],"workouts":[],"routines":[],"people":[],"groups":[],"places":[],"recipes":[],"notes":[],"days":{},"rels":[],"relTypes":[],"relRules":[],"settings":{"theme":"System","palette":"Indigo Brew","fx":"Full","weekStart":"Monday","holidayRegion":"NSW","homeFlow":"Off","defKind":"Event","defGroup":"Anytime","defPrio":"Important","energy":"Any","wakeMin":3,"look":"30","taskGroup":"Project","taskSort":"Priority","qa1":"areas","qa2":"projects","qa3":"routines","schemaVersion":4}}}',
+#   [cause]: Error: The stored application data is malformed
+#       at parseStoreEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:56:41)
+#       at parseLocalEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:66:10)
+#       at loadLocalFallback (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:13:17)
+#       at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-corruption-local.test.mjs:39:7)
+#       at async Test.run (node:internal/test_runner/test:1054:7)
+#       at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+# }
+# IndexedDB could not be inspected during corruption recovery. Error: IndexedDB unavailable
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:27:39
+#     at new Promise (<anonymous>)
+#     at openPerkDB (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:26:22)
+#     at initialiseStorage (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:338:20)
+#     at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-corruption-local.test.mjs:40:13)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+# Saved application data could not be read. StoredDataError: Invalid stored application data
+#     at parseStoreEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:60:50)
+#     at parseLocalEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:66:10)
+#     ... 3 lines matching cause stack trace ...
+#     at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3) {
+#   backend: 'local',
+#   raw: '{"savedAt":1,"data":{"areas":[],"events":[],"habits":[],"tasks":[null],"projects":[],"workouts":[],"routines":[],"people":[],"groups":[],"places":[],"recipes":[],"notes":[],"days":{},"rels":[],"relTypes":[],"relRules":[],"settings":{"theme":"System","palette":"Indigo Brew","fx":"Full","weekStart":"Monday","holidayRegion":"NSW","homeFlow":"Off","defKind":"Event","defGroup":"Anytime","defPrio":"Important","energy":"Any","wakeMin":3,"look":"30","taskGroup":"Project","taskSort":"Priority","qa1":"areas","qa2":"projects","qa3":"routines","schemaVersion":4}}}',
+#   [cause]: Error: The stored application data is malformed
+#       at parseStoreEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:56:41)
+#       at parseLocalEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:66:10)
+#       at loadLocalFallback (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:13:17)
+#       at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-corruption-local.test.mjs:39:7)
+#       at async Test.run (node:internal/test_runner/test:1054:7)
+#       at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+# }
+# IndexedDB could not be inspected during corruption recovery. Error: IndexedDB unavailable
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:27:39
+#     at new Promise (<anonymous>)
+#     at openPerkDB (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:26:22)
+#     at initialiseStorage (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:338:20)
+#     at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-corruption-local.test.mjs:40:13)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+# Saved application data could not be read. StoredDataError: Invalid stored application data
+#     at parseStoreEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:60:50)
+#     at parseLocalEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:66:10)
+#     ... 3 lines matching cause stack trace ...
+#     at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3) {
+#   backend: 'local',
+#   raw: '{"savedAt":1,"data":{"areas":[],"events":[],"habits":[],"tasks":"bad","projects":[],"workouts":[],"routines":[],"people":[],"groups":[],"places":[],"recipes":[],"notes":[],"days":{},"rels":[],"relTypes":[],"relRules":[],"settings":{"theme":"System","palette":"Indigo Brew","fx":"Full","weekStart":"Monday","holidayRegion":"NSW","homeFlow":"Off","defKind":"Event","defGroup":"Anytime","defPrio":"Important","energy":"Any","wakeMin":3,"look":"30","taskGroup":"Project","taskSort":"Priority","qa1":"areas","qa2":"projects","qa3":"routines","schemaVersion":4}}}',
+#   [cause]: Error: The stored application data is malformed
+#       at parseStoreEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:56:41)
+#       at parseLocalEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:66:10)
+#       at loadLocalFallback (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:13:17)
+#       at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-corruption-local.test.mjs:60:5)
+#       at async Test.run (node:internal/test_runner/test:1054:7)
+#       at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+# }
+# Could not preserve corrupt local data. Error: Forced recovery-write failure
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-corruption-local.test.mjs:57:41)
+#     at preserveCorrupt (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:73:52)
+#     at loadLocalFallback (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:18:5)
+#     at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-corruption-local.test.mjs:60:5)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+# IndexedDB could not be inspected during corruption recovery. Error: IndexedDB unavailable
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:27:39
+#     at new Promise (<anonymous>)
+#     at openPerkDB (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:26:22)
+#     at initialiseStorage (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:338:20)
+#     at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-corruption-local.test.mjs:61:11)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+# Saved application data could not be read. SchemaVersionError: Invalid stored application data
+#     at parseStoreEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:58:43)
+#     ... 4 lines matching cause stack trace ...
+#     at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3) {
+#   backend: 'local',
+#   raw: '{"savedAt":1,"revision":7,"data":{"areas":[],"events":[],"habits":[],"tasks":[],"projects":[],"workouts":[],"routines":[],"people":[],"groups":[],"places":[],"recipes":[],"notes":[],"days":{},"rels":[],"relTypes":[],"relRules":[],"settings":{"theme":"System","palette":"Indigo Brew","fx":"Full","weekStart":"Monday","holidayRegion":"NSW","homeFlow":"Off","defKind":"Event","defGroup":"Anytime","defPrio":"Important","energy":"Any","wakeMin":3,"look":"30","taskGroup":"Project","taskSort":"Priority","qa1":"areas","qa2":"projects","qa3":"routines","schemaVersion":999}}}',
+#   schemaVersion: 999,
+#   [cause]: Error: Newer schema versions require an app update
+#       at new SchemaVersionError (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:43:54)
+#       at parseStoreEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:58:43)
+#       at parseLocalEntry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:66:10)
+#       at loadLocalFallback (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:13:17)
+#       at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-corruption-local.test.mjs:74:5)
+#       at async Test.run (node:internal/test_runner/test:1054:7)
+#       at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+# }
+# IndexedDB could not be inspected during corruption recovery. Error: IndexedDB unavailable
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:27:39
+#     at new Promise (<anonymous>)
+#     at openPerkDB (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:26:22)
+#     at initialiseStorage (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:338:20)
+#     at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-corruption-local.test.mjs:75:11)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+# IndexedDB unavailable; using local storage. Error: IndexedDB unavailable
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:27:39
+#     at new Promise (<anonymous>)
+#     at openPerkDB (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:26:22)
+#     at initialiseStorage (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:348:18)
+#     at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-corruption-local.test.mjs:94:13)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+# IndexedDB unavailable; using local storage. Error: IndexedDB unavailable
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:27:39
+#     at new Promise (<anonymous>)
+#     at openPerkDB (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:26:22)
+#     at initialiseStorage (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:348:18)
+#     at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-corruption-local.test.mjs:102:13)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+# IndexedDB unavailable; using local storage. Error: IndexedDB unavailable
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:27:39
+#     at new Promise (<anonymous>)
+#     at openPerkDB (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:26:22)
+#     at initialiseStorage (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:348:18)
+#     at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-corruption-local.test.mjs:94:13)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+# IndexedDB unavailable; using local storage. Error: IndexedDB unavailable
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:27:39
+#     at new Promise (<anonymous>)
+#     at openPerkDB (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:26:22)
+#     at initialiseStorage (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:348:18)
+#     at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-corruption-local.test.mjs:102:13)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+# IndexedDB unavailable; using local storage. Error: IndexedDB unavailable
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:27:39
+#     at new Promise (<anonymous>)
+#     at openPerkDB (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:26:22)
+#     at initialiseStorage (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:348:18)
+#     at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-corruption-local.test.mjs:94:13)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+# IndexedDB unavailable; using local storage. Error: IndexedDB unavailable
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:27:39
+#     at new Promise (<anonymous>)
+#     at openPerkDB (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:26:22)
+#     at initialiseStorage (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:348:18)
+#     at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-corruption-local.test.mjs:102:13)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+# Subtest: local startup preserves and refuses malformed stored data without saving or broadcasting
+ok 208 - local startup preserves and refuses malformed stored data without saving or broadcasting
+  ---
+  duration_ms: 11.355878
+  type: 'test'
+  ...
+# Subtest: Backup exposes a polite persistent-storage status region (PL-013)
+ok 209 - Backup exposes a polite persistent-storage status region (PL-013)
+  ---
+  duration_ms: 0.931472
+  type: 'test'
+  ...
+# Subtest: persistent-storage granted and denied outcomes update Backup with backup guidance (PL-013)
+ok 210 - persistent-storage granted and denied outcomes update Backup with backup guidance (PL-013)
+  ---
+  duration_ms: 1.671632
+  type: 'test'
+  ...
+# Subtest: persistent-storage rejection is logged and exposed without blocking callers (PL-013)
+ok 211 - persistent-storage rejection is logged and exposed without blocking callers (PL-013)
+  ---
+  duration_ms: 0.545951
+  type: 'test'
+  ...
+# Subtest: unsupported persistent storage explains the backup fallback (PL-013)
+ok 212 - unsupported persistent storage explains the backup fallback (PL-013)
+  ---
+  duration_ms: 1.170898
+  type: 'test'
+  ...
+# Subtest: pending persistent-storage requests leave Backup usable and settle later (PL-013)
+ok 213 - pending persistent-storage requests leave Backup usable and settle later (PL-013)
+  ---
+  duration_ms: 3.550065
+  type: 'test'
+  ...
+# Subtest: an older persistence request cannot overwrite a newer result (PL-013)
+ok 214 - an older persistence request cannot overwrite a newer result (PL-013)
+  ---
+  duration_ms: 0.559906
+  type: 'test'
+  ...
+# Subtest: activation removes only outdated PerkyLater caches and preserves other origin projects
+ok 215 - activation removes only outdated PerkyLater caches and preserves other origin projects
+  ---
+  duration_ms: 39.093008
+  type: 'test'
+  ...
+# Subtest: network-first serves fresh responses and updates the cache in the background
+ok 216 - network-first serves fresh responses and updates the cache in the background
+  ---
+  duration_ms: 3.045116
+  type: 'test'
+  ...
+# Subtest: offline falls back to the cache for precached modules
+ok 217 - offline falls back to the cache for precached modules
+  ---
+  duration_ms: 1.027936
+  type: 'test'
+  ...
+# Subtest: offline navigation falls back to the cached app shell
+ok 218 - offline navigation falls back to the cached app shell
+  ---
+  duration_ms: 0.882832
+  type: 'test'
+  ...
+# Subtest: offline with no cache entry returns 503
+ok 219 - offline with no cache entry returns 503
+  ---
+  duration_ms: 0.883958
+  type: 'test'
+  ...
+# Subtest: cache write stays in waitUntil without delaying the fresh response (PL-012)
+ok 220 - cache write stays in waitUntil without delaying the fresh response (PL-012)
+  ---
+  duration_ms: 5.397454
+  type: 'test'
+  ...
+# Subtest: cache write failure is logged without replacing the fresh response (PL-012)
+ok 221 - cache write failure is logged without replacing the fresh response (PL-012)
+  ---
+  duration_ms: 3.351164
+  type: 'test'
+  ...
+# Could not preserve or resolve concurrent changes. Error: Forced conflict UI failure
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/sync-conflict-error.test.mjs:28:38
+#     at resolveConflict (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:166:22)
+#     at async commitWithStorage (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:225:22)
+#     at async operation (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:327:18)
+#     at async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/sync-conflict-error.test.mjs:30:18)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+# Subtest: conflict resolution errors never bypass the conflict through fallback storage
+ok 222 - conflict resolution errors never bypass the conflict through fallback storage
+  ---
+  duration_ms: 10.200417
+  type: 'test'
+  ...
+# IndexedDB unavailable; using local storage. Error: IndexedDB unavailable
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:27:39
+#     at new Promise (<anonymous>)
+#     at openPerkDB (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:26:22)
+#     at initialiseStorage (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:348:18)
+#     at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/sync-conflict.test.mjs:34:11)
+#     at Test.runInAsyncScope (node:async_hooks:214:14)
+#     at Test.run (node:internal/test_runner/test:1047:25)
+#     at Test.start (node:internal/test_runner/test:944:17)
+#     at startSubtestAfterBootstrap (node:internal/test_runner/harness:296:17)
+# Subtest: revisioned saves queue dirty sheets, preserve conflicts, and honor resolution or cancellation
+ok 223 - revisioned saves queue dirty sheets, preserve conflicts, and honor resolution or cancellation
+  ---
+  duration_ms: 42.265215
+  type: 'test'
+  ...
+# Subtest: IndexedDB acceptance cannot delete a newer local fallback written before cleanup
+ok 224 - IndexedDB acceptance cannot delete a newer local fallback written before cleanup
+  ---
+  duration_ms: 30.841863
+  type: 'test'
+  ...
+# IndexedDB save failed; retaining a local backup. Error: Forced IndexedDB write failure
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/sync-idb-fallback.test.mjs:33:42
+#     at node:internal/process/task_queues:149:7
+#     at AsyncResource.runInAsyncScope (node:async_hooks:214:14)
+#     at AsyncResource.runMicrotask (node:internal/process/task_queues:146:8)
+# IndexedDB save failed; retaining a local backup. Error: Forced IndexedDB write failure
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/sync-idb-fallback.test.mjs:33:42
+#     at node:internal/process/task_queues:149:7
+#     at AsyncResource.runInAsyncScope (node:async_hooks:214:14)
+#     at AsyncResource.runMicrotask (node:internal/process/task_queues:146:8)
+# Subtest: failed IndexedDB writes notify peers and sync selects the newer local backup (AUD-024)
+ok 225 - failed IndexedDB writes notify peers and sync selects the newer local backup (AUD-024)
+  ---
+  duration_ms: 83.424224
+  type: 'test'
+  ...
+# Could not preserve the IndexedDB sync conflict. Error: Forced IndexedDB write failure: sync-conflict
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/idb-mock.mjs:29:47
+#     at node:internal/process/task_queues:149:7
+#     at AsyncResource.runInAsyncScope (node:async_hooks:214:14)
+#     at AsyncResource.runMicrotask (node:internal/process/task_queues:146:8)
+# Could not preserve the local sync conflict. Error: Forced local conflict-copy failure
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/sync-later-conflict.test.mjs:45:47)
+#     at preserveConflict (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:159:20)
+#     at async file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:219:13
+#     at async commitWithStorage (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:217:7)
+#     at async operation (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:327:18)
+#     at async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/sync-later-conflict.test.mjs:51:18)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+# Could not save application data. Error: Could not preserve concurrent changes
+#     at preserveConflict (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:160:23)
+#     at async file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:219:13
+#     at async commitWithStorage (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:217:7)
+#     at async operation (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:327:18)
+#     at async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/sync-later-conflict.test.mjs:51:18)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3) {
+#   committed: true
+# }
+# Subtest: later-edit conflict preservation failure is not acknowledged as a successful save
+ok 226 - later-edit conflict preservation failure is not acknowledged as a successful save
+  ---
+  duration_ms: 12.290377
+  type: 'test'
+  ...
+# IndexedDB unavailable; using local storage. Error: IndexedDB unavailable
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:27:39
+#     at new Promise (<anonymous>)
+#     at openPerkDB (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:26:22)
+#     at initialiseStorage (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:348:18)
+#     at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/sync-local.test.mjs:35:11)
+#     at Test.runInAsyncScope (node:async_hooks:214:14)
+#     at Test.run (node:internal/test_runner/test:1047:25)
+#     at Test.start (node:internal/test_runner/test:944:17)
+#     at startSubtestAfterBootstrap (node:internal/test_runner/harness:296:17)
+# Subtest: local-storage fallback saves notify peers and apply the latest remote envelope (AUD-024)
+ok 227 - local-storage fallback saves notify peers and apply the latest remote envelope (AUD-024)
+  ---
+  duration_ms: 90.187168
+  type: 'test'
+  ...
+# Subtest: three-way merge preserves distinct additions and independent field edits
+ok 228 - three-way merge preserves distinct additions and independent field edits
+  ---
+  duration_ms: 2.326165
+  type: 'test'
+  ...
+# Subtest: three-way merge distinguishes clean deletion from delete-update conflicts
+ok 229 - three-way merge distinguishes clean deletion from delete-update conflicts
+  ---
+  duration_ms: 1.522695
+  type: 'test'
+  ...
+# Subtest: conflict resolver can select either side without losing non-conflicting edits
+ok 230 - conflict resolver can select either side without losing non-conflicting edits
+  ---
+  duration_ms: 0.550555
+  type: 'test'
+  ...
+# Subtest: primitive collections merge additions and removals without resurrecting deleted values
+ok 231 - primitive collections merge additions and removals without resurrecting deleted values
+  ---
+  duration_ms: 0.335606
+  type: 'test'
+  ...
+# Subtest: ambiguous object-array edits and duplicate IDs require explicit resolution
+ok 232 - ambiguous object-array edits and duplicate IDs require explicit resolution
+  ---
+  duration_ms: 0.256743
+  type: 'test'
+  ...
+# Subtest: prototype-named keys remain own data during recursive merges
+ok 233 - prototype-named keys remain own data during recursive merges
+  ---
+  duration_ms: 0.247275
+  type: 'test'
+  ...
+# IndexedDB save failed; retaining a local backup. Error: Forced write failure
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/sync-race.test.mjs:34:42
+#     at node:internal/process/task_queues:149:7
+#     at AsyncResource.runInAsyncScope (node:async_hooks:214:14)
+#     at AsyncResource.runMicrotask (node:internal/process/task_queues:146:8)
+# Local storage save failed. Error: Forced local failure
+#     at Object.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/sync-race.test.mjs:60:57)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:142:16)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:218:92
+#     at withSaveLock (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:153:112)
+#     at commitWithStorage (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:217:13)
+#     at operation (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:330:22)
+#     at async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/sync-race.test.mjs:102:20)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+# Subtest: remote sync retries overlapping local saves and aborts after total persistence failure (AUD-024)
+ok 234 - remote sync retries overlapping local saves and aborts after total persistence failure (AUD-024)
+  ---
+  duration_ms: 117.555897
+  type: 'test'
+  ...
+# Subtest: startup retains and reconciles a local fallback that changes before cleanup
+ok 235 - startup retains and reconciles a local fallback that changes before cleanup
+  ---
+  duration_ms: 6.715965
+  type: 'test'
+  ...
+# Subtest: BroadcastChannel sync notifies saves, ignores self, applies remote state, and protects dirty sheets (AUD-024)
+ok 236 - BroadcastChannel sync notifies saves, ignores self, applies remote state, and protects dirty sheets (AUD-024)
+  ---
+  duration_ms: 183.874157
+  type: 'test'
+  ...
+# Subtest: Undo toast expiry hides and disables the action and restores focus (PL-009)
+ok 237 - Undo toast expiry hides and disables the action and restores focus (PL-009)
+  ---
+  duration_ms: 1.194228
+  type: 'test'
+  ...
+# Subtest: Undo toast timer removes an unfocused action after five seconds (PL-009)
+ok 238 - Undo toast timer removes an unfocused action after five seconds (PL-009)
+  ---
+  duration_ms: 0.267995
+  type: 'test'
+  ...
+# Subtest: activating Undo dismisses synchronously and restoration settles independently (PL-009)
+ok 239 - activating Undo dismisses synchronously and restoration settles independently (PL-009)
+  ---
+  duration_ms: 0.767136
+  type: 'test'
+  ...
+# Subtest: ordinary status messages dismiss without creating an action (PL-009)
+ok 240 - ordinary status messages dismiss without creating an action (PL-009)
+  ---
+  duration_ms: 0.504137
+  type: 'test'
+  ...
+# Local storage save failed. Error: Quota exceeded
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/ui.test.mjs:187:39)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:142:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:308:21)
+#     at persist (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:101:43)
+#     at retry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/ui.js:478:26)
+#     at b.onclick (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/ui.js:481:20)
+#     at async file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/ui.test.mjs:188:7
+#     at async withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/ui.test.mjs:28:16)
+#     at async withDocumentAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/ui.test.mjs:37:16)
+#     at async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/ui.test.mjs:184:5)
+# Subtest: custom sheet mutations mark an open sheet dirty and tolerate no sheet (AUD-006)
+ok 241 - custom sheet mutations mark an open sheet dirty and tolerate no sheet (AUD-006)
+  ---
+  duration_ms: 1.042403
+  type: 'test'
+  ...
+# Subtest: search events and read-only sheets never create dirty-close state (AUD-005)
+ok 242 - search events and read-only sheets never create dirty-close state (AUD-005)
+  ---
+  duration_ms: 0.262815
+  type: 'test'
+  ...
+# Subtest: read-only sheets close without requesting discard confirmation (AUD-005)
+ok 243 - read-only sheets close without requesting discard confirmation (AUD-005)
+  ---
+  duration_ms: 0.365915
+  type: 'test'
+  ...
+# Subtest: pre-close hooks delay closing and veto on failure (PL-005)
+ok 244 - pre-close hooks delay closing and veto on failure (PL-005)
+  ---
+  duration_ms: 0.260178
+  type: 'test'
+  ...
+# Subtest: project WIP decisions share capacity, parking, explicit override, and cancellation (AUD-006)
+ok 245 - project WIP decisions share capacity, parking, explicit override, and cancellation (AUD-006)
+  ---
+  duration_ms: 0.352379
+  type: 'test'
+  ...
+# Subtest: inline project creation enforces WIP, selects the record, closes its dropdown, and marks dirty (AUD-006)
+ok 246 - inline project creation enforces WIP, selects the record, closes its dropdown, and marks dirty (AUD-006)
+  ---
+  duration_ms: 5.876059
+  type: 'test'
+  ...
+# Subtest: inline multi-select creation removes its empty placeholder and marks dirty (AUD-006)
+ok 247 - inline multi-select creation removes its empty placeholder and marks dirty (AUD-006)
+  ---
+  duration_ms: 0.604795
+  type: 'test'
+  ...
+# Subtest: custom form controls and repeaters have explicit accessible labels (AUD-003)
+ok 248 - custom form controls and repeaters have explicit accessible labels (AUD-003)
+  ---
+  duration_ms: 1.018683
+  type: 'test'
+  ...
+# Subtest: every required schema field exposes persistent instructions and required semantics (PL-008)
+ok 249 - every required schema field exposes persistent instructions and required semantics (PL-008)
+  ---
+  duration_ms: 1.216726
+  type: 'test'
+  ...
+# Subtest: pixel bursts honor reduced motion and the effects setting before canvas access (AUD-031)
+ok 250 - pixel bursts honor reduced motion and the effects setting before canvas access (AUD-031)
+  ---
+  duration_ms: 0.485353
+  type: 'test'
+  ...
+# Subtest: FAB ARIA state tracks menu existence and modal visibility
+ok 251 - FAB ARIA state tracks menu existence and modal visibility
+  ---
+  duration_ms: 0.221932
+  type: 'test'
+  ...
+# Subtest: modal focus returns to the FAB when its menu item is removed
+ok 252 - modal focus returns to the FAB when its menu item is removed
+  ---
+  duration_ms: 0.458298
+  type: 'test'
+  ...
+# Subtest: contact fields render labelled rows, suggestions, IDs, and kind-appropriate inputs
+ok 253 - contact fields render labelled rows, suggestions, IDs, and kind-appropriate inputs
+  ---
+  duration_ms: 0.285424
+  type: 'test'
+  ...
+# Subtest: quote fields render escaped identifiable rows and an adjacent Add button
+ok 254 - quote fields render escaped identifiable rows and an adjacent Add button
+  ---
+  duration_ms: 0.14044
+  type: 'test'
+  ...
+# Subtest: wireFormHelpers keeps quote input events separate from contact synchronization
+ok 255 - wireFormHelpers keeps quote input events separate from contact synchronization
+  ---
+  duration_ms: 0.20269
+  type: 'test'
+  ...
+# Subtest: contact kind changes update current and newly added row value types
+ok 256 - contact kind changes update current and newly added row value types
+  ---
+  duration_ms: 0.134925
+  type: 'test'
+  ...
+# Subtest: logo fields include clear controls and uploads use WebP with PNG fallback (AUD-022)
+ok 257 - logo fields include clear controls and uploads use WebP with PNG fallback (AUD-022)
+  ---
+  duration_ms: 1.321868
+  type: 'test'
+  ...
+# Subtest: logo errors revoke object URLs and Clear image resets the control (AUD-022)
+ok 258 - logo errors revoke object URLs and Clear image resets the control (AUD-022)
+  ---
+  duration_ms: 0.338077
+  type: 'test'
+  ...
+# Subtest: logo processing errors preserve the old value, revoke the URL, and show a toast (AUD-022)
+ok 259 - logo processing errors preserve the old value, revoke the URL, and show a toast (AUD-022)
+  ---
+  duration_ms: 0.22976
+  type: 'test'
+  ...
+# Subtest: dialog traps wrap focus, handle Escape only on top, and clean up listeners (AUD-002)
+ok 260 - dialog traps wrap focus, handle Escape only on top, and clean up listeners (AUD-002)
+  ---
+  duration_ms: 0.414328
+  type: 'test'
+  ...
+# Subtest: new dialogs stack above existing sheets, Recovery, and Confirmation (AUD-002)
+ok 261 - new dialogs stack above existing sheets, Recovery, and Confirmation (AUD-002)
+  ---
+  duration_ms: 0.128403
+  type: 'test'
+  ...
+# Subtest: in-place sheets refresh their title and intentionally replace removed focus (AUD-002)
+ok 262 - in-place sheets refresh their title and intentionally replace removed focus (AUD-002)
+  ---
+  duration_ms: 0.347405
+  type: 'test'
+  ...
+# Subtest: wakeOn deduplicates rapid requests and wakeStop releases the sentinel (AUD-014)
+ok 263 - wakeOn deduplicates rapid requests and wakeStop releases the sentinel (AUD-014)
+  ---
+  duration_ms: 0.31518
+  type: 'test'
+  ...
+# Subtest: wakeOn releases a sentinel that resolves after wakeStop (AUD-014)
+ok 264 - wakeOn releases a sentinel that resolves after wakeStop (AUD-014)
+  ---
+  duration_ms: 0.110218
+  type: 'test'
+  ...
+# Subtest: wakeOn releases a sentinel that resolves while the document is hidden (AUD-014)
+ok 265 - wakeOn releases a sentinel that resolves while the document is hidden (AUD-014)
+  ---
+  duration_ms: 0.752169
+  type: 'test'
+  ...
+# Could not unlink the backup file. Error: IndexedDB unavailable
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/backup.js:17:21
+#     at new Promise (<anonymous>)
+#     at writeHandle (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/backup.js:16:37)
+#     at unlinkBackupFile (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/backup.js:87:11)
+#     at Object.unlinkbackup (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1507:24)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:1060:13
+#     at async withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:36:16)
+#     at async withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:36:16)
+#     at async withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:36:16)
+#     at async withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:36:16)
+# Local storage save failed. Error: Quota exceeded
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:1211:37)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:142:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:308:21)
+#     at addRecord (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/capture.js:11:10)
+#     at addCapturedRecord (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/capture.js:38:31)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:1212:24
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:62:12
+#     at withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:36:22)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:60:141
+#     at withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:36:22)
+# Subtest: More list filter chips select, deselect, clear, and ignore invalid keys (AUD-005)
+ok 266 - More list filter chips select, deselect, clear, and ignore invalid keys (AUD-005)
+  ---
+  duration_ms: 2.766869
+  type: 'test'
+  ...
+# Subtest: More filter targets use data-lvf and data-tv rather than the legacy dataset.lv (AUD-005)
+ok 267 - More filter targets use data-lvf and data-tv rather than the legacy dataset.lv (AUD-005)
+  ---
+  duration_ms: 0.279961
+  type: 'test'
+  ...
+# Subtest: More list views fall back for unknown saved grouping fields (final audit)
+ok 268 - More list views fall back for unknown saved grouping fields (final audit)
+  ---
+  duration_ms: 2.807668
+  type: 'test'
+  ...
+# Subtest: recipe search indexes every required field and renders it on the card (AUD-007)
+ok 269 - recipe search indexes every required field and renders it on the card (AUD-007)
+  ---
+  duration_ms: 0.440178
+  type: 'test'
+  ...
+# Subtest: recipe scaling is shared by cards and grocery actions and honors explicit group state (AUD-017)
+ok 270 - recipe scaling is shared by cards and grocery actions and honors explicit group state (AUD-017)
+  ---
+  duration_ms: 0.471123
+  type: 'test'
+  ...
+# Subtest: rendered task search updates completed visibility and counts (AUD-017)
+ok 271 - rendered task search updates completed visibility and counts (AUD-017)
+  ---
+  duration_ms: 0.448897
+  type: 'test'
+  ...
+# Subtest: live search preserves group state across toggle events and renders (AUD-007)
+ok 272 - live search preserves group state across toggle events and renders (AUD-007)
+  ---
+  duration_ms: 0.462061
+  type: 'test'
+  ...
+# Subtest: task groups keep their keys and saved open state when rendered during search (AUD-007)
+ok 273 - task groups keep their keys and saved open state when rendered during search (AUD-007)
+  ---
+  duration_ms: 2.37181
+  type: 'test'
+  ...
+# Subtest: imported icons, task IDs, and group titles cannot inject HTML (Phase 4 audit)
+ok 274 - imported icons, task IDs, and group titles cannot inject HTML (Phase 4 audit)
+  ---
+  duration_ms: 0.783711
+  type: 'test'
+  ...
+# Subtest: legacy habit, upcoming, recipe, and task markup escapes imported values (final audit)
+ok 275 - legacy habit, upcoming, recipe, and task markup escapes imported values (final audit)
+  ---
+  duration_ms: 18.186864
+  type: 'test'
+  ...
+# Subtest: collection rows and linked pills reject imported markup and unsafe colors (final audit)
+ok 276 - collection rows and linked pills reject imported markup and unsafe colors (final audit)
+  ---
+  duration_ms: 0.410311
+  type: 'test'
+  ...
+# Subtest: Fitness routines tolerate linked legacy workouts without dates (final audit)
+ok 277 - Fitness routines tolerate linked legacy workouts without dates (final audit)
+  ---
+  duration_ms: 1.338418
+  type: 'test'
+  ...
+# Subtest: workout editing separates routine and session notes and preserves historical titles (AUD-010)
+ok 278 - workout editing separates routine and session notes and preserves historical titles (AUD-010)
+  ---
+  duration_ms: 0.329408
+  type: 'test'
+  ...
+# Subtest: legacy workout history opens with its historical sets intact (Phase 5 audit)
+ok 279 - legacy workout history opens with its historical sets intact (Phase 5 audit)
+  ---
+  duration_ms: 0.121681
+  type: 'test'
+  ...
+# Subtest: exercise history links logged workouts and preserves read-only legacy rows (AUD-027)
+ok 280 - exercise history links logged workouts and preserves read-only legacy rows (AUD-027)
+  ---
+  duration_ms: 2.607105
+  type: 'test'
+  ...
+# Subtest: Calendar keeps parked events recoverable (AUD-017)
+ok 281 - Calendar keeps parked events recoverable (AUD-017)
+  ---
+  duration_ms: 1.10665
+  type: 'test'
+  ...
+# Subtest: focus restoration matches dataset keys for actions, filters, selects, and navigation (AUD-001)
+ok 282 - focus restoration matches dataset keys for actions, filters, selects, and navigation (AUD-001)
+  ---
+  duration_ms: 0.353692
+  type: 'test'
+  ...
+# Subtest: More and Tasks custom filter dropdowns have labelled summaries (AUD-003)
+ok 283 - More and Tasks custom filter dropdowns have labelled summaries (AUD-003)
+  ---
+  duration_ms: 0.770572
+  type: 'test'
+  ...
+# Subtest: parked and dropped task cards expose Restore and tasks expose a Parked toggle (AUD-023)
+ok 284 - parked and dropped task cards expose Restore and tasks expose a Parked toggle (AUD-023)
+  ---
+  duration_ms: 0.323365
+  type: 'test'
+  ...
+# Subtest: Weekly Review task titles open the task editor (AUD-023)
+ok 285 - Weekly Review task titles open the task editor (AUD-023)
+  ---
+  duration_ms: 1.256003
+  type: 'test'
+  ...
+# Subtest: Restore clears both parked and dropped state, saves, renders, and rejects invalid transitions (AUD-023)
+ok 286 - Restore clears both parked and dropped state, saves, renders, and rejects invalid transitions (AUD-023)
+  ---
+  duration_ms: 1.970669
+  type: 'test'
+  ...
+# Subtest: task cards and groups use current first-ID-wins entity indexes (AUD-019)
+ok 287 - task cards and groups use current first-ID-wins entity indexes (AUD-019)
+  ---
+  duration_ms: 0.477887
+  type: 'test'
+  ...
+# Subtest: task card linked pills are sibling buttons and metadata stays non-interactive (AUD-005)
+ok 288 - task card linked pills are sibling buttons and metadata stays non-interactive (AUD-005)
+  ---
+  duration_ms: 0.292733
+  type: 'test'
+  ...
+# Subtest: checklist Convert is a labelled sibling of the checkbox row (AUD-006)
+ok 289 - checklist Convert is a labelled sibling of the checkbox row (AUD-006)
+  ---
+  duration_ms: 0.503681
+  type: 'test'
+  ...
+# Subtest: expanded checklists keep a labelled quick-add row visible when all items are done (AUD-010)
+ok 290 - expanded checklists keep a labelled quick-add row visible when all items are done (AUD-010)
+  ---
+  duration_ms: 0.357727
+  type: 'test'
+  ...
+# Subtest: checklist quick-add validates input, saves, and restores through task undo (AUD-010)
+ok 291 - checklist quick-add validates input, saves, and restores through task undo (AUD-010)
+  ---
+  duration_ms: 1.457571
+  type: 'test'
+  ...
+# Subtest: parent and child task links use current indexes without per-card filtering (AUD-006)
+ok 292 - parent and child task links use current indexes without per-card filtering (AUD-006)
+  ---
+  duration_ms: 0.250918
+  type: 'test'
+  ...
+# Subtest: task export shares hierarchy indexes instead of rebuilding them per task (AUD-006)
+ok 293 - task export shares hierarchy indexes instead of rebuilding them per task (AUD-006)
+  ---
+  duration_ms: 0.273751
+  type: 'test'
+  ...
+# Subtest: task editor passes the edited or retry ID into hierarchy validation (AUD-006)
+ok 294 - task editor passes the edited or retry ID into hierarchy validation (AUD-006)
+  ---
+  duration_ms: 1.070148
+  type: 'test'
+  ...
+# Subtest: checklist conversion creates an isolated child and removes only the selected item (AUD-006)
+ok 295 - checklist conversion creates an isolated child and removes only the selected item (AUD-006)
+  ---
+  duration_ms: 2.096006
+  type: 'test'
+  ...
+# Subtest: undoable actions all map to collection patches (AUD-007/AUD-020)
+ok 296 - undoable actions all map to collection patches (AUD-007/AUD-020)
+  ---
+  duration_ms: 0.123749
+  type: 'test'
+  ...
+# Subtest: checklist conversion rejects invalid parents, indices, and titles without mutation (AUD-006)
+ok 297 - checklist conversion rejects invalid parents, indices, and titles without mutation (AUD-006)
+  ---
+  duration_ms: 0.434592
+  type: 'test'
+  ...
+# Subtest: conversion and checklist toggles restore through tasks collection undo (AUD-006)
+ok 298 - conversion and checklist toggles restore through tasks collection undo (AUD-006)
+  ---
+  duration_ms: 1.500096
+  type: 'test'
+  ...
+# Subtest: checklist and rest actions stamp parents so merges retain their edits (final audit)
+ok 299 - checklist and rest actions stamp parents so merges retain their edits (final audit)
+  ---
+  duration_ms: 2.045535
+  type: 'test'
+  ...
+# Subtest: repeat spawning clears parentTask and does not clone existing children (AUD-006)
+ok 300 - repeat spawning clears parentTask and does not clone existing children (AUD-006)
+  ---
+  duration_ms: 1.16665
+  type: 'test'
+  ...
+# Subtest: completing an unknown recurrence does not spawn an invalid task
+ok 301 - completing an unknown recurrence does not spawn an invalid task
+  ---
+  duration_ms: 0.507072
+  type: 'test'
+  ...
+# Subtest: cancelled async project activation does not clone or push undo (AUD-020)
+ok 302 - cancelled async project activation does not clone or push undo (AUD-020)
+  ---
+  duration_ms: 0.341262
+  type: 'test'
+  ...
+# Subtest: project activation retains its explicit activate-anyway decision (AUD-006)
+ok 303 - project activation retains its explicit activate-anyway decision (AUD-006)
+  ---
+  duration_ms: 0.553989
+  type: 'test'
+  ...
+# Subtest: contact form saving preserves IDs, trims values, and filters empty rows
+ok 304 - contact form saving preserves IDs, trims values, and filters empty rows
+  ---
+  duration_ms: 0.385097
+  type: 'test'
+  ...
+# Subtest: quote form saving preserves IDs and text, creates IDs, and filters blank quotes
+ok 305 - quote form saving preserves IDs and text, creates IDs, and filters blank quotes
+  ---
+  duration_ms: 0.892189
+  type: 'test'
+  ...
+# Subtest: people quote details escape text and context and tolerate malformed optional data
+ok 306 - people quote details escape text and context and tolerate malformed optional data
+  ---
+  duration_ms: 1.157923
+  type: 'test'
+  ...
+# Subtest: contact actions show raw values but clean hrefs and omit unsafe or unsupported methods
+ok 307 - contact actions show raw values but clean hrefs and omit unsafe or unsupported methods
+  ---
+  duration_ms: 0.644046
+  type: 'test'
+  ...
+# Subtest: global search indexes contacts and people quotes without adding quotes to task cards
+ok 308 - global search indexes contacts and people quotes without adding quotes to task cards
+  ---
+  duration_ms: 0.467366
+  type: 'test'
+  ...
+# Subtest: restore rejects newer schemas and malformed data before mutation
+ok 309 - restore rejects newer schemas and malformed data before mutation
+  ---
+  duration_ms: 0.621454
+  type: 'test'
+  ...
+# Subtest: Backup view stays empty and serializes only on explicit generation (AUD-020)
+ok 310 - Backup view stays empty and serializes only on explicit generation (AUD-020)
+  ---
+  duration_ms: 0.541792
+  type: 'test'
+  ...
+# Subtest: Copy backup handles absent, successful, and rejected Clipboard API writes (final audit)
+ok 311 - Copy backup handles absent, successful, and rejected Clipboard API writes (final audit)
+  ---
+  duration_ms: 0.511146
+  type: 'test'
+  ...
+# Subtest: Backup view shows linked-file controls only when the browser supports them (AUD-030)
+ok 312 - Backup view shows linked-file controls only when the browser supports them (AUD-030)
+  ---
+  duration_ms: 0.153793
+  type: 'test'
+  ...
+# Subtest: linked backup actions explain fallback paths when storage or permission is unavailable (AUD-030)
+ok 313 - linked backup actions explain fallback paths when storage or permission is unavailable (AUD-030)
+  ---
+  duration_ms: 1.265132
+  type: 'test'
+  ...
+# Subtest: Home backup nudge and Calendar expose direct backup and ICS import actions (AUD-028)
+ok 314 - Home backup nudge and Calendar expose direct backup and ICS import actions (AUD-028)
+  ---
+  duration_ms: 1.642709
+  type: 'test'
+  ...
+# Subtest: Home backup download clears the nudge after persistence (Phase 5 audit/PL-005)
+ok 315 - Home backup download clears the nudge after persistence (Phase 5 audit/PL-005)
+  ---
+  duration_ms: 1.431254
+  type: 'test'
+  ...
+# Subtest: Home lookahead falls back to a documented range for invalid imported settings (final audit)
+ok 316 - Home lookahead falls back to a documented range for invalid imported settings (final audit)
+  ---
+  duration_ms: 1.39982
+  type: 'test'
+  ...
+# Subtest: Home perk totals evaluate scheduled habits on the rendered date (Phase 6 final audit)
+ok 317 - Home perk totals evaluate scheduled habits on the rendered date (Phase 6 final audit)
+  ---
+  duration_ms: 0.784639
+  type: 'test'
+  ...
+# Subtest: Stale review Do action enforces the three-priority limit (final audit)
+ok 318 - Stale review Do action enforces the three-priority limit (final audit)
+  ---
+  duration_ms: 0.363403
+  type: 'test'
+  ...
+# Subtest: Day Flow renders interactive all-day, due, timed, and habit cards in order (AUD-021)
+ok 319 - Day Flow renders interactive all-day, due, timed, and habit cards in order (AUD-021)
+  ---
+  duration_ms: 0.476539
+  type: 'test'
+  ...
+# Subtest: Day Flow evaluates habits on its captured date (final audit)
+ok 320 - Day Flow evaluates habits on its captured date (final audit)
+  ---
+  duration_ms: 0.271702
+  type: 'test'
+  ...
+# Subtest: Day Flow uses Anytime for unknown and prototype-named habit groups (final audit)
+ok 321 - Day Flow uses Anytime for unknown and prototype-named habit groups (final audit)
+  ---
+  duration_ms: 0.588821
+  type: 'test'
+  ...
+# Subtest: Quick Capture stores parsed Task and Event fields and strips Note tags (AUD-026)
+ok 322 - Quick Capture stores parsed Task and Event fields and strips Note tags (AUD-026)
+  ---
+  duration_ms: 4.346742
+  type: 'test'
+  ...
+# Subtest: Quick Capture reports storage failure and retries one draft without duplication (PL-005)
+ok 323 - Quick Capture reports storage failure and retries one draft without duplication (PL-005)
+  ---
+  duration_ms: 2.470308
+  type: 'test'
+  ...
+# Subtest: capture and grocery tasks normalize malformed priorities and preserve backup validity (final audit)
+ok 324 - capture and grocery tasks normalize malformed priorities and preserve backup validity (final audit)
+  ---
+  duration_ms: 2.431674
+  type: 'test'
+  ...
+# Subtest: quick-input previews show extracted pills and preserve Event-specific behavior (AUD-025)
+ok 325 - quick-input previews show extracted pills and preserve Event-specific behavior (AUD-025)
+  ---
+  duration_ms: 0.396603
+  type: 'test'
+  ...
+# Subtest: four-week review and exercise trends calculate tasks, habits, volume, and e1RM (AUD-026)
+ok 326 - four-week review and exercise trends calculate tasks, habits, volume, and e1RM (AUD-026)
+  ---
+  duration_ms: 3.225558
+  type: 'test'
+  ...
+# Subtest: task Markdown export uses the current filter and search with completed matches (AUD-026)
+ok 327 - task Markdown export uses the current filter and search with completed matches (AUD-026)
+  ---
+  duration_ms: 0.319368
+  type: 'test'
+  ...
+# Subtest: completed task Markdown export honors place, schedule, parked, dropped, and inbox filters (AUD-026)
+ok 328 - completed task Markdown export honors place, schedule, parked, dropped, and inbox filters (AUD-026)
+  ---
+  duration_ms: 0.29262
+  type: 'test'
+  ...
+# Subtest: Project detail headings render an existing logo beside the escaped title (AUD-022)
+ok 329 - Project detail headings render an existing logo beside the escaped title (AUD-022)
+  ---
+  duration_ms: 0.102385
+  type: 'test'
+  ...
+# Subtest: project cards and detail headings omit remote image URLs (final audit)
+ok 330 - project cards and detail headings omit remote image URLs (final audit)
+  ---
+  duration_ms: 0.27983
+  type: 'test'
+  ...
+# Subtest: selective export actions download CSV and Markdown content (AUD-026)
+ok 331 - selective export actions download CSV and Markdown content (AUD-026)
+  ---
+  duration_ms: 0.755561
+  type: 'test'
+  ...
+# Subtest: interactive rows use buttons, workout sets are labelled, and core touch rules are 44px (AUD-003/AUD-004)
+ok 332 - interactive rows use buttons, workout sets are labelled, and core touch rules are 44px (AUD-003/AUD-004)
+  ---
+  duration_ms: 1.707062
+  type: 'test'
+  ...
+# Subtest: linked pills and Convert controls meet focus and actual hit-target rules (AUD-005/AUD-006)
+ok 333 - linked pills and Convert controls meet focus and actual hit-target rules (AUD-005/AUD-006)
+  ---
+  duration_ms: 0.694519
+  type: 'test'
+  ...
+# Subtest: checklist quick-add controls meet touch, text, and focus rules (AUD-010)
+ok 334 - checklist quick-add controls meet touch, text, and focus rules (AUD-010)
+  ---
+  duration_ms: 0.625339
+  type: 'test'
+  ...
+# Subtest: quote controls and detail display meet responsive touch, text, and focus rules
+ok 335 - quote controls and detail display meet responsive touch, text, and focus rules
+  ---
+  duration_ms: 0.725669
+  type: 'test'
+  ...
+1..335
+# tests 335
+# suites 0
+# pass 335
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 9374.991239
+Module lint passed: 85 files, 1059 imported bindings, 353 exports; no missing or unconsumed exports; application modules loaded.
+Bundle integrity passed: APP_VERSION 0.1.0 (semver), cache perkylater-runtime; 49 referenced assets and 53 precached files verified.
+Contrast passed: 10 themes, 330 checks; lowest text ratio 4.52:1, lowest UI ratio 3.64:1.
+App import passed
+{
+  "records": {
+    "tasks": 1200,
+    "childTasks": 239,
+    "workouts": 1200,
+    "sets": 2400,
+    "events": 4000,
+    "eventDates": 31
+  },
+  "milliseconds": {
+    "sets": 1.651,
+    "tasks": 16.644,
+    "fitness": 20.41,
+    "backup": 0.274,
+    "eventReference": 159.94,
+    "eventCold": 84.418,
+    "eventWarm": 0.05
+  },
+  "htmlBytes": {
+    "tasks": 1364337,
+    "fitness": 416057,
+    "backup": 1491
+  },
+  "eventScan": {
+    "matches": true,
+    "cacheReused": true,
+    "coldSpeedup": 1.895
+  },
+  "backupEmpty": true,
+  "limitsMs": {
+    "sets": 2000,
+    "tasks": 2000,
+    "fitness": 2000,
+    "backup": 100,
+    "eventCold": 2000,
+    "eventWarm": 50
+  }
+}
+Benchmark passed.

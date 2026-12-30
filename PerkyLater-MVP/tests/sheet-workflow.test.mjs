@@ -2,8 +2,9 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { D, setD, fresh, today, add, clearUndo, popUndo, diffMerge, mergeData } from "../js/core.js";
 import { undoDepth } from "../js/undo.js";
-import { A, openEntity, globalSearch, views } from "../js/views.js";
-import { closeSheet, sheetHistoryDepth } from "../js/ui.js";
+import { A, openEntity, globalSearch, views, refreshEditorSheets } from "../js/views.js";
+import { closeSheet, sheetHistoryDepth, tryClose } from "../js/ui.js";
+import { storageMock } from "./storage-mock.mjs";
 
 beforeEach(() => {
   setD(fresh({}));
@@ -114,7 +115,7 @@ async function withSheetHarness(run) {
   const harness = createSheetHarness();
   const values = {
     document: harness.doc,
-    localStorage: { setItem() {} },
+    localStorage: storageMock(),
     setTimeout: () => 1,
     clearTimeout: () => {},
   };
@@ -123,7 +124,7 @@ async function withSheetHarness(run) {
     originals.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
   }
-  closeSheet();
+  await closeSheet();
   try { return await run(harness); } finally {
     for (const [name, original] of originals) {
       if (original) Object.defineProperty(globalThis, name, original);
@@ -153,10 +154,10 @@ test("habit history day toggles share undo feedback and refresh after each resto
     assert.equal(await button.onclick(), "Habit day reopened");
     assert.deepEqual(D.habits[0].log, []);
     assert.equal(undoDepth(), 2);
-    assert.equal(popUndo(), true);
+    assert.equal(await popUndo(), true);
     assert.deepEqual(D.habits[0].log, [date]);
     assert.ok(harness.current.firstElementChild.innerHTML.includes("hdone"));
-    assert.equal(popUndo(), true);
+    assert.equal(await popUndo(), true);
     assert.deepEqual(D.habits[0].log, []);
     assert.equal(harness.current.firstElementChild.innerHTML.includes("hdone"), false);
     assert.equal(undoDepth(), 0);
@@ -222,7 +223,7 @@ test("Back honors dirty cancellation and explicit full close clears entity histo
 
     openEntity("tasks", "t1");
     assert.equal(sheetHistoryDepth(), 1);
-    closeSheet();
+    await closeSheet();
     assert.equal(harness.current, null);
     assert.equal(sheetHistoryDepth(), 0);
   });
@@ -252,6 +253,45 @@ test("Back closes cleanly when its parent was deleted and forward dirty jumps co
     await harness.current.querySelector("[data-sheet-back]").onclick();
     assert.equal(harness.current, null);
     assert.equal(sheetHistoryDepth(), 0);
+  });
+});
+
+test("editor save rejects a same-ID remote replacement without a refresh notification (PL-006)", async () => {
+  const old = "2000-01-01T00:00:00.000Z";
+  D.notes.push({ id: "n1", title: "Original", body: "Original body", category: "", tags: [], status: "Unprocessed", pinned: "No", created_at: old, updated_at: old });
+  await withSheetHarness(async harness => {
+    const values = { f_title: "Original", f_body: "Original body", f_category: "", f_tags: "", f_status: "Unprocessed", f_pinned: "No" };
+    for (const [id, value] of Object.entries(values)) harness.controls[id] = { value, dataset: {}, classList: { contains: () => false } };
+    openEntity("notes", "n1", { mode: "edit" });
+    const remote = { ...D.notes[0], title: "Remote", body: "Remote body", updated_at: "2099-01-01T00:00:00.000Z" };
+    D.notes = [remote];
+    harness.controls.f_title.value = "Local stale";
+    const before = JSON.stringify(D.notes);
+    assert.equal(await harness.controls.sv.onclick(), false);
+    assert.equal(JSON.stringify(D.notes), before);
+    assert.equal(D.notes[0], remote);
+    assert.equal(harness.current.dataset.stale, "1");
+    assert.match(harness.toastEl.textContent, /changed or was removed in another tab/);
+  });
+});
+
+test("remote refresh marks only affected editors and reopening uses a fresh baseline (PL-006)", async () => {
+  D.notes.push(
+    { id: "n1", title: "Original", body: "Original body", category: "", tags: [], status: "Unprocessed", pinned: "No" },
+    { id: "n2", title: "Unrelated", body: "Unrelated body", category: "", tags: [], status: "Unprocessed", pinned: "No" },
+  );
+  await withSheetHarness(async harness => {
+    openEntity("notes", "n1", { mode: "edit" });
+    D.notes.push({ id: "n3", title: "Addition", body: "Addition body", category: "", tags: [], status: "Unprocessed", pinned: "No" });
+    refreshEditorSheets();
+    assert.equal(harness.current.dataset.stale, undefined);
+    D.notes = [{ ...D.notes[0], title: "Remote", updated_at: "2099-01-01T00:00:00.000Z" }, D.notes[1], D.notes[2]];
+    refreshEditorSheets();
+    assert.equal(harness.current.dataset.stale, "1");
+    await closeSheet();
+    openEntity("notes", "n1", { mode: "edit" });
+    refreshEditorSheets();
+    assert.equal(harness.current.dataset.stale, undefined);
   });
 });
 
@@ -295,12 +335,12 @@ test("Global Search and Quick Capture focus mounted inputs synchronously (final 
   await withSheetHarness(async harness => {
     globalSearch();
     assert.equal(harness.doc.activeElement, harness.controls.gsq);
-    closeSheet();
+    await closeSheet();
     assert.equal(harness.current, null);
 
     A.cap();
     assert.equal(harness.doc.activeElement, harness.controls.qx);
-    closeSheet();
+    await closeSheet();
     assert.equal(harness.current, null);
   });
 });
@@ -314,7 +354,7 @@ test("routine saves stamp new and edited records so merges retain exercise chang
     harness.controls.rn.value = "New routine";
     harness.controls.rnt.value = "Notes";
     A.rt({});
-    harness.controls.sv.onclick();
+    await harness.controls.sv.onclick();
     assert.equal(D.routines.length, 1);
     const created = D.routines[0];
     assert.ok(created.id && created.created_at && created.updated_at);
@@ -327,7 +367,7 @@ test("routine saves stamp new and edited records so merges retain exercise chang
     harness.routineRows.splice(0, harness.routineRows.length, exerciseRow("Deadlift"));
     harness.controls.rn.value = "Edited routine";
     A.rt({ id: created.id });
-    harness.controls.sv.onclick();
+    await harness.controls.sv.onclick();
     assert.equal(D.routines[0].title, "Edited routine");
     assert.equal(D.routines[0].ex[0].n, "Deadlift");
     assert.equal(D.routines[0].created_at, old);
@@ -355,7 +395,7 @@ test("day overrides use object-scoped undo and skip invalid or unchanged saves (
     assert.equal(D.days[date], "Day off");
     assert.equal(undoDepth(), 1);
     assert.equal(harness.current, null);
-    assert.equal(popUndo(), true);
+    assert.equal(await popUndo(), true);
     assert.equal(D.days[date], undefined);
 
     A.dtype({ d: date });
@@ -389,7 +429,7 @@ test("Morning Brew completes all three steps with undoable tasks and a daily fin
     assert.ok(harness.current.innerHTML.includes("Coffee &lt;Chat&gt;"));
     assert.ok(harness.current.innerHTML.includes("Read"));
     assert.ok(harness.current.innerHTML.includes("1 Do next priority"));
-    harness.current.querySelector("#triage-finish").onclick();
+    await harness.current.querySelector("#triage-finish").onclick();
     assert.equal(harness.current, null);
     assert.equal(D.settings.lastTriage, date);
     assert.equal(harness.toastEl.textContent, "Your day is ready");
@@ -407,11 +447,11 @@ test("Morning Brew refreshes the current step after undo (AUD-031)", async () =>
     await harness.current.querySelector("#triage-action-0-0").onclick();
     assert.equal(D.tasks[0].due, date);
     assert.equal(harness.current.innerHTML.includes("No overdue tasks"), true);
-    assert.equal(popUndo(), true);
+    assert.equal(await popUndo(), true);
     assert.equal(D.tasks[0].due, old);
     assert.equal(harness.current.dataset.tag, "morning-brew");
     assert.ok(harness.current.innerHTML.includes("Undo me"));
-    closeSheet();
+    await closeSheet();
   });
 });
 
@@ -423,14 +463,14 @@ test("Morning Brew overdue actions preserve snooze, park, and repeating Done beh
     A.triage();
     await harness.current.querySelector("#triage-action-0-1").onclick();
     assert.equal(D.tasks[0].due, add(old, 7));
-    closeSheet();
+    await closeSheet();
 
     setD(fresh({}));
     D.tasks.push({ id: "park", title: "Park", done: false, due: old, priority: "Important" });
     A.triage();
     await harness.current.querySelector("#triage-action-0-2").onclick();
     assert.equal(D.tasks[0].parked, true);
-    closeSheet();
+    await closeSheet();
 
     setD(fresh({}));
     D.settings.fx = "Off";
@@ -442,7 +482,7 @@ test("Morning Brew overdue actions preserve snooze, park, and repeating Done beh
     assert.equal(D.tasks.length, 2);
     assert.equal(D.tasks[1].due, add(date, 1));
     assert.equal(D.tasks[1].done, false);
-    closeSheet();
+    await closeSheet();
   });
 });
 
@@ -462,7 +502,7 @@ test("Morning Brew enforces three Do next picks and filters candidates by energy
     await harness.current.querySelector("#triage-next-0").onclick();
     assert.equal(D.tasks.filter(task => task.next).length, 2);
     assert.equal(undoDepth(), 4);
-    closeSheet();
+    await closeSheet();
 
     setD(fresh({}));
     D.tasks.push(
@@ -471,11 +511,11 @@ test("Morning Brew enforces three Do next picks and filters candidates by energy
     );
     A.triage();
     harness.current.querySelector("#triage-next").onclick();
-    harness.current.querySelector("#triage-energy-2").onclick();
+    await harness.current.querySelector("#triage-energy-2").onclick();
     assert.equal(D.settings.energy, "Low energy");
     assert.ok(harness.current.innerHTML.includes("Low task"));
     assert.ok(!harness.current.innerHTML.includes("Quick task"));
-    closeSheet();
+    await closeSheet();
   });
 });
 
@@ -494,7 +534,7 @@ test("Morning Brew requires recovery from existing over-selection before advanci
     assert.equal(D.tasks.filter(task => task.next).length, 3);
     harness.current.querySelector("#triage-next").onclick();
     assert.ok(harness.current.innerHTML.includes("Step 3 of 3"));
-    closeSheet();
+    await closeSheet();
   });
 });
 
@@ -503,7 +543,7 @@ test("Morning Brew Not now and close-during-action dismiss once without reopenin
   await withSheetHarness(async harness => {
     D.tasks.push({ id: "t1", title: "Task", done: false, due: add(date, -1), priority: "Important" });
     A.triage();
-    harness.current.querySelector("#triage-dismiss").onclick();
+    await harness.current.querySelector("#triage-dismiss").onclick();
     assert.equal(harness.current, null);
     assert.equal(D.settings.lastTriage, date);
 
@@ -511,10 +551,22 @@ test("Morning Brew Not now and close-during-action dismiss once without reopenin
     D.tasks.push({ id: "t2", title: "Async", done: false, due: add(date, -1), priority: "Important" });
     A.triage();
     const pending = harness.current.querySelector("#triage-action-0-0").onclick();
-    closeSheet();
+    await closeSheet();
     await pending;
     assert.equal(harness.current, null);
     assert.equal(D.settings.lastTriage, date);
     assert.equal(D.tasks[0].due, date);
+  });
+});
+
+test("saving sheets cannot be discarded while persistence is pending (PL-005)", async () => {
+  await withSheetHarness(async harness => {
+    A.cap();
+    harness.current.dataset.dirty = "1";
+    harness.current.dataset.saving = "1";
+    assert.equal(await tryClose(), false);
+    assert.equal(harness.current.dataset.tag, "cap");
+    assert.equal(harness.overlays.length, 0);
+    assert.equal(harness.toastEl.textContent, "Saving changes…");
   });
 });

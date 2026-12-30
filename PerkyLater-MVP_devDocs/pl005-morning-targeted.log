@@ -1,0 +1,255 @@
+TAP version 13
+# Subtest: habit history day toggles share undo feedback and refresh after each restore (AUD-007)
+ok 1 - habit history day toggles share undo feedback and refresh after each restore (AUD-007)
+  ---
+  duration_ms: 29.215315
+  type: 'test'
+  ...
+# Subtest: entity drill-down restores each parent through 44px Back breadcrumbs (AUD-008/AUD-029)
+ok 2 - entity drill-down restores each parent through 44px Back breadcrumbs (AUD-008/AUD-029)
+  ---
+  duration_ms: 3.409101
+  type: 'test'
+  ...
+# Subtest: Back honors dirty cancellation and explicit full close clears entity history (AUD-008/AUD-029)
+ok 3 - Back honors dirty cancellation and explicit full close clears entity history (AUD-008/AUD-029)
+  ---
+  duration_ms: 1.412978
+  type: 'test'
+  ...
+# Subtest: Back closes cleanly when its parent was deleted and forward dirty jumps confirm first (AUD-008/AUD-029)
+ok 4 - Back closes cleanly when its parent was deleted and forward dirty jumps confirm first (AUD-008/AUD-029)
+  ---
+  duration_ms: 0.786999
+  type: 'test'
+  ...
+# Subtest: linked-task, relation, and global-search markup escapes imported IDs (final audit)
+ok 5 - linked-task, relation, and global-search markup escapes imported IDs (final audit)
+  ---
+  duration_ms: 1.547534
+  type: 'test'
+  ...
+# Subtest: Global Search and Quick Capture focus mounted inputs synchronously (final audit)
+ok 6 - Global Search and Quick Capture focus mounted inputs synchronously (final audit)
+  ---
+  duration_ms: 1.894241
+  type: 'test'
+  ...
+# Subtest: routine saves stamp new and edited records so merges retain exercise changes (final audit)
+ok 7 - routine saves stamp new and edited records so merges retain exercise changes (final audit)
+  ---
+  duration_ms: 4.096034
+  type: 'test'
+  ...
+# Subtest: day overrides use object-scoped undo and skip invalid or unchanged saves (AUD-007)
+ok 8 - day overrides use object-scoped undo and skip invalid or unchanged saves (AUD-007)
+  ---
+  duration_ms: 2.074053
+  type: 'test'
+  ...
+# Subtest: Morning Brew completes all three steps with undoable tasks and a daily finish state (AUD-031)
+ok 9 - Morning Brew completes all three steps with undoable tasks and a daily finish state (AUD-031)
+  ---
+  duration_ms: 6.328395
+  type: 'test'
+  ...
+# Subtest: Morning Brew refreshes the current step after undo (AUD-031)
+ok 10 - Morning Brew refreshes the current step after undo (AUD-031)
+  ---
+  duration_ms: 10.205017
+  type: 'test'
+  ...
+# Subtest: Morning Brew overdue actions preserve snooze, park, and repeating Done behavior (AUD-031)
+ok 11 - Morning Brew overdue actions preserve snooze, park, and repeating Done behavior (AUD-031)
+  ---
+  duration_ms: 8.503915
+  type: 'test'
+  ...
+# Subtest: Morning Brew enforces three Do next picks and filters candidates by energy (AUD-031)
+ok 12 - Morning Brew enforces three Do next picks and filters candidates by energy (AUD-031)
+  ---
+  duration_ms: 16.899558
+  type: 'test'
+  ...
+# Subtest: Morning Brew requires recovery from existing over-selection before advancing (Phase 6 audit)
+ok 13 - Morning Brew requires recovery from existing over-selection before advancing (Phase 6 audit)
+  ---
+  duration_ms: 1.887357
+  type: 'test'
+  ...
+# Subtest: Morning Brew Not now and close-during-action dismiss once without reopening (AUD-031)
+ok 14 - Morning Brew Not now and close-during-action dismiss once without reopening (AUD-031)
+  ---
+  duration_ms: 1.91776
+  type: 'test'
+  ...
+# Subtest: saving sheets cannot be discarded while persistence is pending (PL-005)
+ok 15 - saving sheets cannot be discarded while persistence is pending (PL-005)
+  ---
+  duration_ms: 0.468006
+  type: 'test'
+  ...
+# Local storage save failed. Error: Quota exceeded
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/ui.test.mjs:187:39)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:141:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:307:21)
+#     at persist (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:49:43)
+#     at retry (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/ui.js:440:26)
+#     at b.onclick (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/ui.js:443:20)
+#     at async file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/ui.test.mjs:188:7
+#     at async withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/ui.test.mjs:28:16)
+#     at async withDocumentAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/ui.test.mjs:37:16)
+#     at async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/ui.test.mjs:184:5)
+# Subtest: custom sheet mutations mark an open sheet dirty and tolerate no sheet (AUD-006)
+ok 16 - custom sheet mutations mark an open sheet dirty and tolerate no sheet (AUD-006)
+  ---
+  duration_ms: 4.869354
+  type: 'test'
+  ...
+# Subtest: search events and read-only sheets never create dirty-close state (AUD-005)
+ok 17 - search events and read-only sheets never create dirty-close state (AUD-005)
+  ---
+  duration_ms: 0.259515
+  type: 'test'
+  ...
+# Subtest: read-only sheets close without requesting discard confirmation (AUD-005)
+ok 18 - read-only sheets close without requesting discard confirmation (AUD-005)
+  ---
+  duration_ms: 0.441828
+  type: 'test'
+  ...
+# Subtest: pre-close hooks delay closing and veto on failure (PL-005)
+ok 19 - pre-close hooks delay closing and veto on failure (PL-005)
+  ---
+  duration_ms: 0.257026
+  type: 'test'
+  ...
+# Subtest: project WIP decisions share capacity, parking, explicit override, and cancellation (AUD-006)
+ok 20 - project WIP decisions share capacity, parking, explicit override, and cancellation (AUD-006)
+  ---
+  duration_ms: 2.604758
+  type: 'test'
+  ...
+# Subtest: inline project creation enforces WIP, selects the record, closes its dropdown, and marks dirty (AUD-006)
+ok 21 - inline project creation enforces WIP, selects the record, closes its dropdown, and marks dirty (AUD-006)
+  ---
+  duration_ms: 7.34404
+  type: 'test'
+  ...
+# Subtest: inline multi-select creation removes its empty placeholder and marks dirty (AUD-006)
+ok 22 - inline multi-select creation removes its empty placeholder and marks dirty (AUD-006)
+  ---
+  duration_ms: 0.923067
+  type: 'test'
+  ...
+# Subtest: custom form controls and repeaters have explicit accessible labels (AUD-003)
+ok 23 - custom form controls and repeaters have explicit accessible labels (AUD-003)
+  ---
+  duration_ms: 1.394118
+  type: 'test'
+  ...
+# Subtest: pixel bursts honor reduced motion and the effects setting before canvas access (AUD-031)
+ok 24 - pixel bursts honor reduced motion and the effects setting before canvas access (AUD-031)
+  ---
+  duration_ms: 0.708639
+  type: 'test'
+  ...
+# Subtest: FAB ARIA state tracks menu existence and modal visibility
+ok 25 - FAB ARIA state tracks menu existence and modal visibility
+  ---
+  duration_ms: 0.575142
+  type: 'test'
+  ...
+# Subtest: modal focus returns to the FAB when its menu item is removed
+ok 26 - modal focus returns to the FAB when its menu item is removed
+  ---
+  duration_ms: 0.695412
+  type: 'test'
+  ...
+# Subtest: contact fields render labelled rows, suggestions, IDs, and kind-appropriate inputs
+ok 27 - contact fields render labelled rows, suggestions, IDs, and kind-appropriate inputs
+  ---
+  duration_ms: 0.41812
+  type: 'test'
+  ...
+# Subtest: quote fields render escaped identifiable rows and an adjacent Add button
+ok 28 - quote fields render escaped identifiable rows and an adjacent Add button
+  ---
+  duration_ms: 0.247055
+  type: 'test'
+  ...
+# Subtest: wireFormHelpers keeps quote input events separate from contact synchronization
+ok 29 - wireFormHelpers keeps quote input events separate from contact synchronization
+  ---
+  duration_ms: 0.311783
+  type: 'test'
+  ...
+# Subtest: contact kind changes update current and newly added row value types
+ok 30 - contact kind changes update current and newly added row value types
+  ---
+  duration_ms: 0.173187
+  type: 'test'
+  ...
+# Subtest: logo fields include clear controls and uploads use WebP with PNG fallback (AUD-022)
+ok 31 - logo fields include clear controls and uploads use WebP with PNG fallback (AUD-022)
+  ---
+  duration_ms: 1.851791
+  type: 'test'
+  ...
+# Subtest: logo errors revoke object URLs and Clear image resets the control (AUD-022)
+ok 32 - logo errors revoke object URLs and Clear image resets the control (AUD-022)
+  ---
+  duration_ms: 0.350313
+  type: 'test'
+  ...
+# Subtest: logo processing errors preserve the old value, revoke the URL, and show a toast (AUD-022)
+ok 33 - logo processing errors preserve the old value, revoke the URL, and show a toast (AUD-022)
+  ---
+  duration_ms: 0.294867
+  type: 'test'
+  ...
+# Subtest: dialog traps wrap focus, handle Escape only on top, and clean up listeners (AUD-002)
+ok 34 - dialog traps wrap focus, handle Escape only on top, and clean up listeners (AUD-002)
+  ---
+  duration_ms: 0.438309
+  type: 'test'
+  ...
+# Subtest: new dialogs stack above existing sheets, Recovery, and Confirmation (AUD-002)
+ok 35 - new dialogs stack above existing sheets, Recovery, and Confirmation (AUD-002)
+  ---
+  duration_ms: 0.134179
+  type: 'test'
+  ...
+# Subtest: in-place sheets refresh their title and intentionally replace removed focus (AUD-002)
+ok 36 - in-place sheets refresh their title and intentionally replace removed focus (AUD-002)
+  ---
+  duration_ms: 0.373825
+  type: 'test'
+  ...
+# Subtest: wakeOn deduplicates rapid requests and wakeStop releases the sentinel (AUD-014)
+ok 37 - wakeOn deduplicates rapid requests and wakeStop releases the sentinel (AUD-014)
+  ---
+  duration_ms: 0.353624
+  type: 'test'
+  ...
+# Subtest: wakeOn releases a sentinel that resolves after wakeStop (AUD-014)
+ok 38 - wakeOn releases a sentinel that resolves after wakeStop (AUD-014)
+  ---
+  duration_ms: 0.114737
+  type: 'test'
+  ...
+# Subtest: wakeOn releases a sentinel that resolves while the document is hidden (AUD-014)
+ok 39 - wakeOn releases a sentinel that resolves while the document is hidden (AUD-014)
+  ---
+  duration_ms: 0.08958
+  type: 'test'
+  ...
+1..39
+# tests 39
+# suites 0
+# pass 39
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2980.332922

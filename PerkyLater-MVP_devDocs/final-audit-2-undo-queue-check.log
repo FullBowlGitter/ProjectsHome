@@ -1,0 +1,10 @@
+[
+  {
+    "name": "second rapid Ctrl+Z waits without popping or mutating early",
+    "status": "passed"
+  },
+  {
+    "name": "rapid Undo persistence and durable state complete in invocation order",
+    "status": "passed"
+  }
+]

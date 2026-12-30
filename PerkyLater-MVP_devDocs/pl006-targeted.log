@@ -1,0 +1,112 @@
+TAP version 13
+# Subtest: habit history day toggles share undo feedback and refresh after each restore (AUD-007)
+ok 1 - habit history day toggles share undo feedback and refresh after each restore (AUD-007)
+  ---
+  duration_ms: 31.32464
+  type: 'test'
+  ...
+# Subtest: entity drill-down restores each parent through 44px Back breadcrumbs (AUD-008/AUD-029)
+ok 2 - entity drill-down restores each parent through 44px Back breadcrumbs (AUD-008/AUD-029)
+  ---
+  duration_ms: 3.54311
+  type: 'test'
+  ...
+# Subtest: Back honors dirty cancellation and explicit full close clears entity history (AUD-008/AUD-029)
+ok 3 - Back honors dirty cancellation and explicit full close clears entity history (AUD-008/AUD-029)
+  ---
+  duration_ms: 1.378887
+  type: 'test'
+  ...
+# Subtest: Back closes cleanly when its parent was deleted and forward dirty jumps confirm first (AUD-008/AUD-029)
+ok 4 - Back closes cleanly when its parent was deleted and forward dirty jumps confirm first (AUD-008/AUD-029)
+  ---
+  duration_ms: 0.71309
+  type: 'test'
+  ...
+# Subtest: editor save rejects a same-ID remote replacement without a refresh notification (PL-006)
+ok 5 - editor save rejects a same-ID remote replacement without a refresh notification (PL-006)
+  ---
+  duration_ms: 1.158577
+  type: 'test'
+  ...
+# Subtest: remote refresh marks only affected editors and reopening uses a fresh baseline (PL-006)
+ok 6 - remote refresh marks only affected editors and reopening uses a fresh baseline (PL-006)
+  ---
+  duration_ms: 0.668694
+  type: 'test'
+  ...
+# Subtest: linked-task, relation, and global-search markup escapes imported IDs (final audit)
+ok 7 - linked-task, relation, and global-search markup escapes imported IDs (final audit)
+  ---
+  duration_ms: 1.355782
+  type: 'test'
+  ...
+# Subtest: Global Search and Quick Capture focus mounted inputs synchronously (final audit)
+ok 8 - Global Search and Quick Capture focus mounted inputs synchronously (final audit)
+  ---
+  duration_ms: 1.711071
+  type: 'test'
+  ...
+# Subtest: routine saves stamp new and edited records so merges retain exercise changes (final audit)
+ok 9 - routine saves stamp new and edited records so merges retain exercise changes (final audit)
+  ---
+  duration_ms: 3.806088
+  type: 'test'
+  ...
+# Subtest: day overrides use object-scoped undo and skip invalid or unchanged saves (AUD-007)
+ok 10 - day overrides use object-scoped undo and skip invalid or unchanged saves (AUD-007)
+  ---
+  duration_ms: 1.924578
+  type: 'test'
+  ...
+# Subtest: Morning Brew completes all three steps with undoable tasks and a daily finish state (AUD-031)
+ok 11 - Morning Brew completes all three steps with undoable tasks and a daily finish state (AUD-031)
+  ---
+  duration_ms: 5.83384
+  type: 'test'
+  ...
+# Subtest: Morning Brew refreshes the current step after undo (AUD-031)
+ok 12 - Morning Brew refreshes the current step after undo (AUD-031)
+  ---
+  duration_ms: 2.8633
+  type: 'test'
+  ...
+# Subtest: Morning Brew overdue actions preserve snooze, park, and repeating Done behavior (AUD-031)
+ok 13 - Morning Brew overdue actions preserve snooze, park, and repeating Done behavior (AUD-031)
+  ---
+  duration_ms: 4.170105
+  type: 'test'
+  ...
+# Subtest: Morning Brew enforces three Do next picks and filters candidates by energy (AUD-031)
+ok 14 - Morning Brew enforces three Do next picks and filters candidates by energy (AUD-031)
+  ---
+  duration_ms: 8.733566
+  type: 'test'
+  ...
+# Subtest: Morning Brew requires recovery from existing over-selection before advancing (Phase 6 audit)
+ok 15 - Morning Brew requires recovery from existing over-selection before advancing (Phase 6 audit)
+  ---
+  duration_ms: 2.377752
+  type: 'test'
+  ...
+# Subtest: Morning Brew Not now and close-during-action dismiss once without reopening (AUD-031)
+ok 16 - Morning Brew Not now and close-during-action dismiss once without reopening (AUD-031)
+  ---
+  duration_ms: 1.98876
+  type: 'test'
+  ...
+# Subtest: saving sheets cannot be discarded while persistence is pending (PL-005)
+ok 17 - saving sheets cannot be discarded while persistence is pending (PL-005)
+  ---
+  duration_ms: 1.092839
+  type: 'test'
+  ...
+1..17
+# tests 17
+# suites 0
+# pass 17
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 312.624125

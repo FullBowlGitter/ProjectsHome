@@ -4,7 +4,7 @@ import { normRepeat } from "./recurrence.js";
 
 const icsEscape = value => String(value || "").replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
 
-const validExportDate = value => {
+export const validExportDate = value => {
   if (typeof value !== "string" || !/^(\d{4})-(\d{2})-(\d{2})$/.test(value)) return false;
   const [year, month, day] = value.split("-").map(Number), date = new Date(0);
   date.setUTCFullYear(year, month - 1, day);
@@ -41,8 +41,8 @@ export function buildICSLines(filter = {}) {
   const options = filter && typeof filter === "object" ? filter : {};
   const eventIds = Array.isArray(options.eventIds) && options.eventIds.length ? options.eventIds : null;
   const kinds = Array.isArray(options.kinds) && options.kinds.length ? options.kinds : null;
-  const dateFrom = typeof options.dateFrom === "string" ? options.dateFrom : "";
-  const dateTo = typeof options.dateTo === "string" ? options.dateTo : "";
+  const dateFrom = options.dateFrom ?? "", dateTo = options.dateTo ?? "";
+  const validDates = (dateFrom === "" || validExportDate(dateFrom)) && (dateTo === "" || validExportDate(dateTo));
   const stamp = icsStamp(new Date());
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//PerkyLater//Personal Calendar//EN", "CALSCALE:GREGORIAN"];
   const addEvent = (uid, title, start, extra = [], startTime = "", end = "", endTime = "") => {
@@ -53,7 +53,7 @@ export function buildICSLines(filter = {}) {
     lines.push("BEGIN:VEVENT", "UID:" + icsEscape(uid) + "@perkylater", "DTSTAMP:" + stamp, startLine, ...(endLine ? [endLine] : []), "SUMMARY:" + icsEscape(title), ...extra, "END:VEVENT");
   };
   D.events.filter(event => {
-    if (event.parked) return false;
+    if (!validDates || event.parked) return false;
     if (eventIds && !eventIds.includes(event.id)) return false;
     if (dateFrom && event.date < dateFrom) return false;
     if (dateTo && event.date > dateTo) return false;
@@ -78,7 +78,7 @@ export function buildICSLines(filter = {}) {
     const end = event.time ? (event.edate || (event.etime ? event.date : "")) : add(event.edate || event.date, 1);
     addEvent(event.id, event.title, event.date, extra, event.time || "", end, event.etime || "");
   });
-  if (options.includeBirthdays !== false && !eventIds) {
+  if (validDates && options.includeBirthdays !== false && !eventIds) {
     D.people.filter(person => person.birthday).forEach(person => addEvent("birthday-" + person.id, (person.nickname || person.name) + " birthday", person.birthday, ["RRULE:FREQ=YEARLY"]));
   }
   lines.push("END:VCALENDAR");
@@ -256,6 +256,7 @@ const importEvent = properties => {
   catch { return null; }
   const existing = D.events.find(event => event.id === id) || null;
   const created = instant(first("CREATED")?.value), updated = instant(first("LAST-MODIFIED")?.value) || instant(first("DTSTAMP")?.value) || created;
+  if (!updated) return null;
   const event = {
     id, title: unescapeICS(first("SUMMARY")?.value || "").trim() || "Untitled event",
     date: start.date, time: start.time, edate: "", etime: "",

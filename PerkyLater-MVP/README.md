@@ -13,6 +13,10 @@ PerkyLater is a local-first, zero-dependency personal organization PWA. The appl
 - Weekly Review and exercise details include four-week SVG trends. More → Backup and data offers Fitness CSV, Recipes Markdown, and current-filter Tasks Markdown exports.
 - Calendar and Backup views import supported RFC 5545 `.ics` events through the same safety-copy preview used for JSON merges. Supported browsers can also link a local JSON backup file for one-tap saves.
 
+## Navigation behavior
+
+PerkyLater intentionally starts at `index.html` and keeps tab, subview, and list-query state in memory only. Reloads and installed cold starts open the default view. Direct tab URLs, deep links, route restoration, and manifest shortcuts are not supported. Back/Forward traverse browser documents, not application tabs. This is accepted product behavior (PL-016), not an unfinished routing implementation. Any future change requires a separate design for URL/history state, cold starts, Back/Forward, and shortcuts with online and offline verification.
+
 ## Run locally
 
 Serve this directory on loopback, then open the displayed loopback URL. HTTPS or a loopback origin (`localhost`, `127.0.0.1`, or `::1`) is required for service-worker registration.
@@ -55,6 +59,12 @@ ESLint enforces `no-undef` and `no-unused-vars` across application, service-work
 The contrast script evaluates 330 text, filled-control, gradient, badge, and UI-token pairs across all ten light/dark palette combinations. It requires 4.5:1 for normal text and 3:1 for the checked UI boundary.
 
 The benchmark creates 1,200 tasks and 1,200 workouts (2,400 sets), then measures Tasks and Fitness rendering through the real `render()` path and Backup tab opening. It also compares 4,000 events across 31 days with the original occurrence-scan algorithm, requires identical results, and measures cold and warm versioned-cache queries. It fails on incorrect event results, cache misses, eager Backup serialization, or timings above documented limits. These are Node performance smoke checks, not real-browser frame-rate or mobile-layout measurements.
+
+### Accepted rendering limitation
+
+The current full-view `innerHTML` renderer does not meet the 100 ms long-task and input-latency budgets in every tested scenario. Chromium measured 69 ms / 56 ms with 1,200 records at normal CPU speed, but 265 ms / 264 ms with 1,200 records at 4× CPU throttling and 124 ms / 112 ms with 2,400 records at normal CPU speed (maximum long task / Event Timing input duration). The current renderer is retained by explicit product decision; these results are an accepted limitation, not a passing mobile performance certification.
+
+**Future performance audits must revisit this limitation**, especially after rendering changes or dataset growth. Suggested improvements are targeted pagination or windowing for large Tasks and Fitness collections, keyed incremental DOM updates instead of replacing the whole view, and deferring non-urgent work. Any refactor must preserve search, filters, exports, keyboard focus, and the zero-dependency/no-build architecture. Re-measure long tasks, Event Timing latency, frame intervals, and memory at 1,200 and 2,400 records on real mobile hardware as well as throttled Chromium; do not treat the Node benchmark as proof of responsiveness.
 
 ## Backup behavior
 

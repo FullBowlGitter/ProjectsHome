@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import { K, D, fresh, setD } from "/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/core.js";
+import { saveBeforeImport, clearBeforeImport, getBeforeImport } from "/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js";
+import { storageMock } from "/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-mock.mjs";
+const storage = storageMock();
+globalThis.localStorage = storage;
+globalThis.window = {};
+setD(fresh({ tasks: [{ id: "private", title: "Private" }] }));
+assert.equal(await saveBeforeImport(), true);
+storage.removeItem = key => { throw new Error("Denied: " + key); };
+const result = clearBeforeImport();
+const remaining = storage.getItem(K + "-before-import") !== null;
+const recoverable = !!await getBeforeImport();
+console.log(JSON.stringify({ returnValue: result ?? null, remaining, recoverable }, null, 2));
+assert.equal(remaining, true);
+assert.equal(recoverable, true);

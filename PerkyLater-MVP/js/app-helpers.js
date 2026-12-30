@@ -2,6 +2,9 @@ import { D, normPrio, parseQuickInput, popUndo, runUndoableAction, SCHEMA_VERSIO
 import { quoteRow, markSheetDirty, ask } from "./ui.js";
 import { A, UNDO, UNDO_COLLECTIONS } from "./views.js";
 import { addRecord } from "./capture.js";
+import { unsavedResolutionActive } from "./persistence.js";
+
+let actionQueue=Promise.resolve();
 
 export const isEditableTarget = element => !!element && (/^(INPUT|TEXTAREA|SELECT)$/.test(element.tagName) || element.isContentEditable);
 export const serviceWorkerAllowed = ({ protocol, hostname }) => protocol === "https:" || ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
@@ -10,25 +13,35 @@ export function modalSurfaceOpen(sheetElement) {
   return !!(sheetElement || $("#askov") || $("#rec"));
 }
 
-export async function runAction(name, data, element) {
-  const action = A[name];
-  if (!action) return false;
-  const message = UNDO[name], collection = UNDO_COLLECTIONS[name];
-  if (message && collection) return runUndoableAction(snapshot => action(data, element, ask, snapshot), collection, message);
-  return action(data, element);
+export function runAction(name, data, element) {
+  const run=async()=>{
+    if(unsavedResolutionActive()){
+      toast("Resolve the unsaved change before starting another action.","warn");
+      return false;
+    }
+    const action = A[name];
+    if (!action) return false;
+    const message = UNDO[name], collection = UNDO_COLLECTIONS[name];
+    if (message && collection) return runUndoableAction((snapshot, complete) => action(data, element, ask, snapshot, complete), collection, message);
+    return action(data, element);
+  };
+  const result=actionQueue.then(run);
+  actionQueue=result.catch(()=>{});
+  return result;
 }
 
-export function handleGlobalUndo(event, sheetElement) {
+export async function handleGlobalUndo(event, sheetElement) {
   if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey || event.key?.toLowerCase() !== "z" || modalSurfaceOpen(sheetElement) || isEditableTarget(event.target) || isEditableTarget(document.activeElement)) return false;
   event.preventDefault();
-  popUndo();
+  await popUndo();
   return true;
 }
 
-export function addQuickTask(value) {
+export function addQuickTask(value, recordId = "") {
   const parsed = parseQuickInput(value);
   if (!parsed.title) return false;
-  addRecord("tasks", {
+  return addRecord("tasks", {
+    id: recordId || crypto.randomUUID(),
     title: parsed.title,
     priority: parsed.priority || normPrio(D.settings.defPrio),
     due: parsed.date,
@@ -37,7 +50,6 @@ export function addQuickTask(value) {
     tags: parsed.tags,
     done: false,
   });
-  return true;
 }
 
 export function handleCardNavigation(event, navigate) {
@@ -80,6 +92,10 @@ export function syncSchemaAllowed(remote) {
 }
 
 export function syncSheetAllowed(openSheet) {
+  if (typeof document !== "undefined" && document.body?.dataset.unsaved) {
+    toast("Resolve the unsaved change before accepting another tab's update.");
+    return false;
+  }
   if (openSheet?.dataset.dirty) {
     toast("Another tab saved. Save or close this sheet before reloading.");
     return false;

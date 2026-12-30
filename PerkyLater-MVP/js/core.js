@@ -22,14 +22,24 @@ import { pushUndo, popUndo, snapshotCollection, snapshotDelete, clearUndo, setUn
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const runUndoableAction=async(action,collection,message)=>{
-  let before=snapshotCollection(collection);
-  const result=await action(()=>{before=snapshotCollection(collection)});
-  if(result){pushUndo(before);toast(typeof result==="string"?result:message,1)}
-  return result;
+  let before=snapshotCollection(collection),completed=false;
+  const complete=result=>{
+    if(result&&!completed){completed=true;pushUndo(before);toast(typeof result==="string"?result:message,1)}
+    return result;
+  };
+  const result=await action(()=>{before=snapshotCollection(collection)},complete);
+  return complete(result);
 };
 
 const normStore=e=>e&&typeof e==="object"?(e.data&&typeof e.data==="object"?e:{savedAt:0,data:e}):null;
-const pickStoreEntry=(idbE,lsE)=>idbE&&lsE?(lsE.savedAt>idbE.savedAt?lsE:idbE):(idbE||lsE);
+const storeRevision=e=>Number.isSafeInteger(e?.revision)&&e.revision>0?e.revision:0;
+const pickStoreEntry=(idbE,lsE)=>{
+  if(!idbE)return lsE;
+  if(!lsE)return idbE;
+  const idbRevision=storeRevision(idbE),lsRevision=storeRevision(lsE);
+  if(idbRevision&&lsRevision&&idbRevision!==lsRevision)return lsRevision>idbRevision?lsE:idbE;
+  return lsE.savedAt>idbE.savedAt?lsE:idbE;
+};
 
 
 

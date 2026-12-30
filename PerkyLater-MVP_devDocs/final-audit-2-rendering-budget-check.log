@@ -1,0 +1,267 @@
+{
+  "longTasks": [
+    {
+      "startTime": 806,
+      "duration": 65,
+      "name": "self"
+    }
+  ],
+  "events": [
+    {
+      "name": "pointerover",
+      "startTime": 1084.9000000001397,
+      "duration": 56,
+      "processingStart": 1085.3000000000466,
+      "processingEnd": 1085.3000000000466
+    },
+    {
+      "name": "pointerenter",
+      "startTime": 1084.9000000001397,
+      "duration": 56,
+      "processingStart": 1085.3000000000466,
+      "processingEnd": 1085.3000000000466
+    },
+    {
+      "name": "pointerenter",
+      "startTime": 1084.9000000001397,
+      "duration": 56,
+      "processingStart": 1085.3000000000466,
+      "processingEnd": 1085.3000000000466
+    },
+    {
+      "name": "pointerenter",
+      "startTime": 1084.9000000001397,
+      "duration": 56,
+      "processingStart": 1085.3000000000466,
+      "processingEnd": 1085.3000000000466
+    },
+    {
+      "name": "pointerenter",
+      "startTime": 1084.9000000001397,
+      "duration": 56,
+      "processingStart": 1085.3000000000466,
+      "processingEnd": 1085.3000000000466
+    },
+    {
+      "name": "pointerenter",
+      "startTime": 1084.9000000001397,
+      "duration": 56,
+      "processingStart": 1085.3000000000466,
+      "processingEnd": 1085.3000000000466
+    },
+    {
+      "name": "pointerenter",
+      "startTime": 1084.9000000001397,
+      "duration": 56,
+      "processingStart": 1085.3000000000466,
+      "processingEnd": 1085.3000000000466
+    },
+    {
+      "name": "mouseover",
+      "startTime": 1084.9000000001397,
+      "duration": 56,
+      "processingStart": 1085.3000000000466,
+      "processingEnd": 1085.3000000000466
+    },
+    {
+      "name": "pointerdown",
+      "startTime": 1085.1000000000931,
+      "duration": 56,
+      "processingStart": 1085.8000000000466,
+      "processingEnd": 1086.6000000000931
+    },
+    {
+      "name": "mousedown",
+      "startTime": 1085.1000000000931,
+      "duration": 56,
+      "processingStart": 1086.6000000000931,
+      "processingEnd": 1086.6000000000931
+    },
+    {
+      "name": "pointerup",
+      "startTime": 1085.1000000000931,
+      "duration": 56,
+      "processingStart": 1087,
+      "processingEnd": 1087
+    },
+    {
+      "name": "mouseup",
+      "startTime": 1085.1000000000931,
+      "duration": 56,
+      "processingStart": 1087,
+      "processingEnd": 1087
+    },
+    {
+      "name": "click",
+      "startTime": 1085.1000000000931,
+      "duration": 56,
+      "processingStart": 1087,
+      "processingEnd": 1130.9000000001397
+    },
+    {
+      "name": "pointerdown",
+      "startTime": 1266,
+      "duration": 40,
+      "processingStart": 1266.3000000000466,
+      "processingEnd": 1266.7000000001863
+    },
+    {
+      "name": "mousedown",
+      "startTime": 1266,
+      "duration": 40,
+      "processingStart": 1266.7000000001863,
+      "processingEnd": 1266.7000000001863
+    },
+    {
+      "name": "pointerup",
+      "startTime": 1266,
+      "duration": 40,
+      "processingStart": 1266.8000000000466,
+      "processingEnd": 1266.9000000001397
+    },
+    {
+      "name": "mouseup",
+      "startTime": 1266,
+      "duration": 40,
+      "processingStart": 1266.9000000001397,
+      "processingEnd": 1266.9000000001397
+    },
+    {
+      "name": "click",
+      "startTime": 1266,
+      "duration": 40,
+      "processingStart": 1266.9000000001397,
+      "processingEnd": 1301.4000000001397
+    },
+    {
+      "name": "pointerdown",
+      "startTime": 1449.2000000001863,
+      "duration": 40,
+      "processingStart": 1449.3000000000466,
+      "processingEnd": 1449.9000000001397
+    },
+    {
+      "name": "mousedown",
+      "startTime": 1449.2000000001863,
+      "duration": 40,
+      "processingStart": 1449.9000000001397,
+      "processingEnd": 1449.9000000001397
+    },
+    {
+      "name": "pointerup",
+      "startTime": 1449.3000000000466,
+      "duration": 40,
+      "processingStart": 1449.9000000001397,
+      "processingEnd": 1449.9000000001397
+    },
+    {
+      "name": "mouseup",
+      "startTime": 1449.3000000000466,
+      "duration": 40,
+      "processingStart": 1449.9000000001397,
+      "processingEnd": 1449.9000000001397
+    },
+    {
+      "name": "click",
+      "startTime": 1449.3000000000466,
+      "duration": 40,
+      "processingStart": 1449.9000000001397,
+      "processingEnd": 1488.6000000000931
+    },
+    {
+      "name": "pointerdown",
+      "startTime": 1633,
+      "duration": 48,
+      "processingStart": 1633.3000000000466,
+      "processingEnd": 1633.7000000001863
+    },
+    {
+      "name": "mousedown",
+      "startTime": 1633,
+      "duration": 48,
+      "processingStart": 1633.7000000001863,
+      "processingEnd": 1633.8000000000466
+    },
+    {
+      "name": "pointerup",
+      "startTime": 1633,
+      "duration": 48,
+      "processingStart": 1633.8000000000466,
+      "processingEnd": 1633.8000000000466
+    },
+    {
+      "name": "mouseup",
+      "startTime": 1633,
+      "duration": 48,
+      "processingStart": 1633.8000000000466,
+      "processingEnd": 1633.8000000000466
+    },
+    {
+      "name": "click",
+      "startTime": 1633,
+      "duration": 48,
+      "processingStart": 1633.8000000000466,
+      "processingEnd": 1675
+    },
+    {
+      "name": "pointerdown",
+      "startTime": 1850.1000000000931,
+      "duration": 40,
+      "processingStart": 1850.4000000001397,
+      "processingEnd": 1851.6000000000931
+    },
+    {
+      "name": "mousedown",
+      "startTime": 1850.1000000000931,
+      "duration": 40,
+      "processingStart": 1851.6000000000931,
+      "processingEnd": 1851.6000000000931
+    },
+    {
+      "name": "pointerup",
+      "startTime": 1850.1000000000931,
+      "duration": 40,
+      "processingStart": 1851.7000000001863,
+      "processingEnd": 1851.7000000001863
+    },
+    {
+      "name": "mouseup",
+      "startTime": 1850.1000000000931,
+      "duration": 40,
+      "processingStart": 1851.7000000001863,
+      "processingEnd": 1851.7000000001863
+    },
+    {
+      "name": "click",
+      "startTime": 1850.1000000000931,
+      "duration": 40,
+      "processingStart": 1851.7000000001863,
+      "processingEnd": 1887
+    }
+  ],
+  "observerErrors": [],
+  "maxLongTask": 65,
+  "maxInputDuration": 56,
+  "maxInputProcessing": 43.9000000001397,
+  "frames": {
+    "count": 78,
+    "average": 17.30641025641026,
+    "p95": 16.800000000000182,
+    "max": 50
+  },
+  "memory": {
+    "before": 3274552,
+    "after": 18297915
+  },
+  "tasks": 1200,
+  "htmlBytes": 1364301,
+  "count": 1200,
+  "cpuRate": 1,
+  "initialRenderMs": 65.30000000004657,
+  "errors": [],
+  "budget": {
+    "maxLongTask": 100,
+    "maxInputDuration": 100
+  },
+  "pass": true
+}

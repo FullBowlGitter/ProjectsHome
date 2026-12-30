@@ -1,0 +1,22 @@
+PASS newer IndexedDB schema refuses startup
+PASS newer dual-backend schema preserves both records
+PASS schema-3 migration and idempotent restart
+[
+  {
+    "name": "newer IndexedDB schema refuses startup",
+    "status": "passed",
+    "message": "This data uses schema 999, but this app supports schema 4 and earlier. Update PerkyLater before opening or syncing it. A copy of it has been kept.",
+    "wipeOffered": false
+  },
+  {
+    "name": "newer dual-backend schema preserves both records",
+    "status": "passed",
+    "message": "This data uses schema 999, but this app supports schema 4 and earlier. Update PerkyLater before opening or syncing it. A copy of it has been kept.",
+    "wipeOffered": false
+  },
+  {
+    "name": "schema-3 migration and idempotent restart",
+    "status": "passed",
+    "revision": 2
+  }
+]

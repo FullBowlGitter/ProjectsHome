@@ -19,6 +19,7 @@ import { detailHeading, contactActions, contactFormValue, quoteFormValue, people
 import { quickPreview, addCapturedRecord } from "../js/capture.js";
 import { reviewTrendData, exerciseTrendData, reviewTrends, exerciseTrends } from "../js/trends.js";
 import { globalSearchText } from "../js/search.js";
+import { storageMock } from "./storage-mock.mjs";
 
 function withGlobal(name, value, run) {
   const original = Object.getOwnPropertyDescriptor(globalThis, name);
@@ -43,11 +44,23 @@ function withActionDom(run, initialTab = "tasks") {
   const nav = { innerHTML: "", querySelectorAll: () => [] };
   const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
   const doc = { activeElement: null, title: "", querySelector: selector => selector === "#main" ? main : selector === "#nav" ? nav : selector === "#toast" ? toastEl : null };
-  const storage = { writes: 0, setItem() { this.writes++; } };
+  const storage = storageMock();
   return withGlobal("document", doc, () => withGlobal("localStorage", storage, () => {
     goTab(initialTab);
     return run({ main, nav, doc, storage });
   }));
+}
+
+async function withActionDomAsync(run, initialTab = "tasks") {
+  const main = { scrollTop: 0, dataset: {}, children: [], innerHTML: "", contains: () => false, querySelectorAll: () => [] };
+  const nav = { innerHTML: "", querySelectorAll: () => [] };
+  const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
+  const doc = { activeElement: null, title: "", querySelector: selector => selector === "#main" ? main : selector === "#nav" ? nav : selector === "#toast" ? toastEl : null };
+  const storage = storageMock();
+  return withGlobalAsync("document", doc, () => withGlobalAsync("localStorage", storage, () => withGlobalAsync("setTimeout", () => 1, () => withGlobalAsync("clearTimeout", () => {}, () => {
+    goTab(initialTab);
+    return run({ main, nav, doc, storage, toastEl });
+  }))));
 }
 
 beforeEach(() => {
@@ -430,26 +443,21 @@ test("Weekly Review task titles open the task editor (AUD-023)", () => {
   assert.match(html, /<button type="button" class="card-open" data-a="edit" data-type="tasks" data-id="t1"><span class="tx"><b>Review this task<\/b><\/span><\/button>/);
 });
 
-test("Restore clears both parked and dropped state, saves, renders, and rejects invalid transitions (AUD-023)", () => {
+test("Restore clears both parked and dropped state, saves, renders, and rejects invalid transitions (AUD-023)", async () => {
   D.tasks.push({ id: "t1", title: "Recover me", done: false, priority: "Important", people: [], tags: [], due: today(), parked: true, dropped: true, updated_at: "2000-01-01T00:00:00.000Z" });
-  const main = { scrollTop: 0, dataset: {}, children: [], innerHTML: "", contains: () => false, querySelectorAll: () => [] };
-  const nav = { innerHTML: "", querySelectorAll: () => [] };
-  const doc = { activeElement: null, title: "", querySelector: selector => selector === "#main" ? main : selector === "#nav" ? nav : null };
-  let writes = 0;
-  const storage = { setItem() { writes++; } };
-  withGlobal("document", doc, () => withGlobal("localStorage", storage, () => {
+  await withActionDomAsync(async ({ main, storage }) => {
     goTab("tasks");
-    assert.equal(A.tunpark({ id: "t1" }), true);
+    assert.equal(await A.tunpark({ id: "t1" }), true);
     assert.equal(D.tasks[0].parked, false);
     assert.equal(D.tasks[0].dropped, false);
     assert.notEqual(D.tasks[0].updated_at, "2000-01-01T00:00:00.000Z");
-    assert.equal(writes, 1);
+    assert.equal(storage.writes, 1);
     assert.ok(main.innerHTML.includes("Recover me"));
-    assert.equal(A.tunpark({ id: "t1" }), false);
-    assert.equal(A.tunpark({ id: "missing" }), false);
-    assert.equal(writes, 1);
+    assert.equal(await A.tunpark({ id: "t1" }), false);
+    assert.equal(await A.tunpark({ id: "missing" }), false);
+    assert.equal(storage.writes, 1);
     assert.equal(UNDO.tunpark, "Task restored");
-  }));
+  });
 });
 
 test("task cards and groups use current first-ID-wins entity indexes (AUD-019)", () => {
@@ -544,33 +552,33 @@ test("expanded checklists keep a labelled quick-add row visible when all items a
   });
 });
 
-test("checklist quick-add validates input, saves, and restores through task undo (AUD-010)", () => {
+test("checklist quick-add validates input, saves, and restores through task undo (AUD-010)", async () => {
   D.tasks.push({
     id: "quick-action", title: "Quick action", done: false, priority: "Important", people: [], tags: [],
     checklist: [], updated_at: "2000-01-01T00:00:00.000Z",
   });
-  withActionDom(({ storage }) => {
+  await withActionDomAsync(async ({ storage }) => {
     const input = { value: "  New step  " };
     const cl = { querySelector: selector => selector === ".cl-add-input" ? input : null };
     const el = { closest: selector => selector === ".cl" ? cl : null };
     const before = snapshotCollection("tasks");
-    assert.equal(A.cladd({ id: "quick-action" }, el), true);
+    assert.equal(await A.cladd({ id: "quick-action" }, el), true);
     assert.deepEqual(D.tasks[0].checklist, [{ done: false, t: "New step" }]);
     assert.notEqual(D.tasks[0].updated_at, "2000-01-01T00:00:00.000Z");
     assert.ok(storage.writes > 0);
     pushUndo(before);
-    assert.equal(popUndo(), true);
+    assert.equal(await popUndo(), true);
     assert.deepEqual(D.tasks[0].checklist, []);
     const unchanged = JSON.stringify(D.tasks);
     input.value = "   ";
-    assert.equal(A.cladd({ id: "quick-action" }, el), false);
-    assert.equal(A.cladd({ id: "missing" }, el), false);
-    assert.equal(A.cladd({ id: "quick-action" }, { closest: () => null }), false);
+    assert.equal(await A.cladd({ id: "quick-action" }, el), false);
+    assert.equal(await A.cladd({ id: "missing" }, el), false);
+    assert.equal(await A.cladd({ id: "quick-action" }, { closest: () => null }), false);
     assert.equal(JSON.stringify(D.tasks), unchanged);
     D.tasks[0].checklist = "malformed";
     const malformed = JSON.stringify(D.tasks);
     input.value = "Valid";
-    assert.equal(A.cladd({ id: "quick-action" }, el), false);
+    assert.equal(await A.cladd({ id: "quick-action" }, el), false);
     assert.equal(JSON.stringify(D.tasks), malformed);
   });
   assert.equal(UNDO.cladd, "Checklist item added");
@@ -632,12 +640,12 @@ test("task export shares hierarchy indexes instead of rebuilding them per task (
   }
 });
 
-test("task editor passes the edited ID into hierarchy validation (AUD-006)", () => {
+test("task editor passes the edited or retry ID into hierarchy validation (AUD-006)", () => {
   const source = readFileSync(new URL("../js/views.js", import.meta.url), "utf8");
-  assert.ok(source.includes("const er=sc.chk&&sc.chk(o,id);if(er)return toast(er);"));
+  assert.ok(source.includes("const er=sc.chk&&sc.chk(o,id||saveId);if(er)return toast(er);"));
 });
 
-test("checklist conversion creates an isolated child and removes only the selected item (AUD-006)", () => {
+test("checklist conversion creates an isolated child and removes only the selected item (AUD-006)", async () => {
   const old = "2000-01-01T00:00:00.000Z";
   const project = { id: "p1", title: "Project", status: "Active" };
   const parent = {
@@ -649,8 +657,8 @@ test("checklist conversion creates an isolated child and removes only the select
   };
   D.projects.push(project);
   D.tasks.push(parent);
-  withActionDom(({ main, storage }) => {
-    assert.equal(A.chk2task({ id: parent.id, i: "1" }), true);
+  await withActionDomAsync(async ({ main, storage }) => {
+    assert.equal(await A.chk2task({ id: parent.id, i: "1" }), true);
     assert.equal(D.tasks.length, 2);
     const child = D.tasks[1];
     assert.ok(child.id && child.id !== parent.id);
@@ -701,13 +709,13 @@ test("undoable actions all map to collection patches (AUD-007/AUD-020)", () => {
   assert.equal(UNDO.snooze, "Task snoozed");
 });
 
-test("checklist conversion rejects invalid parents, indices, and titles without mutation (AUD-006)", () => {
+test("checklist conversion rejects invalid parents, indices, and titles without mutation (AUD-006)", async () => {
   const parent = {
     id: "invalid-parent", title: "Parent", done: false, priority: "Important", people: [], tags: [],
     checklist: [{ t: "  ", done: false }, { t: "Valid", done: false }], updated_at: "2000-01-01T00:00:00.000Z",
   };
   D.tasks.push(parent, { id: "broken", title: "Broken", checklist: null });
-  withActionDom(({ storage }) => {
+  await withActionDomAsync(async ({ storage }) => {
     D.tasks.push({ id: "null-item", title: "Null item", checklist: [null] });
     const before = structuredClone(D.tasks);
     for (const data of [
@@ -717,49 +725,49 @@ test("checklist conversion rejects invalid parents, indices, and titles without 
       { id: parent.id, i: "99" }, { id: parent.id, i: "0" },
       { id: "null-item", i: "0" }, { id: "broken", i: "0" },
     ]) {
-      assert.equal(A.chk2task(data), false, JSON.stringify(data));
+      assert.equal(await A.chk2task(data), false, JSON.stringify(data));
     }
     assert.deepEqual(D.tasks, before);
     assert.equal(storage.writes, 0);
   });
 });
 
-test("conversion and checklist toggles restore through tasks collection undo (AUD-006)", () => {
+test("conversion and checklist toggles restore through tasks collection undo (AUD-006)", async () => {
   D.tasks.push({
     id: "undo-parent", title: "Parent", done: false, priority: "Important", people: [], tags: [],
     checklist: [{ t: "One", done: false }, { t: "Two", done: false }],
   });
-  withActionDom(() => {
+  await withActionDomAsync(async () => {
     const original = structuredClone(D.tasks);
     let before = snapshotCollection("tasks");
-    assert.equal(A.chk2task({ id: "undo-parent", i: "0" }), true);
+    assert.equal(await A.chk2task({ id: "undo-parent", i: "0" }), true);
     assert.equal(D.tasks.length, 2);
     pushUndo(before);
-    assert.equal(popUndo(), true);
+    assert.equal(await popUndo(), true);
     assert.deepEqual(D.tasks, original);
 
     before = snapshotCollection("tasks");
-    assert.equal(A.tchk({ id: "undo-parent", i: "0" }), true);
+    assert.equal(await A.tchk({ id: "undo-parent", i: "0" }), true);
     assert.equal(D.tasks[0].checklist[0].done, true);
     pushUndo(before);
-    assert.equal(popUndo(), true);
+    assert.equal(await popUndo(), true);
     assert.deepEqual(D.tasks, original);
-    assert.equal(A.tchk({ id: "undo-parent", i: "1e0" }), false);
-    assert.equal(A.tchk({ id: "undo-parent", i: "99" }), false);
+    assert.equal(await A.tchk({ id: "undo-parent", i: "1e0" }), false);
+    assert.equal(await A.tchk({ id: "undo-parent", i: "99" }), false);
     assert.deepEqual(D.tasks, original);
   });
 });
 
-test("checklist and rest actions stamp parents so merges retain their edits (final audit)", () => {
+test("checklist and rest actions stamp parents so merges retain their edits (final audit)", async () => {
   const old = "2000-01-01T00:00:00.000Z";
   D.tasks.push({ id: "t1", title: "Task", done: false, checklist: [{ t: "Step", done: false }], updated_at: old });
   D.areas.push({ id: "a1", title: "Area", checklist: [{ t: "Routine", done: false }], updated_at: old });
   D.habits.push({ id: "h1", title: "Habit", log: [], rest: [], updated_at: old });
   const before = fresh({ tasks: structuredClone(D.tasks), areas: structuredClone(D.areas), habits: structuredClone(D.habits) });
-  withActionDom(() => {
-    assert.equal(A.tchk({ id: "t1", i: "0" }), true);
-    assert.equal(A.achk({ id: "a1", i: "0" }), true);
-    assert.equal(A.hrest({ id: "h1" }), true);
+  await withActionDomAsync(async () => {
+    assert.equal(await A.tchk({ id: "t1", i: "0" }), true);
+    assert.equal(await A.achk({ id: "a1", i: "0" }), true);
+    assert.equal(await A.hrest({ id: "h1" }), true);
     assert.notEqual(D.tasks[0].updated_at, old);
     assert.notEqual(D.areas[0].updated_at, old);
     assert.notEqual(D.habits[0].updated_at, old);
@@ -771,7 +779,7 @@ test("checklist and rest actions stamp parents so merges retain their edits (fin
   });
 });
 
-test("repeat spawning clears parentTask and does not clone existing children (AUD-006)", () => {
+test("repeat spawning clears parentTask and does not clone existing children (AUD-006)", async () => {
   const makeTask = (id, title, parentTask = "") => ({
     id, title, parentTask, done: false, priority: "Important", people: [], tags: [], checklist: [],
   });
@@ -780,8 +788,8 @@ test("repeat spawning clears parentTask and does not clone existing children (AU
     checklist: [{ t: "Step", done: true }], spawned: false,
   };
   D.tasks.push(makeTask("outer", "Outer"), parent, makeTask("existing-child", "Existing child", parent.id));
-  withActionDom(() => {
-    assert.match(A.tog({ id: parent.id }, null), /^Repeats: next due /);
+  await withActionDomAsync(async () => {
+    assert.match(await A.tog({ id: parent.id }, null), /^Repeats: next due /);
     assert.equal(D.tasks.length, 4);
     const clone = D.tasks[3];
     assert.ok(clone.id && ![parent.id, "existing-child"].includes(clone.id));
@@ -797,13 +805,13 @@ test("repeat spawning clears parentTask and does not clone existing children (AU
   });
 });
 
-test("completing an unknown recurrence does not spawn an invalid task", () => {
+test("completing an unknown recurrence does not spawn an invalid task", async () => {
   D.tasks.push({
     id: "unknown-repeat", title: "Unknown repeat", done: false, priority: "Important",
     people: [], tags: [], checklist: [], due: today(), repeat: "fortnightly", spawned: false,
   });
-  withActionDom(({ storage }) => {
-    assert.equal(A.tog({ id: "unknown-repeat" }, null), true);
+  await withActionDomAsync(async ({ storage }) => {
+    assert.equal(await A.tog({ id: "unknown-repeat" }, null), true);
     assert.equal(D.tasks.length, 1);
     assert.equal(D.tasks[0].done, true);
     assert.equal(D.tasks[0].spawned, false);
@@ -830,7 +838,7 @@ test("project activation retains its explicit activate-anyway decision (AUD-006)
   const main = { scrollTop: 0, dataset: {}, children: [], innerHTML: "", contains: () => false, querySelectorAll: () => [] };
   const nav = { innerHTML: "", querySelectorAll: () => [] };
   const doc = { activeElement: null, title: "", querySelector: selector => selector === "#main" ? main : selector === "#nav" ? nav : null };
-  await withGlobalAsync("document", doc, () => withGlobalAsync("localStorage", { setItem() {} }, async () => {
+  await withGlobalAsync("document", doc, () => withGlobalAsync("localStorage", storageMock(), async () => {
     goTab("tasks");
     assert.equal(await A.pact({ id: "target" }, null, async () => true), true);
   }));
@@ -1044,7 +1052,7 @@ test("Backup view shows linked-file controls only when the browser supports them
 test("linked backup actions explain fallback paths when storage or permission is unavailable (AUD-030)", async () => {
   const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
   const doc = { querySelector: selector => selector === "#toast" ? toastEl : null };
-  await withGlobalAsync("document", doc, () => withGlobalAsync("localStorage", { setItem() {} }, () => withGlobalAsync("setTimeout", () => 1, () => withGlobalAsync("clearTimeout", () => {}, async () => {
+  await withGlobalAsync("document", doc, () => withGlobalAsync("localStorage", storageMock(), () => withGlobalAsync("setTimeout", () => 1, () => withGlobalAsync("clearTimeout", () => {}, async () => {
     await withGlobalAsync("showSaveFilePicker", undefined, () => A.linkbackup());
     assert.equal(toastEl.textContent, "Linked files are not supported here. Use Download .json and Import .json file instead.");
     await A.savebackup();
@@ -1073,20 +1081,18 @@ test("Home backup nudge and Calendar expose direct backup and ICS import actions
   assert.ok(!views.today().includes("Back up your data"));
 });
 
-test("Home backup download immediately clears the nudge (Phase 5 audit)", () => {
+test("Home backup download clears the nudge after persistence (Phase 5 audit/PL-005)", async () => {
   D.settings.lastBackup = add(today(), -15);
-  withActionDom(({ main, doc }) => {
+  await withActionDomAsync(async ({ main, doc }) => {
     let downloads = 0;
     doc.createElement = () => ({ click() { downloads++; } });
-    withGlobal("Blob", class { constructor(parts) { this.parts = parts; } }, () => {
-      withGlobal("URL", { createObjectURL: () => "blob:backup", revokeObjectURL() {} }, () => {
-        withGlobal("setTimeout", () => 1, () => withGlobal("clearTimeout", () => {}, () => {
-          assert.ok(main.innerHTML.includes("Back up your data"));
-          A.dljson();
-          assert.equal(downloads, 1);
-          assert.equal(D.settings.lastBackup, today());
-          assert.ok(!main.innerHTML.includes("Back up your data"));
-        }));
+    await withGlobalAsync("Blob", class { constructor(parts) { this.parts = parts; } }, () => {
+      return withGlobalAsync("URL", { createObjectURL: () => "blob:backup", revokeObjectURL() {} }, async () => {
+        assert.ok(main.innerHTML.includes("Back up your data"));
+        assert.equal(await A.dljson(), true);
+        assert.equal(downloads, 1);
+        assert.equal(D.settings.lastBackup, today());
+        assert.ok(!main.innerHTML.includes("Back up your data"));
       });
     });
   }, "today");
@@ -1113,10 +1119,10 @@ test("Home perk totals evaluate scheduled habits on the rendered date (Phase 6 f
   assert.ok(!views.today().includes("DAILY PERK"));
 });
 
-test("Stale review Do action enforces the three-priority limit (final audit)", () => {
-  withActionDom(({ doc }) => {
+test("Stale review Do action enforces the three-priority limit (final audit)", async () => {
+  await withActionDomAsync(async ({ doc }) => {
     for (let index = 0; index < 4; index++) D.tasks.push({ id: "t" + index, title: "Task " + index, done: false, next: index < 3, priority: "Important" });
-    assert.equal(A.tstale({ id: "t3", v: "do" }), false);
+    assert.equal(await A.tstale({ id: "t3", v: "do" }), false);
     assert.equal(D.tasks[3].next, false);
     assert.equal(doc.querySelector("#toast").textContent, "Choose up to 3 Do next priorities");
   });
@@ -1170,28 +1176,28 @@ test("Day Flow uses Anytime for unknown and prototype-named habit groups (final 
   }
 });
 
-test("Quick Capture stores parsed Task and Event fields and strips Note tags (AUD-026)", () => {
+test("Quick Capture stores parsed Task and Event fields and strips Note tags (AUD-026)", async () => {
   const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
-  Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: { setItem() {} } });
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: storageMock() });
   try {
     D.projects.push({ id: "p1", title: "Home", status: "Active" });
-    assert.equal(addCapturedRecord("Task", "Task #home !essential @tomorrow +Home", "Important"), true);
+    assert.equal(await addCapturedRecord("Task", "Task #home !essential @tomorrow +Home", "Important"), true);
     assert.equal(D.tasks[0].title, "Task");
     assert.equal(D.tasks[0].priority, "Essential");
     assert.equal(D.tasks[0].due, add(today(), 1));
     assert.equal(D.tasks[0].project, "p1");
     assert.deepEqual(D.tasks[0].tags, ["home"]);
-    assert.equal(addCapturedRecord("Event", "Party !important @tomorrow 14:30 +Home #fun", "Important"), true);
+    assert.equal(await addCapturedRecord("Event", "Party !important @tomorrow 14:30 +Home #fun", "Important"), true);
     assert.equal(D.events[0].title, "Party !important +Home");
     assert.equal(D.events[0].date, add(today(), 1));
     assert.equal(D.events[0].time, "14:30");
     assert.deepEqual(D.events[0].tags, ["fun"]);
-    assert.equal(addCapturedRecord("Note", "Note #home @today", "Important"), true);
+    assert.equal(await addCapturedRecord("Note", "Note #home @today", "Important"), true);
     assert.equal(D.notes[0].body, "Note @today");
     assert.deepEqual(D.notes[0].tags, ["home"]);
-    assert.equal(addCapturedRecord("Note", "#only", "Important"), false);
+    assert.equal(await addCapturedRecord("Note", "#only", "Important"), false);
     assert.equal(D.notes.length, 1);
-    assert.equal(addCapturedRecord("Task", "#only", "Important"), false);
+    assert.equal(await addCapturedRecord("Task", "#only", "Important"), false);
     assert.equal(D.tasks.length, 1);
   } finally {
     if (original) Object.defineProperty(globalThis, "localStorage", original);
@@ -1199,16 +1205,31 @@ test("Quick Capture stores parsed Task and Event fields and strips Note tags (AU
   }
 });
 
-test("capture and grocery tasks normalize malformed priorities and preserve backup validity (final audit)", () => {
+test("Quick Capture reports storage failure and retries one draft without duplication (PL-005)", async () => {
+  await withActionDomAsync(async ({ storage }) => {
+    const setItem = storage.setItem;
+    storage.setItem = () => { throw new Error("Quota exceeded"); };
+    assert.equal(await addCapturedRecord("Task", "Draft task", "Important", "capture-retry"), false);
+    assert.equal(D.tasks.length, 1);
+    assert.equal(D.tasks[0].title, "Draft task");
+    storage.setItem = setItem;
+    assert.equal(await addCapturedRecord("Task", "Draft task edited", "Important", "capture-retry"), true);
+    assert.equal(D.tasks.length, 1);
+    assert.equal(D.tasks[0].title, "Draft task edited");
+  });
+});
+
+test("capture and grocery tasks normalize malformed priorities and preserve backup validity (final audit)", async () => {
   const hostile = JSON.parse('{"toString":null,"valueOf":null}');
-  withGlobal("localStorage", { setItem() {} }, () => {
+  await withGlobalAsync("localStorage", storageMock(), async () => {
     for (const value of [{}, hostile, "constructor", null]) {
       setD(fresh({ settings: { defPrio: value } }));
-      assert.equal(addCapturedRecord("Task", "Task", value), true);
+      assert.equal(await addCapturedRecord("Task", "Task", value), true);
       assert.equal(D.tasks[0].priority, "Important");
+      assert.equal(isValidBackup(D), true);
     }
     setD(fresh({ settings: { defPrio: "constructor" } }));
-    assert.equal(addCapturedRecord("Task", "Task", "constructor"), true);
+    assert.equal(await addCapturedRecord("Task", "Task", "constructor"), true);
     assert.equal(D.tasks[0].priority, "Important");
     assert.equal(isValidBackup(D), true);
   });
@@ -1216,8 +1237,8 @@ test("capture and grocery tasks normalize malformed priorities and preserve back
     recipes: [{ id: "priority-recipe", title: "Recipe", ingr: [{ t: "Milk", q: "1", u: "L" }] }],
     settings: { defPrio: "constructor" },
   }));
-  withActionDom(() => {
-    assert.equal(A.groceries({ id: "priority-recipe" }), true);
+  await withActionDomAsync(async () => {
+    assert.equal(await A.groceries({ id: "priority-recipe" }), true);
     assert.equal(D.tasks[0].priority, "Important");
     assert.equal(isValidBackup(D), true);
   });

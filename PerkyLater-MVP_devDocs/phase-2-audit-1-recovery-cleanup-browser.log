@@ -1,0 +1,10 @@
+[
+  {
+    "name": "wipe reports partial cleanup and keeps every remaining recovery copy discoverable",
+    "status": "passed"
+  },
+  {
+    "name": "Retry verifies all recovery keys are absent without rewriting the main reset",
+    "status": "passed"
+  }
+]

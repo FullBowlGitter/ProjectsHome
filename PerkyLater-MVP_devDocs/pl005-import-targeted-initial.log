@@ -1,0 +1,136 @@
+TAP version 13
+# Could not save the local pre-import snapshot. Error: Quota exceeded
+#     at harness.storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:322:45)
+#     at saveBeforeImport (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:464:18)
+#     at confirm.onclick (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1168:26)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:353:19
+#     at async withGlobals (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:150:16)
+#     at async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:347:3)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+# Could not save the local pre-import snapshot. Error: Quota exceeded
+#     at harness.storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:322:45)
+#     at saveBeforeImport (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:464:18)
+#     at Object.restore (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1437:17)
+# Could not save the local pre-import snapshot. Error: Quota exceeded
+#     at harness.storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:322:45)
+#     at saveBeforeImport (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:464:18)
+#     at Object.prev (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1449:15)
+#     at async file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:394:5
+#     at async withGlobals (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:150:16)
+#     at async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:383:3)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+# Could not save the local pre-import snapshot. Error: Quota exceeded
+#     at harness.storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:322:45)
+#     at saveBeforeImport (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:464:18)
+#     at confirm.onclick (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1168:26)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:414:44
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:171:12
+#     at withGlobals (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:150:22)
+#     at withHarness (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:160:10)
+#     at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:403:9)
+#     at Test.runInAsyncScope (node:async_hooks:214:14)
+#     at Test.run (node:internal/test_runner/test:1047:25)
+# Subtest: merge preview renders escaped actual changes, caps each section, and states unchanged and deletion behavior (AUD-008)
+ok 1 - merge preview renders escaped actual changes, caps each section, and states unchanged and deletion behavior (AUD-008)
+  ---
+  duration_ms: 15.359851
+  type: 'test'
+  ...
+# Subtest: merge confirmation takes one safety copy, prevents duplicate submission, and commits in order (AUD-008)
+not ok 2 - merge confirmation takes one safety copy, prevents duplicate submission, and commits in order (AUD-008)
+  ---
+  duration_ms: 6.045203
+  type: 'test'
+  location: '/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:229:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      [
+        'safety-copy',
+    +   'save',
+        'theme',
+    -   'save',
+        'sheet-close',
+        'render',
+        'toast'
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 'safety-copy'
+    1: 'theme'
+    2: 'save'
+    3: 'sheet-close'
+    4: 'render'
+    5: 'toast'
+  actual:
+    0: 'safety-copy'
+    1: 'save'
+    2: 'theme'
+    3: 'sheet-close'
+    4: 'render'
+    5: 'toast'
+  operator: 'deepStrictEqual'
+  stack: |-
+    file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:245:12
+    async withGlobals (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:150:16)
+    async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:230:3)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: cancelling merge preview closes without a safety copy or data mutation (AUD-008)
+ok 3 - cancelling merge preview closes without a safety copy or data mutation (AUD-008)
+  ---
+  duration_ms: 0.656362
+  type: 'test'
+  ...
+# Subtest: calendar import previews events and places before one confirmed safety-copy merge (AUD-028)
+ok 4 - calendar import previews events and places before one confirmed safety-copy merge (AUD-028)
+  ---
+  duration_ms: 3.39294
+  type: 'test'
+  ...
+# Subtest: calendar import rejects malformed and empty files without opening a merge (AUD-028)
+ok 5 - calendar import rejects malformed and empty files without opening a merge (AUD-028)
+  ---
+  duration_ms: 0.852119
+  type: 'test'
+  ...
+# Subtest: merge confirmation aborts without a durable safety copy and can be retried (PL-004)
+ok 6 - merge confirmation aborts without a durable safety copy and can be retried (PL-004)
+  ---
+  duration_ms: 2.596468
+  type: 'test'
+  ...
+# Subtest: replace restore aborts before mutation when its safety copy fails (PL-004)
+ok 7 - replace restore aborts before mutation when its safety copy fails (PL-004)
+  ---
+  duration_ms: 1.528189
+  type: 'test'
+  ...
+# Subtest: previous restore aborts and retains the earlier safety copy when a new copy fails (PL-004)
+ok 8 - previous restore aborts and retains the earlier safety copy when a new copy fails (PL-004)
+  ---
+  duration_ms: 0.767418
+  type: 'test'
+  ...
+# Subtest: calendar import aborts its confirmed merge when the safety copy fails (PL-004)
+ok 9 - calendar import aborts its confirmed merge when the safety copy fails (PL-004)
+  ---
+  duration_ms: 0.861722
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 8
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 277.890344

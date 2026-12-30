@@ -1,0 +1,98 @@
+TAP version 13
+# Local storage save failed. ReferenceError: localStorage is not defined
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:91:38)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:153:101
+#     at withSaveLock (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:105:112)
+#     at commitWithStorage (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:153:21)
+#     at operation (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:246:22)
+# Could not save application data. ReferenceError: document is not defined
+#     at toast (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/toast.js:6:19)
+#     at operation (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:247:59)
+# Could not save application data. ReferenceError: document is not defined
+#     at toast (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/toast.js:6:19)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:223:84
+# Could not save application data. ReferenceError: document is not defined
+#     at toast (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/toast.js:6:19)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:223:84
+# Could not save application data. ReferenceError: document is not defined
+#     at toast (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/toast.js:6:19)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:223:84
+# Could not save application data. ReferenceError: document is not defined
+#     at toast (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/toast.js:6:19)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:223:84
+# Could not save application data. ReferenceError: document is not defined
+#     at toast (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/toast.js:6:19)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:223:84
+# Could not save application data. ReferenceError: document is not defined
+#     at toast (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/toast.js:6:19)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:223:84
+# Subtest: bulk ICS sheet persists filters, preserves chip focus, and downloads only matching events (AUD-009)
+ok 1 - bulk ICS sheet persists filters, preserves chip focus, and downloads only matching events (AUD-009)
+  ---
+  duration_ms: 9.973979
+  type: 'test'
+  ...
+# Subtest: bulk ICS sheet rejects reversed and empty exports without downloading or closing (AUD-009)
+ok 2 - bulk ICS sheet rejects reversed and empty exports without downloading or closing (AUD-009)
+  ---
+  duration_ms: 1.688105
+  type: 'test'
+  ...
+# Subtest: event detail exports one stable UID and refuses an empty parked export (AUD-009)
+ok 3 - event detail exports one stable UID and refuses an empty parked export (AUD-009)
+  ---
+  duration_ms: 2.539163
+  type: 'test'
+  ...
+# Subtest: ICS export escapes own UIDs and preserves their exact IDs on reimport (final audit)
+ok 4 - ICS export escapes own UIDs and preserves their exact IDs on reimport (final audit)
+  ---
+  duration_ms: 1.759843
+  type: 'test'
+  ...
+# Subtest: ICS export omits malformed temporal fields instead of emitting injected lines (final audit)
+ok 5 - ICS export omits malformed temporal fields instead of emitting injected lines (final audit)
+  ---
+  duration_ms: 0.745863
+  type: 'test'
+  ...
+# Subtest: event edit and ICS filter controls retain accessible wiring and target sizes (AUD-009)
+ok 6 - event edit and ICS filter controls retain accessible wiring and target sizes (AUD-009)
+  ---
+  duration_ms: 1.748579
+  type: 'test'
+  ...
+# Subtest: exercise history opens the selected workout with rest controls (AUD-027)
+ok 7 - exercise history opens the selected workout with rest controls (AUD-027)
+  ---
+  duration_ms: 19.78043
+  type: 'test'
+  ...
+# Error: A resource generated asynchronous activity after the test ended. This activity created the error "ReferenceError: document is not defined" which triggered an unhandledRejection event, caught by the test runner.
+# Error: A resource generated asynchronous activity after the test ended. This activity created the error "ReferenceError: document is not defined" which triggered an unhandledRejection event, caught by the test runner.
+# Error: A resource generated asynchronous activity after the test ended. This activity created the error "ReferenceError: document is not defined" which triggered an unhandledRejection event, caught by the test runner.
+# Error: A resource generated asynchronous activity after the test ended. This activity created the error "ReferenceError: document is not defined" which triggered an unhandledRejection event, caught by the test runner.
+# Error: A resource generated asynchronous activity after the test ended. This activity created the error "ReferenceError: document is not defined" which triggered an unhandledRejection event, caught by the test runner.
+# Error: A resource generated asynchronous activity after the test ended. This activity created the error "ReferenceError: document is not defined" which triggered an unhandledRejection event, caught by the test runner.
+# Error: A resource generated asynchronous activity after the test ended. This activity created the error "ReferenceError: document is not defined" which triggered an unhandledRejection event, caught by the test runner.
+# Subtest: tests/ics-export.test.mjs
+not ok 1 - tests/ics-export.test.mjs
+  ---
+  duration_ms: 255.166987
+  type: 'test'
+  location: '/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/ics-export.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 7
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 268.418296

@@ -1,0 +1,10 @@
+[
+  {
+    "name": "failed recovery discard preserves the dialog, source data, and an explicit Retry warning",
+    "status": "passed"
+  },
+  {
+    "name": "confirmed Retry starts fresh only after main and recovery deletion verifies",
+    "status": "passed"
+  }
+]

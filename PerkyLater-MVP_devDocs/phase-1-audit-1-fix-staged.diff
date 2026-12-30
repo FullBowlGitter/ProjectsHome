@@ -1,0 +1,308 @@
+diff --git a/PerkyLater-MVP/js/state.js b/PerkyLater-MVP/js/state.js
+index fe13294..43864dc 100644
+--- a/PerkyLater-MVP/js/state.js
++++ b/PerkyLater-MVP/js/state.js
+@@ -120,7 +120,7 @@ const idbSave=(localSnapshot,baseSnapshot,resolution)=>new Promise((resolve,reje
+       const current=pickStoreEntry(parseStoreEntry(request.result,"idb"),localEntry);
+       const prepared=prepareEntry(current,localSnapshot,baseSnapshot,resolution);
+       if(prepared.details){error=new SyncConflict(prepared.details);fail(error);return}
+-      result={...prepared,storage:"idb"};
++      result={...prepared,storage:"idb",localEntry:localEntry?copy(localEntry):null};
+       store.put(result.entry,"app");
+     }catch(cause){error=cause;fail(cause)}
+   };
+@@ -158,9 +158,19 @@ const resolveConflict=async(details,options)=>{
+   return choice==="local"||choice==="remote"?choice:null;
+ };
+ 
+-const clearLocalFallback=()=>{
+-  if(!lsDirty)return;
+-  try{localStorage.removeItem(K);lsDirty=false}catch(e){console.warn("Could not remove the recovered local backup.",e)}
++const clearLocalFallback=(expectedEntry,check=false)=>{
++  if(!lsDirty)return true;
++  try{
++    if(check){
++      const current=parseLocalEntry(localStorage.getItem(K));
++      if(current===null){lsDirty=false;return true}
++      if(expectedEntry===null||!syncEqual(current,expectedEntry))return false;
++    }
++    localStorage.removeItem(K);lsDirty=false;return true;
++  }catch(e){
++    if(e instanceof StoredDataError)preserveCorrupt(e);else console.warn("Could not remove the recovered local backup.",e);
++    return false;
++  }
+ };
+ 
+ const acceptOutcome=(outcome,localSnapshot,options)=>{
+@@ -168,7 +178,9 @@ const acceptOutcome=(outcome,localSnapshot,options)=>{
+   const mergedRemote=!syncEqual(outcome.data,localSnapshot);
+   const finalize=()=>{
+     baseData=copy(outcome.data);baseRevision=outcome.revision;baseSavedAt=outcome.entry.savedAt;currentRevision=Math.max(currentRevision,outcome.revision);
+-    if(outcome.storage==="idb")clearLocalFallback();else lsDirty=true;
++    if(outcome.storage==="idb"){
++      if(!clearLocalFallback(outcome.localEntry,true)&&BAD===null)queueSync();
++    }else lsDirty=true;
+     setD(fresh(copy(working)));
+     if(!options.silent)postSaved(outcome.entry);
+     if(mergedRemote&&options.renderOnMerge!==false)return syncAfter(outcome.entry);
+@@ -177,7 +189,11 @@ const acceptOutcome=(outcome,localSnapshot,options)=>{
+     const later=mergeSnapshots(localSnapshot,D,outcome.data);
+     if(later.conflicts.length){
+       const snapshot={data:localSnapshot,revision:Math.max(0,outcome.revision-1),savedAt:baseSavedAt};
+-      return preserveConflict(conflictDetails(snapshot,D,outcome.data,outcome.revision,later.conflicts)).then(()=>toast("Later unsaved changes were preserved and need review.")).catch(e=>console.warn("Could not preserve later unsaved changes.",e)).then(()=>{working=D;return finalize()});
++      return preserveConflict(conflictDetails(snapshot,D,outcome.data,outcome.revision,later.conflicts)).then(()=>{
++        toast("Later unsaved changes were preserved and need review.");working=D;return finalize();
++      },e=>{
++        working=D;return Promise.resolve(finalize()).then(()=>{throw e});
++      });
+     }
+     working=later.data;
+   }
+@@ -193,7 +209,11 @@ const commitWithStorage=async(storage,localSnapshot,baseSnapshot,options)=>{
+     }catch(e){
+       if(e instanceof StoredDataError){await preserveCorrupt(e);toast("Saving is paused until you restore or wipe the corrupt data.");return false}
+       if(!(e instanceof SyncConflict))throw e;
+-      resolution=await resolveConflict(e.details,options);
++      try{resolution=await resolveConflict(e.details,options)}catch(resolutionError){
++        console.warn("Could not preserve or resolve concurrent changes.",resolutionError);
++        toast("Concurrent changes could not be resolved. Your local changes remain in this tab; export a backup before retrying.");
++        return false;
++      }
+       if(!resolution)return false;
+       continue;
+     }
+diff --git a/PerkyLater-MVP/tests/idb-mock.mjs b/PerkyLater-MVP/tests/idb-mock.mjs
+new file mode 100644
+index 0000000..59e194f
+--- /dev/null
++++ b/PerkyLater-MVP/tests/idb-mock.mjs
+@@ -0,0 +1,49 @@
++export const idbMock = () => {
++  const records = new Map(), writes = [];
++  const control = { holdAppPut: false, pendingAppPut: null, failKeys: new Set() };
++  const db = {
++    objectStoreNames: { contains: () => true },
++    createObjectStore() {},
++    transaction(store, mode) {
++      const tx = { mode, abort() { queueMicrotask(() => tx.onabort?.()); } };
++      tx.objectStore = () => ({
++        get(key) {
++          const request = {};
++          queueMicrotask(() => { request.result = structuredClone(records.get(key)); request.onsuccess?.(); });
++          return request;
++        },
++        put(value, key) {
++          writes.push({ key, value: structuredClone(value) });
++          if (control.failKeys.has(key)) {
++            queueMicrotask(() => { tx.error = new Error("Forced IndexedDB write failure: " + key); tx.onerror?.(); });
++            return;
++          }
++          records.set(key, structuredClone(value));
++          if (control.holdAppPut && key === "app") control.pendingAppPut = () => tx.oncomplete?.();
++          else queueMicrotask(() => tx.oncomplete?.());
++        },
++        delete(key) {
++          records.delete(key);
++          queueMicrotask(() => tx.oncomplete?.());
++        },
++      });
++      return tx;
++    },
++  };
++  return {
++    records, writes, control,
++    indexedDB: {
++      open() {
++        const request = {};
++        queueMicrotask(() => { request.result = db; request.onupgradeneeded?.(); request.onsuccess?.(); });
++        return request;
++      },
++    },
++    releaseAppPut() {
++      const release = control.pendingAppPut;
++      control.pendingAppPut = null;
++      control.holdAppPut = false;
++      release?.();
++    },
++  };
++};
+diff --git a/PerkyLater-MVP/tests/sync-conflict-error.test.mjs b/PerkyLater-MVP/tests/sync-conflict-error.test.mjs
+new file mode 100644
+index 0000000..a72e223
+--- /dev/null
++++ b/PerkyLater-MVP/tests/sync-conflict-error.test.mjs
+@@ -0,0 +1,42 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { D, K, fresh, setD } from "../js/core.js";
++import { initialiseStorage, save, setConflictHandler, startSync } from "../js/state.js";
++import { idbMock } from "./idb-mock.mjs";
++import { storageMock } from "./storage-mock.mjs";
++
++test("conflict resolution errors never bypass the conflict through fallback storage", async () => {
++  const store = idbMock(), storage = storageMock();
++  const descriptors = new Map(["window", "indexedDB", "localStorage", "document", "navigator", "BroadcastChannel"].map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
++  const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
++  class Channel { postMessage() {} close() {} }
++  try {
++    Object.defineProperty(globalThis, "window", { configurable: true, writable: true, value: globalThis });
++    Object.defineProperty(globalThis, "indexedDB", { configurable: true, writable: true, value: store.indexedDB });
++    Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: storage });
++    Object.defineProperty(globalThis, "document", { configurable: true, writable: true, value: { querySelector: selector => selector === "#toast" ? toastEl : null } });
++    Object.defineProperty(globalThis, "navigator", { configurable: true, writable: true, value: {} });
++    Object.defineProperty(globalThis, "BroadcastChannel", { configurable: true, writable: true, value: Channel });
++    setD(fresh({ tasks: [{ id: "shared", title: "Base", done: false }] }));
++    await initialiseStorage();
++    const remote = structuredClone(store.records.get("app"));
++    remote.revision++;
++    remote.savedAt++;
++    remote.data.tasks[0].title = "Remote";
++    store.records.set("app", remote);
++    D.tasks[0].title = "Local";
++    setConflictHandler(() => { throw new Error("Forced conflict UI failure"); });
++
++    assert.equal(await save(), false);
++    assert.deepEqual(store.records.get("app"), remote, "the remote revision is not overwritten");
++    assert.equal(storage.values.has(K), false, "fallback storage cannot bypass explicit conflict resolution");
++    assert.equal(D.tasks[0].title, "Local", "the local working copy remains available");
++  } finally {
++    setConflictHandler(null);
++    startSync()?.close();
++    for (const [name, descriptor] of descriptors) {
++      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
++      else delete globalThis[name];
++    }
++  }
++});
+diff --git a/PerkyLater-MVP/tests/sync-fallback-race.test.mjs b/PerkyLater-MVP/tests/sync-fallback-race.test.mjs
+new file mode 100644
+index 0000000..f355ee3
+--- /dev/null
++++ b/PerkyLater-MVP/tests/sync-fallback-race.test.mjs
+@@ -0,0 +1,56 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { D, K, fresh, setD } from "../js/core.js";
++import { initialiseStorage, loadLocalFallback, save, startSync } from "../js/state.js";
++import { idbMock } from "./idb-mock.mjs";
++import { storageMock } from "./storage-mock.mjs";
++
++const waitFor = async predicate => {
++  const start = Date.now();
++  while (!predicate()) {
++    if (Date.now() - start > 2000) throw new Error("Timed out waiting for the held IndexedDB commit");
++    await new Promise(resolve => setTimeout(resolve, 5));
++  }
++};
++
++test("IndexedDB acceptance cannot delete a newer local fallback written before cleanup", async () => {
++  const store = idbMock(), storage = storageMock();
++  const descriptors = new Map(["window", "indexedDB", "localStorage", "document", "navigator", "BroadcastChannel"].map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
++  const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
++  class Channel { postMessage() {} close() {} }
++  try {
++    Object.defineProperty(globalThis, "window", { configurable: true, writable: true, value: globalThis });
++    Object.defineProperty(globalThis, "indexedDB", { configurable: true, writable: true, value: store.indexedDB });
++    Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: storage });
++    Object.defineProperty(globalThis, "document", { configurable: true, writable: true, value: { querySelector: selector => selector === "#toast" ? toastEl : null } });
++    Object.defineProperty(globalThis, "navigator", { configurable: true, writable: true, value: {} });
++    Object.defineProperty(globalThis, "BroadcastChannel", { configurable: true, writable: true, value: Channel });
++    setD(fresh({ tasks: [{ id: "base", title: "Base" }] }));
++    await initialiseStorage();
++    const base = structuredClone(store.records.get("app"));
++    storage.values.set(K, JSON.stringify(base));
++    loadLocalFallback();
++    D.tasks.push({ id: "local", title: "Local" });
++
++    store.control.holdAppPut = true;
++    const pending = save();
++    await waitFor(() => store.control.pendingAppPut);
++    const concurrent = structuredClone(store.records.get("app"));
++    concurrent.revision++;
++    concurrent.savedAt++;
++    concurrent.data.tasks.push({ id: "concurrent", title: "Concurrent fallback" });
++    storage.values.set(K, JSON.stringify(concurrent));
++    store.releaseAppPut();
++
++    assert.equal(await pending, true);
++    assert.equal(storage.values.get(K), JSON.stringify(concurrent), "cleanup preserves the newer fallback");
++    await waitFor(() => D.tasks.some(task => task.id === "concurrent"));
++    assert.deepEqual(new Set(D.tasks.map(task => task.id)), new Set(["base", "local", "concurrent"]));
++  } finally {
++    startSync()?.close();
++    for (const [name, descriptor] of descriptors) {
++      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
++      else delete globalThis[name];
++    }
++  }
++});
+diff --git a/PerkyLater-MVP/tests/sync-later-conflict.test.mjs b/PerkyLater-MVP/tests/sync-later-conflict.test.mjs
+new file mode 100644
+index 0000000..30314b7
+--- /dev/null
++++ b/PerkyLater-MVP/tests/sync-later-conflict.test.mjs
+@@ -0,0 +1,64 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { D, K, fresh, setD } from "../js/core.js";
++import { initialiseStorage, save, setConflictHandler, startSync } from "../js/state.js";
++import { idbMock } from "./idb-mock.mjs";
++import { storageMock } from "./storage-mock.mjs";
++
++const waitFor = async predicate => {
++  const start = Date.now();
++  while (!predicate()) {
++    if (Date.now() - start > 2000) throw new Error("Timed out waiting for the held IndexedDB commit");
++    await new Promise(resolve => setTimeout(resolve, 5));
++  }
++};
++
++test("later-edit conflict preservation failure is not acknowledged as a successful save", async () => {
++  const store = idbMock(), storage = storageMock();
++  const descriptors = new Map(["window", "indexedDB", "localStorage", "document", "navigator", "BroadcastChannel"].map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
++  const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
++  class Channel { postMessage() {} close() {} }
++  try {
++    Object.defineProperty(globalThis, "window", { configurable: true, writable: true, value: globalThis });
++    Object.defineProperty(globalThis, "indexedDB", { configurable: true, writable: true, value: store.indexedDB });
++    Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: storage });
++    Object.defineProperty(globalThis, "document", { configurable: true, writable: true, value: { querySelector: selector => selector === "#toast" ? toastEl : null } });
++    Object.defineProperty(globalThis, "navigator", { configurable: true, writable: true, value: {} });
++    Object.defineProperty(globalThis, "BroadcastChannel", { configurable: true, writable: true, value: Channel });
++    setD(fresh({ tasks: [{ id: "shared", title: "Base", done: false }] }));
++    await initialiseStorage();
++    const remote = structuredClone(store.records.get("app"));
++    remote.revision++;
++    remote.savedAt++;
++    remote.data.tasks[0].title = "Remote";
++    store.records.set("app", remote);
++    D.tasks[0].title = "Snapshot";
++    D.tasks[0].done = true;
++    setConflictHandler(() => "remote");
++    store.control.holdAppPut = true;
++    const pending = save();
++    await waitFor(() => store.control.pendingAppPut);
++
++    store.control.failKeys.add("sync-conflict");
++    const setItem = storage.setItem;
++    storage.setItem = (key, value) => {
++      if (key === K + "-sync-conflict") throw new Error("Forced local conflict-copy failure");
++      setItem(key, value);
++    };
++    D.tasks[0].title = "Later";
++    store.releaseAppPut();
++
++    assert.equal(await pending, false);
++    assert.equal(D.tasks[0].title, "Later", "the later working edit remains in memory");
++    assert.equal(store.records.get("app").data.tasks[0].title, "Remote", "only the confirmed snapshot was committed");
++    assert.equal(store.records.get("app").data.tasks[0].done, true);
++    assert.equal(storage.values.has(K), false, "a committed acceptance error does not fall back to another backend");
++  } finally {
++    setConflictHandler(null);
++    startSync()?.close();
++    for (const [name, descriptor] of descriptors) {
++      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
++      else delete globalThis[name];
++    }
++  }
++});

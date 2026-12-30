@@ -1,0 +1,356 @@
+TAP version 13
+# Could not save the IndexedDB pre-import snapshot; trying local storage. Error: Forced IndexedDB write failure: before-import
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/idb-mock.mjs:29:47
+#     at node:internal/process/task_queues:149:7
+#     at AsyncResource.runInAsyncScope (node:async_hooks:214:14)
+#     at AsyncResource.runMicrotask (node:internal/process/task_queues:146:8)
+# Could not save the IndexedDB pre-import snapshot; trying local storage. Error: Forced IndexedDB write failure: before-import
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/idb-mock.mjs:29:47
+#     at node:internal/process/task_queues:149:7
+#     at AsyncResource.runInAsyncScope (node:async_hooks:214:14)
+#     at AsyncResource.runMicrotask (node:internal/process/task_queues:146:8)
+# Could not save the local pre-import snapshot. Error: Quota exceeded
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/import-safety.test.mjs:47:47)
+#     at saveBeforeImport (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:464:18)
+#     at async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/import-safety.test.mjs:52:18)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+# Clearing the IndexedDB pre-import snapshot was aborted. Error: Forced IndexedDB delete failure: before-import
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/idb-mock.mjs:40:26
+#     at node:internal/process/task_queues:149:7
+#     at AsyncResource.runInAsyncScope (node:async_hooks:214:14)
+#     at AsyncResource.runMicrotask (node:internal/process/task_queues:146:8)
+# Subtest: pre-import safety copies are durable, newest after reload, and failure is non-destructive (PL-004)
+ok 1 - pre-import safety copies are durable, newest after reload, and failure is non-destructive (PL-004)
+  ---
+  duration_ms: 29.982197
+  type: 'test'
+  ...
+# Subtest: clearBeforeImport waits for IndexedDB deletion and preserves an aborted snapshot (P2-AUD-003)
+not ok 2 - clearBeforeImport waits for IndexedDB deletion and preserves an aborted snapshot (P2-AUD-003)
+  ---
+  duration_ms: 3.629707
+  type: 'test'
+  location: '/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/import-safety.test.mjs:66:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + undefined
+    - false
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/import-safety.test.mjs:83:12)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Local storage save failed. Error: Quota exceeded
+#     at harness.storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:360:26)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:141:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:307:21)
+#     at persist (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:86:43)
+#     at confirm.onclick (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1252:23)
+#     at async file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:262:18
+#     at async withGlobals (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:151:16)
+#     at async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:256:3)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+# Could not save the local pre-import snapshot. Error: Quota exceeded
+#     at harness.storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:351:45)
+#     at saveBeforeImport (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:464:18)
+#     at confirm.onclick (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1242:26)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:391:19
+#     at async withGlobals (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:151:16)
+#     at async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:385:3)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+# Could not save the local pre-import snapshot. Error: Quota exceeded
+#     at harness.storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:351:45)
+#     at saveBeforeImport (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:464:18)
+#     at Object.restore (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1535:17)
+# Local storage save failed. Error: Quota exceeded
+#     at harness.storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:360:26)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:141:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:307:21)
+#     at persist (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:86:43)
+#     at Object.restore (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1537:14)
+#     at async file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:426:18
+#     at async withGlobals (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:151:16)
+#     at async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:421:3)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+# Could not save the local pre-import snapshot. Error: Quota exceeded
+#     at harness.storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:351:45)
+#     at saveBeforeImport (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:464:18)
+#     at Object.prev (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1547:15)
+#     at async file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:457:5
+#     at async withGlobals (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:151:16)
+#     at async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:446:3)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+# Local storage save failed. Error: Quota exceeded
+#     at harness.storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:360:26)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:141:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:307:21)
+#     at persist (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:86:43)
+#     at Object.prev (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1549:12)
+#     at async file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:475:18
+#     at async withGlobals (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:151:16)
+#     at async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:466:3)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+# Local storage save failed. Error: Quota exceeded
+#     at harness.storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:360:26)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:141:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:307:21)
+#     at persist (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:86:43)
+#     at Object.wipe (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1554:12)
+#     at async file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:499:18
+#     at async withGlobals (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:151:16)
+#     at async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:490:3)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+# Could not clear recovery data Error: Denied
+#     at harness.storage.removeItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:527:41)
+#     at Object.onSaved (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1555:56)
+#     at confirmSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:78:38)
+# Could not save the local pre-import snapshot. Error: Quota exceeded
+#     at harness.storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:351:45)
+#     at saveBeforeImport (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:464:18)
+#     at confirm.onclick (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1242:26)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:567:44
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:172:12
+#     at withGlobals (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:151:22)
+#     at withHarness (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:161:10)
+#     at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:556:9)
+#     at Test.runInAsyncScope (node:async_hooks:214:14)
+#     at Test.run (node:internal/test_runner/test:1047:25)
+# Subtest: merge preview renders escaped actual changes, caps each section, and states unchanged and deletion behavior (AUD-008)
+ok 3 - merge preview renders escaped actual changes, caps each section, and states unchanged and deletion behavior (AUD-008)
+  ---
+  duration_ms: 17.591087
+  type: 'test'
+  ...
+# Subtest: merge confirmation takes one safety copy, prevents duplicate submission, and commits in order (AUD-008)
+ok 4 - merge confirmation takes one safety copy, prevents duplicate submission, and commits in order (AUD-008)
+  ---
+  duration_ms: 4.26929
+  type: 'test'
+  ...
+# Subtest: merge confirmation holds success and avoids duplicate work when the main save fails (PL-005)
+ok 5 - merge confirmation holds success and avoids duplicate work when the main save fails (PL-005)
+  ---
+  duration_ms: 3.661372
+  type: 'test'
+  ...
+# Subtest: cancelling merge preview closes without a safety copy or data mutation (AUD-008)
+ok 6 - cancelling merge preview closes without a safety copy or data mutation (AUD-008)
+  ---
+  duration_ms: 0.639496
+  type: 'test'
+  ...
+# Subtest: calendar import previews events and places before one confirmed safety-copy merge (AUD-028)
+ok 7 - calendar import previews events and places before one confirmed safety-copy merge (AUD-028)
+  ---
+  duration_ms: 2.557729
+  type: 'test'
+  ...
+# Subtest: calendar import rejects malformed and empty files without opening a merge (AUD-028)
+ok 8 - calendar import rejects malformed and empty files without opening a merge (AUD-028)
+  ---
+  duration_ms: 0.652716
+  type: 'test'
+  ...
+# Subtest: merge confirmation aborts without a durable safety copy and can be retried (PL-004)
+ok 9 - merge confirmation aborts without a durable safety copy and can be retried (PL-004)
+  ---
+  duration_ms: 1.506301
+  type: 'test'
+  ...
+# Subtest: replace restore aborts before mutation when its safety copy fails (PL-004)
+ok 10 - replace restore aborts before mutation when its safety copy fails (PL-004)
+  ---
+  duration_ms: 0.780838
+  type: 'test'
+  ...
+# Subtest: replace holds success and recovery cleanup until the main save commits (PL-005)
+ok 11 - replace holds success and recovery cleanup until the main save commits (PL-005)
+  ---
+  duration_ms: 3.224143
+  type: 'test'
+  ...
+# Subtest: previous restore aborts and retains the earlier safety copy when a new copy fails (PL-004)
+ok 12 - previous restore aborts and retains the earlier safety copy when a new copy fails (PL-004)
+  ---
+  duration_ms: 0.844829
+  type: 'test'
+  ...
+# Subtest: previous restore holds success and Undo cleanup until the main save commits (PL-005)
+ok 13 - previous restore holds success and Undo cleanup until the main save commits (PL-005)
+  ---
+  duration_ms: 1.456902
+  type: 'test'
+  ...
+# Subtest: wipe preserves recovery evidence and Undo until the main save commits (PL-005)
+ok 14 - wipe preserves recovery evidence and Undo until the main save commits (PL-005)
+  ---
+  duration_ms: 1.550382
+  type: 'test'
+  ...
+# Subtest: wipe warns about incomplete recovery cleanup and Retry finishes without rewriting the reset (P2-AUD-003)
+not ok 15 - wipe warns about incomplete recovery cleanup and Retry finishes without rewriting the reset (P2-AUD-003)
+  ---
+  duration_ms: 1.938169
+  type: 'test'
+  location: '/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:518:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    true !== false
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  actual: true
+  operator: 'strictEqual'
+  stack: |-
+    file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:534:14
+    async withGlobals (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:151:16)
+    async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:519:3)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: calendar import aborts its confirmed merge when the safety copy fails (PL-004)
+ok 16 - calendar import aborts its confirmed merge when the safety copy fails (PL-004)
+  ---
+  duration_ms: 0.981905
+  type: 'test'
+  ...
+# Could not clear the local pre-import snapshot. Error: Denied
+#     at localStorage.removeItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/state.test.mjs:227:43)
+#     at clearBeforeImport (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:475:443)
+#     at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/state.test.mjs:229:24)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+# Subtest: seed preserves legacy person data and uses neutral five-position relation types
+ok 17 - seed preserves legacy person data and uses neutral five-position relation types
+  ---
+  duration_ms: 6.115159
+  type: 'test'
+  ...
+# Subtest: seed reports real mutations and is idempotent
+ok 18 - seed reports real mutations and is idempotent
+  ---
+  duration_ms: 0.580067
+  type: 'test'
+  ...
+# Subtest: seed keeps prototype-named legacy enums cloneable and idempotent (final audit)
+ok 19 - seed keeps prototype-named legacy enums cloneable and idempotent (final audit)
+  ---
+  duration_ms: 2.53627
+  type: 'test'
+  ...
+# Subtest: save invalidates the reused tag cache after local persistence (AUD-025)
+ok 20 - save invalidates the reused tag cache after local persistence (AUD-025)
+  ---
+  duration_ms: 2.030779
+  type: 'test'
+  ...
+# Subtest: seed migrates legacy recipe ingredients and deletes stale source text (AUD-018)
+ok 21 - seed migrates legacy recipe ingredients and deletes stale source text (AUD-018)
+  ---
+  duration_ms: 0.742166
+  type: 'test'
+  ...
+# Subtest: seed removes legacy undefined list filters and preserves valid filters (AUD-005)
+ok 22 - seed removes legacy undefined list filters and preserves valid filters (AUD-005)
+  ---
+  duration_ms: 0.390987
+  type: 'test'
+  ...
+# Subtest: seed omits legacy Group relation types on fresh and existing data (AUD-018)
+ok 23 - seed omits legacy Group relation types on fresh and existing data (AUD-018)
+  ---
+  duration_ms: 0.154648
+  type: 'test'
+  ...
+# Subtest: seed retains the one-time legacy group migration without relation-type backfill (AUD-018)
+ok 24 - seed retains the one-time legacy group migration without relation-type backfill (AUD-018)
+  ---
+  duration_ms: 0.182604
+  type: 'test'
+  ...
+# Subtest: seed upgrades schema-v3 task data without rewriting hierarchy links (AUD-006)
+ok 25 - seed upgrades schema-v3 task data without rewriting hierarchy links (AUD-006)
+  ---
+  duration_ms: 0.340166
+  type: 'test'
+  ...
+# Subtest: seed migrates full and partial legacy contacts for people and places exactly once
+ok 26 - seed migrates full and partial legacy contacts for people and places exactly once
+  ---
+  duration_ms: 0.577638
+  type: 'test'
+  ...
+# Subtest: seed handles empty, partial, and coexisting legacy contact data without inventing rows
+ok 27 - seed handles empty, partial, and coexisting legacy contact data without inventing rows
+  ---
+  duration_ms: 0.308938
+  type: 'test'
+  ...
+# Subtest: seed migrates legacy values merged into empty current contact arrays
+ok 28 - seed migrates legacy values merged into empty current contact arrays
+  ---
+  duration_ms: 0.710971
+  type: 'test'
+  ...
+# Subtest: Merge cannot mutate the pre-import snapshot and restores are isolated (AUD-009)
+ok 29 - Merge cannot mutate the pre-import snapshot and restores are isolated (AUD-009)
+  ---
+  duration_ms: 0.406268
+  type: 'test'
+  ...
+# Subtest: clearBeforeImport reports denied local cleanup and keeps the snapshot discoverable (P2-AUD-003)
+not ok 30 - clearBeforeImport reports denied local cleanup and keeps the snapshot discoverable (P2-AUD-003)
+  ---
+  duration_ms: 1.541607
+  type: 'test'
+  location: '/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/state.test.mjs:223:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + undefined
+    - false
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/state.test.mjs:229:12)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: seed refuses newer and unknown schema versions before mutation
+ok 31 - seed refuses newer and unknown schema versions before mutation
+  ---
+  duration_ms: 0.592969
+  type: 'test'
+  ...
+1..31
+# tests 31
+# suites 0
+# pass 28
+# fail 3
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 300.622442

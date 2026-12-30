@@ -1,0 +1,10 @@
+[
+  {
+    "name": "Morning Brew Finish failure keeps the sheet open until Retry commits",
+    "status": "passed"
+  },
+  {
+    "name": "Morning Brew backdrop close waits for persistence before closing",
+    "status": "passed"
+  }
+]

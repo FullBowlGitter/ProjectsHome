@@ -1,0 +1,185 @@
+TAP version 13
+# Subtest: pre-import safety copies are durable, newest after reload, and failure is non-destructive (PL-004)
+not ok 1 - pre-import safety copies are durable, newest after reload, and failure is non-destructive (PL-004)
+  ---
+  duration_ms: 10.754456
+  type: 'test'
+  location: '/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/import-safety.test.mjs:8:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + undefined
+    - true
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/import-safety.test.mjs:30:12)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Could not save pre-import snapshot Error: Quota exceeded
+#     at harness.storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:322:45)
+#     at saveBeforeImport (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:446:237)
+#     at $.onclick (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:972:11)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:353:19
+#     at async withGlobals (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:150:16)
+#     at async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:347:3)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+# Could not save pre-import snapshot Error: Quota exceeded
+#     at harness.storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:322:45)
+#     at saveBeforeImport (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:446:237)
+#     at Object.restore (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1203:13)
+# Could not save pre-import snapshot Error: Quota exceeded
+#     at harness.storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:322:45)
+#     at saveBeforeImport (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:446:237)
+#     at $.onclick (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:972:11)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:412:44
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:171:12
+#     at withGlobals (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:150:22)
+#     at withHarness (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:160:10)
+#     at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:401:9)
+#     at Test.runInAsyncScope (node:async_hooks:214:14)
+#     at Test.run (node:internal/test_runner/test:1047:25)
+# Subtest: merge preview renders escaped actual changes, caps each section, and states unchanged and deletion behavior (AUD-008)
+ok 2 - merge preview renders escaped actual changes, caps each section, and states unchanged and deletion behavior (AUD-008)
+  ---
+  duration_ms: 12.572693
+  type: 'test'
+  ...
+# Subtest: merge confirmation takes one safety copy, prevents duplicate submission, and commits in order (AUD-008)
+ok 3 - merge confirmation takes one safety copy, prevents duplicate submission, and commits in order (AUD-008)
+  ---
+  duration_ms: 4.805399
+  type: 'test'
+  ...
+# Subtest: cancelling merge preview closes without a safety copy or data mutation (AUD-008)
+ok 4 - cancelling merge preview closes without a safety copy or data mutation (AUD-008)
+  ---
+  duration_ms: 0.702707
+  type: 'test'
+  ...
+# Subtest: calendar import previews events and places before one confirmed safety-copy merge (AUD-028)
+ok 5 - calendar import previews events and places before one confirmed safety-copy merge (AUD-028)
+  ---
+  duration_ms: 3.127653
+  type: 'test'
+  ...
+# Subtest: calendar import rejects malformed and empty files without opening a merge (AUD-028)
+ok 6 - calendar import rejects malformed and empty files without opening a merge (AUD-028)
+  ---
+  duration_ms: 0.821604
+  type: 'test'
+  ...
+# Subtest: merge confirmation aborts without a durable safety copy and can be retried (PL-004)
+not ok 7 - merge confirmation aborts without a durable safety copy and can be retried (PL-004)
+  ---
+  duration_ms: 3.179484
+  type: 'test'
+  location: '/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:346:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + '{"areas":[],"events":[],"habits":[],"tasks":[{"id":"local","title":"Local","done":false,"updated_at":"2026-01-01","priority":"Important","tags":[],"people":[]},{"id":"incoming","title":"Incoming","done":false,"updated_at":"2026-01-01","priority":"Important","tags":[],"people":[]}],"projects":[],"workouts":[],"routines":[],"people":[{"id":"me","name":"Me","me":true,"groups":[]}],"groups":[],"places":[],"recipes":[],"notes":[],"days":{},"rels":[],"relTypes":[{"id":"parent","name":"Parent","inverse":"child","mode":"Directed","desc":"Is a parent of the other person."},{"id":"child","name":"Child","inverse":"parent","mode":"Directed","desc":"Is a child of the other person."},{"id":"sibling","name":"Sibling","inverse":"sibling","mode":"Mutual","desc":"Shares both parents with the other person."},{"id":"halfsib","name":"Half-sibling","inverse":"halfsib","mode":"Mutual","desc":"Shares one parent with the other person."},{"id":"spouse","name":"Spouse","inverse":"spouse","mode":"Mutual","desc":"Married to the other person."},{"id":"partner","name":"Partner","inverse":"partner","mode":"Mutual","desc":"In a relationship with the other person."},{"id":"grandparent","name":"Grandparent","inverse":"grandchild","mode":"Directed","desc":"Parent of the other person’s parent."},{"id":"grandchild","name":"Grandchild","inverse":"grandparent","mode":"Directed","desc":"Child of the other person’s child."},{"id":"auncle","name":"Aunt or uncle","inverse":"nibling","mode":"Directed","desc":"Sibling of the other person’s parent."},{"id":"nibling","name":"Niece or nephew","inverse":"auncle","mode":"Directed","desc":"Child of the other person’s sibling."},{"id":"cousin","name":"Cousin","inverse":"cousin","mode":"Mutual","desc":"Child of the other person’s aunt or uncle."},{"id":"parentinlaw","name":"Parent-in-law","inverse":"childinlaw","mode":"Directed","desc":"Parent of the other person’s spouse."},{"id":"childinlaw","name":"Child-in-law","inverse":"parentinlaw","mode":"Directed","desc":"Spouse of the other person’s child."},{"id":"friend","name":"Friend","inverse":"friend","mode":"Mutual","desc":"A friend."}],"relRules":[{"id":"rule0","a":"parent","b":"parent","c":"grandparent"},{"id":"rule1","a":"child","b":"child","c":"grandchild"},{"id":"rule2","a":"child","b":"sibling","c":"nibling"},{"id":"rule3","a":"child","b":"halfsib","c":"nibling"},{"id":"rule4","a":"sibling","b":"parent","c":"auncle"},{"id":"rule5","a":"halfsib","b":"parent","c":"auncle"},{"id":"rule6","a":"child","b":"auncle","c":"cousin"},{"id":"rule7","a":"child","b":"parent","c":"sibling"},{"id":"rule8","a":"sibling","b":"sibling","c":"sibling"},{"id":"rule9","a":"parent","b":"sibling","c":"parent"},{"id":"rule10","a":"parent","b":"spouse","c":"parentinlaw"},{"id":"rule11","a":"spouse","b":"child","c":"childinlaw"}],"settings":{"theme":"System","palette":"Indigo Brew","fx":"Full","weekStart":"Monday","holidayRegion":"NSW","homeFlow":"Off","defKind":"Event","defGroup":"Anytime","defPrio":"Important","energy":"Any","wakeMin":3,"look":"30","taskGroup":"Project","taskSort":"Priority","qa1":"areas","qa2":"projects","qa3":"routines","schemaVersion":4,"seeded":1}}'
+    - '{"areas":[],"events":[],"habits":[],"tasks":[{"id":"local","title":"Local","done":false,"updated_at":"2026-01-01"}],"projects":[],"workouts":[],"routines":[],"people":[],"groups":[],"places":[],"recipes":[],"notes":[],"days":{},"rels":[],"relTypes":[],"relRules":[],"settings":{"theme":"System","palette":"Indigo Brew","fx":"Full","weekStart":"Monday","holidayRegion":"NSW","homeFlow":"Off","defKind":"Event","defGroup":"Anytime","defPrio":"Important","energy":"Any","wakeMin":3,"look":"30","taskGroup":"Project","taskSort":"Priority","qa1":"areas","qa2":"projects","qa3":"routines","schemaVersion":4}}'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: '{"areas":[],"events":[],"habits":[],"tasks":[{"id":"local","title":"Local","done":false,"updated_at":"2026-01-01"}],"projects":[],"workouts":[],"routines":[],"people":[],"groups":[],"places":[],"recipes":[],"notes":[],"days":{},"rels":[],"relTypes":[],"relRules":[],"settings":{"theme":"System","palette":"Indigo Brew","fx":"Full","weekStart":"Monday","holidayRegion":"NSW","homeFlow":"Off","defKind":"Event","defGroup":"Anytime","defPrio":"Important","energy":"Any","wakeMin":3,"look":"30","taskGroup":"Project","taskSort":"Priority","qa1":"areas","qa2":"projects","qa3":"routines","schemaVersion":4}}'
+  actual: '{"areas":[],"events":[],"habits":[],"tasks":[{"id":"local","title":"Local","done":false,"updated_at":"2026-01-01","priority":"Important","tags":[],"people":[]},{"id":"incoming","title":"Incoming","done":false,"updated_at":"2026-01-01","priority":"Important","tags":[],"people":[]}],"projects":[],"workouts":[],"routines":[],"people":[{"id":"me","name":"Me","me":true,"groups":[]}],"groups":[],"places":[],"recipes":[],"notes":[],"days":{},"rels":[],"relTypes":[{"id":"parent","name":"Parent","inverse":"child","mode":"Directed","desc":"Is a parent of the other person."},{"id":"child","name":"Child","inverse":"parent","mode":"Directed","desc":"Is a child of the other person."},{"id":"sibling","name":"Sibling","inverse":"sibling","mode":"Mutual","desc":"Shares both parents with the other person."},{"id":"halfsib","name":"Half-sibling","inverse":"halfsib","mode":"Mutual","desc":"Shares one parent with the other person."},{"id":"spouse","name":"Spouse","inverse":"spouse","mode":"Mutual","desc":"Married to the other person."},{"id":"partner","name":"Partner","inverse":"partner","mode":"Mutual","desc":"In a relationship with the other person."},{"id":"grandparent","name":"Grandparent","inverse":"grandchild","mode":"Directed","desc":"Parent of the other person’s parent."},{"id":"grandchild","name":"Grandchild","inverse":"grandparent","mode":"Directed","desc":"Child of the other person’s child."},{"id":"auncle","name":"Aunt or uncle","inverse":"nibling","mode":"Directed","desc":"Sibling of the other person’s parent."},{"id":"nibling","name":"Niece or nephew","inverse":"auncle","mode":"Directed","desc":"Child of the other person’s sibling."},{"id":"cousin","name":"Cousin","inverse":"cousin","mode":"Mutual","desc":"Child of the other person’s aunt or uncle."},{"id":"parentinlaw","name":"Parent-in-law","inverse":"childinlaw","mode":"Directed","desc":"Parent of the other person’s spouse."},{"id":"childinlaw","name":"Child-in-law","inverse":"parentinlaw","mode":"Directed","desc":"Spouse of the other person’s child."},{"id":"friend","name":"Friend","inverse":"friend","mode":"Mutual","desc":"A friend."}],"relRules":[{"id":"rule0","a":"parent","b":"parent","c":"grandparent"},{"id":"rule1","a":"child","b":"child","c":"grandchild"},{"id":"rule2","a":"child","b":"sibling","c":"nibling"},{"id":"rule3","a":"child","b":"halfsib","c":"nibling"},{"id":"rule4","a":"sibling","b":"parent","c":"auncle"},{"id":"rule5","a":"halfsib","b":"parent","c":"auncle"},{"id":"rule6","a":"child","b":"auncle","c":"cousin"},{"id":"rule7","a":"child","b":"parent","c":"sibling"},{"id":"rule8","a":"sibling","b":"sibling","c":"sibling"},{"id":"rule9","a":"parent","b":"sibling","c":"parent"},{"id":"rule10","a":"parent","b":"spouse","c":"parentinlaw"},{"id":"rule11","a":"spouse","b":"child","c":"childinlaw"}],"settings":{"theme":"System","palette":"Indigo Brew","fx":"Full","weekStart":"Monday","holidayRegion":"NSW","homeFlow":"Off","defKind":"Event","defGroup":"Anytime","defPrio":"Important","energy":"Any","wakeMin":3,"look":"30","taskGroup":"Project","taskSort":"Priority","qa1":"areas","qa2":"projects","qa3":"routines","schemaVersion":4,"seeded":1}}'
+  operator: 'strictEqual'
+  stack: |-
+    file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:354:12
+    async withGlobals (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:150:16)
+    async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:347:3)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: replace restore aborts before mutation when its safety copy fails (PL-004)
+not ok 8 - replace restore aborts before mutation when its safety copy fails (PL-004)
+  ---
+  duration_ms: 2.211615
+  type: 'test'
+  location: '/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:369:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + '{"areas":[],"events":[],"habits":[],"tasks":[{"id":"incoming","title":"Incoming","done":false,"priority":"Important","tags":[],"people":[]}],"projects":[],"workouts":[],"routines":[],"people":[{"id":"me","name":"Me","me":true,"groups":[]}],"groups":[],"places":[],"recipes":[],"notes":[],"days":{},"rels":[],"relTypes":[{"id":"parent","name":"Parent","inverse":"child","mode":"Directed","desc":"Is a parent of the other person."},{"id":"child","name":"Child","inverse":"parent","mode":"Directed","desc":"Is a child of the other person."},{"id":"sibling","name":"Sibling","inverse":"sibling","mode":"Mutual","desc":"Shares both parents with the other person."},{"id":"halfsib","name":"Half-sibling","inverse":"halfsib","mode":"Mutual","desc":"Shares one parent with the other person."},{"id":"spouse","name":"Spouse","inverse":"spouse","mode":"Mutual","desc":"Married to the other person."},{"id":"partner","name":"Partner","inverse":"partner","mode":"Mutual","desc":"In a relationship with the other person."},{"id":"grandparent","name":"Grandparent","inverse":"grandchild","mode":"Directed","desc":"Parent of the other person’s parent."},{"id":"grandchild","name":"Grandchild","inverse":"grandparent","mode":"Directed","desc":"Child of the other person’s child."},{"id":"auncle","name":"Aunt or uncle","inverse":"nibling","mode":"Directed","desc":"Sibling of the other person’s parent."},{"id":"nibling","name":"Niece or nephew","inverse":"auncle","mode":"Directed","desc":"Child of the other person’s sibling."},{"id":"cousin","name":"Cousin","inverse":"cousin","mode":"Mutual","desc":"Child of the other person’s aunt or uncle."},{"id":"parentinlaw","name":"Parent-in-law","inverse":"childinlaw","mode":"Directed","desc":"Parent of the other person’s spouse."},{"id":"childinlaw","name":"Child-in-law","inverse":"parentinlaw","mode":"Directed","desc":"Spouse of the other person’s child."},{"id":"friend","name":"Friend","inverse":"friend","mode":"Mutual","desc":"A friend."}],"relRules":[{"id":"rule0","a":"parent","b":"parent","c":"grandparent"},{"id":"rule1","a":"child","b":"child","c":"grandchild"},{"id":"rule2","a":"child","b":"sibling","c":"nibling"},{"id":"rule3","a":"child","b":"halfsib","c":"nibling"},{"id":"rule4","a":"sibling","b":"parent","c":"auncle"},{"id":"rule5","a":"halfsib","b":"parent","c":"auncle"},{"id":"rule6","a":"child","b":"auncle","c":"cousin"},{"id":"rule7","a":"child","b":"parent","c":"sibling"},{"id":"rule8","a":"sibling","b":"sibling","c":"sibling"},{"id":"rule9","a":"parent","b":"sibling","c":"parent"},{"id":"rule10","a":"parent","b":"spouse","c":"parentinlaw"},{"id":"rule11","a":"spouse","b":"child","c":"childinlaw"}],"settings":{"theme":"System","palette":"Indigo Brew","fx":"Full","weekStart":"Monday","holidayRegion":"NSW","homeFlow":"Off","defKind":"Event","defGroup":"Anytime","defPrio":"Important","energy":"Any","wakeMin":3,"look":"30","taskGroup":"Project","taskSort":"Priority","qa1":"areas","qa2":"projects","qa3":"routines","schemaVersion":4,"seeded":1}}'
+    - '{"areas":[],"events":[],"habits":[],"tasks":[{"id":"local","title":"Local","done":false}],"projects":[],"workouts":[],"routines":[],"people":[],"groups":[],"places":[],"recipes":[],"notes":[],"days":{},"rels":[],"relTypes":[],"relRules":[],"settings":{"theme":"System","palette":"Indigo Brew","fx":"Full","weekStart":"Monday","holidayRegion":"NSW","homeFlow":"Off","defKind":"Event","defGroup":"Anytime","defPrio":"Important","energy":"Any","wakeMin":3,"look":"30","taskGroup":"Project","taskSort":"Priority","qa1":"areas","qa2":"projects","qa3":"routines","schemaVersion":4}}'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: '{"areas":[],"events":[],"habits":[],"tasks":[{"id":"local","title":"Local","done":false}],"projects":[],"workouts":[],"routines":[],"people":[],"groups":[],"places":[],"recipes":[],"notes":[],"days":{},"rels":[],"relTypes":[],"relRules":[],"settings":{"theme":"System","palette":"Indigo Brew","fx":"Full","weekStart":"Monday","holidayRegion":"NSW","homeFlow":"Off","defKind":"Event","defGroup":"Anytime","defPrio":"Important","energy":"Any","wakeMin":3,"look":"30","taskGroup":"Project","taskSort":"Priority","qa1":"areas","qa2":"projects","qa3":"routines","schemaVersion":4}}'
+  actual: '{"areas":[],"events":[],"habits":[],"tasks":[{"id":"incoming","title":"Incoming","done":false,"priority":"Important","tags":[],"people":[]}],"projects":[],"workouts":[],"routines":[],"people":[{"id":"me","name":"Me","me":true,"groups":[]}],"groups":[],"places":[],"recipes":[],"notes":[],"days":{},"rels":[],"relTypes":[{"id":"parent","name":"Parent","inverse":"child","mode":"Directed","desc":"Is a parent of the other person."},{"id":"child","name":"Child","inverse":"parent","mode":"Directed","desc":"Is a child of the other person."},{"id":"sibling","name":"Sibling","inverse":"sibling","mode":"Mutual","desc":"Shares both parents with the other person."},{"id":"halfsib","name":"Half-sibling","inverse":"halfsib","mode":"Mutual","desc":"Shares one parent with the other person."},{"id":"spouse","name":"Spouse","inverse":"spouse","mode":"Mutual","desc":"Married to the other person."},{"id":"partner","name":"Partner","inverse":"partner","mode":"Mutual","desc":"In a relationship with the other person."},{"id":"grandparent","name":"Grandparent","inverse":"grandchild","mode":"Directed","desc":"Parent of the other person’s parent."},{"id":"grandchild","name":"Grandchild","inverse":"grandparent","mode":"Directed","desc":"Child of the other person’s child."},{"id":"auncle","name":"Aunt or uncle","inverse":"nibling","mode":"Directed","desc":"Sibling of the other person’s parent."},{"id":"nibling","name":"Niece or nephew","inverse":"auncle","mode":"Directed","desc":"Child of the other person’s sibling."},{"id":"cousin","name":"Cousin","inverse":"cousin","mode":"Mutual","desc":"Child of the other person’s aunt or uncle."},{"id":"parentinlaw","name":"Parent-in-law","inverse":"childinlaw","mode":"Directed","desc":"Parent of the other person’s spouse."},{"id":"childinlaw","name":"Child-in-law","inverse":"parentinlaw","mode":"Directed","desc":"Spouse of the other person’s child."},{"id":"friend","name":"Friend","inverse":"friend","mode":"Mutual","desc":"A friend."}],"relRules":[{"id":"rule0","a":"parent","b":"parent","c":"grandparent"},{"id":"rule1","a":"child","b":"child","c":"grandchild"},{"id":"rule2","a":"child","b":"sibling","c":"nibling"},{"id":"rule3","a":"child","b":"halfsib","c":"nibling"},{"id":"rule4","a":"sibling","b":"parent","c":"auncle"},{"id":"rule5","a":"halfsib","b":"parent","c":"auncle"},{"id":"rule6","a":"child","b":"auncle","c":"cousin"},{"id":"rule7","a":"child","b":"parent","c":"sibling"},{"id":"rule8","a":"sibling","b":"sibling","c":"sibling"},{"id":"rule9","a":"parent","b":"sibling","c":"parent"},{"id":"rule10","a":"parent","b":"spouse","c":"parentinlaw"},{"id":"rule11","a":"spouse","b":"child","c":"childinlaw"}],"settings":{"theme":"System","palette":"Indigo Brew","fx":"Full","weekStart":"Monday","holidayRegion":"NSW","homeFlow":"Off","defKind":"Event","defGroup":"Anytime","defPrio":"Important","energy":"Any","wakeMin":3,"look":"30","taskGroup":"Project","taskSort":"Priority","qa1":"areas","qa2":"projects","qa3":"routines","schemaVersion":4,"seeded":1}}'
+  operator: 'strictEqual'
+  stack: |-
+    file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:375:12
+    async withGlobals (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:150:16)
+    async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:370:3)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: previous restore aborts and retains the earlier safety copy when a new copy fails (PL-004)
+not ok 9 - previous restore aborts and retains the earlier safety copy when a new copy fails (PL-004)
+  ---
+  duration_ms: 6.131288
+  type: 'test'
+  location: '/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:382:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The expression evaluated to a falsy value:
+    
+      assert.ok(confirmation)
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: ~
+  operator: '=='
+  stack: |-
+    file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:390:12
+  ...
+# Subtest: calendar import aborts its confirmed merge when the safety copy fails (PL-004)
+not ok 10 - calendar import aborts its confirmed merge when the safety copy fails (PL-004)
+  ---
+  duration_ms: 1.539075
+  type: 'test'
+  location: '/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:400:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + '{"areas":[],"events":[{"id":"ics-calendar%40example.com","title":"Calendar","date":"2026-03-02","time":"09:30","edate":"","etime":"10:30","kind":"Event","repeat":"None","until":"","notes":"","url":"","people":[],"tags":[],"created_at":"","updated_at":"2026-03-01T12:00:00.000Z"}],"habits":[],"tasks":[],"projects":[],"workouts":[],"routines":[],"people":[{"id":"me","name":"Me","me":true,"groups":[]}],"groups":[],"places":[],"recipes":[],"notes":[],"days":{},"rels":[],"relTypes":[{"id":"parent","name":"Parent","inverse":"child","mode":"Directed","desc":"Is a parent of the other person."},{"id":"child","name":"Child","inverse":"parent","mode":"Directed","desc":"Is a child of the other person."},{"id":"sibling","name":"Sibling","inverse":"sibling","mode":"Mutual","desc":"Shares both parents with the other person."},{"id":"halfsib","name":"Half-sibling","inverse":"halfsib","mode":"Mutual","desc":"Shares one parent with the other person."},{"id":"spouse","name":"Spouse","inverse":"spouse","mode":"Mutual","desc":"Married to the other person."},{"id":"partner","name":"Partner","inverse":"partner","mode":"Mutual","desc":"In a relationship with the other person."},{"id":"grandparent","name":"Grandparent","inverse":"grandchild","mode":"Directed","desc":"Parent of the other person’s parent."},{"id":"grandchild","name":"Grandchild","inverse":"grandparent","mode":"Directed","desc":"Child of the other person’s child."},{"id":"auncle","name":"Aunt or uncle","inverse":"nibling","mode":"Directed","desc":"Sibling of the other person’s parent."},{"id":"nibling","name":"Niece or nephew","inverse":"auncle","mode":"Directed","desc":"Child of the other person’s sibling."},{"id":"cousin","name":"Cousin","inverse":"cousin","mode":"Mutual","desc":"Child of the other person’s aunt or uncle."},{"id":"parentinlaw","name":"Parent-in-law","inverse":"childinlaw","mode":"Directed","desc":"Parent of the other person’s spouse."},{"id":"childinlaw","name":"Child-in-law","inverse":"parentinlaw","mode":"Directed","desc":"Spouse of the other person’s child."},{"id":"friend","name":"Friend","inverse":"friend","mode":"Mutual","desc":"A friend."}],"relRules":[{"id":"rule0","a":"parent","b":"parent","c":"grandparent"},{"id":"rule1","a":"child","b":"child","c":"grandchild"},{"id":"rule2","a":"child","b":"sibling","c":"nibling"},{"id":"rule3","a":"child","b":"halfsib","c":"nibling"},{"id":"rule4","a":"sibling","b":"parent","c":"auncle"},{"id":"rule5","a":"halfsib","b":"parent","c":"auncle"},{"id":"rule6","a":"child","b":"auncle","c":"cousin"},{"id":"rule7","a":"child","b":"parent","c":"sibling"},{"id":"rule8","a":"sibling","b":"sibling","c":"sibling"},{"id":"rule9","a":"parent","b":"sibling","c":"parent"},{"id":"rule10","a":"parent","b":"spouse","c":"parentinlaw"},{"id":"rule11","a":"spouse","b":"child","c":"childinlaw"}],"settings":{"theme":"System","palette":"Indigo Brew","fx":"Full","weekStart":"Monday","holidayRegion":"NSW","homeFlow":"Off","defKind":"Event","defGroup":"Anytime","defPrio":"Important","energy":"Any","wakeMin":3,"look":"30","taskGroup":"Project","taskSort":"Priority","qa1":"areas","qa2":"projects","qa3":"routines","schemaVersion":4,"seeded":1}}'
+    - '{"areas":[],"events":[],"habits":[],"tasks":[],"projects":[],"workouts":[],"routines":[],"people":[],"groups":[],"places":[],"recipes":[],"notes":[],"days":{},"rels":[],"relTypes":[],"relRules":[],"settings":{"theme":"System","palette":"Indigo Brew","fx":"Full","weekStart":"Monday","holidayRegion":"NSW","homeFlow":"Off","defKind":"Event","defGroup":"Anytime","defPrio":"Important","energy":"Any","wakeMin":3,"look":"30","taskGroup":"Project","taskSort":"Priority","qa1":"areas","qa2":"projects","qa3":"routines","schemaVersion":4}}'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: '{"areas":[],"events":[],"habits":[],"tasks":[],"projects":[],"workouts":[],"routines":[],"people":[],"groups":[],"places":[],"recipes":[],"notes":[],"days":{},"rels":[],"relTypes":[],"relRules":[],"settings":{"theme":"System","palette":"Indigo Brew","fx":"Full","weekStart":"Monday","holidayRegion":"NSW","homeFlow":"Off","defKind":"Event","defGroup":"Anytime","defPrio":"Important","energy":"Any","wakeMin":3,"look":"30","taskGroup":"Project","taskSort":"Priority","qa1":"areas","qa2":"projects","qa3":"routines","schemaVersion":4}}'
+  actual: '{"areas":[],"events":[{"id":"ics-calendar%40example.com","title":"Calendar","date":"2026-03-02","time":"09:30","edate":"","etime":"10:30","kind":"Event","repeat":"None","until":"","notes":"","url":"","people":[],"tags":[],"created_at":"","updated_at":"2026-03-01T12:00:00.000Z"}],"habits":[],"tasks":[],"projects":[],"workouts":[],"routines":[],"people":[{"id":"me","name":"Me","me":true,"groups":[]}],"groups":[],"places":[],"recipes":[],"notes":[],"days":{},"rels":[],"relTypes":[{"id":"parent","name":"Parent","inverse":"child","mode":"Directed","desc":"Is a parent of the other person."},{"id":"child","name":"Child","inverse":"parent","mode":"Directed","desc":"Is a child of the other person."},{"id":"sibling","name":"Sibling","inverse":"sibling","mode":"Mutual","desc":"Shares both parents with the other person."},{"id":"halfsib","name":"Half-sibling","inverse":"halfsib","mode":"Mutual","desc":"Shares one parent with the other person."},{"id":"spouse","name":"Spouse","inverse":"spouse","mode":"Mutual","desc":"Married to the other person."},{"id":"partner","name":"Partner","inverse":"partner","mode":"Mutual","desc":"In a relationship with the other person."},{"id":"grandparent","name":"Grandparent","inverse":"grandchild","mode":"Directed","desc":"Parent of the other person’s parent."},{"id":"grandchild","name":"Grandchild","inverse":"grandparent","mode":"Directed","desc":"Child of the other person’s child."},{"id":"auncle","name":"Aunt or uncle","inverse":"nibling","mode":"Directed","desc":"Sibling of the other person’s parent."},{"id":"nibling","name":"Niece or nephew","inverse":"auncle","mode":"Directed","desc":"Child of the other person’s sibling."},{"id":"cousin","name":"Cousin","inverse":"cousin","mode":"Mutual","desc":"Child of the other person’s aunt or uncle."},{"id":"parentinlaw","name":"Parent-in-law","inverse":"childinlaw","mode":"Directed","desc":"Parent of the other person’s spouse."},{"id":"childinlaw","name":"Child-in-law","inverse":"parentinlaw","mode":"Directed","desc":"Spouse of the other person’s child."},{"id":"friend","name":"Friend","inverse":"friend","mode":"Mutual","desc":"A friend."}],"relRules":[{"id":"rule0","a":"parent","b":"parent","c":"grandparent"},{"id":"rule1","a":"child","b":"child","c":"grandchild"},{"id":"rule2","a":"child","b":"sibling","c":"nibling"},{"id":"rule3","a":"child","b":"halfsib","c":"nibling"},{"id":"rule4","a":"sibling","b":"parent","c":"auncle"},{"id":"rule5","a":"halfsib","b":"parent","c":"auncle"},{"id":"rule6","a":"child","b":"auncle","c":"cousin"},{"id":"rule7","a":"child","b":"parent","c":"sibling"},{"id":"rule8","a":"sibling","b":"sibling","c":"sibling"},{"id":"rule9","a":"parent","b":"sibling","c":"parent"},{"id":"rule10","a":"parent","b":"spouse","c":"parentinlaw"},{"id":"rule11","a":"spouse","b":"child","c":"childinlaw"}],"settings":{"theme":"System","palette":"Indigo Brew","fx":"Full","weekStart":"Monday","holidayRegion":"NSW","homeFlow":"Off","defKind":"Event","defGroup":"Anytime","defPrio":"Important","energy":"Any","wakeMin":3,"look":"30","taskGroup":"Project","taskSort":"Priority","qa1":"areas","qa2":"projects","qa3":"routines","schemaVersion":4,"seeded":1}}'
+  operator: 'strictEqual'
+  stack: |-
+    file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:413:12
+    async withGlobals (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:150:16)
+    async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/merge-preview.test.mjs:401:3)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 5
+# fail 5
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 275.387353

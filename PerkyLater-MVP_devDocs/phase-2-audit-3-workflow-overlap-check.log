@@ -1,0 +1,10 @@
+[
+  {
+    "name": "rapid quick actions serialize and the second waits for the first resolution",
+    "status": "passed"
+  },
+  {
+    "name": "trusted interactions pause during confirmation while internal events and later clicks work",
+    "status": "passed"
+  }
+]

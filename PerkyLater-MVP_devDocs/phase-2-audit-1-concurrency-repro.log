@@ -1,0 +1,10 @@
+{
+  "first": false,
+  "second": true,
+  "events": [
+    "second success"
+  ],
+  "panelRemaining": false,
+  "undoDepth": 1,
+  "storedTasks": []
+}

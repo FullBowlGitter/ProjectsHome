@@ -1,0 +1,17 @@
+js/app.js:196:        const saved=await confirmSave(mutation,options);
+js/toast.js:20:        const restored = await popUndo();
+js/app-helpers.js:24:  await popUndo();
+js/persistence.js:86:export const persist=options=>confirmSave(save(),options);
+js/persistence.js:91:  confirmOptions.retry=()=>confirmSave(run(),confirmOptions);
+js/persistence.js:94:      if(!await save())return false;
+js/persistence.js:101:  return confirmSave(run(),confirmOptions);
+js/state.js:270:    const savedLocal=await save({renderOnMerge:false});
+js/state.js:372:  if(persist||changed)await save({silent:true,renderOnMerge:false});
+js/state.js:442:function setRel(a,b,type,persist=true){clr(a,b);const now=new Date().toISOString();D.rels.push({id:crypto.randomUUID(),a,b,type:type==="-"?"":type,created_at:now,updated_at:now});return persist?save():true}
+js/state.js:443:function delRel(a,b,persist=true){clr(a,b);return persist?save():true}
+js/state.js:495:    clearBeforeImport(),
+js/capture.js:11:  return save();
+js/views.js:523:    const saved=await confirmSave(setRel(pid,o,t),options);
+js/views.js:532:    const saved=await confirmSave(delRel(pid,oid),options);
+js/views.js:1120:    const saved=await confirmSave(mutation,options);
+js/views.js:1554:    return persistWithCleanup(clearRecoveryData,{

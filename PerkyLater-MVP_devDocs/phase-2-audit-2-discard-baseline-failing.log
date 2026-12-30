@@ -1,0 +1,11 @@
+Error: Timed out: verified-cleanup warning
+    at waitFor (file:///workspace/perkylater-browser/recovery-discard-baseline-check.mjs:29:45)
+    at async file:///workspace/perkylater-browser/recovery-discard-baseline-check.mjs:69:3
+[
+  {
+    "name": "recovery discard browser scenario",
+    "status": "failed",
+    "error": "Error: Timed out: verified-cleanup warning\n    at waitFor (file:///workspace/perkylater-browser/recovery-discard-baseline-check.mjs:29:45)\n    at async file:///workspace/perkylater-browser/recovery-discard-baseline-check.mjs:69:3",
+    "errors": []
+  }
+]

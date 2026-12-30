@@ -1,0 +1,30 @@
+[
+  {
+    "name": "unrelated remote addition keeps clean editors valid",
+    "status": "passed"
+  },
+  {
+    "name": "clean two-tab editor is marked stale and cannot overwrite or delete a remote revision",
+    "status": "passed"
+  },
+  {
+    "name": "reopened editor uses the latest baseline and commits one final edit",
+    "status": "passed"
+  },
+  {
+    "name": "remote deletion marks the clean editor stale and cannot recreate the record",
+    "status": "passed"
+  },
+  {
+    "name": "routine editor rejects a remote revision",
+    "status": "passed"
+  },
+  {
+    "name": "existing workout editor rejects a remote revision",
+    "status": "passed"
+  },
+  {
+    "name": "new workout editor rejects a changed source routine without creating a record",
+    "status": "passed"
+  }
+]

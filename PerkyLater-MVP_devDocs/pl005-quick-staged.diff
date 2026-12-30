@@ -1,0 +1,661 @@
+diff --git a/PerkyLater-MVP/js/app-helpers.js b/PerkyLater-MVP/js/app-helpers.js
+index 0ce1db4..2cb582b 100644
+--- a/PerkyLater-MVP/js/app-helpers.js
++++ b/PerkyLater-MVP/js/app-helpers.js
+@@ -14,7 +14,7 @@ export async function runAction(name, data, element) {
+   const action = A[name];
+   if (!action) return false;
+   const message = UNDO[name], collection = UNDO_COLLECTIONS[name];
+-  if (message && collection) return runUndoableAction(snapshot => action(data, element, ask, snapshot), collection, message);
++  if (message && collection) return runUndoableAction((snapshot, complete) => action(data, element, ask, snapshot, complete), collection, message);
+   return action(data, element);
+ }
+ 
+diff --git a/PerkyLater-MVP/js/core.js b/PerkyLater-MVP/js/core.js
+index 8e41d4d..f7d79c9 100644
+--- a/PerkyLater-MVP/js/core.js
++++ b/PerkyLater-MVP/js/core.js
+@@ -22,10 +22,13 @@ import { pushUndo, popUndo, snapshotCollection, snapshotDelete, clearUndo, setUn
+ const $=s=>document.querySelector(s);
+ const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+ const runUndoableAction=async(action,collection,message)=>{
+-  let before=snapshotCollection(collection);
+-  const result=await action(()=>{before=snapshotCollection(collection)});
+-  if(result){pushUndo(before);toast(typeof result==="string"?result:message,1)}
+-  return result;
++  let before=snapshotCollection(collection),completed=false;
++  const complete=result=>{
++    if(result&&!completed){completed=true;pushUndo(before);toast(typeof result==="string"?result:message,1)}
++    return result;
++  };
++  const result=await action(()=>{before=snapshotCollection(collection)},complete);
++  return complete(result);
+ };
+ 
+ const normStore=e=>e&&typeof e==="object"?(e.data&&typeof e.data==="object"?e:{savedAt:0,data:e}):null;
+diff --git a/PerkyLater-MVP/js/views.js b/PerkyLater-MVP/js/views.js
+index 12974ce..6d3302a 100644
+--- a/PerkyLater-MVP/js/views.js
++++ b/PerkyLater-MVP/js/views.js
+@@ -58,7 +58,7 @@ function swMake(row){
+     if(info.k==="chk"){
+       const task=D.tasks.find(x=>x.id===info.id);if(!task||!Array.isArray(task.checklist))return false;
+       const before=snapshotCollection("tasks");task.checklist.splice(+info.i,1);task.updated_at=new Date().toISOString();
+-      pushUndo(before);save();render();toast("Deleted",1);return true;
++      return persist({onSaved:()=>{pushUndo(before);render();toast("Deleted",1)}});
+     }
+     if(!Array.isArray(D[info.type])||!D[info.type].some(x=>x.id===info.id))return false;
+     return persistDelete(info.type,info.id,{onSaved:()=>{render();toast("Deleted",1)}});
+@@ -417,16 +417,19 @@ function habHistSheet(id,ym,inPlace=false){
+   `,"hist",inPlace);
+   const sh=$(".sheet");
+   sh.dataset.histId=id;sh.dataset.histYm=ym;
+-  sh.querySelectorAll("[data-hd]").forEach(b=>b.onclick=()=>runUndoableAction(()=>{
++  sh.querySelectorAll("[data-hd]").forEach(b=>b.onclick=()=>runUndoableAction(async(snapshot,complete)=>{
+     const habit=D.habits.find(x=>x.id===id);if(!habit)return false;
+     const d=b.dataset.hd;
+     if(!Array.isArray(habit.log))habit.log=[];
+     const i=habit.log.indexOf(d),added=i<0;
+-    if(added){habit.log.push(d);burstEl(b,["#1fa463","#5ef2a4","#ffe57f"],12)}
+-    else habit.log.splice(i,1);
++    if(added)habit.log.push(d);else habit.log.splice(i,1);
+     habit.updated_at=new Date().toISOString();
+-    save();render();habHistSheet(id,ym,true);
+-    return added?"Habit day completed":"Habit day reopened";
++    const result=added?"Habit day completed":"Habit day reopened";
++    const saved=await persist({onSaved:()=>{
++      if(added&&b.isConnected)burstEl(b,["#1fa463","#5ef2a4","#ffe57f"],12);
++      render();if(document.querySelector(".sheet")===sh)habHistSheet(id,ym,true);complete(result);
++    }});
++    return saved?result:false;
+   },"habits","Habit history updated"));
+   $("#hprev").onclick=()=>{const n=new Date(y,m-2,1);habHistSheet(id,n.getFullYear()+"-"+p2(n.getMonth()+1),true)};
+   $("#hnext").onclick=()=>{const n=new Date(y,m,1);habHistSheet(id,n.getFullYear()+"-"+p2(n.getMonth()+1),true)};
+@@ -465,7 +468,7 @@ function relEdit(pid,oid){
+     if(!o)return toast("Choose the other person");
+     const saveButton=$("#rs"),cancel=$("#rc"),remove=$("#rd");
+     sh.dataset.saving="1";saveButton.disabled=true;cancel.disabled=true;if(remove)remove.disabled=true;
+-    const options={onSaved:()=>{delete sh.dataset.saving;relSheet(pid)}};
++    const options={onSaved:()=>{delete sh.dataset.saving;if(document.querySelector(".sheet")===sh)relSheet(pid);else render()}};
+     const saved=await confirmSave(setRel(pid,o,t),options);
+     if(!saved){delete sh.dataset.saving;saveButton.disabled=false;cancel.disabled=false;if(remove)remove.disabled=false}
+     return saved;
+@@ -474,7 +477,7 @@ function relEdit(pid,oid){
+     const sh=$(".sheet");if(sh.dataset.saving==="1")return false;
+     const saveButton=$("#rs"),cancel=$("#rc"),remove=$("#rd");
+     sh.dataset.saving="1";saveButton.disabled=true;cancel.disabled=true;remove.disabled=true;
+-    const options={onSaved:()=>{delete sh.dataset.saving;relSheet(pid)}};
++    const options={onSaved:()=>{delete sh.dataset.saving;if(document.querySelector(".sheet")===sh)relSheet(pid);else render()}};
+     const saved=await confirmSave(delRel(pid,oid),options);
+     if(!saved){delete sh.dataset.saving;saveButton.disabled=false;cancel.disabled=false;remove.disabled=false}
+     return saved;
+@@ -975,15 +978,20 @@ function capture(){qk="Note";qp=normPrio(D.settings.defPrio);
+ function dayEdit(s){
+   const t=dayType(s);
+   sheet(`<h2>${dname(s)}</h2><p class="mute">Currently ${esc(t.t.toLowerCase())}${t.why?" ("+esc(t.why)+")":""}.</p><label>Day type<select id="dt"><option value="">Automatic</option>${DT.map(o=>`<option ${D.days[s]===o?"selected":""}>${o}</option>`).join("")}</select></label><div class="row"><button type="button" class="pri" id="sv">Save</button><button type="button" id="cn">Cancel</button></div>`,"day");
++  const sh=$(".sheet");
+   $("#cn").onclick=tryClose;
+-  $("#sv").onclick=()=>{
++  $("#sv").onclick=async()=>{
++    if(sh.dataset.saving==="1")return false;
+     const v=$("#dt").value;
+     if(v&&!DT.includes(v))return toast("Choose a valid day type");
+-    if(v===(D.days[s]||"")){closeSheet();return}
+-    return runUndoableAction(()=>{
++    if(v===(D.days[s]||"")){closeSheet();return true}
++    return runUndoableAction(async(snapshot,complete)=>{
+       if(v)D.days[s]=v;else delete D.days[s];
+-      save();closeSheet();render();
+-      return v?"Day type updated":"Day override cleared";
++      const result=v?"Day type updated":"Day override cleared",button=$("#sv"),cancel=$("#cn");
++      sh.dataset.saving="1";button.disabled=true;cancel.disabled=true;
++      const saved=await persist({onSaved:()=>{delete sh.dataset.saving;if(document.querySelector(".sheet")===sh)closeSheet();render();complete(result)}});
++      if(!saved){delete sh.dataset.saving;button.disabled=false;cancel.disabled=false}
++      return saved?result:false;
+     },"days","Day type updated");
+   };
+ }
+@@ -995,6 +1003,13 @@ const checklistIndex=value=>{
+   const index=Number(value);
+   return Number.isSafeInteger(index)&&index>=0&&String(index)===String(value)?index:-1;
+ };
++const persistRender=async(result=true,complete=null)=>{
++  const saved=await persist({onSaved:()=>{
++    render();
++    if(complete)complete(result);
++  }});
++  return saved?result:false;
++};
+ 
+ const backupPayload=()=>({app:"perkylater-mvp",schema_version:SCHEMA_VERSION,app_version:APP_VERSION,exported_at:new Date().toISOString(),data:D});
+ const downloadText=(content,type,filename)=>{
+@@ -1095,19 +1110,35 @@ function morningBrewSheet(){
+     if(step===1)model.tasks.forEach((task,index)=>MORNING_OVERDUE_ACTIONS.forEach((name,actionIndex)=>{
+       const button=$(`#triage-action-${index}-${actionIndex}`);if(!button)return;
+       button.onclick=async()=>{
+-        const data=name==="tstale"?{id:task.id,v:"park"}:{id:task.id};
+-        await runUndoableAction(()=>A[name](data,null),UNDO_COLLECTIONS[name],UNDO[name]);
+-        if(step===1)draw();
++        const data=name==="tstale"?{id:task.id,v:"park"}:{id:task.id};let drawn=false;
++        await runUndoableAction((snapshot,complete)=>A[name](data,null,null,snapshot,result=>{
++          const outcome=complete(result);
++          if(outcome&&!drawn){drawn=true;if(step===1)draw()}
++          return outcome;
++        }),UNDO_COLLECTIONS[name],UNDO[name]);
+       };
+     }));
+     if(step===2){
+       model.tasks.forEach((task,index)=>{
+         const button=$(`#triage-next-${index}`);if(!button)return;
+-        button.onclick=async()=>{await runUndoableAction(()=>A.trnext({id:task.id}),"tasks",UNDO.trnext);if(step===2)draw()};
++        button.onclick=async()=>{
++          let drawn=false;
++          await runUndoableAction((snapshot,complete)=>A.trnext({id:task.id},null,null,snapshot,result=>{
++            const outcome=complete(result);
++            if(outcome&&!drawn){drawn=true;if(step===2)draw()}
++            return outcome;
++          }),"tasks",UNDO.trnext);
++        };
+       });
+       MORNING_ENERGY_LEVELS.forEach((value,index)=>{
+         const button=$(`#triage-energy-${index}`);if(!button)return;
+-        button.onclick=()=>{A.ten({v:value});if(step===2)draw()};
++        button.onclick=async()=>{
++          let drawn=false;
++          await A.ten({v:value},null,result=>{
++            if(result&&!drawn){drawn=true;if(step===2)draw()}
++            return result;
++          });
++        };
+       });
+     }
+     const dismiss=$("#triage-dismiss");if(dismiss)dismiss.onclick=()=>closeSheet();
+@@ -1140,10 +1171,10 @@ const A={
+   notes:()=>{tab="more";sub="notes";listQ="";render()},
+   edit:d=>openEntity(d.type,d.id),
+   new:d=>edit(d.type,null,d.date?{date:d.date}:d.due?{due:d.due}:null),
+-  tog:(d,el)=>{
++  tog:async(d,el,confirm,snapshot,complete)=>{
+     const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;
+     k.done=!k.done;k.updated_at=new Date().toISOString();k.doneOn=k.done?today():"";
+-    if(k.done)burstEl(el,[PRIO_INFO[normPrio(k.priority)].hex,"#ffe57f","#ffffff"],18);
++    const completed=k.done;let result=true;
+     if(k.done&&k.repeat&&k.repeat!=="None"&&k.due&&!k.spawned){
+       const n=nextDue(k.due,k.repeat);
+       if(n){
+@@ -1151,27 +1182,32 @@ const A={
+         const c=structuredClone(k);
+         Object.assign(c,{id:crypto.randomUUID(),done:false,spawned:false,parentTask:"",due:n,start:k.start?add(n,-off):k.start,created_at:now,updated_at:now});
+         (c.checklist||[]).forEach(x=>x.done=false);c.doneOn="";
+-        k.spawned=true;D.tasks.push(c);
+-        save();render();return "Repeats: next due "+fmt(n);
++        k.spawned=true;D.tasks.push(c);result="Repeats: next due "+fmt(n);
+       }
+     }
+-    save();render();return true;
++    const saved=await persist({onSaved:()=>{
++      if(completed)burstEl(el,[PRIO_INFO[normPrio(k.priority)].hex,"#ffe57f","#ffffff"],18);
++      render();if(complete)complete(result);
++    }});
++    return saved?result:false;
+   },
+-  hrest:d=>{const h=D.habits.find(x=>x.id===d.id),t=today();if(!h)return false;h.rest=h.rest||[];const i=h.rest.indexOf(t);i<0?h.rest.push(t):h.rest.splice(i,1);h.updated_at=new Date().toISOString();save();render();return true},
+-  pact:async(d,el,confirm=ask,snapshot=()=>{})=>{let x=D.projects.find(q=>q.id===d.id);if(!x)return false;const status=await checkProjectWip("Active",x.id,confirm,x.status);if(status===null)return false;x=D.projects.find(q=>q.id===d.id);if(!x||x.status===status)return false;snapshot();x.status=status;x.updated_at=new Date().toISOString();save();render();return status==="Active"?true:"Project moved to Parking lot"},
+-  hab:(d,el)=>{
++  hrest:async(d,el,confirm,snapshot,complete)=>{const h=D.habits.find(x=>x.id===d.id),t=today();if(!h)return false;h.rest=h.rest||[];const i=h.rest.indexOf(t);i<0?h.rest.push(t):h.rest.splice(i,1);h.updated_at=new Date().toISOString();return persistRender(true,complete)},
++  pact:async(d,el,confirm=ask,snapshot=()=>{},complete)=>{let x=D.projects.find(q=>q.id===d.id);if(!x)return false;const status=await checkProjectWip("Active",x.id,confirm,x.status);if(status===null)return false;x=D.projects.find(q=>q.id===d.id);if(!x||x.status===status)return false;snapshot();x.status=status;x.updated_at=new Date().toISOString();return persistRender(status==="Active"?true:"Project moved to Parking lot",complete)},
++  hab:async(d,el,confirm,snapshot,complete)=>{
+     const h=D.habits.find(x=>x.id===d.id),t=today();if(!h)return false;
+-    let message=true;
++    let message=true,added=false,big=false;
+     h.log=h.log||[];const i=h.log.indexOf(t);
+     if(i<0){
+-      h.log.push(t);
+-      const st=habStreak(h);
+-      const big=[3,7,14,21,30,50,100].includes(st.cur);
+-      burstEl(el,big?["#f97316","#eab308","#22c55e","#3b82f6","#ec4899"]:["#1fa463","#5ef2a4","#ffe57f"],big?28:16);
++      added=true;h.log.push(t);
++      const st=habStreak(h);big=[3,7,14,21,30,50,100].includes(st.cur);
+       if(big)message=`🔥 ${st.cur}${st.unit} streak on ${h.title}!`;
+     } else h.log.splice(i,1);
+     h.updated_at=new Date().toISOString();
+-    save();render();return message;
++    const saved=await persist({onSaved:()=>{
++      if(added)burstEl(el,big?["#f97316","#eab308","#22c55e","#3b82f6","#ec4899"]:["#1fa463","#5ef2a4","#ffe57f"],big?28:16);
++      render();if(complete)complete(message);
++    }});
++    return saved?message:false;
+   },
+   hhist:d=>habHistSheet(d.id,today().slice(0,7)),
+   day:d=>{sel=d.d;render()},
+@@ -1180,9 +1216,9 @@ const A={
+   mo:d=>{const[y,m]=cm.split("-").map(Number),n=new Date(y,m-1+Number(d.n),1);cm=n.getFullYear()+"-"+p2(n.getMonth()+1);render()},
+   sub:d=>{sub=d.k||null;listQ="";render();$("#main").scrollTop=0},
+   rt:d=>routineSheet(d.id,d.run),
+-  achk:d=>{const area=D.areas.find(q=>q.id===d.id),x=area?.checklist?.[+d.i];if(!x)return false;x.done=!x.done;area.updated_at=new Date().toISOString();save();render();return true},
++  achk:async(d,el,confirm,snapshot,complete)=>{const area=D.areas.find(q=>q.id===d.id),x=area?.checklist?.[+d.i];if(!x)return false;x.done=!x.done;area.updated_at=new Date().toISOString();return persistRender(true,complete)},
+   tcl:d=>{openC.has(d.id)?openC.delete(d.id):openC.add(d.id);render()},
+-  chk2task:d=>{
++  chk2task:async(d,el,confirm,snapshot,complete)=>{
+     const parent=D.tasks.find(q=>q.id===d.id);
+     if(!parent||!Array.isArray(parent.checklist))return false;
+     const index=checklistIndex(d.i);
+@@ -1197,16 +1233,16 @@ const A={
+       tags:parseTags(parent.tags),parentTask:parent.id,checklist:[],created_at:now,updated_at:now
+     };
+     parent.checklist.splice(index,1);parent.updated_at=now;D.tasks.push(child);
+-    save();render();return true;
++    return persistRender(true,complete);
+   },
+-  tchk:d=>{
++  tchk:async(d,el,confirm,snapshot,complete)=>{
+     const parent=D.tasks.find(q=>q.id===d.id);
+     if(!parent||!Array.isArray(parent.checklist))return false;
+     const index=checklistIndex(d.i),x=parent.checklist[index];
+     if(index<0||!x)return false;
+-    x.done=!x.done;parent.updated_at=new Date().toISOString();save();render();return true;
++    x.done=!x.done;parent.updated_at=new Date().toISOString();return persistRender(true,complete);
+   },
+-  cladd:(d,el)=>{
++  cladd:async(d,el,confirm,snapshot,complete)=>{
+     const k=D.tasks.find(x=>x.id===d?.id);
+     if(!k)return false;
+     const input=el?.closest?.(".cl")?.querySelector(".cl-add-input");
+@@ -1216,11 +1252,11 @@ const A={
+     k.checklist=k.checklist||[];
+     k.checklist.push({done:false,t:text});
+     k.updated_at=new Date().toISOString();
+-    save();render();return true;
++    return persistRender(true,complete);
+   },
+   exh:d=>exerciseSheet(d.n),
+   rscale:d=>{scaleRecipe(d.id,d.v);render()},
+-  groceries:d=>{
++  groceries:async(d,el,confirm,snapshot,complete)=>{
+     const r=D.recipes.find(x=>x.id===d.id);if(!r)return false;
+     const items=recipeChecklist(r,scaleRecipe(r.id));if(!items.length){toast("Add ingredients first");return false}
+     const title="Groceries: "+r.title,now=new Date().toISOString();
+@@ -1231,18 +1267,18 @@ const A={
+       if(!additions.length){toast("Ingredients already added");return false}
+       task.checklist.push(...additions);task.updated_at=now;
+     }else D.tasks.push({id:crypto.randomUUID(),...S.tasks.init(),title,done:false,priority:normPrio(D.settings.defPrio),tags:["groceries"],people:[],checklist:items,created_at:now,updated_at:now});
+-    save();render();return true;
++    return persistRender(true,complete);
+   },
+-  ten:d=>{D.settings.energy=d.v;save();render()},
+-  trtoday:d=>{const k=D.tasks.find(x=>x.id===d.id&&live(x));if(!k||k.due===today())return false;k.due=today();k.updated_at=new Date().toISOString();save();render();return "Task moved to today"},
+-  trnext:d=>{
++  ten:async(d,el,complete)=>{D.settings.energy=d.v;return persistRender(true,complete)},
++  trtoday:async(d,el,confirm,snapshot,complete)=>{const k=D.tasks.find(x=>x.id===d.id&&live(x));if(!k||k.due===today())return false;k.due=today();k.updated_at=new Date().toISOString();return persistRender("Task moved to today",complete)},
++  trnext:async(d,el,confirm,snapshot,complete)=>{
+     const k=D.tasks.find(x=>x.id===d.id&&live(x));if(!k)return false;
+     if(!k.next&&D.tasks.filter(x=>live(x)&&x.next).length>=3){toast("Choose up to 3 Do next priorities");return false}
+-    k.next=!k.next;k.updated_at=new Date().toISOString();save();render();return k.next?"Added to Do next":"Removed from Do next";
++    k.next=!k.next;k.updated_at=new Date().toISOString();return persistRender(k.next?"Added to Do next":"Removed from Do next",complete);
+   },
+-  snooze:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;const base=k.due||today();if(typeof base!=="string"||add(base,0)!==base){toast("Set a valid due date before snoozing");return false}k.due=add(base,7);k.updated_at=new Date().toISOString();save();render();return "Snoozed 1 week"},
+-  tstale:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;if(d.v==="do"){if(!k.next&&D.tasks.filter(x=>live(x)&&x.next).length>=3){toast("Choose up to 3 Do next priorities");return false}k.next=true}else if(d.v==="park")k.parked=true;else k.dropped=true;k.updated_at=new Date().toISOString();save();render();return true},
+-  tunpark:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k||(!k.parked&&!k.dropped))return false;k.parked=false;k.dropped=false;k.updated_at=new Date().toISOString();save();render();return true},
++  snooze:async(d,el,confirm,snapshot,complete)=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;const base=k.due||today();if(typeof base!=="string"||add(base,0)!==base){toast("Set a valid due date before snoozing");return false}k.due=add(base,7);k.updated_at=new Date().toISOString();return persistRender("Snoozed 1 week",complete)},
++  tstale:async(d,el,confirm,snapshot,complete)=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;if(d.v==="do"){if(!k.next&&D.tasks.filter(x=>live(x)&&x.next).length>=3){toast("Choose up to 3 Do next priorities");return false}k.next=true}else if(d.v==="park")k.parked=true;else k.dropped=true;k.updated_at=new Date().toISOString();return persistRender(true,complete)},
++  tunpark:async(d,el,confirm,snapshot,complete)=>{const k=D.tasks.find(x=>x.id===d.id);if(!k||(!k.parked&&!k.dropped))return false;k.parked=false;k.dropped=false;k.updated_at=new Date().toISOString();return persistRender(true,complete)},
+   fitnesscsv:()=>{const sets=allSets();if(!sets.length)return toast("No fitness sets to export");downloadText(fitnessCSV(sets),"text/csv;charset=utf-8","perkylater-fitness-"+today()+".csv");toast("Fitness CSV downloaded")},
+   recipesmd:()=>{if(!D.recipes.length)return toast("No recipes to export");downloadText(recipesMarkdown(D.recipes),"text/markdown;charset=utf-8","perkylater-recipes-"+today()+".md");toast("Recipes Markdown downloaded")},
+   tasksmd:()=>{const tasks=currentTaskExportList();if(!tasks.length)return toast("No tasks match this filter");downloadText(tasksMarkdown(tasks),"text/markdown;charset=utf-8","perkylater-tasks-"+today()+".md");toast("Tasks Markdown downloaded")},
+diff --git a/PerkyLater-MVP/tests/quick-persistence.test.mjs b/PerkyLater-MVP/tests/quick-persistence.test.mjs
+new file mode 100644
+index 0000000..7196991
+--- /dev/null
++++ b/PerkyLater-MVP/tests/quick-persistence.test.mjs
+@@ -0,0 +1,102 @@
++import { test, beforeEach } from "node:test";
++import assert from "node:assert/strict";
++import { D, fresh, setD, today, add, clearUndo } from "../js/core.js";
++import { runAction } from "../js/app-helpers.js";
++import { goTab } from "../js/views.js";
++import { clearUnsaved } from "../js/persistence.js";
++import { undoDepth } from "../js/undo.js";
++import { storageMock } from "./storage-mock.mjs";
++
++class FakeElement {
++  constructor(tagName) {
++    this.tagName = tagName.toUpperCase();
++    this.children = [];
++    this.dataset = {};
++    this.style = {};
++    this.attributes = {};
++    this.className = "";
++    this.textContent = "";
++    this.disabled = false;
++    this.parentNode = null;
++    this.isConnected = false;
++    const classes = new Set();
++    this.classList = { add: (...names) => names.forEach(name => classes.add(name)), remove: (...names) => names.forEach(name => classes.delete(name)), contains: name => classes.has(name) };
++  }
++  append(...nodes) {
++    for (const node of nodes) { node.parentNode = this; node.isConnected = true; this.children.push(node); }
++  }
++  remove() {
++    if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(child => child !== this);
++    this.parentNode = null; this.isConnected = false;
++  }
++  setAttribute(name, value) { this.attributes[name] = String(value); }
++}
++
++async function withHarness(run) {
++  const main = { scrollTop: 0, dataset: {}, children: [], innerHTML: "", contains: () => false, querySelectorAll: () => [] };
++  const nav = { innerHTML: "", querySelectorAll: () => [] };
++  const toastEl = new FakeElement("div"), body = new FakeElement("body"), storage = storageMock();
++  const document = {
++    body, activeElement: null, title: "",
++    querySelector: selector => selector === "#main" ? main : selector === "#nav" ? nav : selector === "#toast" ? toastEl : null,
++    querySelectorAll: () => [],
++    createElement: tag => new FakeElement(tag),
++  };
++  const values = { document, localStorage: storage, setTimeout: () => 1, clearTimeout() {} };
++  const originals = new Map();
++  for (const [name, value] of Object.entries(values)) {
++    originals.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
++    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
++  }
++  try {
++    goTab("tasks");
++    return await run({ main, body, storage, toastEl });
++  } finally {
++    clearUnsaved();
++    for (const [name, descriptor] of originals) {
++      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
++      else delete globalThis[name];
++    }
++  }
++}
++
++beforeEach(() => {
++  setD(fresh({}));
++  clearUndo();
++  clearUnsaved();
++});
++
++test("quick-action failure has no success effects and Retry completes Undo once (PL-005)", async () => {
++  D.tasks.push({ id: "t1", title: "Snooze", done: false, priority: "Important", due: today(), people: [], tags: [], checklist: [] });
++  await withHarness(async ({ main, body, storage, toastEl }) => {
++    const setItem = storage.setItem, originalDue = D.tasks[0].due;
++    main.innerHTML = "not rendered";
++    storage.setItem = () => { throw new Error("Quota exceeded"); };
++    assert.equal(await runAction("snooze", { id: "t1" }, null), false);
++    assert.equal(D.tasks[0].due, add(originalDue, 7));
++    assert.equal(main.innerHTML, "not rendered");
++    assert.equal(undoDepth(), 0);
++    assert.notEqual(toastEl.textContent, "Snoozed 1 week");
++    assert.equal(body.children.length, 1);
++    storage.setItem = setItem;
++    const retry = body.children[0].children[1].children[0];
++    await retry.onclick();
++    assert.equal(undoDepth(), 1);
++    assert.equal(toastEl.textContent, "Snoozed 1 week");
++    assert.equal(body.children.length, 0);
++    assert.notEqual(main.innerHTML, "not rendered");
++    assert.equal(JSON.parse(storage.values.get("perkylater-mvp-v1")).data.tasks[0].due, add(originalDue, 7));
++  });
++});
++
++test("repeating Done persists the completion and spawned occurrence in one write (PL-005)", async () => {
++  D.tasks.push({ id: "repeat", title: "Repeat", done: false, priority: "Important", due: today(), repeat: "Daily", people: [], tags: [], checklist: [] });
++  await withHarness(async ({ storage }) => {
++    const result = await runAction("tog", { id: "repeat" }, null);
++    assert.match(result, /^Repeats: next due /);
++    assert.equal(D.tasks.length, 2);
++    assert.equal(D.tasks[1].due, add(today(), 1));
++    assert.equal(storage.writes, 1);
++    assert.equal(undoDepth(), 1);
++  });
++});
+diff --git a/PerkyLater-MVP/tests/sheet-workflow.test.mjs b/PerkyLater-MVP/tests/sheet-workflow.test.mjs
+index dddff9f..d7455e4 100644
+--- a/PerkyLater-MVP/tests/sheet-workflow.test.mjs
++++ b/PerkyLater-MVP/tests/sheet-workflow.test.mjs
+@@ -472,7 +472,7 @@ test("Morning Brew enforces three Do next picks and filters candidates by energy
+     );
+     A.triage();
+     harness.current.querySelector("#triage-next").onclick();
+-    harness.current.querySelector("#triage-energy-2").onclick();
++    await harness.current.querySelector("#triage-energy-2").onclick();
+     assert.equal(D.settings.energy, "Low energy");
+     assert.ok(harness.current.innerHTML.includes("Low task"));
+     assert.ok(!harness.current.innerHTML.includes("Quick task"));
+diff --git a/PerkyLater-MVP/tests/views.test.mjs b/PerkyLater-MVP/tests/views.test.mjs
+index 6123928..7a8d442 100644
+--- a/PerkyLater-MVP/tests/views.test.mjs
++++ b/PerkyLater-MVP/tests/views.test.mjs
+@@ -443,25 +443,21 @@ test("Weekly Review task titles open the task editor (AUD-023)", () => {
+   assert.match(html, /<button type="button" class="card-open" data-a="edit" data-type="tasks" data-id="t1"><span class="tx"><b>Review this task<\/b><\/span><\/button>/);
+ });
+ 
+-test("Restore clears both parked and dropped state, saves, renders, and rejects invalid transitions (AUD-023)", () => {
++test("Restore clears both parked and dropped state, saves, renders, and rejects invalid transitions (AUD-023)", async () => {
+   D.tasks.push({ id: "t1", title: "Recover me", done: false, priority: "Important", people: [], tags: [], due: today(), parked: true, dropped: true, updated_at: "2000-01-01T00:00:00.000Z" });
+-  const main = { scrollTop: 0, dataset: {}, children: [], innerHTML: "", contains: () => false, querySelectorAll: () => [] };
+-  const nav = { innerHTML: "", querySelectorAll: () => [] };
+-  const doc = { activeElement: null, title: "", querySelector: selector => selector === "#main" ? main : selector === "#nav" ? nav : null };
+-  const storage = storageMock();
+-  withGlobal("document", doc, () => withGlobal("localStorage", storage, () => {
++  await withActionDomAsync(async ({ main, storage }) => {
+     goTab("tasks");
+-    assert.equal(A.tunpark({ id: "t1" }), true);
++    assert.equal(await A.tunpark({ id: "t1" }), true);
+     assert.equal(D.tasks[0].parked, false);
+     assert.equal(D.tasks[0].dropped, false);
+     assert.notEqual(D.tasks[0].updated_at, "2000-01-01T00:00:00.000Z");
+     assert.equal(storage.writes, 1);
+     assert.ok(main.innerHTML.includes("Recover me"));
+-    assert.equal(A.tunpark({ id: "t1" }), false);
+-    assert.equal(A.tunpark({ id: "missing" }), false);
++    assert.equal(await A.tunpark({ id: "t1" }), false);
++    assert.equal(await A.tunpark({ id: "missing" }), false);
+     assert.equal(storage.writes, 1);
+     assert.equal(UNDO.tunpark, "Task restored");
+-  }));
++  });
+ });
+ 
+ test("task cards and groups use current first-ID-wins entity indexes (AUD-019)", () => {
+@@ -556,17 +552,17 @@ test("expanded checklists keep a labelled quick-add row visible when all items a
+   });
+ });
+ 
+-test("checklist quick-add validates input, saves, and restores through task undo (AUD-010)", () => {
++test("checklist quick-add validates input, saves, and restores through task undo (AUD-010)", async () => {
+   D.tasks.push({
+     id: "quick-action", title: "Quick action", done: false, priority: "Important", people: [], tags: [],
+     checklist: [], updated_at: "2000-01-01T00:00:00.000Z",
+   });
+-  withActionDom(({ storage }) => {
++  await withActionDomAsync(async ({ storage }) => {
+     const input = { value: "  New step  " };
+     const cl = { querySelector: selector => selector === ".cl-add-input" ? input : null };
+     const el = { closest: selector => selector === ".cl" ? cl : null };
+     const before = snapshotCollection("tasks");
+-    assert.equal(A.cladd({ id: "quick-action" }, el), true);
++    assert.equal(await A.cladd({ id: "quick-action" }, el), true);
+     assert.deepEqual(D.tasks[0].checklist, [{ done: false, t: "New step" }]);
+     assert.notEqual(D.tasks[0].updated_at, "2000-01-01T00:00:00.000Z");
+     assert.ok(storage.writes > 0);
+@@ -575,14 +571,14 @@ test("checklist quick-add validates input, saves, and restores through task undo
+     assert.deepEqual(D.tasks[0].checklist, []);
+     const unchanged = JSON.stringify(D.tasks);
+     input.value = "   ";
+-    assert.equal(A.cladd({ id: "quick-action" }, el), false);
+-    assert.equal(A.cladd({ id: "missing" }, el), false);
+-    assert.equal(A.cladd({ id: "quick-action" }, { closest: () => null }), false);
++    assert.equal(await A.cladd({ id: "quick-action" }, el), false);
++    assert.equal(await A.cladd({ id: "missing" }, el), false);
++    assert.equal(await A.cladd({ id: "quick-action" }, { closest: () => null }), false);
+     assert.equal(JSON.stringify(D.tasks), unchanged);
+     D.tasks[0].checklist = "malformed";
+     const malformed = JSON.stringify(D.tasks);
+     input.value = "Valid";
+-    assert.equal(A.cladd({ id: "quick-action" }, el), false);
++    assert.equal(await A.cladd({ id: "quick-action" }, el), false);
+     assert.equal(JSON.stringify(D.tasks), malformed);
+   });
+   assert.equal(UNDO.cladd, "Checklist item added");
+@@ -649,7 +645,7 @@ test("task editor passes the edited or retry ID into hierarchy validation (AUD-0
+   assert.ok(source.includes("const er=sc.chk&&sc.chk(o,id||saveId);if(er)return toast(er);"));
+ });
+ 
+-test("checklist conversion creates an isolated child and removes only the selected item (AUD-006)", () => {
++test("checklist conversion creates an isolated child and removes only the selected item (AUD-006)", async () => {
+   const old = "2000-01-01T00:00:00.000Z";
+   const project = { id: "p1", title: "Project", status: "Active" };
+   const parent = {
+@@ -661,8 +657,8 @@ test("checklist conversion creates an isolated child and removes only the select
+   };
+   D.projects.push(project);
+   D.tasks.push(parent);
+-  withActionDom(({ main, storage }) => {
+-    assert.equal(A.chk2task({ id: parent.id, i: "1" }), true);
++  await withActionDomAsync(async ({ main, storage }) => {
++    assert.equal(await A.chk2task({ id: parent.id, i: "1" }), true);
+     assert.equal(D.tasks.length, 2);
+     const child = D.tasks[1];
+     assert.ok(child.id && child.id !== parent.id);
+@@ -713,13 +709,13 @@ test("undoable actions all map to collection patches (AUD-007/AUD-020)", () => {
+   assert.equal(UNDO.snooze, "Task snoozed");
+ });
+ 
+-test("checklist conversion rejects invalid parents, indices, and titles without mutation (AUD-006)", () => {
++test("checklist conversion rejects invalid parents, indices, and titles without mutation (AUD-006)", async () => {
+   const parent = {
+     id: "invalid-parent", title: "Parent", done: false, priority: "Important", people: [], tags: [],
+     checklist: [{ t: "  ", done: false }, { t: "Valid", done: false }], updated_at: "2000-01-01T00:00:00.000Z",
+   };
+   D.tasks.push(parent, { id: "broken", title: "Broken", checklist: null });
+-  withActionDom(({ storage }) => {
++  await withActionDomAsync(async ({ storage }) => {
+     D.tasks.push({ id: "null-item", title: "Null item", checklist: [null] });
+     const before = structuredClone(D.tasks);
+     for (const data of [
+@@ -729,49 +725,49 @@ test("checklist conversion rejects invalid parents, indices, and titles without
+       { id: parent.id, i: "99" }, { id: parent.id, i: "0" },
+       { id: "null-item", i: "0" }, { id: "broken", i: "0" },
+     ]) {
+-      assert.equal(A.chk2task(data), false, JSON.stringify(data));
++      assert.equal(await A.chk2task(data), false, JSON.stringify(data));
+     }
+     assert.deepEqual(D.tasks, before);
+     assert.equal(storage.writes, 0);
+   });
+ });
+ 
+-test("conversion and checklist toggles restore through tasks collection undo (AUD-006)", () => {
++test("conversion and checklist toggles restore through tasks collection undo (AUD-006)", async () => {
+   D.tasks.push({
+     id: "undo-parent", title: "Parent", done: false, priority: "Important", people: [], tags: [],
+     checklist: [{ t: "One", done: false }, { t: "Two", done: false }],
+   });
+-  withActionDom(() => {
++  await withActionDomAsync(async () => {
+     const original = structuredClone(D.tasks);
+     let before = snapshotCollection("tasks");
+-    assert.equal(A.chk2task({ id: "undo-parent", i: "0" }), true);
++    assert.equal(await A.chk2task({ id: "undo-parent", i: "0" }), true);
+     assert.equal(D.tasks.length, 2);
+     pushUndo(before);
+     assert.equal(popUndo(), true);
+     assert.deepEqual(D.tasks, original);
+ 
+     before = snapshotCollection("tasks");
+-    assert.equal(A.tchk({ id: "undo-parent", i: "0" }), true);
++    assert.equal(await A.tchk({ id: "undo-parent", i: "0" }), true);
+     assert.equal(D.tasks[0].checklist[0].done, true);
+     pushUndo(before);
+     assert.equal(popUndo(), true);
+     assert.deepEqual(D.tasks, original);
+-    assert.equal(A.tchk({ id: "undo-parent", i: "1e0" }), false);
+-    assert.equal(A.tchk({ id: "undo-parent", i: "99" }), false);
++    assert.equal(await A.tchk({ id: "undo-parent", i: "1e0" }), false);
++    assert.equal(await A.tchk({ id: "undo-parent", i: "99" }), false);
+     assert.deepEqual(D.tasks, original);
+   });
+ });
+ 
+-test("checklist and rest actions stamp parents so merges retain their edits (final audit)", () => {
++test("checklist and rest actions stamp parents so merges retain their edits (final audit)", async () => {
+   const old = "2000-01-01T00:00:00.000Z";
+   D.tasks.push({ id: "t1", title: "Task", done: false, checklist: [{ t: "Step", done: false }], updated_at: old });
+   D.areas.push({ id: "a1", title: "Area", checklist: [{ t: "Routine", done: false }], updated_at: old });
+   D.habits.push({ id: "h1", title: "Habit", log: [], rest: [], updated_at: old });
+   const before = fresh({ tasks: structuredClone(D.tasks), areas: structuredClone(D.areas), habits: structuredClone(D.habits) });
+-  withActionDom(() => {
+-    assert.equal(A.tchk({ id: "t1", i: "0" }), true);
+-    assert.equal(A.achk({ id: "a1", i: "0" }), true);
+-    assert.equal(A.hrest({ id: "h1" }), true);
++  await withActionDomAsync(async () => {
++    assert.equal(await A.tchk({ id: "t1", i: "0" }), true);
++    assert.equal(await A.achk({ id: "a1", i: "0" }), true);
++    assert.equal(await A.hrest({ id: "h1" }), true);
+     assert.notEqual(D.tasks[0].updated_at, old);
+     assert.notEqual(D.areas[0].updated_at, old);
+     assert.notEqual(D.habits[0].updated_at, old);
+@@ -783,7 +779,7 @@ test("checklist and rest actions stamp parents so merges retain their edits (fin
+   });
+ });
+ 
+-test("repeat spawning clears parentTask and does not clone existing children (AUD-006)", () => {
++test("repeat spawning clears parentTask and does not clone existing children (AUD-006)", async () => {
+   const makeTask = (id, title, parentTask = "") => ({
+     id, title, parentTask, done: false, priority: "Important", people: [], tags: [], checklist: [],
+   });
+@@ -792,8 +788,8 @@ test("repeat spawning clears parentTask and does not clone existing children (AU
+     checklist: [{ t: "Step", done: true }], spawned: false,
+   };
+   D.tasks.push(makeTask("outer", "Outer"), parent, makeTask("existing-child", "Existing child", parent.id));
+-  withActionDom(() => {
+-    assert.match(A.tog({ id: parent.id }, null), /^Repeats: next due /);
++  await withActionDomAsync(async () => {
++    assert.match(await A.tog({ id: parent.id }, null), /^Repeats: next due /);
+     assert.equal(D.tasks.length, 4);
+     const clone = D.tasks[3];
+     assert.ok(clone.id && ![parent.id, "existing-child"].includes(clone.id));
+@@ -809,13 +805,13 @@ test("repeat spawning clears parentTask and does not clone existing children (AU
+   });
+ });
+ 
+-test("completing an unknown recurrence does not spawn an invalid task", () => {
++test("completing an unknown recurrence does not spawn an invalid task", async () => {
+   D.tasks.push({
+     id: "unknown-repeat", title: "Unknown repeat", done: false, priority: "Important",
+     people: [], tags: [], checklist: [], due: today(), repeat: "fortnightly", spawned: false,
+   });
+-  withActionDom(({ storage }) => {
+-    assert.equal(A.tog({ id: "unknown-repeat" }, null), true);
++  await withActionDomAsync(async ({ storage }) => {
++    assert.equal(await A.tog({ id: "unknown-repeat" }, null), true);
+     assert.equal(D.tasks.length, 1);
+     assert.equal(D.tasks[0].done, true);
+     assert.equal(D.tasks[0].spawned, false);
+@@ -1125,10 +1121,10 @@ test("Home perk totals evaluate scheduled habits on the rendered date (Phase 6 f
+   assert.ok(!views.today().includes("DAILY PERK"));
+ });
+ 
+-test("Stale review Do action enforces the three-priority limit (final audit)", () => {
+-  withActionDom(({ doc }) => {
++test("Stale review Do action enforces the three-priority limit (final audit)", async () => {
++  await withActionDomAsync(async ({ doc }) => {
+     for (let index = 0; index < 4; index++) D.tasks.push({ id: "t" + index, title: "Task " + index, done: false, next: index < 3, priority: "Important" });
+-    assert.equal(A.tstale({ id: "t3", v: "do" }), false);
++    assert.equal(await A.tstale({ id: "t3", v: "do" }), false);
+     assert.equal(D.tasks[3].next, false);
+     assert.equal(doc.querySelector("#toast").textContent, "Choose up to 3 Do next priorities");
+   });
+@@ -1243,8 +1239,8 @@ test("capture and grocery tasks normalize malformed priorities and preserve back
+     recipes: [{ id: "priority-recipe", title: "Recipe", ingr: [{ t: "Milk", q: "1", u: "L" }] }],
+     settings: { defPrio: "constructor" },
+   }));
+-  withActionDom(() => {
+-    assert.equal(A.groceries({ id: "priority-recipe" }), true);
++  await withActionDomAsync(async () => {
++    assert.equal(await A.groceries({ id: "priority-recipe" }), true);
+     assert.equal(D.tasks[0].priority, "Important");
+     assert.equal(isValidBackup(D), true);
+   });

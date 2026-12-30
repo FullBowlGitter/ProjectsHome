@@ -1,0 +1,1025 @@
+diff --git a/PerkyLater-MVP/CHANGELOG.md b/PerkyLater-MVP/CHANGELOG.md
+index 90e3d9a..67fc30f 100644
+--- a/PerkyLater-MVP/CHANGELOG.md
++++ b/PerkyLater-MVP/CHANGELOG.md
+@@ -1,5 +1,8 @@
+ # PerkyLater changelog
+ 
++## Unreleased
++- Made cross-tab saves revisioned and conflict-safe, with three-way merges, durable conflict copies, explicit resolution, and deferred dirty-sheet synchronisation
++
+ ## 0.1.0
+ - Switched to semantic versioning (MAJOR.MINOR.PATCH, currently 0.x while in MVP); the old `v54` integer counter is retired
+ - Service worker now uses network-first with a stable cache name (`perkylater-runtime`), so code fixes are picked up automatically without version bumps for cache busting
+diff --git a/PerkyLater-MVP/js/app.js b/PerkyLater-MVP/js/app.js
+index 4c23dec..1e9992c 100644
+--- a/PerkyLater-MVP/js/app.js
++++ b/PerkyLater-MVP/js/app.js
+@@ -1,5 +1,5 @@
+ import { D, resetAreas, deleteEntity, taskFilt, setTaskFilt, pushUndo, snapshotDelete, $, toast } from "./core.js";
+-import { loadLocalFallback, initialiseStorage, setAfterInit, setSyncHandlers, BAD, save } from "./state.js";
++import { loadLocalFallback, initialiseStorage, setAfterInit, setSyncHandlers, setConflictHandler, resumeSync, BAD, save } from "./state.js";
+ import { recovery, markSheetDirty, msRow, addIng, contactRow, setLogo, clearLogo, fxResize, initTheme, applyTheme, updateFab, WAKE, wakeOn, ask } from "./ui.js";
+ import { render, globalSearch, capture, A, SW, swMake, swReset, lvState, goTab, fabGo, currentSub, openEntity } from "./views.js";
+ import { syncGroupOpen } from "./view-utils.js";
+@@ -107,6 +107,7 @@ function init() {
+     if (document.hidden) return;
+     if (resetAreas()) { save(); render(); }
+     if (WAKE.min && Date.now() < WAKE.until) wakeOn();
++    resumeSync();
+   });
+   document.addEventListener("pointerdown", () => { if (WAKE.min) { WAKE.until = Date.now() + WAKE.min * 60000; wakeOn(); } }, true);
+ 
+@@ -162,6 +163,13 @@ function init() {
+     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(e => console.warn("Service worker registration failed.", e)));
+ 
+   /* ---------------- Bootstrap ---------------- */
++  setConflictHandler(async details => {
++    const choice = await ask(`Another tab made ${details.conflicts.length} conflicting change${details.conflicts.length === 1 ? "" : "s"}. A recovery copy was saved on this device. Keep your version or use the other tab's version?`, { ok: "Keep mine", alt: "Use theirs" });
++    if (choice === true) return "local";
++    if (choice === "alt") return "remote";
++    recovery("Concurrent changes were preserved. Save a recovery copy before retrying or reloading.", JSON.stringify(details, null, 2));
++    return null;
++  });
+   setSyncHandlers(
+     remote => {
+       if (!syncSchemaAllowed(remote)) return false;
+diff --git a/PerkyLater-MVP/js/core.js b/PerkyLater-MVP/js/core.js
+index a484aea..8e41d4d 100644
+--- a/PerkyLater-MVP/js/core.js
++++ b/PerkyLater-MVP/js/core.js
+@@ -29,7 +29,14 @@ const runUndoableAction=async(action,collection,message)=>{
+ };
+ 
+ const normStore=e=>e&&typeof e==="object"?(e.data&&typeof e.data==="object"?e:{savedAt:0,data:e}):null;
+-const pickStoreEntry=(idbE,lsE)=>idbE&&lsE?(lsE.savedAt>idbE.savedAt?lsE:idbE):(idbE||lsE);
++const storeRevision=e=>Number.isSafeInteger(e?.revision)&&e.revision>0?e.revision:0;
++const pickStoreEntry=(idbE,lsE)=>{
++  if(!idbE)return lsE;
++  if(!lsE)return idbE;
++  const idbRevision=storeRevision(idbE),lsRevision=storeRevision(lsE);
++  if(idbRevision&&lsRevision&&idbRevision!==lsRevision)return lsRevision>idbRevision?lsE:idbE;
++  return lsE.savedAt>idbE.savedAt?lsE:idbE;
++};
+ 
+ 
+ 
+diff --git a/PerkyLater-MVP/js/state.js b/PerkyLater-MVP/js/state.js
+index 010bfc2..8aba28d 100644
+--- a/PerkyLater-MVP/js/state.js
++++ b/PerkyLater-MVP/js/state.js
+@@ -1,5 +1,6 @@
+ import { K, DEF, D, normStore, pickStoreEntry, toast, normPrio, parseTags, SCHEMA_VERSION, RT, RR, clr, resetAreas, invalidateSets, invalidateGraph, setD, fresh, clearUndo } from "./core.js";
+ import { invalidateTags } from "./tags.js";
++import { mergeSnapshots, syncEqual } from "./sync-merge.js";
+ 
+ let lsDirty=false;
+ function loadLocalFallback(){
+@@ -12,7 +13,7 @@ function loadLocalFallback(){
+     }
+   }catch(e){console.warn("Local storage could not be read.",e)}
+ }
+-let perkDB=null,idbReady=false,idbFailed=false;
++let perkDB=null,idbReady=false,idbFailed=false,storageInitialised=false;
+ let BAD=null;
+ let afterInit=null;
+ const setAfterInit=fn=>{afterInit=fn};
+@@ -25,35 +26,184 @@ const openPerkDB=()=>new Promise((resolve,reject)=>{
+ });
+ const idbGet=key=>new Promise((resolve,reject)=>{const tx=perkDB.transaction("state","readonly"),q=tx.objectStore("state").get(key);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)});
+ const idbPut=(key,value)=>new Promise((resolve,reject)=>{const tx=perkDB.transaction("state","readwrite");tx.objectStore("state").put(value,key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)});
+-// Stored entries are envelopes {savedAt, data}; legacy raw state records count as oldest.
++const copy=value=>structuredClone(value);
++const revisionOf=entry=>Number.isSafeInteger(entry?.revision)&&entry.revision>=0?entry.revision:0;
++const savedAtOf=entry=>Number.isFinite(entry?.savedAt)?entry.savedAt:0;
+ 
+-let saveChain=Promise.resolve(),syncChain=Promise.resolve(),syncChannel=null,saveVersion=0;
++let saveChain=Promise.resolve(),syncChain=Promise.resolve(),syncChannel=null,saveVersion=0,savePending=0;
++let baseData=null,baseRevision=0,baseSavedAt=0,currentRevision=0;
+ const senderId=crypto.randomUUID();
+-let syncBefore=()=>true,syncAfter=()=>{};
++let syncBefore=()=>true,syncAfter=()=>{},conflictHandler=null;
+ const setSyncHandlers=(before,after)=>{syncBefore=before||(()=>true);syncAfter=after||(()=>{})};
+-const postSaved=savedAt=>{if(!syncChannel)return;try{syncChannel.postMessage({type:"saved",savedAt,senderId})}catch(e){console.warn("Could not notify other tabs.",e)}};
++const setConflictHandler=handler=>{conflictHandler=handler||null};
++const postSaved=entry=>{if(!syncChannel)return;try{syncChannel.postMessage({type:"saved",savedAt:entry.savedAt,revision:entry.revision,senderId})}catch(e){console.warn("Could not notify other tabs.",e)}};
++
++class SyncConflict extends Error {
++  constructor(details){super("Concurrent changes require resolution");this.details=details}
++}
++
++const conflictDetails=(baseSnapshot,local,remote,remoteRevision,conflicts)=>({
++  savedAt:Date.now(),baseRevision:baseSnapshot.revision,remoteRevision,
++  base:copy(baseSnapshot.data),local:copy(local),remote:copy(remote),conflicts:copy(conflicts),
++});
++
++const prepareEntry=(current,localSnapshot,baseSnapshot,resolution)=>{
++  let remote=current,remoteRevision=revisionOf(remote);
++  if(remote&&remoteRevision===0&&baseSnapshot.revision>0&&savedAtOf(remote)>baseSnapshot.savedAt)remoteRevision=baseSnapshot.revision+1;
++  if(remote&&(remoteRevision<baseSnapshot.revision||remoteRevision===baseSnapshot.revision&&savedAtOf(remote)<baseSnapshot.savedAt)){remote=null;remoteRevision=baseSnapshot.revision}
++  if(!remote)remoteRevision=baseSnapshot.revision;
++  const remoteData=remote&&remote.data&&typeof remote.data==="object"&&!Array.isArray(remote.data)?remote.data:baseSnapshot.data;
++  const resolver=resolution?detail=>({resolved:true,value:detail[resolution]}):null;
++  const merged=mergeSnapshots(baseSnapshot.data,localSnapshot,remoteData,resolver);
++  if(merged.conflicts.length&&!resolution)return{details:conflictDetails(baseSnapshot,localSnapshot,remoteData,remoteRevision,merged.conflicts)};
++  const revision=Math.max(currentRevision,remoteRevision,baseSnapshot.revision)+1;
++  const data=JSON.parse(JSON.stringify(merged.data));
++  return{entry:{savedAt:Date.now(),revision,data},data,revision};
++};
++
++const idbSave=(localSnapshot,baseSnapshot,resolution)=>new Promise((resolve,reject)=>{
++  let result=null,error=null,settled=false;
++  const tx=perkDB.transaction("state","readwrite"),store=tx.objectStore("state"),request=store.get("app");
++  const fail=cause=>{
++    if(settled)return;
++    settled=true;reject(cause);
++    try{tx.abort?.()}catch{}
++  };
++  tx.oncomplete=()=>{if(settled)return;settled=true;if(error)reject(error);else resolve(result)};
++  tx.onerror=()=>fail(tx.error||new Error("IndexedDB save failed"));
++  tx.onabort=()=>fail(error||tx.error||new Error("IndexedDB save was aborted"));
++  request.onerror=()=>fail(request.error||new Error("IndexedDB read failed"));
++  request.onsuccess=()=>{
++    if(settled)return;
++    try{
++      let localEntry=null;
++      try{localEntry=normStore(JSON.parse(localStorage.getItem(K)||"null"))}catch(cause){console.warn("Could not read local data during save.",cause)}
++      const current=pickStoreEntry(normStore(request.result),localEntry);
++      const prepared=prepareEntry(current,localSnapshot,baseSnapshot,resolution);
++      if(prepared.details){error=new SyncConflict(prepared.details);fail(error);return}
++      result={...prepared,storage:"idb"};
++      store.put(result.entry,"app");
++    }catch(cause){error=cause;fail(cause)}
++  };
++});
++
++const localSave=(localSnapshot,baseSnapshot,resolution)=>{
++  const current=normStore(JSON.parse(localStorage.getItem(K)||"null"));
++  const prepared=prepareEntry(current,localSnapshot,baseSnapshot,resolution);
++  if(prepared.details)throw new SyncConflict(prepared.details);
++  localStorage.setItem(K,JSON.stringify(prepared.entry));lsDirty=true;
++  const verified=normStore(JSON.parse(localStorage.getItem(K)||"null"));
++  if(!verified||revisionOf(verified)!==prepared.revision||!syncEqual(verified.data,prepared.data)){
++    const details=conflictDetails(baseSnapshot,prepared.data,verified?.data,revisionOf(verified),[{path:[],base:copy(baseSnapshot.data),local:copy(prepared.data),remote:copy(verified?.data)}]);
++    throw new SyncConflict(details);
++  }
++  return{...prepared,storage:"local"};
++};
++
++const withSaveLock=callback=>{
++  const locks=globalThis.navigator?.locks;
++  return locks&&typeof locks.request==="function"?locks.request("perkylater-save",{mode:"exclusive"},callback):callback();
++};
++
++const preserveConflict=async details=>{
++  let preserved=false;
++  if(idbReady)try{await idbPut("sync-conflict",details);preserved=true}catch(e){console.warn("Could not preserve the IndexedDB sync conflict.",e)}
++  try{localStorage.setItem(K+"-sync-conflict",JSON.stringify(details));preserved=true}catch(e){console.warn("Could not preserve the local sync conflict.",e)}
++  if(!preserved)throw new Error("Could not preserve concurrent changes");
++};
++
++const resolveConflict=async(details,options)=>{
++  await preserveConflict(details);
++  if(options.silent||!conflictHandler){toast("Concurrent changes were preserved and need review before saving.");return null}
++  const choice=await conflictHandler(details);
++  return choice==="local"||choice==="remote"?choice:null;
++};
++
++const clearLocalFallback=()=>{
++  if(!lsDirty)return;
++  try{localStorage.removeItem(K);lsDirty=false}catch(e){console.warn("Could not remove the recovered local backup.",e)}
++};
++
++const acceptOutcome=(outcome,localSnapshot,options)=>{
++  let working=outcome.data;
++  const mergedRemote=!syncEqual(outcome.data,localSnapshot);
++  const finalize=()=>{
++    baseData=copy(outcome.data);baseRevision=outcome.revision;baseSavedAt=outcome.entry.savedAt;currentRevision=Math.max(currentRevision,outcome.revision);
++    if(outcome.storage==="idb")clearLocalFallback();else lsDirty=true;
++    setD(fresh(copy(working)));
++    if(!options.silent)postSaved(outcome.entry);
++    if(mergedRemote&&options.renderOnMerge!==false)return syncAfter(outcome.entry);
++  };
++  if(!syncEqual(D,localSnapshot)){
++    const later=mergeSnapshots(localSnapshot,D,outcome.data);
++    if(later.conflicts.length){
++      const snapshot={data:localSnapshot,revision:Math.max(0,outcome.revision-1),savedAt:baseSavedAt};
++      return preserveConflict(conflictDetails(snapshot,D,outcome.data,outcome.revision,later.conflicts)).then(()=>toast("Later unsaved changes were preserved and need review.")).catch(e=>console.warn("Could not preserve later unsaved changes.",e)).then(()=>{working=D;return finalize()});
++    }
++    working=later.data;
++  }
++  return finalize();
++};
++
++const commitWithStorage=async(storage,localSnapshot,baseSnapshot,options)=>{
++  let resolution=null;
++  for(let attempt=0;attempt<3;attempt++){
++    let outcome;
++    try{
++      outcome=await withSaveLock(()=>storage==="idb"?idbSave(localSnapshot,baseSnapshot,resolution):localSave(localSnapshot,baseSnapshot,resolution));
++    }catch(e){
++      if(!(e instanceof SyncConflict))throw e;
++      resolution=await resolveConflict(e.details,options);
++      if(!resolution)return false;
++      continue;
++    }
++    try{await acceptOutcome(outcome,localSnapshot,options)}catch(e){e.committed=true;throw e}
++    return true;
++  }
++  toast("Concurrent changes kept arriving. Your recovery copies were preserved; please retry.");
++  return false;
++};
++
+ const storedApp=async()=>{
+   let idbE=null,lsE=null;
+   if(idbReady)try{idbE=normStore(await idbGet("app"))}catch(e){console.warn("Could not read IndexedDB during sync; trying the local backup.",e)}
+   try{lsE=normStore(JSON.parse(localStorage.getItem(K)||"null"))}catch(e){console.warn("Could not read local data during sync.",e)}
+   return pickStoreEntry(idbE,lsE);
+ };
++const effectiveRevision=entry=>{
++  const revision=revisionOf(entry);
++  return revision===0&&baseRevision>0&&savedAtOf(entry)>baseSavedAt?baseRevision+1:revision;
++};
+ const applyRemote=async()=>{
+   while(true){
+     const version=saveVersion,remote=await storedApp();
+     if(!remote||!remote.data||typeof remote.data!=="object"||Array.isArray(remote.data))return false;
++    const remoteRevision=effectiveRevision(remote);
++    if(baseData&&(remoteRevision<baseRevision||remoteRevision===baseRevision&&savedAtOf(remote)<=baseSavedAt))return false;
+     if(!await syncBefore(remote))return false;
+     const saved=await saveChain;
+     if(saved===false)return false;
+     if(version!==saveVersion)continue;
+-    setD(fresh(remote.data));clearUndo();await syncAfter(remote);return true;
++    const localSnapshot=copy(D),baseSnapshot={data:copy(baseData||D),revision:baseRevision,savedAt:baseSavedAt};
++    if(syncEqual(localSnapshot,baseSnapshot.data)){
++      setD(fresh(copy(remote.data)));
++      baseData=copy(remote.data);baseRevision=remoteRevision;baseSavedAt=savedAtOf(remote);currentRevision=Math.max(currentRevision,remoteRevision);
++      clearUndo();await syncAfter(remote);return true;
++    }
++    const savedLocal=await save({renderOnMerge:false});
++    if(!savedLocal)return false;
++    clearUndo();await syncAfter(remote);return true;
+   }
+ };
+-const receiveSync=message=>{
+-  if(!message||message.type!=="saved"||typeof message.senderId!=="string"||message.senderId===senderId||!Number.isFinite(message.savedAt))return Promise.resolve(false);
++const queueSync=()=>{
+   syncChain=syncChain.then(()=>saveChain).then(()=>applyRemote()).catch(e=>{console.warn("Could not apply another tab's saved data.",e);return false});
+   return syncChain;
+ };
++const receiveSync=message=>{
++  if(!message||message.type!=="saved"||typeof message.senderId!=="string"||message.senderId===senderId||!Number.isFinite(message.savedAt)||message.revision!==undefined&&(!Number.isSafeInteger(message.revision)||message.revision<0))return Promise.resolve(false);
++  return queueSync();
++};
++const resumeSync=()=>storageInitialised?queueSync():Promise.resolve(false);
+ const startSync=()=>{
+   if(syncChannel||typeof window==="undefined"||!("BroadcastChannel" in window))return syncChannel;
+   try{
+@@ -62,20 +212,41 @@ const startSync=()=>{
+   }catch(e){syncChannel=null;console.warn("Cross-tab synchronisation is unavailable.",e)}
+   return syncChannel;
+ };
+-const clearLocalFallback=()=>{
+-  if(!lsDirty)return;
+-  try{localStorage.removeItem(K);lsDirty=false}catch(e){console.warn("Could not remove the recovered local backup.",e)}
+-};
++
+ const save=(options={})=>{
+   invalidateTags();
+   saveVersion++;
+   if(BAD!==null){toast("Saving is paused until you restore or wipe the corrupt data.");return Promise.resolve(false)}
+-  const entry={savedAt:Date.now(),data:structuredClone(D)},notify=()=>{if(!options.silent)postSaved(entry.savedAt)};
+-  if(idbReady){
+-    saveChain=saveChain.then(async()=>{await idbPut("app",entry);clearLocalFallback();notify();return true}).catch(e=>{console.warn("IndexedDB save failed; retaining a local backup.",e);try{localStorage.setItem(K,JSON.stringify(entry));lsDirty=true;notify();return true}catch(err){console.warn("Local backup also failed.",err);toast("Could not save. Device storage is full or blocked.");return false}});
+-    return saveChain;
++  const localSnapshot=copy(D),baseSnapshot={data:copy(baseData||D),revision:baseRevision,savedAt:baseSavedAt};
++  savePending++;
++  const finish=promise=>{
++    saveChain=promise.catch(e=>{console.warn("Could not save application data.",e);toast("Could not save. Device storage is full or blocked.");return false});
++    return saveChain.finally(()=>{savePending--});
++  };
++  if(!idbReady&&savePending===1&&!globalThis.navigator?.locks){
++    try{
++      const outcome=localSave(localSnapshot,baseSnapshot,null);
++      const acceptance=acceptOutcome(outcome,localSnapshot,options);
++      if(acceptance&&typeof acceptance.then==="function")return finish(Promise.resolve(acceptance).then(()=>true));
++      savePending--;
++      saveChain=Promise.resolve(true);
++      return saveChain;
++    }catch(e){
++      if(!(e instanceof SyncConflict)){
++        console.warn("Local storage save failed.",e);toast("Could not save. Device storage is full or blocked.");
++        return finish(Promise.resolve(false));
++      }
++    }
+   }
+-  try{localStorage.setItem(K,JSON.stringify(entry));lsDirty=true;notify();return Promise.resolve(true)}catch(e){console.warn("Local storage save failed.",e);toast("Could not save. Storage is full or blocked.");return Promise.resolve(false)}
++  const operation=async()=>{
++    if(idbReady){
++      try{return await commitWithStorage("idb",localSnapshot,baseSnapshot,options)}
++      catch(e){if(e.committed)throw e;console.warn("IndexedDB save failed; retaining a local backup.",e)}
++    }
++    try{return await commitWithStorage("local",localSnapshot,baseSnapshot,options)}
++    catch(e){console.warn("Local storage save failed.",e);toast("Could not save. Device storage is full or blocked.");return false}
++  };
++  return finish(saveChain.then(operation));
+ };
+ async function initialiseStorage(){
+   if(BAD!==null)return;
+@@ -91,13 +262,16 @@ async function initialiseStorage(){
+       const hydrated=fresh(winner.data);
+       persist=winner===lsE||!idbE||JSON.stringify(hydrated)!==JSON.stringify(winner.data);
+       setD(hydrated);
++      baseData=copy(winner.data);baseRevision=revisionOf(winner);baseSavedAt=savedAtOf(winner);currentRevision=baseRevision;
+       if(winner===idbE&&lsE)clearLocalFallback();
+     }else persist=true;
+     idbReady=true;
+   }catch(e){idbFailed=true;console.warn("IndexedDB unavailable; using local storage.",e)}
+   await loadBeforeImport();
+   const changed=seed();
+-  if(persist||changed)await save({silent:true});
++  if(persist||changed)await save({silent:true,renderOnMerge:false});
++  else if(baseData)baseData=copy(D);
++  storageInitialised=true;
+   startSync();
+   if(afterInit)afterInit();
+   if(idbFailed&&navigator.storage?.estimate){navigator.storage.estimate().then(x=>console.info("Storage estimate",x)).catch(e=>console.warn("Storage estimate unavailable.",e))}
+@@ -175,4 +349,4 @@ const getBeforeImport=async()=>{
+ };
+ const clearBeforeImport=()=>{beforeImport=null;if(idbReady)try{const tx=perkDB.transaction("state","readwrite");tx.objectStore("state").delete("before-import");tx.onerror=()=>console.warn("Could not clear the IndexedDB pre-import snapshot.",tx.error);tx.onabort=()=>console.warn("Clearing the IndexedDB pre-import snapshot was aborted.",tx.error)}catch(e){console.warn("Could not clear the IndexedDB pre-import snapshot.",e)}try{localStorage.removeItem(K+"-before-import")}catch(e){console.warn("Could not clear the local pre-import snapshot.",e)}};
+ 
+-export { loadLocalFallback, perkDB, BAD, setAfterInit, setBAD, setSyncHandlers, startSync, save, initialiseStorage, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport };
++export { loadLocalFallback, perkDB, BAD, setAfterInit, setBAD, setSyncHandlers, setConflictHandler, startSync, resumeSync, save, initialiseStorage, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport };
+diff --git a/PerkyLater-MVP/js/sync-merge.js b/PerkyLater-MVP/js/sync-merge.js
+new file mode 100644
+index 0000000..d1c32b2
+--- /dev/null
++++ b/PerkyLater-MVP/js/sync-merge.js
+@@ -0,0 +1,101 @@
++const clone = value => structuredClone(value);
++const isRecord = value => !!value && typeof value === "object" && !Array.isArray(value);
++const own = (object, key) => Object.hasOwn(object, key);
++const setOwn = (object, key, value) => {
++  if (key === "__proto__") Object.defineProperty(object, key, { value, writable: true, enumerable: true, configurable: true });
++  else object[key] = value;
++};
++
++export const syncEqual = (a, b) => {
++  if (Object.is(a, b)) return true;
++  if (typeof a !== typeof b || a === null || b === null || typeof a !== "object") return false;
++  if (Array.isArray(a) || Array.isArray(b)) {
++    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
++    return a.every((value, index) => syncEqual(value, b[index]));
++  }
++  const aKeys = Object.keys(a), bKeys = Object.keys(b);
++  return aKeys.length === bKeys.length && aKeys.every(key => own(b, key) && syncEqual(a[key], b[key]));
++};
++
++const token = value => typeof value + ":" + JSON.stringify(value);
++const tokens = values => new Set(values.map(token));
++const sameTokens = (a, b) => a.size === b.size && [...a].every(value => b.has(value));
++
++export function mergeSnapshots(base, local, remote, resolver = null) {
++  const conflicts = [];
++  const conflict = (path, baseValue, localValue, remoteValue) => {
++    const detail = { path: [...path], base: clone(baseValue), local: clone(localValue), remote: clone(remoteValue) };
++    conflicts.push(detail);
++    if (resolver) {
++      const resolved = resolver(detail);
++      if (resolved?.resolved) return clone(resolved.value);
++    }
++    return clone(localValue);
++  };
++
++  const mergeArray = (baseValue, localValue, remoteValue, path) => {
++    if (!Array.isArray(baseValue) || !Array.isArray(localValue) || !Array.isArray(remoteValue)) return conflict(path, baseValue, localValue, remoteValue);
++    const arrays = [baseValue, localValue, remoteValue];
++    if (arrays.every(array => array.every(value => value === null || typeof value !== "object"))) {
++      const [baseTokens, localTokens, remoteTokens] = arrays.map(tokens);
++      if (sameTokens(baseTokens, localTokens) && sameTokens(baseTokens, remoteTokens)) return conflict(path, baseValue, localValue, remoteValue);
++      const removed = new Set([...baseTokens].filter(value => !localTokens.has(value) || !remoteTokens.has(value)));
++      const localAdded = new Set([...localTokens].filter(value => !baseTokens.has(value)));
++      const remoteAdded = new Set([...remoteTokens].filter(value => !baseTokens.has(value)));
++      const output = [], seen = new Set(), values = new Map();
++      arrays.forEach(array => array.forEach(value => values.set(token(value), value)));
++      const push = value => {
++        const key = token(value);
++        if (removed.has(key) || seen.has(key)) return;
++        seen.add(key); output.push(clone(values.get(key)));
++      };
++      baseValue.forEach(push);
++      localValue.filter(value => localAdded.has(token(value))).forEach(push);
++      remoteValue.filter(value => remoteAdded.has(token(value))).forEach(push);
++      return output;
++    }
++
++    const maps = arrays.map(array => {
++      const map = new Map();
++      for (const value of array) {
++        if (!isRecord(value) || typeof value.id !== "string" || map.has(value.id)) return null;
++        map.set(value.id, value);
++      }
++      return map;
++    });
++    if (maps.some(map => map === null)) return conflict(path, baseValue, localValue, remoteValue);
++    const [baseMap, localMap, remoteMap] = maps, merged = new Map();
++    const ids = new Set([...localMap.keys(), ...remoteMap.keys(), ...baseMap.keys()]);
++    ids.forEach(id => {
++      const value = mergeValue(baseMap.get(id), localMap.get(id), remoteMap.get(id), [...path, id]);
++      if (value !== undefined) merged.set(id, value);
++    });
++    const output = [], seen = new Set();
++    maps.forEach(map => map.forEach((value, id) => {
++      if (merged.has(id) && !seen.has(id)) { seen.add(id); output.push(merged.get(id)); }
++    }));
++    return output;
++  };
++
++  const mergeObject = (baseValue, localValue, remoteValue, path) => {
++    if (!isRecord(baseValue) || !isRecord(localValue) || !isRecord(remoteValue)) return conflict(path, baseValue, localValue, remoteValue);
++    const output = {}, keys = new Set([...Object.keys(baseValue), ...Object.keys(localValue), ...Object.keys(remoteValue)]);
++    keys.forEach(key => {
++      const value = mergeValue(baseValue[key], localValue[key], remoteValue[key], [...path, key]);
++      if (value !== undefined) setOwn(output, key, value);
++    });
++    return output;
++  };
++
++  function mergeValue(baseValue, localValue, remoteValue, path) {
++    if (syncEqual(localValue, remoteValue)) return clone(localValue);
++    if (syncEqual(localValue, baseValue)) return clone(remoteValue);
++    if (syncEqual(remoteValue, baseValue)) return clone(localValue);
++    if (arraysAreValues(baseValue, localValue, remoteValue)) return mergeArray(baseValue, localValue, remoteValue, path);
++    if (isRecord(baseValue) && isRecord(localValue) && isRecord(remoteValue)) return mergeObject(baseValue, localValue, remoteValue, path);
++    return conflict(path, baseValue, localValue, remoteValue);
++  }
++
++  const arraysAreValues = (a, b, c) => Array.isArray(a) || Array.isArray(b) || Array.isArray(c);
++  return { data: mergeValue(base, local, remote, []), conflicts };
++}
+diff --git a/PerkyLater-MVP/js/ui.js b/PerkyLater-MVP/js/ui.js
+index 6a6be3c..f3ed719 100644
+--- a/PerkyLater-MVP/js/ui.js
++++ b/PerkyLater-MVP/js/ui.js
+@@ -1,5 +1,5 @@
+ import { $, esc, K, D, toast, today, fmt, PRIO_LIST, PRIO_INFO, normPrio, byText, parseTags, allTags, S, fresh, setD, WIP } from "./core.js";
+-import { perkDB, BAD, setBAD, save, initialiseStorage } from "./state.js";
++import { perkDB, BAD, setBAD, save, initialiseStorage, resumeSync } from "./state.js";
+ import { safeImageSrc } from "./entity-view.js";
+ 
+ const DIALOG_FOCUSABLE='input:not([type="hidden"]):not([disabled]),textarea:not([disabled]),select:not([disabled]),button:not([disabled]),summary,a[href],[tabindex="0"]';
+@@ -262,6 +262,7 @@ function closeSheet(restoreFocus=true,preserveStack=false){wakeStop();
+   document.body.classList.remove("sh");
+   updateFab();
+   if(restoreFocus&&lastFocus){if(document.contains(lastFocus))lastFocus.focus({preventScroll:true});lastFocus=null}
++  if(s&&!preserveStack)resumeSync();
+ }
+ function updateFab(){
+   const f=$("#fab"),sh=document.body.classList.contains("sh"),menu=$("#fabmenu");
+diff --git a/PerkyLater-MVP/sw.js b/PerkyLater-MVP/sw.js
+index e4dad40..304f70a 100644
+--- a/PerkyLater-MVP/sw.js
++++ b/PerkyLater-MVP/sw.js
+@@ -12,7 +12,7 @@ const FILES = [
+   "./js/events.js", "./js/calendar.js", "./js/habits.js", "./js/fitness.js",
+   "./js/relationships.js", "./js/cache.js", "./js/areas.js", "./js/tasks.js", "./js/ics.js",
+   "./js/core.js", "./js/data-state.js", "./js/undo.js", "./js/toast.js",
+-  "./js/state.js", "./js/ui.js", "./js/backup.js",
++  "./js/state.js", "./js/sync-merge.js", "./js/ui.js", "./js/backup.js",
+   "./js/capture.js", "./js/trends.js", "./js/entity-view.js", "./js/recipe-view.js",
+   "./js/workout.js", "./js/rest-timer.js", "./js/search.js", "./js/data-view.js", "./js/view-state.js",
+   "./js/filters.js", "./js/view-utils.js", "./js/view-indexes.js", "./js/card-utils.js",
+diff --git a/PerkyLater-MVP/tests/app.test.mjs b/PerkyLater-MVP/tests/app.test.mjs
+index 2037b6c..049ce68 100644
+--- a/PerkyLater-MVP/tests/app.test.mjs
++++ b/PerkyLater-MVP/tests/app.test.mjs
+@@ -6,6 +6,7 @@ import { D, setD, fresh, today, add, pushUndo, popUndo, runUndoableAction, clear
+ import { undoDepth } from "../js/undo.js";
+ import { A } from "../js/views.js";
+ import { isValidBackup } from "../js/backup.js";
++import { storageMock } from "./storage-mock.mjs";
+ 
+ beforeEach(() => {
+   setD(fresh({}));
+@@ -58,7 +59,7 @@ async function withActionDomAsync(run) {
+     querySelector: selector => selector === "#main" ? main : selector === "#nav" ? nav : selector === "#toast" ? toastEl : null,
+     createElement: () => ({ style: {} }),
+   };
+-  return withDocumentAsync(doc, () => withGlobalAsync("localStorage", { setItem() {} }, () => withGlobalAsync("setTimeout", () => 1, () => withGlobalAsync("clearTimeout", () => {}, () => run({ main, nav, toastEl })))));
++  return withDocumentAsync(doc, () => withGlobalAsync("localStorage", storageMock(), () => withGlobalAsync("setTimeout", () => 1, () => withGlobalAsync("clearTimeout", () => {}, () => run({ main, nav, toastEl })))));
+ }
+ 
+ const keyboardEvent = (target, overrides = {}) => ({
+@@ -70,7 +71,7 @@ const keyboardEvent = (target, overrides = {}) => ({
+ 
+ test("Tasks quick-add stores parsed title, tags, priority, date, and project (AUD-025)", () => {
+   const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+-  Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: { setItem() {} } });
++  Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: storageMock() });
+   try {
+     D.projects.push({ id: "p1", title: "Home", status: "Active" });
+     assert.equal(addQuickTask("Task #home !essential @tomorrow +Home"), true);
+@@ -91,7 +92,7 @@ test("Tasks quick-add stores parsed title, tags, priority, date, and project (AU
+ 
+ test("Tasks quick-add normalizes malformed defaults and preserves backup validity (final audit)", () => {
+   const hostile = JSON.parse('{"toString":null,"valueOf":null}');
+-  withGlobal("localStorage", { setItem() {} }, () => {
++  withGlobal("localStorage", storageMock(), () => {
+     for (const value of [{}, hostile, "constructor", null]) {
+       setD(fresh({ settings: { defPrio: value } }));
+       assert.equal(addQuickTask("Task"), true);
+diff --git a/PerkyLater-MVP/tests/ics-export.test.mjs b/PerkyLater-MVP/tests/ics-export.test.mjs
+index 84e758d..3cfbbee 100644
+--- a/PerkyLater-MVP/tests/ics-export.test.mjs
++++ b/PerkyLater-MVP/tests/ics-export.test.mjs
+@@ -5,6 +5,7 @@ import { D, setD, fresh, clearUndo } from "../js/core.js";
+ import { A, openEntity } from "../js/views.js";
+ import { closeSheet } from "../js/ui.js";
+ import { buildICSLines, parseICS } from "../js/ics.js";
++import { storageMock } from "./storage-mock.mjs";
+ 
+ const decode = value => String(value ?? "").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+ 
+@@ -118,7 +119,7 @@ class FakeElement {
+ }
+ 
+ function makeHarness() {
+-  const blobs = [], downloads = [], writes = [];
++  const blobs = [], downloads = [];
+   const doc = {
+     activeElement: null,
+     createElement(tag) {
+@@ -137,17 +138,13 @@ function makeHarness() {
+   doc.querySelector = selector => all(doc.body).find(element => element !== doc.body && (selector.startsWith("#") ? element.id === selector.slice(1) : selector === ".sheet" ? element.classList.contains("sheet") : false)) || null;
+   doc.querySelectorAll = selector => selector === "#askov,#rec,.sheet" ? all(doc.body).filter(element => element.id === "askov" || element.id === "rec" || element.classList.contains("sheet")) : [];
+   doc.contains = element => doc.body.contains(element);
+-  const storage = {
+-    getItem() { return null; },
+-    setItem(key, value) { writes.push({ key, value: String(value) }); },
+-    removeItem() {},
+-  };
++  const storage = storageMock();
+   class BlobMock { constructor(parts, options) { this.parts = parts; this.options = options; } }
+   const url = {
+     createObjectURL(blob) { blobs.push(blob); return `blob:${blobs.length}`; },
+     revokeObjectURL() {},
+   };
+-  return { doc, blobs, downloads, writes, storage, BlobMock, url, toast };
++  return { doc, blobs, downloads, storage, BlobMock, url, toast };
+ }
+ 
+ function withGlobals(values, run) {
+diff --git a/PerkyLater-MVP/tests/sheet-workflow.test.mjs b/PerkyLater-MVP/tests/sheet-workflow.test.mjs
+index 15b459c..1e79469 100644
+--- a/PerkyLater-MVP/tests/sheet-workflow.test.mjs
++++ b/PerkyLater-MVP/tests/sheet-workflow.test.mjs
+@@ -4,6 +4,7 @@ import { D, setD, fresh, today, add, clearUndo, popUndo, diffMerge, mergeData }
+ import { undoDepth } from "../js/undo.js";
+ import { A, openEntity, globalSearch, views } from "../js/views.js";
+ import { closeSheet, sheetHistoryDepth } from "../js/ui.js";
++import { storageMock } from "./storage-mock.mjs";
+ 
+ beforeEach(() => {
+   setD(fresh({}));
+@@ -114,7 +115,7 @@ async function withSheetHarness(run) {
+   const harness = createSheetHarness();
+   const values = {
+     document: harness.doc,
+-    localStorage: { setItem() {} },
++    localStorage: storageMock(),
+     setTimeout: () => 1,
+     clearTimeout: () => {},
+   };
+diff --git a/PerkyLater-MVP/tests/storage-mock.mjs b/PerkyLater-MVP/tests/storage-mock.mjs
+new file mode 100644
+index 0000000..fc609be
+--- /dev/null
++++ b/PerkyLater-MVP/tests/storage-mock.mjs
+@@ -0,0 +1,11 @@
++export const storageMock = (initial = {}) => {
++  const values = new Map(Object.entries(initial));
++  let writes = 0;
++  return {
++    values,
++    get writes() { return writes; },
++    getItem(key) { return values.has(key) ? values.get(key) : null; },
++    setItem(key, value) { writes++; values.set(key, String(value)); },
++    removeItem(key) { values.delete(key); },
++  };
++};
+diff --git a/PerkyLater-MVP/tests/sync-conflict.test.mjs b/PerkyLater-MVP/tests/sync-conflict.test.mjs
+new file mode 100644
+index 0000000..77a1e1e
+--- /dev/null
++++ b/PerkyLater-MVP/tests/sync-conflict.test.mjs
+@@ -0,0 +1,98 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { D, K, fresh, setD } from "../js/core.js";
++import { initialiseStorage, resumeSync, save, setConflictHandler, setSyncHandlers, startSync } from "../js/state.js";
++
++const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
++const waitFor = async (predicate, label) => {
++  const start = Date.now();
++  while (!predicate()) {
++    if (Date.now() - start > 2000) throw new Error("Timed out waiting for " + label);
++    await delay(10);
++  }
++};
++
++test("revisioned saves queue dirty sheets, preserve conflicts, and honor resolution or cancellation", async () => {
++  const values = new Map();
++  const descriptors = new Map(["window", "indexedDB", "localStorage", "document"].map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
++  const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
++  let remote;
++  try {
++    Object.defineProperty(globalThis, "window", { configurable: true, writable: true, value: globalThis });
++    delete globalThis.indexedDB;
++    Object.defineProperty(globalThis, "localStorage", {
++      configurable: true,
++      writable: true,
++      value: {
++        getItem: key => values.has(key) ? values.get(key) : null,
++        setItem: (key, value) => values.set(key, String(value)),
++        removeItem: key => values.delete(key),
++      },
++    });
++    Object.defineProperty(globalThis, "document", { configurable: true, writable: true, value: { querySelector: selector => selector === "#toast" ? toastEl : null } });
++    setD(fresh({ tasks: [{ id: "same", title: "Base", done: false }] }));
++    await initialiseStorage();
++    const initial = JSON.parse(values.get(K));
++    assert.equal(initial.revision, 1);
++
++    const secondData = structuredClone(initial.data);
++    secondData.tasks[0].title = "Remote";
++    const second = { savedAt: Date.now() + 1, revision: 2, data: secondData };
++    values.set(K, JSON.stringify(second));
++    let allow = false, before = 0, after = 0;
++    setSyncHandlers(() => { before++; return allow; }, () => { after++; });
++    startSync();
++    remote = new BroadcastChannel("perkylater-sync");
++    remote.postMessage({ type: "saved", savedAt: second.savedAt, revision: second.revision, senderId: "remote-tab" });
++    await waitFor(() => before === 1, "dirty-sheet guard");
++    assert.equal(D.tasks[0].title, "Base");
++    assert.equal(after, 0);
++    allow = true;
++    await resumeSync();
++    await waitFor(() => after === 1, "queued remote application");
++    assert.equal(D.tasks[0].title, "Remote");
++
++    const thirdData = structuredClone(secondData);
++    thirdData.tasks[0].title = "Remote 3";
++    thirdData.notes.push({ id: "remote-note", body: "Remote" });
++    const third = { savedAt: Date.now() + 2, revision: 3, data: thirdData };
++    values.set(K, JSON.stringify(third));
++    D.tasks[0].title = "Local";
++    D.tasks[0].done = true;
++    D.notes.push({ id: "local-note", body: "Local" });
++    let captured;
++    setConflictHandler(details => { captured = details; return "remote"; });
++    assert.equal(await save(), true);
++    const resolved = JSON.parse(values.get(K));
++    assert.equal(resolved.revision, 4);
++    assert.equal(resolved.data.tasks[0].title, "Remote 3");
++    assert.equal(resolved.data.tasks[0].done, true);
++    assert.deepEqual(new Set(resolved.data.notes.map(note => note.id)), new Set(["remote-note", "local-note"]));
++    assert.equal(captured.local.tasks[0].title, "Local");
++    assert.equal(captured.remote.tasks[0].title, "Remote 3");
++    const preserved = JSON.parse(values.get(K + "-sync-conflict"));
++    assert.equal(preserved.local.tasks[0].title, "Local");
++    assert.equal(preserved.remote.tasks[0].title, "Remote 3");
++
++    const fifthData = structuredClone(resolved.data);
++    fifthData.tasks[0].title = "Remote 5";
++    const fifth = { savedAt: Date.now() + 3, revision: 5, data: fifthData };
++    values.set(K, JSON.stringify(fifth));
++    D.tasks[0].title = "Local 5";
++    setConflictHandler(() => null);
++    const beforeCancel = values.get(K);
++    assert.equal(await save(), false);
++    assert.equal(values.get(K), beforeCancel, "cancellation does not overwrite the remote revision");
++    assert.equal(D.tasks[0].title, "Local 5", "cancellation preserves the local working copy");
++    assert.equal(JSON.parse(values.get(K + "-sync-conflict")).remote.tasks[0].title, "Remote 5");
++  } finally {
++    remote?.close();
++    startSync()?.close();
++    setSyncHandlers(() => true, () => {});
++    setConflictHandler(null);
++    for (const [name, descriptor] of descriptors) {
++      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
++      else delete globalThis[name];
++    }
++  }
++});
+diff --git a/PerkyLater-MVP/tests/sync-idb-fallback.test.mjs b/PerkyLater-MVP/tests/sync-idb-fallback.test.mjs
+index 3514b7a..d2a6248 100644
+--- a/PerkyLater-MVP/tests/sync-idb-fallback.test.mjs
++++ b/PerkyLater-MVP/tests/sync-idb-fallback.test.mjs
+@@ -79,10 +79,14 @@ test("failed IndexedDB writes notify peers and sync selects the newer local back
+     const notice = notifications.at(-1);
+     assert.equal(notice.savedAt, backup.savedAt);
+ 
+-    D.tasks = [];
+-    remote.postMessage({ ...notice, senderId: "remote-tab" });
++    const remoteData = structuredClone(backup.data);
++    remoteData.tasks.push({ id: "remote", title: "Remote addition" });
++    const remoteEntry = { savedAt: Date.now() + 1, revision: backup.revision + 1, data: remoteData };
++    values.set(K, JSON.stringify(remoteEntry));
++    D.tasks.push({ id: "local-unsaved", title: "Local addition" });
++    remote.postMessage({ type: "saved", savedAt: remoteEntry.savedAt, revision: remoteEntry.revision, senderId: "remote-tab" });
+     await waitFor(() => after === 1, "newest-envelope remote application");
+-    assert.equal(D.tasks[0].id, "fallback");
++    assert.deepEqual(new Set(D.tasks.map(task => task.id)), new Set(["fallback", "remote", "local-unsaved"]));
+ 
+     failWrites = false;
+     D.tasks.push({ id: "recovered", title: "IndexedDB recovered" });
+diff --git a/PerkyLater-MVP/tests/sync-merge.test.mjs b/PerkyLater-MVP/tests/sync-merge.test.mjs
+new file mode 100644
+index 0000000..b765bda
+--- /dev/null
++++ b/PerkyLater-MVP/tests/sync-merge.test.mjs
+@@ -0,0 +1,93 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { mergeSnapshots } from "../js/sync-merge.js";
++
++const record = (id, fields = {}) => ({ id, ...fields });
++
++test("three-way merge preserves distinct additions and independent field edits", () => {
++  const base = { tasks: [record("same", { title: "Title", done: false })], settings: { theme: "System", weekStart: "Monday" } };
++  const local = structuredClone(base);
++  const remote = structuredClone(base);
++  local.tasks.push(record("local", { title: "Local" }));
++  remote.tasks.push(record("remote", { title: "Remote" }));
++  local.tasks[0].done = true;
++  remote.tasks[0].title = "Updated";
++  remote.settings.weekStart = "Sunday";
++  local.settings.theme = "Dark";
++
++  const result = mergeSnapshots(base, local, remote);
++  assert.deepEqual(result.conflicts, []);
++  assert.deepEqual(result.data.tasks.map(task => task.id), ["same", "local", "remote"]);
++  assert.equal(result.data.tasks[0].title, "Updated");
++  assert.equal(result.data.tasks[0].done, true);
++  assert.equal(result.data.settings.theme, "Dark");
++  assert.equal(result.data.settings.weekStart, "Sunday");
++  assert.equal(base.tasks.length, 1, "inputs are not mutated");
++  assert.equal(local.tasks[0].title, "Title");
++  assert.equal(remote.tasks[0].done, false);
++});
++
++test("three-way merge distinguishes clean deletion from delete-update conflicts", () => {
++  const base = { tasks: [record("delete", { title: "Delete" }), record("conflict", { title: "Base" })] };
++  const local = { tasks: [record("conflict", { title: "Local" })] };
++  const remote = structuredClone(base);
++  remote.tasks[0].title = "Remote delete";
++  remote.tasks[1].title = "Remote";
++
++  const result = mergeSnapshots(base, local, remote);
++  assert.deepEqual(new Set(result.conflicts.map(conflict => JSON.stringify(conflict.path))), new Set([JSON.stringify(["tasks", "delete"]), JSON.stringify(["tasks", "conflict", "title"])]));
++  assert.equal(result.data.tasks.some(task => task.id === "delete"), false);
++
++  const cleanBase = { tasks: [record("delete", { title: "Delete" })] };
++  const clean = mergeSnapshots(cleanBase, { tasks: [] }, cleanBase);
++  assert.deepEqual(clean, { data: { tasks: [] }, conflicts: [] });
++});
++
++test("conflict resolver can select either side without losing non-conflicting edits", () => {
++  const base = { tasks: [record("same", { title: "Base", done: false })], notes: [] };
++  const local = { tasks: [record("same", { title: "Local", done: true })], notes: [record("local-note", { body: "Local" })] };
++  const remote = { tasks: [record("same", { title: "Remote", done: false })], notes: [record("remote-note", { body: "Remote" })] };
++
++  for (const side of ["local", "remote"]) {
++    const result = mergeSnapshots(base, local, remote, conflict => ({ resolved: true, value: conflict[side] }));
++    assert.equal(result.conflicts.length, 1);
++    assert.equal(result.data.tasks[0].title, side === "local" ? "Local" : "Remote");
++    assert.equal(result.data.tasks[0].done, true);
++    assert.deepEqual(result.data.notes.map(note => note.id), ["local-note", "remote-note"]);
++  }
++});
++
++test("primitive collections merge additions and removals without resurrecting deleted values", () => {
++  const base = { tasks: [record("task", { tags: ["a", "b"] })] };
++  const local = { tasks: [record("task", { tags: ["b", "local"] })] };
++  const remote = { tasks: [record("task", { tags: ["a", "b", "remote"] })] };
++  const result = mergeSnapshots(base, local, remote);
++  assert.deepEqual(result.conflicts, []);
++  assert.deepEqual(result.data.tasks[0].tags, ["b", "local", "remote"]);
++});
++
++test("ambiguous object-array edits and duplicate IDs require explicit resolution", () => {
++  const base = { tasks: [{ title: "Base", done: false }] };
++  const local = { tasks: [{ title: "Local", done: false }] };
++  const remote = { tasks: [{ title: "Remote", done: false }] };
++  assert.equal(mergeSnapshots(base, local, remote).conflicts.length, 1);
++
++  const duplicateBase = { tasks: [record("duplicate", { title: "A" }), record("duplicate", { title: "B" })] };
++  const duplicateLocal = structuredClone(duplicateBase);
++  const duplicateRemote = structuredClone(duplicateBase);
++  duplicateLocal.tasks[0].title = "Local";
++  duplicateRemote.tasks[1].title = "Remote";
++  assert.equal(mergeSnapshots(duplicateBase, duplicateLocal, duplicateRemote).conflicts.length, 1);
++});
++
++test("prototype-named keys remain own data during recursive merges", () => {
++  const base = JSON.parse('{"settings":{"__proto__":{"value":"base"},"safe":true}}');
++  const local = JSON.parse('{"settings":{"__proto__":{"value":"local"},"safe":true,"local":1}}');
++  const remote = JSON.parse('{"settings":{"__proto__":{"value":"remote"},"safe":true,"remote":2}}');
++  const result = mergeSnapshots(base, local, remote);
++  assert.equal(result.conflicts.length, 1);
++  assert.equal(Object.getPrototypeOf(result.data.settings), Object.prototype);
++  assert.equal(Object.hasOwn(result.data.settings, "__proto__"), true);
++  assert.equal(result.data.settings.local, 1);
++  assert.equal(result.data.settings.remote, 2);
++});
+diff --git a/PerkyLater-MVP/tests/sync-race.test.mjs b/PerkyLater-MVP/tests/sync-race.test.mjs
+index a0937a5..2ae2155 100644
+--- a/PerkyLater-MVP/tests/sync-race.test.mjs
++++ b/PerkyLater-MVP/tests/sync-race.test.mjs
+@@ -18,13 +18,13 @@ test("remote sync retries overlapping local saves and aborts after total persist
+   const db = {
+     objectStoreNames: { contains: () => true },
+     createObjectStore() {},
+-    transaction() {
++    transaction(store, mode) {
+       const tx = {};
+       tx.objectStore = () => ({
+         get(key) {
+           const request = {}, result = structuredClone(records.get(key));
+           reads++;
+-          if (holdReads) pendingRead = () => { request.result = result; request.onsuccess?.(); };
++          if (holdReads && mode === "readonly") pendingRead = () => { request.result = result; request.onsuccess?.(); };
+           else queueMicrotask(() => { request.result = result; request.onsuccess?.(); });
+           return request;
+         },
+@@ -83,9 +83,10 @@ test("remote sync retries overlapping local saves and aborts after total persist
+     const releaseFirst = pendingRead;
+     pendingRead = null; holdReads = false; releaseFirst();
+     await waitFor(() => after === 1, "overlapping-save retry");
+-    assert.equal(D.tasks[0].id, "local-new");
+-    assert.equal(records.get("app").data.tasks[0].id, "local-new");
+-    assert.equal(before, 2);
++    assert.deepEqual(new Set(D.tasks.map(task => task.id)), new Set(["remote-old", "local-new"]));
++    assert.deepEqual(new Set(records.get("app").data.tasks.map(task => task.id)), new Set(["remote-old", "local-new"]));
++    assert.equal(before, 0, "a stale read is discarded before the sheet guard");
++    assert.equal(after, 1, "the overlapping local merge renders once");
+     assert.ok(reads >= initialReads + 2);
+ 
+     const remoteSecond = structuredClone(records.get("app").data);
+@@ -106,10 +107,10 @@ test("remote sync retries overlapping local saves and aborts after total persist
+     assert.equal(result, false);
+     const releaseSecond = pendingRead;
+     pendingRead = null; holdReads = false; releaseSecond();
+-    await waitFor(() => before === 3, "failed-save guard");
++    await waitFor(() => before === 1, "failed-save guard");
+     await delay(20);
+     assert.equal(after, 1);
+-    assert.deepEqual(D.tasks.map(x => x.id), ["local-new", "unsaved-local"]);
++    assert.deepEqual(new Set(D.tasks.map(x => x.id)), new Set(["remote-old", "local-new", "unsaved-local"]));
+     assert.equal(records.get("app").data.tasks[0].id, "remote-second");
+   } finally {
+     failWrites = false; failLocal = false;
+diff --git a/PerkyLater-MVP/tests/sync.test.mjs b/PerkyLater-MVP/tests/sync.test.mjs
+index dc676ca..819444e 100644
+--- a/PerkyLater-MVP/tests/sync.test.mjs
++++ b/PerkyLater-MVP/tests/sync.test.mjs
+@@ -112,7 +112,7 @@ test("BroadcastChannel sync notifies saves, ignores self, applies remote state,
+     await waitFor(() => after === 1, "remote application");
+     assert.equal(D.tasks[0].id, "remote");
+     assert.equal(undoDepth(), 0, "remote state invalidates stale undo snapshots");
+-    assert.equal(Object.hasOwn(D, "localOnly"), false, "remote application replaces rather than merges state");
++    assert.equal(Object.hasOwn(D, "localOnly"), true, "remote application preserves non-conflicting local changes");
+     assert.deepEqual(D.notes, [], "remote state is normalized");
+ 
+     let allow = false, before = 0;
+@@ -141,8 +141,17 @@ test("BroadcastChannel sync notifies saves, ignores self, applies remote state,
+       active--;
+       return true;
+     }, () => { applied++; });
+-    remote.postMessage({ type: "saved", savedAt: Date.now() + 4, senderId: "remote-tab" });
+-    remote.postMessage({ type: "saved", savedAt: Date.now() + 5, senderId: "remote-tab" });
++    const firstData = structuredClone(accepted);
++    firstData.tasks = [{ id: "remote-4", title: "remote-4" }];
++    const firstSavedAt = Date.now() + 4;
++    store.records.set("app", { savedAt: firstSavedAt, data: firstData });
++    remote.postMessage({ type: "saved", savedAt: firstSavedAt, senderId: "remote-tab" });
++    await waitFor(() => applied === 1, "first serialized remote application");
++    const secondData = structuredClone(accepted);
++    secondData.tasks = [{ id: "remote-5", title: "remote-5" }];
++    const secondSavedAt = Date.now() + 5;
++    store.records.set("app", { savedAt: secondSavedAt, data: secondData });
++    remote.postMessage({ type: "saved", savedAt: secondSavedAt, senderId: "remote-tab" });
+     await waitFor(() => applied === 2, "serialized remote applications");
+     assert.equal(maximumActive, 1);
+ 
+diff --git a/PerkyLater-MVP/tests/ui.test.mjs b/PerkyLater-MVP/tests/ui.test.mjs
+index 63201bb..c760f74 100644
+--- a/PerkyLater-MVP/tests/ui.test.mjs
++++ b/PerkyLater-MVP/tests/ui.test.mjs
+@@ -2,6 +2,7 @@ import { test } from "node:test";
+ import assert from "node:assert/strict";
+ import { ask, markSheetDirty, checkProjectWip, markSheetEdited, isSheetDirty, tryClose, addIng, WAKE, wakeOn, wakeStop, field, ingRow, contactRow, quoteRow, wireFormHelpers, msRow, setLogo, clearLogo, attachDialogTrap, stackDialog, sheet, updateFab, burstEl } from "../js/ui.js";
+ import { D, setD, fresh, WIP } from "../js/core.js";
++import { storageMock } from "./storage-mock.mjs";
+ 
+ function withDocument(mock, run) {
+   const original = Object.getOwnPropertyDescriptor(globalThis, "document");
+@@ -149,7 +150,7 @@ test("inline project creation enforces WIP, selects the record, closes its dropd
+     querySelector: () => null,
+     addEventListener() {},
+   };
+-  const storage = { setItem() {} };
++  const storage = storageMock();
+   try {
+     setD(fresh({}));
+     for (let i = 0; i < WIP; i++) D.projects.push({ id: "p" + i, status: "Active" });
+@@ -197,7 +198,7 @@ test("inline multi-select creation removes its empty placeholder and marks dirty
+   };
+   try {
+     setD(fresh({}));
+-    await withDocumentAsync(doc, () => withGlobalAsync("localStorage", { setItem() {} }, async () => {
++    await withDocumentAsync(doc, () => withGlobalAsync("localStorage", storageMock(), async () => {
+       wireFormHelpers(container, async () => "First group");
+       await button.onclick();
+     }));
+diff --git a/PerkyLater-MVP/tests/views.test.mjs b/PerkyLater-MVP/tests/views.test.mjs
+index 6d30e8e..d578829 100644
+--- a/PerkyLater-MVP/tests/views.test.mjs
++++ b/PerkyLater-MVP/tests/views.test.mjs
+@@ -19,6 +19,7 @@ import { detailHeading, contactActions, contactFormValue, quoteFormValue, people
+ import { quickPreview, addCapturedRecord } from "../js/capture.js";
+ import { reviewTrendData, exerciseTrendData, reviewTrends, exerciseTrends } from "../js/trends.js";
+ import { globalSearchText } from "../js/search.js";
++import { storageMock } from "./storage-mock.mjs";
+ 
+ function withGlobal(name, value, run) {
+   const original = Object.getOwnPropertyDescriptor(globalThis, name);
+@@ -43,7 +44,7 @@ function withActionDom(run, initialTab = "tasks") {
+   const nav = { innerHTML: "", querySelectorAll: () => [] };
+   const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
+   const doc = { activeElement: null, title: "", querySelector: selector => selector === "#main" ? main : selector === "#nav" ? nav : selector === "#toast" ? toastEl : null };
+-  const storage = { writes: 0, setItem() { this.writes++; } };
++  const storage = storageMock();
+   return withGlobal("document", doc, () => withGlobal("localStorage", storage, () => {
+     goTab(initialTab);
+     return run({ main, nav, doc, storage });
+@@ -435,19 +436,18 @@ test("Restore clears both parked and dropped state, saves, renders, and rejects
+   const main = { scrollTop: 0, dataset: {}, children: [], innerHTML: "", contains: () => false, querySelectorAll: () => [] };
+   const nav = { innerHTML: "", querySelectorAll: () => [] };
+   const doc = { activeElement: null, title: "", querySelector: selector => selector === "#main" ? main : selector === "#nav" ? nav : null };
+-  let writes = 0;
+-  const storage = { setItem() { writes++; } };
++  const storage = storageMock();
+   withGlobal("document", doc, () => withGlobal("localStorage", storage, () => {
+     goTab("tasks");
+     assert.equal(A.tunpark({ id: "t1" }), true);
+     assert.equal(D.tasks[0].parked, false);
+     assert.equal(D.tasks[0].dropped, false);
+     assert.notEqual(D.tasks[0].updated_at, "2000-01-01T00:00:00.000Z");
+-    assert.equal(writes, 1);
++    assert.equal(storage.writes, 1);
+     assert.ok(main.innerHTML.includes("Recover me"));
+     assert.equal(A.tunpark({ id: "t1" }), false);
+     assert.equal(A.tunpark({ id: "missing" }), false);
+-    assert.equal(writes, 1);
++    assert.equal(storage.writes, 1);
+     assert.equal(UNDO.tunpark, "Task restored");
+   }));
+ });
+@@ -830,7 +830,7 @@ test("project activation retains its explicit activate-anyway decision (AUD-006)
+   const main = { scrollTop: 0, dataset: {}, children: [], innerHTML: "", contains: () => false, querySelectorAll: () => [] };
+   const nav = { innerHTML: "", querySelectorAll: () => [] };
+   const doc = { activeElement: null, title: "", querySelector: selector => selector === "#main" ? main : selector === "#nav" ? nav : null };
+-  await withGlobalAsync("document", doc, () => withGlobalAsync("localStorage", { setItem() {} }, async () => {
++  await withGlobalAsync("document", doc, () => withGlobalAsync("localStorage", storageMock(), async () => {
+     goTab("tasks");
+     assert.equal(await A.pact({ id: "target" }, null, async () => true), true);
+   }));
+@@ -1044,7 +1044,7 @@ test("Backup view shows linked-file controls only when the browser supports them
+ test("linked backup actions explain fallback paths when storage or permission is unavailable (AUD-030)", async () => {
+   const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
+   const doc = { querySelector: selector => selector === "#toast" ? toastEl : null };
+-  await withGlobalAsync("document", doc, () => withGlobalAsync("localStorage", { setItem() {} }, () => withGlobalAsync("setTimeout", () => 1, () => withGlobalAsync("clearTimeout", () => {}, async () => {
++  await withGlobalAsync("document", doc, () => withGlobalAsync("localStorage", storageMock(), () => withGlobalAsync("setTimeout", () => 1, () => withGlobalAsync("clearTimeout", () => {}, async () => {
+     await withGlobalAsync("showSaveFilePicker", undefined, () => A.linkbackup());
+     assert.equal(toastEl.textContent, "Linked files are not supported here. Use Download .json and Import .json file instead.");
+     await A.savebackup();
+@@ -1172,7 +1172,7 @@ test("Day Flow uses Anytime for unknown and prototype-named habit groups (final
+ 
+ test("Quick Capture stores parsed Task and Event fields and strips Note tags (AUD-026)", () => {
+   const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+-  Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: { setItem() {} } });
++  Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: storageMock() });
+   try {
+     D.projects.push({ id: "p1", title: "Home", status: "Active" });
+     assert.equal(addCapturedRecord("Task", "Task #home !essential @tomorrow +Home", "Important"), true);
+@@ -1201,7 +1201,7 @@ test("Quick Capture stores parsed Task and Event fields and strips Note tags (AU
+ 
+ test("capture and grocery tasks normalize malformed priorities and preserve backup validity (final audit)", () => {
+   const hostile = JSON.parse('{"toString":null,"valueOf":null}');
+-  withGlobal("localStorage", { setItem() {} }, () => {
++  withGlobal("localStorage", storageMock(), () => {
+     for (const value of [{}, hostile, "constructor", null]) {
+       setD(fresh({ settings: { defPrio: value } }));
+       assert.equal(addCapturedRecord("Task", "Task", value), true);

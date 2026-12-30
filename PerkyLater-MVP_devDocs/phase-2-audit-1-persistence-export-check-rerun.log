@@ -1,0 +1,27 @@
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
++ actual - expected
+
++ {
++   dateFrom: '2026-12-29',
++   dateTo: '',
++   includeBirthdays: true,
++   kinds: []
++ }
+- undefined
+
+    at file:///workspace/perkylater-browser/persistence-export-check.mjs:85:10 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: [Object],
+  expected: undefined,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+[
+  {
+    "name": "export persistence browser scenario",
+    "status": "failed",
+    "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n+ actual - expected\n\n+ {\n+   dateFrom: '2026-12-29',\n+   dateTo: '',\n+   includeBirthdays: true,\n+   kinds: []\n+ }\n- undefined\n\n    at file:///workspace/perkylater-browser/persistence-export-check.mjs:85:10",
+    "errors": []
+  }
+]

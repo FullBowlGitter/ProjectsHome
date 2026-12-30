@@ -1,0 +1,15 @@
+Get:1 http://deb.debian.org/debian trixie InRelease [140 kB]
+Get:2 https://download.docker.com/linux/debian trixie InRelease [32.5 kB]
+Get:3 https://deb.nodesource.com/node_22.x nodistro InRelease [12.1 kB]
+Get:4 http://deb.debian.org/debian trixie-updates InRelease [47.3 kB]
+Get:5 https://cli.github.com/packages stable InRelease
+Get:6 http://deb.debian.org/debian-security trixie-security InRelease [43.4 kB]
+Get:7 https://download.docker.com/linux/debian trixie/stable amd64 Packages [56.2 kB]
+Get:8 https://deb.nodesource.com/node_22.x nodistro/main amd64 Packages [13.6 kB]
+Get:9 http://deb.debian.org/debian trixie/main amd64 Packages [9,679 kB]
+Get:10 https://cli.github.com/packages stable/main amd64 Packages [356 B]
+Get:11 http://deb.debian.org/debian trixie-updates/main amd64 Packages [1,108 B]
+Get:12 http://deb.debian.org/debian-security trixie-security/main amd64 Packages [328 kB]
+rm: cannot remove '/var/cache/apt/archives/partial/*.deb': Permission denied
+Fetched 10.4 MB in 2s (5,159 kB/s)
+Reading package lists...

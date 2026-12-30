@@ -1,0 +1,1178 @@
+TAP version 13
+# Local storage save failed. Error: Quota exceeded
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:119:37)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:141:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:307:21)
+#     at addRecord (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/capture.js:11:10)
+#     at addQuickTask (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/app-helpers.js:31:10)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:120:24
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:63:179
+#     at withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:38:22)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:63:131
+#     at withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:38:22)
+# Subtest: Tasks quick-add stores parsed title, tags, priority, date, and project (AUD-025)
+ok 1 - Tasks quick-add stores parsed title, tags, priority, date, and project (AUD-025)
+  ---
+  duration_ms: 22.92399
+  type: 'test'
+  ...
+# Subtest: Tasks quick-add normalizes malformed defaults and preserves backup validity (final audit)
+ok 2 - Tasks quick-add normalizes malformed defaults and preserves backup validity (final audit)
+  ---
+  duration_ms: 10.665358
+  type: 'test'
+  ...
+# Subtest: quick-add reports storage failure and retries one draft without duplication (PL-005)
+ok 3 - quick-add reports storage failure and retries one draft without duplication (PL-005)
+  ---
+  duration_ms: 3.681028
+  type: 'test'
+  ...
+# Subtest: dispatcher snooze actions save one task patch, show feedback, and restore (AUD-007)
+ok 4 - dispatcher snooze actions save one task patch, show feedback, and restore (AUD-007)
+  ---
+  duration_ms: 17.733827
+  type: 'test'
+  ...
+# Subtest: dispatcher rejects invalid snooze dates and does not double-snapshot project activation (AUD-007)
+ok 5 - dispatcher rejects invalid snooze dates and does not double-snapshot project activation (AUD-007)
+  ---
+  duration_ms: 2.094581
+  type: 'test'
+  ...
+# Subtest: project activation re-resolves state and refreshes undo after an async confirmation (AUD-007)
+ok 6 - project activation re-resolves state and refreshes undo after an async confirmation (AUD-007)
+  ---
+  duration_ms: 1.540404
+  type: 'test'
+  ...
+# Subtest: card navigation handles data-nav targets once and ignores detail-linked controls (AUD-005)
+ok 7 - card navigation handles data-nav targets once and ignores detail-linked controls (AUD-005)
+  ---
+  duration_ms: 0.325306
+  type: 'test'
+  ...
+# Subtest: add-quote uses the previous element sibling, renders a quote row, and marks the sheet dirty
+ok 8 - add-quote uses the previous element sibling, renders a quote row, and marks the sheet dirty
+  ---
+  duration_ms: 0.92007
+  type: 'test'
+  ...
+# Subtest: service-worker registration allows HTTPS and loopback but not ordinary HTTP (final audit)
+ok 9 - service-worker registration allows HTTPS and loopback but not ordinary HTTP (final audit)
+  ---
+  duration_ms: 0.396406
+  type: 'test'
+  ...
+# Subtest: cross-tab sync accepts only the current schema and explains mismatches
+ok 10 - cross-tab sync accepts only the current schema and explains mismatches
+  ---
+  duration_ms: 0.549665
+  type: 'test'
+  ...
+# Subtest: cross-tab sync preserves clean and dirty sheet behavior and guards stale workflows (AUD-008/AUD-031)
+ok 11 - cross-tab sync preserves clean and dirty sheet behavior and guards stale workflows (AUD-008/AUD-031)
+  ---
+  duration_ms: 0.477656
+  type: 'test'
+  ...
+# Subtest: checklist quick-add Enter uses the delegated button before form-row handling (AUD-010)
+ok 12 - checklist quick-add Enter uses the delegated button before form-row handling (AUD-010)
+  ---
+  duration_ms: 0.55748
+  type: 'test'
+  ...
+# Subtest: modal surface detection blocks sheets, Confirmation, and Recovery (AUD-002/AUD-023)
+ok 13 - modal surface detection blocks sheets, Confirmation, and Recovery (AUD-002/AUD-023)
+  ---
+  duration_ms: 0.32726
+  type: 'test'
+  ...
+# Subtest: Cmd/Ctrl+Z restores the latest snapshot outside editors and modal surfaces (AUD-023)
+ok 14 - Cmd/Ctrl+Z restores the latest snapshot outside editors and modal surfaces (AUD-023)
+  ---
+  duration_ms: 0.699124
+  type: 'test'
+  ...
+# Subtest: global undo leaves native editor, sheet, dialog, and redo shortcuts alone (AUD-023)
+ok 15 - global undo leaves native editor, sheet, dialog, and redo shortcuts alone (AUD-023)
+  ---
+  duration_ms: 1.644237
+  type: 'test'
+  ...
+# (node:26567) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: date helpers round-trip
+ok 16 - date helpers round-trip
+  ---
+  duration_ms: 3.727541
+  type: 'test'
+  ...
+# Subtest: recurrence: daily/weekly/yearly and until
+ok 17 - recurrence: daily/weekly/yearly and until
+  ---
+  duration_ms: 0.404855
+  type: 'test'
+  ...
+# Subtest: nextDue returns bounded case-insensitive occurrences and rejects invalid recurrence
+ok 18 - nextDue returns bounded case-insensitive occurrences and rejects invalid recurrence
+  ---
+  duration_ms: 0.375526
+  type: 'test'
+  ...
+# Subtest: daily best streak ignores rest days (AUD-012)
+ok 19 - daily best streak ignores rest days (AUD-012)
+  ---
+  duration_ms: 0.631825
+  type: 'test'
+  ...
+# Subtest: daily streak: consecutive days and gaps
+ok 20 - daily streak: consecutive days and gaps
+  ---
+  duration_ms: 0.48283
+  type: 'test'
+  ...
+# Subtest: weekly streak counts qualifying weeks
+ok 21 - weekly streak counts qualifying weeks
+  ---
+  duration_ms: 0.286353
+  type: 'test'
+  ...
+# Subtest: weekly and monthly rest days bridge targets without inflating streaks
+ok 22 - weekly and monthly rest days bridge targets without inflating streaks
+  ---
+  duration_ms: 0.543113
+  type: 'test'
+  ...
+# Subtest: habDue: daily habits always show
+ok 23 - habDue: daily habits always show
+  ---
+  duration_ms: 0.24567
+  type: 'test'
+  ...
+# Subtest: onHome respects rest days
+ok 24 - onHome respects rest days
+  ---
+  duration_ms: 0.216817
+  type: 'test'
+  ...
+# Subtest: public holidays: fixed dates and weekends
+ok 25 - public holidays: fixed dates and weekends
+  ---
+  duration_ms: 0.550173
+  type: 'test'
+  ...
+# Subtest: South Australian Proclamation Day keeps its name on substitute days
+ok 26 - South Australian Proclamation Day keeps its name on substitute days
+  ---
+  duration_ms: 0.153309
+  type: 'test'
+  ...
+# Subtest: relationship graph infers transitive links
+ok 27 - relationship graph infers transitive links
+  ---
+  duration_ms: 0.350932
+  type: 'test'
+  ...
+# Subtest: prototype-named enum values use safe metadata, holiday, recurrence, and quick-input fallbacks (final audit)
+ok 28 - prototype-named enum values use safe metadata, holiday, recurrence, and quick-input fallbacks (final audit)
+  ---
+  duration_ms: 4.895867
+  type: 'test'
+  ...
+# Subtest: mergeData merges collections and scopes log/rest to habits
+ok 29 - mergeData merges collections and scopes log/rest to habits
+  ---
+  duration_ms: 10.273918
+  type: 'test'
+  ...
+# Subtest: group membership and area reset mutations advance merge timestamps (final audit)
+ok 30 - group membership and area reset mutations advance merge timestamps (final audit)
+  ---
+  duration_ms: 1.718062
+  type: 'test'
+  ...
+# Subtest: diffMerge is pure and matches additions updates unchanged and days (AUD-008)
+ok 31 - diffMerge is pure and matches additions updates unchanged and days (AUD-008)
+  ---
+  duration_ms: 11.866003
+  type: 'test'
+  ...
+# Subtest: diffMerge does not create missing local collections or days (AUD-008)
+ok 32 - diffMerge does not create missing local collections or days (AUD-008)
+  ---
+  duration_ms: 0.390366
+  type: 'test'
+  ...
+# Subtest: diffMerge reports actual habit and routine union results (AUD-008)
+ok 33 - diffMerge reports actual habit and routine union results (AUD-008)
+  ---
+  duration_ms: 5.719392
+  type: 'test'
+  ...
+# Subtest: merge diff and updates treat __proto__ as own data without changing prototypes (AUD-008)
+ok 34 - merge diff and updates treat __proto__ as own data without changing prototypes (AUD-008)
+  ---
+  duration_ms: 0.509686
+  type: 'test'
+  ...
+# Subtest: merge handles prototype-named top-level collections and day keys as own data (final audit)
+ok 35 - merge handles prototype-named top-level collections and day keys as own data (final audit)
+  ---
+  duration_ms: 0.376969
+  type: 'test'
+  ...
+# Subtest: diffMerge displays days relationships standard and fallback names (AUD-008)
+ok 36 - diffMerge displays days relationships standard and fallback names (AUD-008)
+  ---
+  duration_ms: 0.325401
+  type: 'test'
+  ...
+# Subtest: buildICSLines exports events and birthdays
+ok 37 - buildICSLines exports events and birthdays
+  ---
+  duration_ms: 1.578902
+  type: 'test'
+  ...
+# Subtest: buildICSLines normalizes recurrence and omits unknown rules
+ok 38 - buildICSLines normalizes recurrence and omits unknown rules
+  ---
+  duration_ms: 0.834972
+  type: 'test'
+  ...
+# Subtest: buildICSLines filters inclusively by start date and kind without mutating inputs (AUD-009)
+ok 39 - buildICSLines filters inclusively by start date and kind without mutating inputs (AUD-009)
+  ---
+  duration_ms: 0.528657
+  type: 'test'
+  ...
+# Subtest: buildICSLines filters recurring events by start date rather than occurrences (AUD-009)
+ok 40 - buildICSLines filters recurring events by start date rather than occurrences (AUD-009)
+  ---
+  duration_ms: 0.379196
+  type: 'test'
+  ...
+# Subtest: single-event ICS keeps UID, suppresses birthdays, and preserves filtered folding (AUD-009)
+ok 41 - single-event ICS keeps UID, suppresses birthdays, and preserves filtered folding (AUD-009)
+  ---
+  duration_ms: 1.779922
+  type: 'test'
+  ...
+# Subtest: storage entry normalization and newest-wins
+ok 42 - storage entry normalization and newest-wins
+  ---
+  duration_ms: 0.314967
+  type: 'test'
+  ...
+# Subtest: deleteEntity removes records and cascades references
+ok 43 - deleteEntity removes records and cascades references
+  ---
+  duration_ms: 0.360738
+  type: 'test'
+  ...
+# Subtest: task hierarchy schema initializes child defaults and prevents circular parents (AUD-006)
+ok 44 - task hierarchy schema initializes child defaults and prevents circular parents (AUD-006)
+  ---
+  duration_ms: 0.319078
+  type: 'test'
+  ...
+# Subtest: deleting tasks orphans direct children without deleting descendants (AUD-006)
+ok 45 - deleting tasks orphans direct children without deleting descendants (AUD-006)
+  ---
+  duration_ms: 0.223399
+  type: 'test'
+  ...
+# Subtest: deleteEntity relTypes cascades to rels, rules and inverses
+ok 46 - deleteEntity relTypes cascades to rels, rules and inverses
+  ---
+  duration_ms: 0.217237
+  type: 'test'
+  ...
+# Subtest: VIC Melbourne Cup is the first Tuesday of November (AUD-013)
+ok 47 - VIC Melbourne Cup is the first Tuesday of November (AUD-013)
+  ---
+  duration_ms: 0.29388
+  type: 'test'
+  ...
+# Subtest: ACT Reconciliation Day is the first Monday on or after 27 May (AUD-013)
+ok 48 - ACT Reconciliation Day is the first Monday on or after 27 May (AUD-013)
+  ---
+  duration_ms: 0.471117
+  type: 'test'
+  ...
+# Subtest: iCalendar all-day DTEND is exclusive (AUD-014)
+ok 49 - iCalendar all-day DTEND is exclusive (AUD-014)
+  ---
+  duration_ms: 0.420218
+  type: 'test'
+  ...
+# Subtest: iCalendar UNTIL matches the DTSTART value type (AUD-014)
+ok 50 - iCalendar UNTIL matches the DTSTART value type (AUD-014)
+  ---
+  duration_ms: 1.865637
+  type: 'test'
+  ...
+# Subtest: cnt and normPrio helpers
+ok 51 - cnt and normPrio helpers
+  ---
+  duration_ms: 0.213093
+  type: 'test'
+  ...
+# Subtest: task defaults normalize malformed priority settings (final audit)
+ok 52 - task defaults normalize malformed priority settings (final audit)
+  ---
+  duration_ms: 0.141383
+  type: 'test'
+  ...
+# Subtest: undo restores structured snapshots and keeps ten entries (AUD-025)
+ok 53 - undo restores structured snapshots and keeps ten entries (AUD-025)
+  ---
+  duration_ms: 0.338633
+  type: 'test'
+  ...
+# Subtest: popUndo waits for restore persistence and reports failure (PL-005)
+ok 54 - popUndo waits for restore persistence and reports failure (PL-005)
+  ---
+  duration_ms: 0.224301
+  type: 'test'
+  ...
+# Subtest: collection undo patches restore only their target and remain isolated (AUD-020)
+ok 55 - collection undo patches restore only their target and remain isolated (AUD-020)
+  ---
+  duration_ms: 0.598158
+  type: 'test'
+  ...
+# Subtest: object collection undo restores day overrides without replacing unrelated state (AUD-007)
+ok 56 - object collection undo restores day overrides without replacing unrelated state (AUD-007)
+  ---
+  duration_ms: 0.166434
+  type: 'test'
+  ...
+# Subtest: delete snapshots use leaf collections except for cascades, children, and saved filters (AUD-025)
+ok 57 - delete snapshots use leaf collections except for cascades, children, and saved filters (AUD-025)
+  ---
+  duration_ms: 0.359931
+  type: 'test'
+  ...
+# Subtest: full delete undo restores ephemeral project and place task filters (AUD-025)
+ok 58 - full delete undo restores ephemeral project and place task filters (AUD-025)
+  ---
+  duration_ms: 0.354358
+  type: 'test'
+  ...
+# Subtest: fresh defaults and the shared live-task predicate support indexed projects (AUD-016/AUD-019)
+ok 59 - fresh defaults and the shared live-task predicate support indexed projects (AUD-016/AUD-019)
+  ---
+  duration_ms: 0.188721
+  type: 'test'
+  ...
+# Subtest: note summaries and sorting tolerate missing or invalid timestamps (AUD-018)
+ok 60 - note summaries and sorting tolerate missing or invalid timestamps (AUD-018)
+  ---
+  duration_ms: 0.203681
+  type: 'test'
+  ...
+# Subtest: birthday caches invalidate after people edits and data replacement (AUD-019)
+ok 61 - birthday caches invalidate after people edits and data replacement (AUD-019)
+  ---
+  duration_ms: 0.726114
+  type: 'test'
+  ...
+# Subtest: indexed relationship closure matches the reference algorithm and explicit precedence (AUD-019)
+ok 62 - indexed relationship closure matches the reference algorithm and explicit precedence (AUD-019)
+  ---
+  duration_ms: 0.720504
+  type: 'test'
+  ...
+# Subtest: eventsForDates indexes recurring events and birthdays across a range (AUD-023)
+ok 63 - eventsForDates indexes recurring events and birthdays across a range (AUD-023)
+  ---
+  duration_ms: 0.401864
+  type: 'test'
+  ...
+# Subtest: event range prefilters match the reference algorithm at multi-day boundaries (AUD-024)
+ok 64 - event range prefilters match the reference algorithm at multi-day boundaries (AUD-024)
+  ---
+  duration_ms: 0.613811
+  type: 'test'
+  ...
+# Subtest: event range optimization preserves impossible-date reference behavior (Phase 4 audit)
+ok 65 - event range optimization preserves impossible-date reference behavior (Phase 4 audit)
+  ---
+  duration_ms: 0.212358
+  type: 'test'
+  ...
+# Subtest: event range cache is reused and invalidated for event and people changes (AUD-024)
+ok 66 - event range cache is reused and invalidated for event and people changes (AUD-024)
+  ---
+  duration_ms: 0.24411
+  type: 'test'
+  ...
+# Subtest: event merges invalidate cached date membership (AUD-024)
+ok 67 - event merges invalidate cached date membership (AUD-024)
+  ---
+  duration_ms: 0.229412
+  type: 'test'
+  ...
+# Subtest: tag cache is reused and invalidated by graph changes and data replacement (AUD-025)
+ok 68 - tag cache is reused and invalidated by graph changes and data replacement (AUD-025)
+  ---
+  duration_ms: 0.192614
+  type: 'test'
+  ...
+# Subtest: sessionVolume calculates sets times reps times weight (AUD-026)
+ok 69 - sessionVolume calculates sets times reps times weight (AUD-026)
+  ---
+  duration_ms: 0.096884
+  type: 'test'
+  ...
+# Subtest: workout set cache is reused until invalidated (AUD-023)
+ok 70 - workout set cache is reused until invalidated (AUD-023)
+  ---
+  duration_ms: 0.388064
+  type: 'test'
+  ...
+# Subtest: taskProjectsOn projects recurring tasks without mutating them (AUD-029)
+ok 71 - taskProjectsOn projects recurring tasks without mutating them (AUD-029)
+  ---
+  duration_ms: 0.130183
+  type: 'test'
+  ...
+# Subtest: habitScheduledOn respects weekly/monthly days and rest days (AUD-029)
+ok 72 - habitScheduledOn respects weekly/monthly days and rest days (AUD-029)
+  ---
+  duration_ms: 0.660079
+  type: 'test'
+  ...
+# Subtest: recipeChecklist scales quantities and preserves freeform amounts (AUD-031)
+ok 73 - recipeChecklist scales quantities and preserves freeform amounts (AUD-031)
+  ---
+  duration_ms: 0.221694
+  type: 'test'
+  ...
+# Subtest: Quick Capture strips tags without creating empty Task or Event titles (AUD-008/AUD-018)
+ok 74 - Quick Capture strips tags without creating empty Task or Event titles (AUD-008/AUD-018)
+  ---
+  duration_ms: 0.32302
+  type: 'test'
+  ...
+# Subtest: Event tags are editable and shared with the tag picker (AUD-008)
+ok 75 - Event tags are editable and shared with the tag picker (AUD-008)
+  ---
+  duration_ms: 0.128404
+  type: 'test'
+  ...
+# Subtest: parked events are hidden from queries, day types, and iCalendar (AUD-017)
+ok 76 - parked events are hidden from queries, day types, and iCalendar (AUD-017)
+  ---
+  duration_ms: 1.126852
+  type: 'test'
+  ...
+# Subtest: routine deletion clears historical workout references (AUD-010)
+ok 77 - routine deletion clears historical workout references (AUD-010)
+  ---
+  duration_ms: 0.154197
+  type: 'test'
+  ...
+# Subtest: deleteEntity completes people and group cascades with timestamps (AUD-011)
+ok 78 - deleteEntity completes people and group cascades with timestamps (AUD-011)
+  ---
+  duration_ms: 0.567073
+  type: 'test'
+  ...
+# Subtest: deleteEntity prunes task and saved filters and only stamps modified parents (AUD-011)
+ok 79 - deleteEntity prunes task and saved filters and only stamps modified parents (AUD-011)
+  ---
+  duration_ms: 5.09931
+  type: 'test'
+  ...
+# Subtest: ACT Canberra Day is the second Monday in March (AUD-012)
+ok 80 - ACT Canberra Day is the second Monday in March (AUD-012)
+  ---
+  duration_ms: 6.143855
+  type: 'test'
+  ...
+# Subtest: Feb 29 birthdays map correctly in non-leap and leap years (AUD-012)
+ok 81 - Feb 29 birthdays map correctly in non-leap and leap years (AUD-012)
+  ---
+  duration_ms: 13.14482
+  type: 'test'
+  ...
+# Subtest: Feb 29 age and birthday announcements agree on Feb 28 in non-leap years
+ok 82 - Feb 29 age and birthday announcements agree on Feb 28 in non-leap years
+  ---
+  duration_ms: 2.536986
+  type: 'test'
+  ...
+# Subtest: timed multi-day iCalendar ends use the DTSTART value type (AUD-012)
+ok 83 - timed multi-day iCalendar ends use the DTSTART value type (AUD-012)
+  ---
+  duration_ms: 4.447166
+  type: 'test'
+  ...
+# Subtest: iCalendar folding preserves UTF-8 content and 75-octet physical lines (AUD-012)
+ok 84 - iCalendar folding preserves UTF-8 content and 75-octet physical lines (AUD-012)
+  ---
+  duration_ms: 4.945165
+  type: 'test'
+  ...
+# Subtest: standalone strength workouts contribute sets and personal bests (AUD-014)
+ok 85 - standalone strength workouts contribute sets and personal bests (AUD-014)
+  ---
+  duration_ms: 1.176251
+  type: 'test'
+  ...
+# Subtest: non-finite legacy routine counts use one safe set in forms history and trends (final audit)
+ok 86 - non-finite legacy routine counts use one safe set in forms history and trends (final audit)
+  ---
+  duration_ms: 23.881209
+  type: 'test'
+  ...
+# Subtest: parseQuickInput extracts tags, priority, dates, and fuzzy active projects (AUD-025)
+ok 87 - parseQuickInput extracts tags, priority, dates, and fuzzy active projects (AUD-025)
+  ---
+  duration_ms: 0.684527
+  type: 'test'
+  ...
+# Subtest: parseQuickInput preserves invalid, unmatched, and disallowed tokens (AUD-025)
+ok 88 - parseQuickInput preserves invalid, unmatched, and disallowed tokens (AUD-025)
+  ---
+  duration_ms: 0.158792
+  type: 'test'
+  ...
+# Subtest: parseQuickInput preserves prototype-named and unknown date tokens (final audit)
+ok 89 - parseQuickInput preserves prototype-named and unknown date tokens (final audit)
+  ---
+  duration_ms: 0.228382
+  type: 'test'
+  ...
+# Subtest: parseQuickInput supports quoted projects and Event-only times (AUD-026)
+ok 90 - parseQuickInput supports quoted projects and Event-only times (AUD-026)
+  ---
+  duration_ms: 1.186573
+  type: 'test'
+  ...
+# Subtest: selective exporters escape content and handle empty inputs (AUD-026)
+ok 91 - selective exporters escape content and handle empty inputs (AUD-026)
+  ---
+  duration_ms: 0.456917
+  type: 'test'
+  ...
+# Subtest: Fitness CSV neutralizes spreadsheet formulas without changing numeric cells (final audit)
+ok 92 - Fitness CSV neutralizes spreadsheet formulas without changing numeric cells (final audit)
+  ---
+  duration_ms: 0.09836
+  type: 'test'
+  ...
+# Subtest: toast timing has no legacy undo===2 branch (AUD-018)
+ok 93 - toast timing has no legacy undo===2 branch (AUD-018)
+  ---
+  duration_ms: 1.602307
+  type: 'test'
+  ...
+# Subtest: contact cleaning preserves display-independent dial, email, and map action rules
+ok 94 - contact cleaning preserves display-independent dial, email, and map action rules
+  ---
+  duration_ms: 0.54755
+  type: 'test'
+  ...
+# Subtest: people and places use contact arrays and summarize the first relevant method
+ok 95 - people and places use contact arrays and summarize the first relevant method
+  ---
+  duration_ms: 0.250499
+  type: 'test'
+  ...
+# Subtest: people quotes are optional schema-v4 data with an initialized empty array
+ok 96 - people quotes are optional schema-v4 data with an initialized empty array
+  ---
+  duration_ms: 0.076865
+  type: 'test'
+  ...
+# Subtest: relationship names stay neutral without discarding legacy data (AUD-003)
+ok 97 - relationship names stay neutral without discarding legacy data (AUD-003)
+  ---
+  duration_ms: 0.235448
+  type: 'test'
+  ...
+# Subtest: APP_VERSION follows semantic versioning (MAJOR.MINOR.PATCH)
+ok 98 - APP_VERSION follows semantic versioning (MAJOR.MINOR.PATCH)
+  ---
+  duration_ms: 0.099795
+  type: 'test'
+  ...
+# Local storage save failed. Error: Quota exceeded
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/persistence.test.mjs:132:37)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:141:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:307:21)
+#     at persist (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:49:43)
+#     at persistDelete (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:54:10)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/persistence.test.mjs:133:24
+#     at withDom (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/persistence.test.mjs:63:18)
+#     at TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/persistence.test.mjs:128:9)
+#     at Test.runInAsyncScope (node:async_hooks:214:14)
+#     at Test.run (node:internal/test_runner/test:1047:25)
+# Subtest: confirmed save waits for the commit before running success work (PL-005)
+ok 99 - confirmed save waits for the commit before running success work (PL-005)
+  ---
+  duration_ms: 2.022377
+  type: 'test'
+  ...
+# Subtest: unsaved panel retries and exports the attempted in-memory data (PL-005)
+ok 100 - unsaved panel retries and exports the attempted in-memory data (PL-005)
+  ---
+  duration_ms: 3.022595
+  type: 'test'
+  ...
+# Subtest: default Retry persists current data before clearing the panel and running success work (PL-005)
+ok 101 - default Retry persists current data before clearing the panel and running success work (PL-005)
+  ---
+  duration_ms: 1.739813
+  type: 'test'
+  ...
+# Subtest: confirmed delete retries one attempt and records Undo only after persistence (PL-005)
+ok 102 - confirmed delete retries one attempt and records Undo only after persistence (PL-005)
+  ---
+  duration_ms: 2.852747
+  type: 'test'
+  ...
+# Subtest: habit history day toggles share undo feedback and refresh after each restore (AUD-007)
+ok 103 - habit history day toggles share undo feedback and refresh after each restore (AUD-007)
+  ---
+  duration_ms: 31.885735
+  type: 'test'
+  ...
+# Subtest: entity drill-down restores each parent through 44px Back breadcrumbs (AUD-008/AUD-029)
+ok 104 - entity drill-down restores each parent through 44px Back breadcrumbs (AUD-008/AUD-029)
+  ---
+  duration_ms: 3.507967
+  type: 'test'
+  ...
+# Subtest: Back honors dirty cancellation and explicit full close clears entity history (AUD-008/AUD-029)
+ok 105 - Back honors dirty cancellation and explicit full close clears entity history (AUD-008/AUD-029)
+  ---
+  duration_ms: 1.49701
+  type: 'test'
+  ...
+# Subtest: Back closes cleanly when its parent was deleted and forward dirty jumps confirm first (AUD-008/AUD-029)
+ok 106 - Back closes cleanly when its parent was deleted and forward dirty jumps confirm first (AUD-008/AUD-029)
+  ---
+  duration_ms: 0.915274
+  type: 'test'
+  ...
+# Subtest: linked-task, relation, and global-search markup escapes imported IDs (final audit)
+ok 107 - linked-task, relation, and global-search markup escapes imported IDs (final audit)
+  ---
+  duration_ms: 1.607581
+  type: 'test'
+  ...
+# Subtest: Global Search and Quick Capture focus mounted inputs synchronously (final audit)
+ok 108 - Global Search and Quick Capture focus mounted inputs synchronously (final audit)
+  ---
+  duration_ms: 1.920891
+  type: 'test'
+  ...
+# Subtest: routine saves stamp new and edited records so merges retain exercise changes (final audit)
+ok 109 - routine saves stamp new and edited records so merges retain exercise changes (final audit)
+  ---
+  duration_ms: 2.99017
+  type: 'test'
+  ...
+# Subtest: day overrides use object-scoped undo and skip invalid or unchanged saves (AUD-007)
+ok 110 - day overrides use object-scoped undo and skip invalid or unchanged saves (AUD-007)
+  ---
+  duration_ms: 4.602156
+  type: 'test'
+  ...
+# Subtest: Morning Brew completes all three steps with undoable tasks and a daily finish state (AUD-031)
+ok 111 - Morning Brew completes all three steps with undoable tasks and a daily finish state (AUD-031)
+  ---
+  duration_ms: 10.666234
+  type: 'test'
+  ...
+# Subtest: Morning Brew refreshes the current step after undo (AUD-031)
+ok 112 - Morning Brew refreshes the current step after undo (AUD-031)
+  ---
+  duration_ms: 3.377329
+  type: 'test'
+  ...
+# Subtest: Morning Brew overdue actions preserve snooze, park, and repeating Done behavior (AUD-031)
+ok 113 - Morning Brew overdue actions preserve snooze, park, and repeating Done behavior (AUD-031)
+  ---
+  duration_ms: 4.37418
+  type: 'test'
+  ...
+# Subtest: Morning Brew enforces three Do next picks and filters candidates by energy (AUD-031)
+ok 114 - Morning Brew enforces three Do next picks and filters candidates by energy (AUD-031)
+  ---
+  duration_ms: 7.717105
+  type: 'test'
+  ...
+# Subtest: Morning Brew requires recovery from existing over-selection before advancing (Phase 6 audit)
+ok 115 - Morning Brew requires recovery from existing over-selection before advancing (Phase 6 audit)
+  ---
+  duration_ms: 1.751872
+  type: 'test'
+  ...
+# Subtest: Morning Brew Not now and close-during-action dismiss once without reopening (AUD-031)
+ok 116 - Morning Brew Not now and close-during-action dismiss once without reopening (AUD-031)
+  ---
+  duration_ms: 1.80037
+  type: 'test'
+  ...
+# Subtest: saving sheets cannot be discarded while persistence is pending (PL-005)
+ok 117 - saving sheets cannot be discarded while persistence is pending (PL-005)
+  ---
+  duration_ms: 0.478362
+  type: 'test'
+  ...
+# Could not unlink the backup file. Error: IndexedDB unavailable
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/backup.js:17:21
+#     at new Promise (<anonymous>)
+#     at writeHandle (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/backup.js:16:37)
+#     at unlinkBackupFile (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/backup.js:87:11)
+#     at Object.unlinkbackup (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1383:24)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:1060:13
+#     at async withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:36:16)
+#     at async withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:36:16)
+#     at async withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:36:16)
+#     at async withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:36:16)
+# Local storage save failed. Error: Quota exceeded
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:1213:37)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:141:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:307:21)
+#     at addRecord (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/capture.js:11:10)
+#     at addCapturedRecord (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/capture.js:38:31)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:1214:24
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:62:12
+#     at withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:36:22)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:60:141
+#     at withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:36:22)
+# Subtest: More list filter chips select, deselect, clear, and ignore invalid keys (AUD-005)
+ok 118 - More list filter chips select, deselect, clear, and ignore invalid keys (AUD-005)
+  ---
+  duration_ms: 2.265409
+  type: 'test'
+  ...
+# Subtest: More filter targets use data-lvf and data-tv rather than the legacy dataset.lv (AUD-005)
+ok 119 - More filter targets use data-lvf and data-tv rather than the legacy dataset.lv (AUD-005)
+  ---
+  duration_ms: 0.218239
+  type: 'test'
+  ...
+# Subtest: More list views fall back for unknown saved grouping fields (final audit)
+ok 120 - More list views fall back for unknown saved grouping fields (final audit)
+  ---
+  duration_ms: 2.861083
+  type: 'test'
+  ...
+# Subtest: recipe search indexes every required field and renders it on the card (AUD-007)
+ok 121 - recipe search indexes every required field and renders it on the card (AUD-007)
+  ---
+  duration_ms: 0.522012
+  type: 'test'
+  ...
+# Subtest: recipe scaling is shared by cards and grocery actions and honors explicit group state (AUD-017)
+ok 122 - recipe scaling is shared by cards and grocery actions and honors explicit group state (AUD-017)
+  ---
+  duration_ms: 0.472413
+  type: 'test'
+  ...
+# Subtest: rendered task search updates completed visibility and counts (AUD-017)
+ok 123 - rendered task search updates completed visibility and counts (AUD-017)
+  ---
+  duration_ms: 0.486162
+  type: 'test'
+  ...
+# Subtest: live search preserves group state across toggle events and renders (AUD-007)
+ok 124 - live search preserves group state across toggle events and renders (AUD-007)
+  ---
+  duration_ms: 0.451362
+  type: 'test'
+  ...
+# Subtest: task groups keep their keys and saved open state when rendered during search (AUD-007)
+ok 125 - task groups keep their keys and saved open state when rendered during search (AUD-007)
+  ---
+  duration_ms: 2.51215
+  type: 'test'
+  ...
+# Subtest: imported icons, task IDs, and group titles cannot inject HTML (Phase 4 audit)
+ok 126 - imported icons, task IDs, and group titles cannot inject HTML (Phase 4 audit)
+  ---
+  duration_ms: 1.135913
+  type: 'test'
+  ...
+# Subtest: legacy habit, upcoming, recipe, and task markup escapes imported values (final audit)
+ok 127 - legacy habit, upcoming, recipe, and task markup escapes imported values (final audit)
+  ---
+  duration_ms: 12.800412
+  type: 'test'
+  ...
+# Subtest: collection rows and linked pills reject imported markup and unsafe colors (final audit)
+ok 128 - collection rows and linked pills reject imported markup and unsafe colors (final audit)
+  ---
+  duration_ms: 0.494369
+  type: 'test'
+  ...
+# Subtest: Fitness routines tolerate linked legacy workouts without dates (final audit)
+ok 129 - Fitness routines tolerate linked legacy workouts without dates (final audit)
+  ---
+  duration_ms: 0.40198
+  type: 'test'
+  ...
+# Subtest: workout editing separates routine and session notes and preserves historical titles (AUD-010)
+ok 130 - workout editing separates routine and session notes and preserves historical titles (AUD-010)
+  ---
+  duration_ms: 0.373434
+  type: 'test'
+  ...
+# Subtest: legacy workout history opens with its historical sets intact (Phase 5 audit)
+ok 131 - legacy workout history opens with its historical sets intact (Phase 5 audit)
+  ---
+  duration_ms: 0.162059
+  type: 'test'
+  ...
+# Subtest: exercise history links logged workouts and preserves read-only legacy rows (AUD-027)
+ok 132 - exercise history links logged workouts and preserves read-only legacy rows (AUD-027)
+  ---
+  duration_ms: 0.960439
+  type: 'test'
+  ...
+# Subtest: Calendar keeps parked events recoverable (AUD-017)
+ok 133 - Calendar keeps parked events recoverable (AUD-017)
+  ---
+  duration_ms: 1.888491
+  type: 'test'
+  ...
+# Subtest: focus restoration matches dataset keys for actions, filters, selects, and navigation (AUD-001)
+ok 134 - focus restoration matches dataset keys for actions, filters, selects, and navigation (AUD-001)
+  ---
+  duration_ms: 0.467175
+  type: 'test'
+  ...
+# Subtest: More and Tasks custom filter dropdowns have labelled summaries (AUD-003)
+ok 135 - More and Tasks custom filter dropdowns have labelled summaries (AUD-003)
+  ---
+  duration_ms: 0.833099
+  type: 'test'
+  ...
+# Subtest: parked and dropped task cards expose Restore and tasks expose a Parked toggle (AUD-023)
+ok 136 - parked and dropped task cards expose Restore and tasks expose a Parked toggle (AUD-023)
+  ---
+  duration_ms: 0.356836
+  type: 'test'
+  ...
+# Subtest: Weekly Review task titles open the task editor (AUD-023)
+ok 137 - Weekly Review task titles open the task editor (AUD-023)
+  ---
+  duration_ms: 1.393187
+  type: 'test'
+  ...
+# Subtest: Restore clears both parked and dropped state, saves, renders, and rejects invalid transitions (AUD-023)
+ok 138 - Restore clears both parked and dropped state, saves, renders, and rejects invalid transitions (AUD-023)
+  ---
+  duration_ms: 2.035412
+  type: 'test'
+  ...
+# Subtest: task cards and groups use current first-ID-wins entity indexes (AUD-019)
+ok 139 - task cards and groups use current first-ID-wins entity indexes (AUD-019)
+  ---
+  duration_ms: 0.317193
+  type: 'test'
+  ...
+# Subtest: task card linked pills are sibling buttons and metadata stays non-interactive (AUD-005)
+ok 140 - task card linked pills are sibling buttons and metadata stays non-interactive (AUD-005)
+  ---
+  duration_ms: 0.373011
+  type: 'test'
+  ...
+# Subtest: checklist Convert is a labelled sibling of the checkbox row (AUD-006)
+ok 141 - checklist Convert is a labelled sibling of the checkbox row (AUD-006)
+  ---
+  duration_ms: 0.484947
+  type: 'test'
+  ...
+# Subtest: expanded checklists keep a labelled quick-add row visible when all items are done (AUD-010)
+ok 142 - expanded checklists keep a labelled quick-add row visible when all items are done (AUD-010)
+  ---
+  duration_ms: 0.438694
+  type: 'test'
+  ...
+# Subtest: checklist quick-add validates input, saves, and restores through task undo (AUD-010)
+ok 143 - checklist quick-add validates input, saves, and restores through task undo (AUD-010)
+  ---
+  duration_ms: 1.427938
+  type: 'test'
+  ...
+# Subtest: parent and child task links use current indexes without per-card filtering (AUD-006)
+ok 144 - parent and child task links use current indexes without per-card filtering (AUD-006)
+  ---
+  duration_ms: 0.281018
+  type: 'test'
+  ...
+# Subtest: task export shares hierarchy indexes instead of rebuilding them per task (AUD-006)
+ok 145 - task export shares hierarchy indexes instead of rebuilding them per task (AUD-006)
+  ---
+  duration_ms: 0.367689
+  type: 'test'
+  ...
+# Subtest: task editor passes the edited or retry ID into hierarchy validation (AUD-006)
+ok 146 - task editor passes the edited or retry ID into hierarchy validation (AUD-006)
+  ---
+  duration_ms: 1.061324
+  type: 'test'
+  ...
+# Subtest: checklist conversion creates an isolated child and removes only the selected item (AUD-006)
+ok 147 - checklist conversion creates an isolated child and removes only the selected item (AUD-006)
+  ---
+  duration_ms: 1.346251
+  type: 'test'
+  ...
+# Subtest: undoable actions all map to collection patches (AUD-007/AUD-020)
+ok 148 - undoable actions all map to collection patches (AUD-007/AUD-020)
+  ---
+  duration_ms: 0.209557
+  type: 'test'
+  ...
+# Subtest: checklist conversion rejects invalid parents, indices, and titles without mutation (AUD-006)
+ok 149 - checklist conversion rejects invalid parents, indices, and titles without mutation (AUD-006)
+  ---
+  duration_ms: 0.577687
+  type: 'test'
+  ...
+# Subtest: conversion and checklist toggles restore through tasks collection undo (AUD-006)
+ok 150 - conversion and checklist toggles restore through tasks collection undo (AUD-006)
+  ---
+  duration_ms: 1.559368
+  type: 'test'
+  ...
+# Subtest: checklist and rest actions stamp parents so merges retain their edits (final audit)
+ok 151 - checklist and rest actions stamp parents so merges retain their edits (final audit)
+  ---
+  duration_ms: 2.140293
+  type: 'test'
+  ...
+# Subtest: repeat spawning clears parentTask and does not clone existing children (AUD-006)
+ok 152 - repeat spawning clears parentTask and does not clone existing children (AUD-006)
+  ---
+  duration_ms: 1.202035
+  type: 'test'
+  ...
+# Subtest: completing an unknown recurrence does not spawn an invalid task
+ok 153 - completing an unknown recurrence does not spawn an invalid task
+  ---
+  duration_ms: 0.592615
+  type: 'test'
+  ...
+# Subtest: cancelled async project activation does not clone or push undo (AUD-020)
+ok 154 - cancelled async project activation does not clone or push undo (AUD-020)
+  ---
+  duration_ms: 0.356734
+  type: 'test'
+  ...
+# Subtest: project activation retains its explicit activate-anyway decision (AUD-006)
+ok 155 - project activation retains its explicit activate-anyway decision (AUD-006)
+  ---
+  duration_ms: 0.55161
+  type: 'test'
+  ...
+# Subtest: contact form saving preserves IDs, trims values, and filters empty rows
+ok 156 - contact form saving preserves IDs, trims values, and filters empty rows
+  ---
+  duration_ms: 0.362107
+  type: 'test'
+  ...
+# Subtest: quote form saving preserves IDs and text, creates IDs, and filters blank quotes
+ok 157 - quote form saving preserves IDs and text, creates IDs, and filters blank quotes
+  ---
+  duration_ms: 0.96533
+  type: 'test'
+  ...
+# Subtest: people quote details escape text and context and tolerate malformed optional data
+ok 158 - people quote details escape text and context and tolerate malformed optional data
+  ---
+  duration_ms: 0.850065
+  type: 'test'
+  ...
+# Subtest: contact actions show raw values but clean hrefs and omit unsafe or unsupported methods
+ok 159 - contact actions show raw values but clean hrefs and omit unsafe or unsupported methods
+  ---
+  duration_ms: 0.482379
+  type: 'test'
+  ...
+# Subtest: global search indexes contacts and people quotes without adding quotes to task cards
+ok 160 - global search indexes contacts and people quotes without adding quotes to task cards
+  ---
+  duration_ms: 0.569722
+  type: 'test'
+  ...
+# Subtest: restore rejects newer schemas and malformed data before mutation
+ok 161 - restore rejects newer schemas and malformed data before mutation
+  ---
+  duration_ms: 0.449136
+  type: 'test'
+  ...
+# Subtest: Backup view stays empty and serializes only on explicit generation (AUD-020)
+ok 162 - Backup view stays empty and serializes only on explicit generation (AUD-020)
+  ---
+  duration_ms: 0.529432
+  type: 'test'
+  ...
+# Subtest: Copy backup handles absent, successful, and rejected Clipboard API writes (final audit)
+ok 163 - Copy backup handles absent, successful, and rejected Clipboard API writes (final audit)
+  ---
+  duration_ms: 0.456647
+  type: 'test'
+  ...
+# Subtest: Backup view shows linked-file controls only when the browser supports them (AUD-030)
+ok 164 - Backup view shows linked-file controls only when the browser supports them (AUD-030)
+  ---
+  duration_ms: 0.146556
+  type: 'test'
+  ...
+# Subtest: linked backup actions explain fallback paths when storage or permission is unavailable (AUD-030)
+ok 165 - linked backup actions explain fallback paths when storage or permission is unavailable (AUD-030)
+  ---
+  duration_ms: 1.586288
+  type: 'test'
+  ...
+# Subtest: Home backup nudge and Calendar expose direct backup and ICS import actions (AUD-028)
+ok 166 - Home backup nudge and Calendar expose direct backup and ICS import actions (AUD-028)
+  ---
+  duration_ms: 1.80858
+  type: 'test'
+  ...
+# Subtest: Home backup download immediately clears the nudge (Phase 5 audit)
+ok 167 - Home backup download immediately clears the nudge (Phase 5 audit)
+  ---
+  duration_ms: 1.344409
+  type: 'test'
+  ...
+# Subtest: Home lookahead falls back to a documented range for invalid imported settings (final audit)
+ok 168 - Home lookahead falls back to a documented range for invalid imported settings (final audit)
+  ---
+  duration_ms: 1.342412
+  type: 'test'
+  ...
+# Subtest: Home perk totals evaluate scheduled habits on the rendered date (Phase 6 final audit)
+ok 169 - Home perk totals evaluate scheduled habits on the rendered date (Phase 6 final audit)
+  ---
+  duration_ms: 0.77923
+  type: 'test'
+  ...
+# Subtest: Stale review Do action enforces the three-priority limit (final audit)
+ok 170 - Stale review Do action enforces the three-priority limit (final audit)
+  ---
+  duration_ms: 0.601082
+  type: 'test'
+  ...
+# Subtest: Day Flow renders interactive all-day, due, timed, and habit cards in order (AUD-021)
+ok 171 - Day Flow renders interactive all-day, due, timed, and habit cards in order (AUD-021)
+  ---
+  duration_ms: 0.402798
+  type: 'test'
+  ...
+# Subtest: Day Flow evaluates habits on its captured date (final audit)
+ok 172 - Day Flow evaluates habits on its captured date (final audit)
+  ---
+  duration_ms: 0.147851
+  type: 'test'
+  ...
+# Subtest: Day Flow uses Anytime for unknown and prototype-named habit groups (final audit)
+ok 173 - Day Flow uses Anytime for unknown and prototype-named habit groups (final audit)
+  ---
+  duration_ms: 0.45086
+  type: 'test'
+  ...
+# Subtest: Quick Capture stores parsed Task and Event fields and strips Note tags (AUD-026)
+ok 174 - Quick Capture stores parsed Task and Event fields and strips Note tags (AUD-026)
+  ---
+  duration_ms: 3.024013
+  type: 'test'
+  ...
+# Subtest: Quick Capture reports storage failure and retries one draft without duplication (PL-005)
+ok 175 - Quick Capture reports storage failure and retries one draft without duplication (PL-005)
+  ---
+  duration_ms: 1.090815
+  type: 'test'
+  ...
+# Subtest: capture and grocery tasks normalize malformed priorities and preserve backup validity (final audit)
+ok 176 - capture and grocery tasks normalize malformed priorities and preserve backup validity (final audit)
+  ---
+  duration_ms: 2.697367
+  type: 'test'
+  ...
+# Subtest: quick-input previews show extracted pills and preserve Event-specific behavior (AUD-025)
+ok 177 - quick-input previews show extracted pills and preserve Event-specific behavior (AUD-025)
+  ---
+  duration_ms: 0.290549
+  type: 'test'
+  ...
+# Subtest: four-week review and exercise trends calculate tasks, habits, volume, and e1RM (AUD-026)
+ok 178 - four-week review and exercise trends calculate tasks, habits, volume, and e1RM (AUD-026)
+  ---
+  duration_ms: 2.664467
+  type: 'test'
+  ...
+# Subtest: task Markdown export uses the current filter and search with completed matches (AUD-026)
+ok 179 - task Markdown export uses the current filter and search with completed matches (AUD-026)
+  ---
+  duration_ms: 0.365618
+  type: 'test'
+  ...
+# Subtest: completed task Markdown export honors place, schedule, parked, dropped, and inbox filters (AUD-026)
+ok 180 - completed task Markdown export honors place, schedule, parked, dropped, and inbox filters (AUD-026)
+  ---
+  duration_ms: 0.4711
+  type: 'test'
+  ...
+# Subtest: Project detail headings render an existing logo beside the escaped title (AUD-022)
+ok 181 - Project detail headings render an existing logo beside the escaped title (AUD-022)
+  ---
+  duration_ms: 0.124797
+  type: 'test'
+  ...
+# Subtest: project cards and detail headings omit remote image URLs (final audit)
+ok 182 - project cards and detail headings omit remote image URLs (final audit)
+  ---
+  duration_ms: 0.297198
+  type: 'test'
+  ...
+# Subtest: selective export actions download CSV and Markdown content (AUD-026)
+ok 183 - selective export actions download CSV and Markdown content (AUD-026)
+  ---
+  duration_ms: 0.696075
+  type: 'test'
+  ...
+# Subtest: interactive rows use buttons, workout sets are labelled, and core touch rules are 44px (AUD-003/AUD-004)
+ok 184 - interactive rows use buttons, workout sets are labelled, and core touch rules are 44px (AUD-003/AUD-004)
+  ---
+  duration_ms: 1.672309
+  type: 'test'
+  ...
+# Subtest: linked pills and Convert controls meet focus and actual hit-target rules (AUD-005/AUD-006)
+ok 185 - linked pills and Convert controls meet focus and actual hit-target rules (AUD-005/AUD-006)
+  ---
+  duration_ms: 0.764432
+  type: 'test'
+  ...
+# Subtest: checklist quick-add controls meet touch, text, and focus rules (AUD-010)
+ok 186 - checklist quick-add controls meet touch, text, and focus rules (AUD-010)
+  ---
+  duration_ms: 0.589922
+  type: 'test'
+  ...
+# Subtest: quote controls and detail display meet responsive touch, text, and focus rules
+ok 187 - quote controls and detail display meet responsive touch, text, and focus rules
+  ---
+  duration_ms: 0.689554
+  type: 'test'
+  ...
+1..187
+# tests 187
+# suites 0
+# pass 187
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 742.46837

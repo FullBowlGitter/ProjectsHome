@@ -1,0 +1,307 @@
+{
+  "longTasks": [
+    {
+      "startTime": 989.5,
+      "duration": 265,
+      "name": "self"
+    },
+    {
+      "startTime": 1565.9000000003725,
+      "duration": 244,
+      "name": "self"
+    },
+    {
+      "startTime": 1990.7999999988824,
+      "duration": 178,
+      "name": "self"
+    },
+    {
+      "startTime": 2340.9000000003725,
+      "duration": 181,
+      "name": "self"
+    },
+    {
+      "startTime": 2691.2999999988824,
+      "duration": 182,
+      "name": "self"
+    },
+    {
+      "startTime": 3058,
+      "duration": 173,
+      "name": "self"
+    }
+  ],
+  "events": [
+    {
+      "name": "pointerover",
+      "startTime": 1564.5,
+      "duration": 264,
+      "processingStart": 1566.0999999996275,
+      "processingEnd": 1566.0999999996275
+    },
+    {
+      "name": "pointerenter",
+      "startTime": 1564.5,
+      "duration": 264,
+      "processingStart": 1566.0999999996275,
+      "processingEnd": 1566.0999999996275
+    },
+    {
+      "name": "pointerenter",
+      "startTime": 1564.5,
+      "duration": 264,
+      "processingStart": 1566.0999999996275,
+      "processingEnd": 1566.0999999996275
+    },
+    {
+      "name": "pointerenter",
+      "startTime": 1564.5,
+      "duration": 264,
+      "processingStart": 1566.0999999996275,
+      "processingEnd": 1566.0999999996275
+    },
+    {
+      "name": "pointerenter",
+      "startTime": 1564.5,
+      "duration": 264,
+      "processingStart": 1566.0999999996275,
+      "processingEnd": 1566.0999999996275
+    },
+    {
+      "name": "pointerenter",
+      "startTime": 1564.5,
+      "duration": 264,
+      "processingStart": 1566.0999999996275,
+      "processingEnd": 1566.0999999996275
+    },
+    {
+      "name": "pointerenter",
+      "startTime": 1564.5,
+      "duration": 264,
+      "processingStart": 1566.0999999996275,
+      "processingEnd": 1566.0999999996275
+    },
+    {
+      "name": "mouseover",
+      "startTime": 1564.5,
+      "duration": 264,
+      "processingStart": 1566.0999999996275,
+      "processingEnd": 1566.0999999996275
+    },
+    {
+      "name": "pointerdown",
+      "startTime": 1564.699999999255,
+      "duration": 264,
+      "processingStart": 1569.9000000003725,
+      "processingEnd": 1575.5
+    },
+    {
+      "name": "mousedown",
+      "startTime": 1564.699999999255,
+      "duration": 264,
+      "processingStart": 1575.5,
+      "processingEnd": 1575.5999999996275
+    },
+    {
+      "name": "pointerup",
+      "startTime": 1564.7999999988824,
+      "duration": 264,
+      "processingStart": 1577.2999999988824,
+      "processingEnd": 1577.2999999988824
+    },
+    {
+      "name": "mouseup",
+      "startTime": 1564.7999999988824,
+      "duration": 264,
+      "processingStart": 1577.2999999988824,
+      "processingEnd": 1577.2999999988824
+    },
+    {
+      "name": "click",
+      "startTime": 1564.7999999988824,
+      "duration": 264,
+      "processingStart": 1577.2999999988824,
+      "processingEnd": 1810.0999999996275
+    },
+    {
+      "name": "pointerdown",
+      "startTime": 1990.5999999996275,
+      "duration": 184,
+      "processingStart": 1990.9000000003725,
+      "processingEnd": 1992.7999999988824
+    },
+    {
+      "name": "mousedown",
+      "startTime": 1990.5999999996275,
+      "duration": 184,
+      "processingStart": 1992.7999999988824,
+      "processingEnd": 1992.7999999988824
+    },
+    {
+      "name": "pointerup",
+      "startTime": 1990.5999999996275,
+      "duration": 184,
+      "processingStart": 1993.5,
+      "processingEnd": 1993.5999999996275
+    },
+    {
+      "name": "mouseup",
+      "startTime": 1990.5999999996275,
+      "duration": 184,
+      "processingStart": 1993.5999999996275,
+      "processingEnd": 1993.5999999996275
+    },
+    {
+      "name": "click",
+      "startTime": 1990.5999999996275,
+      "duration": 184,
+      "processingStart": 1993.5999999996275,
+      "processingEnd": 2167.5999999996275
+    },
+    {
+      "name": "pointerdown",
+      "startTime": 2340.5,
+      "duration": 192,
+      "processingStart": 2341.2999999988824,
+      "processingEnd": 2343.199999999255
+    },
+    {
+      "name": "mousedown",
+      "startTime": 2340.5,
+      "duration": 192,
+      "processingStart": 2343.199999999255,
+      "processingEnd": 2343.199999999255
+    },
+    {
+      "name": "pointerup",
+      "startTime": 2340.5999999996275,
+      "duration": 192,
+      "processingStart": 2344.0999999996275,
+      "processingEnd": 2344.0999999996275
+    },
+    {
+      "name": "mouseup",
+      "startTime": 2340.5999999996275,
+      "duration": 192,
+      "processingStart": 2344.0999999996275,
+      "processingEnd": 2344.0999999996275
+    },
+    {
+      "name": "click",
+      "startTime": 2340.5999999996275,
+      "duration": 192,
+      "processingStart": 2344.0999999996275,
+      "processingEnd": 2520.9000000003725
+    },
+    {
+      "name": "pointerdown",
+      "startTime": 2690.7999999988824,
+      "duration": 192,
+      "processingStart": 2691.4000000003725,
+      "processingEnd": 2693.2999999988824
+    },
+    {
+      "name": "mousedown",
+      "startTime": 2690.7999999988824,
+      "duration": 192,
+      "processingStart": 2693.2999999988824,
+      "processingEnd": 2693.4000000003725
+    },
+    {
+      "name": "pointerup",
+      "startTime": 2690.7999999988824,
+      "duration": 192,
+      "processingStart": 2693.4000000003725,
+      "processingEnd": 2694.199999999255
+    },
+    {
+      "name": "mouseup",
+      "startTime": 2690.7999999988824,
+      "duration": 192,
+      "processingStart": 2694.199999999255,
+      "processingEnd": 2694.199999999255
+    },
+    {
+      "name": "click",
+      "startTime": 2690.7999999988824,
+      "duration": 192,
+      "processingStart": 2694.199999999255,
+      "processingEnd": 2871.0999999996275
+    },
+    {
+      "name": "pointerdown",
+      "startTime": 3057.5999999996275,
+      "duration": 184,
+      "processingStart": 3058.0999999996275,
+      "processingEnd": 3065.4000000003725
+    },
+    {
+      "name": "mousedown",
+      "startTime": 3057.5999999996275,
+      "duration": 184,
+      "processingStart": 3065.5,
+      "processingEnd": 3065.5
+    },
+    {
+      "name": "pointerup",
+      "startTime": 3057.699999999255,
+      "duration": 184,
+      "processingStart": 3065.5999999996275,
+      "processingEnd": 3065.5999999996275
+    },
+    {
+      "name": "mouseup",
+      "startTime": 3057.699999999255,
+      "duration": 184,
+      "processingStart": 3065.5999999996275,
+      "processingEnd": 3065.5999999996275
+    },
+    {
+      "name": "click",
+      "startTime": 3057.699999999255,
+      "duration": 184,
+      "processingStart": 3065.5999999996275,
+      "processingEnd": 3228.9000000003725
+    }
+  ],
+  "observerErrors": [],
+  "maxLongTask": 265,
+  "maxInputDuration": 264,
+  "maxInputProcessing": 232.80000000074506,
+  "frames": {
+    "count": 87,
+    "average": 29.117241379310343,
+    "p95": 166.5999999999999,
+    "max": 249.9999999999999
+  },
+  "memory": {
+    "before": 3265155,
+    "after": 18292850
+  },
+  "tasks": 1200,
+  "htmlBytes": 1364301,
+  "count": 1200,
+  "cpuRate": 4,
+  "initialRenderMs": 264.40000000037253,
+  "errors": [],
+  "budget": {
+    "maxLongTask": 100,
+    "maxInputDuration": 100
+  },
+  "pass": false
+}
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Maximum long task 265ms exceeds 100ms
+    at file:///workspace/perkylater-browser/rendering-budget-check.mjs:111:12 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+
+Node.js v22.24.0

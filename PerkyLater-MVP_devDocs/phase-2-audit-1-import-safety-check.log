@@ -1,0 +1,18 @@
+[
+  {
+    "name": "dual failure aborts merge and re-enables retry",
+    "status": "passed"
+  },
+  {
+    "name": "retry merges only after a durable safety copy",
+    "status": "passed"
+  },
+  {
+    "name": "local fallback is durable and newest after reload",
+    "status": "passed"
+  },
+  {
+    "name": "dual failure preserves current data and earlier recovery copy",
+    "status": "passed"
+  }
+]

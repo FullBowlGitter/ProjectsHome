@@ -1,0 +1,26 @@
+[
+  {
+    "name": "dual failure preserves capture draft and blocks success UI",
+    "status": "passed"
+  },
+  {
+    "name": "unsaved export contains the attempted capture",
+    "status": "passed"
+  },
+  {
+    "name": "Retry commits one capture before closing and showing success",
+    "status": "passed"
+  },
+  {
+    "name": "confirmed discard removes only the unsaved attempt",
+    "status": "passed"
+  },
+  {
+    "name": "IndexedDB failure succeeds only through durable local fallback",
+    "status": "passed"
+  },
+  {
+    "name": "inline quick-add preserves and retries one draft",
+    "status": "passed"
+  }
+]

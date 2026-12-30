@@ -1,0 +1,80 @@
+TAP version 13
+# Local storage save failed. Error: Quota exceeded
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:119:37)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:141:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:307:21)
+#     at addRecord (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/capture.js:10:3)
+#     at addQuickTask (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/app-helpers.js:31:3)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:120:24
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:63:179
+#     at withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:38:22)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:63:131
+#     at withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:38:22)
+# Subtest: quick-add reports storage failure and retries one draft without duplication (PL-005)
+not ok 1 - quick-add reports storage failure and retries one draft without duplication (PL-005)
+  ---
+  duration_ms: 5.900582
+  type: 'test'
+  location: '/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:116:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    true !== false
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  actual: true
+  operator: 'strictEqual'
+  stack: |-
+    file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:120:12
+    async withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:38:16)
+    async withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:38:16)
+    async withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:38:16)
+    async withDocumentAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/app.test.mjs:47:16)
+  ...
+# Local storage save failed. Error: Quota exceeded
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:1217:37)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:141:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:307:21)
+#     at addRecord (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/capture.js:10:3)
+#     at addCapturedRecord (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/capture.js:40:5)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:1218:24
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:62:12
+#     at withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:36:22)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:60:141
+#     at withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:36:22)
+# Subtest: Quick Capture reports storage failure and retries one draft without duplication (PL-005)
+not ok 2 - Quick Capture reports storage failure and retries one draft without duplication (PL-005)
+  ---
+  duration_ms: 6.504036
+  type: 'test'
+  location: '/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:1214:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    true !== false
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  actual: true
+  operator: 'strictEqual'
+  stack: |-
+    file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:1218:12
+    async withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:36:16)
+    async withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:36:16)
+    async withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:36:16)
+    async withGlobalAsync (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/views.test.mjs:36:16)
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 0
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 268.564229

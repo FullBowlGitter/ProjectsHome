@@ -1,0 +1,134 @@
+TAP version 13
+# Subtest: Backup exposes a polite persistent-storage status region (PL-013)
+not ok 1 - Backup exposes a polite persistent-storage status region (PL-013)
+  ---
+  duration_ms: 2.315334
+  type: 'test'
+  location: '/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-status.test.mjs:29:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The input did not match the regular expression /<p id="persistent-storage-status" class="mute" role="status">Checking persistent storage…<\/p>/. Input:
+    
+    '<div class="hd"><button type="button" class="sm" data-a="sub" data-k="">‹ More</button></div><h1>Backup and data</h1><p class="mute">Everything is stored on this device only. Export a JSON file or copy a backup before clearing Safari data.</p><div class="row my-12"><button type="button" class="pri" data-a="dljson">Download .json</button><button type="button" data-a="uljson">Import .json file</button><button type="button" data-a="ulics">Import .ics calendar</button><input type="file" id="impf" accept=".json,application/json"><input type="file" id="icsimpf" accept=".ics,text/calendar"></div><h3>Selective exports</h3><div class="row"><button type="button" data-a="fitnesscsv">Fitness .csv</button><button type="button" data-a="recipesmd">Recipes .md</button><button type="button" data-a="tasksmd">Tasks .md (current filter)</button></div><textarea id="bk" rows="7" spellcheck="false" placeholder="Paste a backup here to restore, or generate a text backup."></textarea><div class="row"><button type="button" data-a="genbk">Generate text backup</button><button type="button" data-a="copy">Copy backup</button><button type="button" data-a="restore">Restore from text</button></div><button type="button" class="dng wide" data-a="wipe">Delete all data</button><p id="storage-estimate" class="mute">Checking device storage…</p><p class="mute mt-14">PerkyLater 0.1.0 · screen 375x812, app 375x812</p>'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: '<div class="hd"><button type="button" class="sm" data-a="sub" data-k="">‹ More</button></div><h1>Backup and data</h1><p class="mute">Everything is stored on this device only. Export a JSON file or copy a backup before clearing Safari data.</p><div class="row my-12"><button type="button" class="pri" data-a="dljson">Download .json</button><button type="button" data-a="uljson">Import .json file</button><button type="button" data-a="ulics">Import .ics calendar</button><input type="file" id="impf" accept=".json,application/json"><input type="file" id="icsimpf" accept=".ics,text/calendar"></div><h3>Selective exports</h3><div class="row"><button type="button" data-a="fitnesscsv">Fitness .csv</button><button type="button" data-a="recipesmd">Recipes .md</button><button type="button" data-a="tasksmd">Tasks .md (current filter)</button></div><textarea id="bk" rows="7" spellcheck="false" placeholder="Paste a backup here to restore, or generate a text backup."></textarea><div class="row"><button type="button" data-a="genbk">Generate text backup</button><button type="button" data-a="copy">Copy backup</button><button type="button" data-a="restore">Restore from text</button></div><button type="button" class="dng wide" data-a="wipe">Delete all data</button><p id="storage-estimate" class="mute">Checking device storage…</p><p class="mute mt-14">PerkyLater 0.1.0 · screen 375x812, app 375x812</p>'
+  operator: 'match'
+  stack: |-
+    file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-status.test.mjs:31:10
+    withBrowser (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-status.test.mjs:20:18)
+    TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-status.test.mjs:29:87)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.start (node:internal/test_runner/test:944:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:296:17)
+  ...
+# Subtest: persistent-storage granted and denied outcomes update Backup with backup guidance (PL-013)
+not ok 2 - persistent-storage granted and denied outcomes update Backup with backup guidance (PL-013)
+  ---
+  duration_ms: 0.521671
+  type: 'test'
+  location: '/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-status.test.mjs:34:1'
+  failureType: 'testCodeFailure'
+  error: 'module.requestPersistentStorage is not a function'
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-status.test.mjs:20:115
+    async file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-status.test.mjs:37:20
+    async withBrowser (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-status.test.mjs:20:12)
+    async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-status.test.mjs:36:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: persistent-storage rejection is logged and exposed without blocking callers (PL-013)
+not ok 3 - persistent-storage rejection is logged and exposed without blocking callers (PL-013)
+  ---
+  duration_ms: 0.356044
+  type: 'test'
+  location: '/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-status.test.mjs:44:1'
+  failureType: 'testCodeFailure'
+  error: 'module.requestPersistentStorage is not a function'
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-status.test.mjs:20:115
+    async file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-status.test.mjs:45:16
+    async withBrowser (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-status.test.mjs:20:12)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: unsupported persistent storage explains the backup fallback (PL-013)
+not ok 4 - unsupported persistent storage explains the backup fallback (PL-013)
+  ---
+  duration_ms: 0.198622
+  type: 'test'
+  location: '/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-status.test.mjs:53:1'
+  failureType: 'testCodeFailure'
+  error: 'module.requestPersistentStorage is not a function'
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-status.test.mjs:20:115
+    async file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-status.test.mjs:54:16
+    async withBrowser (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-status.test.mjs:20:12)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: pending persistent-storage requests leave Backup usable and settle later (PL-013)
+not ok 5 - pending persistent-storage requests leave Backup usable and settle later (PL-013)
+  ---
+  duration_ms: 0.756186
+  type: 'test'
+  location: '/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-status.test.mjs:59:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + ''
+    - 'Checking persistent storage…'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'Checking persistent storage…'
+  actual: ''
+  operator: 'strictEqual'
+  stack: |-
+    file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-status.test.mjs:66:12
+    async withBrowser (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-status.test.mjs:20:12)
+    async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-status.test.mjs:61:3)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: an older persistence request cannot overwrite a newer result (PL-013)
+not ok 6 - an older persistence request cannot overwrite a newer result (PL-013)
+  ---
+  duration_ms: 0.304851
+  type: 'test'
+  location: '/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-status.test.mjs:73:1'
+  failureType: 'testCodeFailure'
+  error: 'module.requestPersistentStorage is not a function'
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-status.test.mjs:20:115
+    async file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-status.test.mjs:79:18
+    async withBrowser (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-status.test.mjs:20:12)
+    async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/storage-status.test.mjs:76:3)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Error: Test "pending persistent-storage requests leave Backup usable and settle later (PL-013)" at tests/storage-status.test.mjs:59:1 generated asynchronous activity after the test ended. This activity created the error "TypeError: module.requestPersistentStorage is not a function" and would have caused the test to fail, but instead triggered an unhandledRejection event.
+# Error: Test "an older persistence request cannot overwrite a newer result (PL-013)" at tests/storage-status.test.mjs:73:1 generated asynchronous activity after the test ended. This activity created the error "TypeError: module.requestPersistentStorage is not a function" and would have caused the test to fail, but instead triggered an unhandledRejection event.
+1..6
+# tests 6
+# suites 0
+# pass 0
+# fail 6
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 206.25929

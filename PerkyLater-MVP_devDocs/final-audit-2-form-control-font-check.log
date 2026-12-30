@@ -1,0 +1,160 @@
+{
+  "result": "PASS",
+  "viewport": 320,
+  "scales": [
+    1,
+    2
+  ],
+  "scenarios": [
+    {
+      "scenario": "tasks and toolbar",
+      "scale": 1,
+      "controls": 5,
+      "minimumFont": 16,
+      "documentWidth": 320,
+      "required": [
+        {
+          "selector": "#tq",
+          "fontSize": 16,
+          "width": 262,
+          "height": 46,
+          "left": 29,
+          "right": 291
+        },
+        {
+          "selector": "[data-set=taskGroup]",
+          "fontSize": 16,
+          "width": 262,
+          "height": 46.390625,
+          "left": 29,
+          "right": 291
+        },
+        {
+          "selector": "[data-set=taskSort]",
+          "fontSize": 16,
+          "width": 262,
+          "height": 46.390625,
+          "left": 29,
+          "right": 291
+        },
+        {
+          "selector": "#toolbar-font-select",
+          "fontSize": 16,
+          "width": 288,
+          "height": 46,
+          "left": 16,
+          "right": 304
+        }
+      ]
+    },
+    {
+      "scenario": "global search",
+      "scale": 1,
+      "controls": 5,
+      "minimumFont": 16,
+      "documentWidth": 320,
+      "required": [
+        {
+          "selector": "#gsq",
+          "fontSize": 16,
+          "width": 284,
+          "height": 46,
+          "left": 18,
+          "right": 302
+        }
+      ]
+    },
+    {
+      "scenario": "list search and filters",
+      "scale": 1,
+      "controls": 2,
+      "minimumFont": 16,
+      "documentWidth": 320,
+      "required": [
+        {
+          "selector": "#lq",
+          "fontSize": 16,
+          "width": 288,
+          "height": 46,
+          "left": 16,
+          "right": 304
+        }
+      ]
+    },
+    {
+      "scenario": "tasks and toolbar",
+      "scale": 2,
+      "controls": 5,
+      "minimumFont": 16,
+      "documentWidth": 320,
+      "required": [
+        {
+          "selector": "#tq",
+          "fontSize": 16,
+          "width": 262,
+          "height": 46,
+          "left": 29,
+          "right": 291
+        },
+        {
+          "selector": "[data-set=taskGroup]",
+          "fontSize": 16,
+          "width": 262,
+          "height": 46.390625,
+          "left": 29,
+          "right": 291
+        },
+        {
+          "selector": "[data-set=taskSort]",
+          "fontSize": 16,
+          "width": 262,
+          "height": 46.390625,
+          "left": 29,
+          "right": 291
+        },
+        {
+          "selector": "#toolbar-font-select",
+          "fontSize": 16,
+          "width": 288,
+          "height": 46,
+          "left": 16,
+          "right": 304
+        }
+      ]
+    },
+    {
+      "scenario": "global search",
+      "scale": 2,
+      "controls": 5,
+      "minimumFont": 16,
+      "documentWidth": 320,
+      "required": [
+        {
+          "selector": "#gsq",
+          "fontSize": 16,
+          "width": 284,
+          "height": 46,
+          "left": 18,
+          "right": 302
+        }
+      ]
+    },
+    {
+      "scenario": "list search and filters",
+      "scale": 2,
+      "controls": 2,
+      "minimumFont": 16,
+      "documentWidth": 320,
+      "required": [
+        {
+          "selector": "#lq",
+          "fontSize": 16,
+          "width": 288,
+          "height": 46,
+          "left": 16,
+          "right": 304
+        }
+      ]
+    }
+  ]
+}

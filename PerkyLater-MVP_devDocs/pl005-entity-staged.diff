@@ -1,0 +1,430 @@
+diff --git a/PerkyLater-MVP/js/app.js b/PerkyLater-MVP/js/app.js
+index f6dfce7..b4c7519 100644
+--- a/PerkyLater-MVP/js/app.js
++++ b/PerkyLater-MVP/js/app.js
+@@ -1,11 +1,11 @@
+-import { D, resetAreas, deleteEntity, taskFilt, setTaskFilt, pushUndo, snapshotDelete, $, toast, SCHEMA_VERSION } from "./core.js";
++import { D, resetAreas, taskFilt, setTaskFilt, $, toast, SCHEMA_VERSION } from "./core.js";
+ import { loadLocalFallback, initialiseStorage, setAfterInit, setSyncHandlers, setConflictHandler, resumeSync, BAD, badPreserved, badSchema, save } from "./state.js";
+ import { recovery, markSheetDirty, msRow, addIng, contactRow, setLogo, clearLogo, fxResize, initTheme, applyTheme, updateFab, WAKE, wakeOn, ask } from "./ui.js";
+ import { render, globalSearch, capture, A, SW, swMake, swReset, lvState, goTab, fabGo, currentSub, openEntity } from "./views.js";
+ import { syncGroupOpen } from "./view-utils.js";
+ import { toggleListFilterTarget } from "./filters.js";
+ import { isEditableTarget, modalSurfaceOpen, runAction, handleGlobalUndo, addQuickTask, handleCardNavigation, handleChecklistAddKey, addQuote, syncSchemaAllowed, syncSheetAllowed, serviceWorkerAllowed } from "./app-helpers.js";
+-import { confirmSave } from "./persistence.js";
++import { confirmSave, persistDelete } from "./persistence.js";
+ 
+ function init() {
+   /* ---------------- Global error recovery ---------------- */
+@@ -42,10 +42,11 @@ function init() {
+     if (card && e.key === "Delete" && !/INPUT|TEXTAREA/.test(e.target.tagName)) {
+       if (card.dataset.derived || card.dataset.id === "me") return;
+       e.preventDefault();
+-      if (await ask("Delete this item?", { ok: "Delete" })) {
+-        const before = snapshotDelete(card.dataset.type,card.dataset.id);
+-        if (deleteEntity(card.dataset.type, card.dataset.id)) { pushUndo(before); save(); render(); toast("Deleted", 1); }
+-      }
++      if (card.dataset.saving === "1") return;
++      card.dataset.saving = "1";
++      try {
++        if (await ask("Delete this item?", { ok: "Delete" })) await persistDelete(card.dataset.type, card.dataset.id, { onSaved: () => { render(); toast("Deleted", 1); } });
++      } finally { delete card.dataset.saving; }
+       return;
+     }
+     const cl = e.target.closest(".clr,[data-cl] .clr");
+diff --git a/PerkyLater-MVP/js/persistence.js b/PerkyLater-MVP/js/persistence.js
+index 6aa50de..65ed882 100644
+--- a/PerkyLater-MVP/js/persistence.js
++++ b/PerkyLater-MVP/js/persistence.js
+@@ -1,4 +1,4 @@
+-import { D, SCHEMA_VERSION, APP_VERSION, fileStamp, toast } from "./core.js";
++import { D, SCHEMA_VERSION, APP_VERSION, fileStamp, toast, deleteEntity as deleteRecord, snapshotDelete, pushUndo } from "./core.js";
+ import { save } from "./state.js";
+ 
+ let unsavedPanel=null;
+@@ -47,3 +47,12 @@ export const confirmSave=async(promise,options={})=>{
+ };
+ 
+ export const persist=options=>confirmSave(save(),options);
++
++export const persistDelete=async(type,id,options={})=>{
++  const before=snapshotDelete(type,id);
++  if(!deleteRecord(type,id))return false;
++  return persist({ ...options, onSaved:async()=>{
++    pushUndo(before);
++    if(options.onSaved)await options.onSaved();
++  } });
++};
+diff --git a/PerkyLater-MVP/js/state.js b/PerkyLater-MVP/js/state.js
+index 4867828..bb30939 100644
+--- a/PerkyLater-MVP/js/state.js
++++ b/PerkyLater-MVP/js/state.js
+@@ -438,8 +438,8 @@ function seed(){
+ }
+ 
+ 
+-function setRel(a,b,type){clr(a,b);const now=new Date().toISOString();D.rels.push({id:crypto.randomUUID(),a,b,type:type==="-"?"":type,created_at:now,updated_at:now});save()}
+-function delRel(a,b){clr(a,b);save()}
++function setRel(a,b,type,persist=true){clr(a,b);const now=new Date().toISOString();D.rels.push({id:crypto.randomUUID(),a,b,type:type==="-"?"":type,created_at:now,updated_at:now});return persist?save():true}
++function delRel(a,b,persist=true){clr(a,b);return persist?save():true}
+ 
+ let beforeImport=null;
+ const hasPrev=()=>!!beforeImport;
+diff --git a/PerkyLater-MVP/js/ui.js b/PerkyLater-MVP/js/ui.js
+index dbae1b8..efcde4b 100644
+--- a/PerkyLater-MVP/js/ui.js
++++ b/PerkyLater-MVP/js/ui.js
+@@ -1,6 +1,7 @@
+ import { $, esc, K, D, toast, today, fmt, PRIO_LIST, PRIO_INFO, normPrio, byText, parseTags, allTags, S, fresh, setD, WIP } from "./core.js";
+-import { perkDB, BAD, setBAD, save, initialiseStorage, resumeSync } from "./state.js";
++import { perkDB, BAD, setBAD, initialiseStorage, resumeSync } from "./state.js";
+ import { safeImageSrc } from "./entity-view.js";
++import { persist } from "./persistence.js";
+ 
+ const DIALOG_FOCUSABLE='input:not([type="hidden"]):not([disabled]),textarea:not([disabled]),select:not([disabled]),button:not([disabled]),summary,a[href],[tabindex="0"]';
+ const LAYER={sheet:5,recovery:99,modal:100};
+@@ -388,34 +389,56 @@ function wireFormHelpers(container,prompt=ask,confirm=ask){
+     });
+   });
+   container.querySelectorAll("[data-qadd]").forEach(b=>b.onclick=async()=>{
+-    const targetType=b.dataset.qadd,forId=b.dataset.for;
+-    const nm=await prompt("New "+S[targetType].l.toLowerCase()+" name:",{input:true});
+-    if(!nm||!nm.trim())return;
+-    const now=new Date().toISOString(),nid=crypto.randomUUID();
+-    const rec={id:nid,...S[targetType].init(),created_at:now,updated_at:now};
+-    if(targetType==="projects"){
+-      rec.status=await checkProjectWip(rec.status,"",confirm);
+-      if(rec.status===null)return;
+-    }
+-    rec[S[targetType].req[0]||"name"]=nm.trim();
+-    D[targetType].push(rec);save();
+-    const el=$("#"+forId);
+-    if(el.tagName==="SELECT"){
+-      const opt=document.createElement("option");opt.value=nid;opt.textContent=nm.trim();opt.selected=true;
+-      const dd=el.closest("details.dd[data-dd-for]");
+-      if(dd){
+-        dd.querySelectorAll("[data-dd-value]").forEach(x=>{x.classList.remove("on");x.setAttribute("aria-pressed","false")});
+-        const btn=document.createElement("button");btn.type="button";btn.className="mchip on";btn.dataset.ddValue=nid;btn.textContent=nm.trim();btn.setAttribute("aria-pressed","true");
+-        dd.querySelector(".mchips").append(btn);dd.open=false;
++    if(b.dataset.saving==="1")return false;
++    const targetType=b.dataset.qadd,forId=b.dataset.for,sh=document.querySelector(".sheet");
++    b.dataset.saving="1";b.disabled=true;
++    try{
++      const nm=await prompt("New "+S[targetType].l.toLowerCase()+" name:",{input:true});
++      if(!nm||!nm.trim())return false;
++      const now=new Date().toISOString(),nid=b.dataset.unsavedId||crypto.randomUUID();
++      b.dataset.unsavedId=nid;
++      const rec={id:nid,...S[targetType].init(),created_at:now,updated_at:now};
++      if(targetType==="projects"){
++        rec.status=await checkProjectWip(rec.status,nid,confirm);
++        if(rec.status===null)return false;
+       }
+-      el.append(opt);el.dispatchEvent(new Event("change",{bubbles:true}));
+-    } else {
+-      el.querySelectorAll(".mute").forEach(x=>x.remove());
+-      const btn=document.createElement("button");btn.type="button";btn.className="mchip on";btn.dataset.mid=nid;btn.textContent=nm.trim();btn.setAttribute("aria-pressed","true");
+-      el.insertBefore(btn,b);el.dispatchEvent(new Event("change",{bubbles:true}));
++      rec[S[targetType].req[0]||"name"]=nm.trim();
++      const existing=D[targetType].find(x=>x.id===nid);
++      if(existing)Object.assign(existing,rec,{created_at:existing.created_at});
++      else D[targetType].push(rec);
++      if(sh)sh.dataset.saving="1";
++      const options={onSaved:()=>{
++        delete b.dataset.unsavedId;
++        const el=document.querySelector(".sheet")===sh?$("#"+forId):null,savedRecord=D[targetType].find(x=>x.id===nid)||rec;
++        if(el){
++          if(el.tagName==="SELECT"){
++            const opt=document.createElement("option");opt.value=nid;opt.textContent=nm.trim();opt.selected=true;
++            const dd=el.closest("details.dd[data-dd-for]");
++            if(dd){
++              dd.querySelectorAll("[data-dd-value]").forEach(x=>{x.classList.remove("on");x.setAttribute("aria-pressed","false")});
++              const btn=document.createElement("button");btn.type="button";btn.className="mchip on";btn.dataset.ddValue=nid;btn.textContent=nm.trim();btn.setAttribute("aria-pressed","true");
++              dd.querySelector(".mchips").append(btn);dd.open=false;
++            }
++            el.append(opt);el.dispatchEvent(new Event("change",{bubbles:true}));
++          } else {
++            el.querySelectorAll(".mute").forEach(x=>x.remove());
++            const btn=document.createElement("button");btn.type="button";btn.className="mchip on";btn.dataset.mid=nid;btn.textContent=nm.trim();btn.setAttribute("aria-pressed","true");
++            el.insertBefore(btn,b);el.dispatchEvent(new Event("change",{bubbles:true}));
++          }
++          if(document.querySelector(".sheet")===sh)markSheetDirty();
++        }
++        toast(S[targetType].l+(savedRecord.status==="Parking lot"?" created in Parking lot":" created"));
++      }};
++      const retry=async()=>{
++        if(sh)sh.dataset.saving="1";
++        try{return await persist(options)}finally{if(sh)delete sh.dataset.saving}
++      };
++      options.retry=retry;
++      return await retry();
++    }finally{
++      if(sh)delete sh.dataset.saving;
++      delete b.dataset.saving;b.disabled=false;
+     }
+-    markSheetDirty();
+-    toast(S[targetType].l+(rec.status==="Parking lot"?" created in Parking lot":" created"));
+   });
+   if(container.querySelector("[data-cond]"))["change","input","click"].forEach(n=>container.addEventListener(n,ap));
+ }
+diff --git a/PerkyLater-MVP/js/views.js b/PerkyLater-MVP/js/views.js
+index 66e6fb2..12974ce 100644
+--- a/PerkyLater-MVP/js/views.js
++++ b/PerkyLater-MVP/js/views.js
+@@ -3,7 +3,7 @@ import { setBAD, save, seed, setRel, delRel, saveBeforeImport, getBeforeImport,
+ import { ask, PX, burstEl, field, markSheetDirty, checkProjectWip, isSheetDirty, confirmSheetDiscard, tryClose, sheet, closeSheet, updateFab, COND, wireFormHelpers, wakeSet, applyTheme, setOnSheetClose } from "./ui.js";
+ import { readBackupFile, backupLinkStatus, linkBackupFile, saveLinkedBackup, unlinkBackupFile, isValidBackup } from "./backup.js";
+ import { quickPreview, addCapturedRecord } from "./capture.js";
+-import { confirmSave, persist, clearUnsaved } from "./persistence.js";
++import { confirmSave, persist, persistDelete, clearUnsaved } from "./persistence.js";
+ import { reviewTrends, exerciseTrends } from "./trends.js";
+ import { action, mapHref, contactActions, contactFormValue, quoteFormValue, peopleQuoteItems, detailHeading, safeImageSrc } from "./entity-view.js";
+ import { recipeCard, scaleRecipe } from "./recipe-view.js";
+@@ -54,16 +54,14 @@ function swMake(row){
+   w.className="swrap";b.type="button";b.className="swdel";b.textContent="Delete";b.setAttribute("aria-label","Delete");
+   const info={k:k?"chk":"ent",type:row.dataset.type,id:row.dataset.id,i:row.dataset.i};if(info.k==="ent"&&info.id==="me"){b.disabled=true;return;}
+   b.onclick=async()=>{
+-    if(info.k==="ent"&&!["tasks","notes","habits"].includes(info.type)&&!(await ask("Delete this "+(S[info.type]?.l||"item").toLowerCase()+"?",{ok:"Delete"})))return;
+-    let before;
++    if(info.k==="ent"&&!["tasks","notes","habits"].includes(info.type)&&!(await ask("Delete this "+(S[info.type]?.l||"item").toLowerCase()+"?",{ok:"Delete"})))return false;
+     if(info.k==="chk"){
+-      const task=D.tasks.find(x=>x.id===info.id);if(!task||!Array.isArray(task.checklist))return;
+-      before=snapshotCollection("tasks");task.checklist.splice(+info.i,1);task.updated_at=new Date().toISOString();
+-    }else{
+-      if(!Array.isArray(D[info.type])||!D[info.type].some(x=>x.id===info.id))return;
+-      before=snapshotDelete(info.type,info.id);if(!deleteEntity(info.type,info.id))return;
++      const task=D.tasks.find(x=>x.id===info.id);if(!task||!Array.isArray(task.checklist))return false;
++      const before=snapshotCollection("tasks");task.checklist.splice(+info.i,1);task.updated_at=new Date().toISOString();
++      pushUndo(before);save();render();toast("Deleted",1);return true;
+     }
+-    pushUndo(before);save();render();toast("Deleted",1);
++    if(!Array.isArray(D[info.type])||!D[info.type].some(x=>x.id===info.id))return false;
++    return persistDelete(info.type,info.id,{onSaved:()=>{render();toast("Deleted",1)}});
+   };
+   row.before(w);w.append(b,row);
+ }
+@@ -158,7 +156,8 @@ function edit(type,id,pre,navigation=null){
+     const w=D.workouts.find(x=>x.id===id);
+     if(w&&w.session){workoutSheet(w.routine||null,id);return}
+   }
+-  const sc=S[type],r=id?D[type].find(x=>x.id===id):{...(pre||{})};
++  const sc=S[type];
++  let r=id?D[type].find(x=>x.id===id):{...(pre||{})},saveId=id||"",promotionId="";
+   let extra="";
+   if(type==="tasks"&&id){
+     const linked=D.people.filter(p=>Array.isArray(r.people)&&r.people.includes(p.id));
+@@ -228,10 +227,11 @@ function edit(type,id,pre,navigation=null){
+   sh.querySelectorAll("[data-jt]").forEach(x=>x.onclick=()=>openEntity("tasks",x.dataset.jt));
+   if($("#grp_mem"))$("#grp_mem").addEventListener("click",e=>{const b=e.target.closest(".mchip[data-mid]");if(b){b.classList.toggle("on");markSheetDirty()}});
+   $("#cn").onclick=tryClose;
+-  $("#sv").onclick=async()=>{
++  const saveEntity=async()=>{
++    if(sh.dataset.saving==="1")return false;
+     const o={};
+     if(type==="projects"){
+-      const status=await checkProjectWip($("#f_status").value,id);
++      const status=await checkProjectWip($("#f_status").value,id||saveId);
+       if(status===null)return;
+       $("#f_status").value=status;
+     }
+@@ -261,26 +261,74 @@ function edit(type,id,pre,navigation=null){
+       const fc=validationControl($("#f_"+mf[0].k));if(fc?.focus)fc.focus({preventScroll:true});
+       return;
+     }
+-    const er=sc.chk&&sc.chk(o,id);if(er)return toast(er);
+-    const now=new Date().toISOString(),nid=id||crypto.randomUUID();
+-    if(id)Object.assign(r,o,{updated_at:now});
+-    else D[type].push({id:nid,...sc.init(),...o,created_at:now,updated_at:now});
+-    if(type==="people"&&$("#f__rel")){const q=$("#f__rel"),v=q.value;if(v!==q.dataset.was){if(v)setRel(nid,"me",v);else delRel(nid,"me")}}
++    const er=sc.chk&&sc.chk(o,id||saveId);if(er)return toast(er);
++    const now=new Date().toISOString(),nid=saveId||id||crypto.randomUUID(),fromNote=r?._fromNote;
++    if(id){
++      r=D[type].find(x=>x.id===id);
++      if(!r)return toast("This record no longer exists. Close this sheet before retrying.");
++      Object.assign(r,o,{updated_at:now});
++    }else{
++      r=D[type].find(x=>x.id===nid);
++      if(r)Object.assign(r,o,{updated_at:now});
++      else{r={id:nid,...sc.init(),...o,created_at:now,updated_at:now};D[type].push(r)}
++    }
++    saveId=nid;
++    if(type==="people"&&$("#f__rel")){const q=$("#f__rel"),v=q.value;if(v!==q.dataset.was){if(v)setRel(nid,"me",v,false);else delRel(nid,"me",false)}}
+     if(type==="groups"&&$("#grp_mem")){
+       const chosen=new Set([...$("#grp_mem").querySelectorAll(".mchip.on[data-mid]")].map(b=>b.dataset.mid));
+       syncGroupMembership(nid,chosen,now);
+     }
+-    if(r._fromNote){const n=D.notes.find(x=>x.id===r._fromNote);if(n){n.status="Processed";n.updated_at=now}}
++    if(fromNote){const n=D.notes.find(x=>x.id===fromNote);if(n){n.status="Processed";n.updated_at=now}}
+     if(["people","events","rels","relTypes","relRules"].includes(type))invalidateGraph();
+     if(["workouts","routines"].includes(type))invalidateSets();
+-    save();closeSheet();render();
++    const button=$("#sv"),cancel=$("#cn"),remove=$("#dl");
++    sh.dataset.saving="1";button.disabled=true;cancel.disabled=true;if(remove)remove.disabled=true;
++    const options={onSaved:()=>{
++      delete sh.dataset.saving;
++      if(document.querySelector(".sheet")===sh)closeSheet();
++      render();
++    }};
++    options.retry=()=>document.querySelector(".sheet")===sh?saveEntity():persist(options);
++    const saved=await persist(options);
++    if(!saved){delete sh.dataset.saving;button.disabled=false;cancel.disabled=false;if(remove)remove.disabled=false}
++    return saved;
+   };
++  $("#sv").onclick=saveEntity;
+   if($("#dl"))$("#dl").onclick=async()=>{
+-    if(await ask("Delete this "+sc.l.toLowerCase()+"?")){const before=snapshotDelete(type,id);if(deleteEntity(type,id)){pushUndo(before);save();closeSheet();render();toast(sc.l+" deleted",1)}
+-    }
++    if(sh.dataset.saving==="1")return false;
++    if(!await ask("Delete this "+sc.l.toLowerCase()+"?"))return false;
++    const button=$("#sv"),cancel=$("#cn"),remove=$("#dl");
++    sh.dataset.saving="1";button.disabled=true;cancel.disabled=true;remove.disabled=true;
++    const options={onSaved:()=>{
++      delete sh.dataset.saving;
++      if(document.querySelector(".sheet")===sh)closeSheet();
++      render();toast(sc.l+" deleted",1);
++    }};
++    const saved=await persistDelete(type,id,options);
++    if(!saved){delete sh.dataset.saving;button.disabled=false;cancel.disabled=false;remove.disabled=false}
++    return saved;
+   };
+   if($("#rl"))$("#rl").onclick=()=>relSheet(id);
+-  if($("#ap"))$("#ap").onclick=()=>{const a=D.areas.find(x=>x.id===id),full=D.projects.filter(x=>x.status==="Active").length>=WIP,n=new Date().toISOString();D.projects.push({id:crypto.randomUUID(),...S.projects.init(),title:a.title,logo:a.logo||"",area:id,status:full?"Parking lot":"Active",created_at:n,updated_at:n});save();closeSheet();render();toast(full?"Created in the parking lot: "+WIP+" projects are already active":"Project created")};
++  if($("#ap")){
++    const promote=async()=>{
++      if(sh.dataset.saving==="1")return false;
++      const a=D.areas.find(x=>x.id===id);if(!a)return false;
++      const full=D.projects.filter(x=>x.status==="Active"&&x.id!==promotionId).length>=WIP,n=new Date().toISOString(),nid=promotionId||crypto.randomUUID(),button=$("#ap"),cancel=$("#cn"),saveButton=$("#sv"),remove=$("#dl");
++      const project={id:nid,...S.projects.init(),title:a.title,logo:a.logo||"",area:id,status:full?"Parking lot":"Active",created_at:n,updated_at:n},existing=D.projects.find(x=>x.id===nid);
++      if(existing)Object.assign(existing,project,{created_at:existing.created_at});else D.projects.push(project);
++      promotionId=nid;sh.dataset.saving="1";button.disabled=true;cancel.disabled=true;saveButton.disabled=true;if(remove)remove.disabled=true;
++      const options={onSaved:()=>{
++        delete sh.dataset.saving;
++        if(document.querySelector(".sheet")===sh)closeSheet();
++        render();toast(full?"Created in the parking lot: "+WIP+" projects are already active":"Project created");
++      }};
++      options.retry=()=>persist(options);
++      const saved=await persist(options);
++      if(!saved){delete sh.dataset.saving;button.disabled=false;cancel.disabled=false;saveButton.disabled=false;if(remove)remove.disabled=false}
++      return saved;
++    };
++    $("#ap").onclick=promote;
++  }
+   if($("#plt"))$("#plt").onclick=()=>openEntity("tasks",null,{pre:{places:[id]}});
+   if($("#pt"))$("#pt").onclick=()=>openEntity("tasks",null,{pre:{project:id}});
+   if($("#hh"))$("#hh").onclick=()=>habHistSheet(id,today().slice(0,7));
+@@ -410,13 +458,27 @@ function relEdit(pid,oid){
+   const opts=D.relTypes.filter(t=>t.mode!=="Group").map(t=>`<option value="${esc(t.id)}" ${cur&&cur.t===t.id?"selected":""}>${esc(rname(t.id,q))}</option>`).join("");
+   sheet(`<h2>${oid?"Change":"Add"} relationship</h2>${oid?`<p class="mute">${esc(q.me?"You":q.name)} and ${esc(pn(oid))}</p>`:`<label>Other person<select id="ro"><option value="">Choose person</option>${D.people.filter(x=>x.id!==pid).map(x=>`<option value="${esc(x.id)}">${esc(x.me?"You":S.people.ti(x))}</option>`).join("")}</select></label>`}<label>${q.me?"You are":esc(q.name)+" is"} the…<select id="rt"><option value="">Choose a type</option>${opts}<option value="-">Not related (hide inherited link)</option></select></label><div class="row"><button type="button" class="pri" id="rs">Save</button><button type="button" id="rc">Cancel</button>${cur&&cur.s==="you"?`<button type="button" class="dng" id="rd">Remove my setting</button>`:""}</div>${cur&&cur.s!=="you"?`<p class="mute">This link is inherited. Saving a choice replaces it for this pair only.</p>`:""}`,"rel",true);
+   $("#rc").onclick=()=>relSheet(pid);
+-  $("#rs").onclick=()=>{
++  $("#rs").onclick=async()=>{
++    const sh=$(".sheet");if(sh.dataset.saving==="1")return false;
+     const o=oid||$("#ro").value,t=$("#rt").value;
+     if(!t)return toast("Choose a type");
+     if(!o)return toast("Choose the other person");
+-    setRel(pid,o,t);relSheet(pid);
++    const saveButton=$("#rs"),cancel=$("#rc"),remove=$("#rd");
++    sh.dataset.saving="1";saveButton.disabled=true;cancel.disabled=true;if(remove)remove.disabled=true;
++    const options={onSaved:()=>{delete sh.dataset.saving;relSheet(pid)}};
++    const saved=await confirmSave(setRel(pid,o,t),options);
++    if(!saved){delete sh.dataset.saving;saveButton.disabled=false;cancel.disabled=false;if(remove)remove.disabled=false}
++    return saved;
++  };
++  if($("#rd"))$("#rd").onclick=async()=>{
++    const sh=$(".sheet");if(sh.dataset.saving==="1")return false;
++    const saveButton=$("#rs"),cancel=$("#rc"),remove=$("#rd");
++    sh.dataset.saving="1";saveButton.disabled=true;cancel.disabled=true;remove.disabled=true;
++    const options={onSaved:()=>{delete sh.dataset.saving;relSheet(pid)}};
++    const saved=await confirmSave(delRel(pid,oid),options);
++    if(!saved){delete sh.dataset.saving;saveButton.disabled=false;cancel.disabled=false;remove.disabled=false}
++    return saved;
+   };
+-  if($("#rd"))$("#rd").onclick=()=>{delRel(pid,oid);relSheet(pid)};
+ }
+ 
+ 
+diff --git a/PerkyLater-MVP/tests/persistence.test.mjs b/PerkyLater-MVP/tests/persistence.test.mjs
+index 95bc708..dbd74ff 100644
+--- a/PerkyLater-MVP/tests/persistence.test.mjs
++++ b/PerkyLater-MVP/tests/persistence.test.mjs
+@@ -1,7 +1,8 @@
+ import { test, beforeEach } from "node:test";
+ import assert from "node:assert/strict";
+-import { D, K, fresh, setD } from "../js/core.js";
+-import { confirmSave, clearUnsaved } from "../js/persistence.js";
++import { D, K, fresh, setD, clearUndo, popUndo } from "../js/core.js";
++import { confirmSave, persistDelete, clearUnsaved } from "../js/persistence.js";
++import { undoDepth } from "../js/undo.js";
+ import { storageMock } from "./storage-mock.mjs";
+ 
+ class FakeElement {
+@@ -71,6 +72,7 @@ async function withDom(run) {
+ 
+ beforeEach(() => {
+   setD(fresh({}));
++  clearUndo();
+   clearUnsaved();
+ });
+ 
+@@ -121,3 +123,26 @@ test("default Retry persists current data before clearing the panel and running
+     assert.equal(JSON.parse(storage.values.get(K)).data.tasks[0].title, "Retry me");
+   });
+ });
++
++test("confirmed delete retries one attempt and records Undo only after persistence (PL-005)", async () => {
++  await withDom(async ({ body, storage }) => {
++    D.tasks.push({ id: "delete-me", title: "Delete me" });
++    const setItem = storage.setItem;
++    let successCalls = 0;
++    storage.setItem = () => { throw new Error("Quota exceeded"); };
++    assert.equal(await persistDelete("tasks", "delete-me", { onSaved: () => { successCalls++; } }), false);
++    assert.equal(D.tasks.length, 0);
++    assert.equal(successCalls, 0);
++    assert.equal(undoDepth(), 0);
++    assert.equal(body.children.length, 1);
++    storage.setItem = setItem;
++    const retry = body.children[0].children[1].children[0];
++    await retry.onclick();
++    assert.equal(successCalls, 1);
++    assert.equal(undoDepth(), 1);
++    assert.equal(body.children.length, 0);
++    assert.deepEqual(JSON.parse(storage.values.get(K)).data.tasks, []);
++    assert.equal(popUndo(), true);
++    assert.equal(D.tasks[0].id, "delete-me");
++  });
++});
+diff --git a/PerkyLater-MVP/tests/ui.test.mjs b/PerkyLater-MVP/tests/ui.test.mjs
+index c760f74..d9a79fa 100644
+--- a/PerkyLater-MVP/tests/ui.test.mjs
++++ b/PerkyLater-MVP/tests/ui.test.mjs
+@@ -156,6 +156,15 @@ test("inline project creation enforces WIP, selects the record, closes its dropd
+     for (let i = 0; i < WIP; i++) D.projects.push({ id: "p" + i, status: "Active" });
+     await withDocumentAsync(doc, () => withGlobalAsync("localStorage", storage, async () => {
+       wireFormHelpers(container, async () => "  New project  ", async () => true);
++      const setItem = storage.setItem;
++      storage.setItem = () => { throw new Error("Quota exceeded"); };
++      await button.onclick();
++      assert.equal(D.projects.length, WIP + 1);
++      assert.equal(options.length, 0);
++      assert.equal(sheetEl.dataset.dirty, undefined);
++      assert.notEqual(toastEl.textContent, "Project created in Parking lot");
++      assert.equal(button.disabled, false);
++      storage.setItem = setItem;
+       await button.onclick();
+     }));
+     assert.equal(D.projects.length, WIP + 1);
+diff --git a/PerkyLater-MVP/tests/views.test.mjs b/PerkyLater-MVP/tests/views.test.mjs
+index 46f3258..6123928 100644
+--- a/PerkyLater-MVP/tests/views.test.mjs
++++ b/PerkyLater-MVP/tests/views.test.mjs
+@@ -644,9 +644,9 @@ test("task export shares hierarchy indexes instead of rebuilding them per task (
+   }
+ });
+ 
+-test("task editor passes the edited ID into hierarchy validation (AUD-006)", () => {
++test("task editor passes the edited or retry ID into hierarchy validation (AUD-006)", () => {
+   const source = readFileSync(new URL("../js/views.js", import.meta.url), "utf8");
+-  assert.ok(source.includes("const er=sc.chk&&sc.chk(o,id);if(er)return toast(er);"));
++  assert.ok(source.includes("const er=sc.chk&&sc.chk(o,id||saveId);if(er)return toast(er);"));
+ });
+ 
+ test("checklist conversion creates an isolated child and removes only the selected item (AUD-006)", () => {

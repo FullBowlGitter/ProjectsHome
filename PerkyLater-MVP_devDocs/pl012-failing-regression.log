@@ -1,0 +1,77 @@
+TAP version 13
+# Subtest: activation removes only outdated PerkyLater caches and preserves other origin projects
+ok 1 - activation removes only outdated PerkyLater caches and preserves other origin projects
+  ---
+  duration_ms: 48.750424
+  type: 'test'
+  ...
+# Subtest: network-first serves fresh responses and updates the cache in the background
+ok 2 - network-first serves fresh responses and updates the cache in the background
+  ---
+  duration_ms: 2.982596
+  type: 'test'
+  ...
+# Subtest: offline falls back to the cache for precached modules
+ok 3 - offline falls back to the cache for precached modules
+  ---
+  duration_ms: 0.951111
+  type: 'test'
+  ...
+# Subtest: offline navigation falls back to the cached app shell
+ok 4 - offline navigation falls back to the cached app shell
+  ---
+  duration_ms: 0.864731
+  type: 'test'
+  ...
+# Subtest: offline with no cache entry returns 503
+ok 5 - offline with no cache entry returns 503
+  ---
+  duration_ms: 0.900208
+  type: 'test'
+  ...
+# Subtest: cache write stays in waitUntil without delaying the fresh response (PL-012)
+not ok 6 - cache write stays in waitUntil without delaying the fresh response (PL-012)
+  ---
+  duration_ms: 5.441287
+  type: 'test'
+  location: '/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/sw.test.mjs:97:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      {
+    +   responseSettled: false,
+    -   responseSettled: true,
+        waitSettled: false
+      }
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    responseSettled: true
+    waitSettled: false
+  actual:
+    responseSettled: false
+    waitSettled: false
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/sw.test.mjs:119:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: cache write failure is logged without replacing the fresh response (PL-012)
+ok 7 - cache write failure is logged without replacing the fresh response (PL-012)
+  ---
+  duration_ms: 3.32516
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 6
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 203.172812

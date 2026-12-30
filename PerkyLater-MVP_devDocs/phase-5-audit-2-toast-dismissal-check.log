@@ -1,0 +1,23 @@
+{
+  "result": "PASS",
+  "results": [
+    {
+      "scenario": "unfocused expiry",
+      "hitTesting": "passed",
+      "tabOrder": "passed",
+      "accessibilityTree": "passed"
+    },
+    {
+      "scenario": "focused expiry and focus-out",
+      "focusContainment": "passed",
+      "delayedDismissal": "passed"
+    },
+    {
+      "scenario": "activation",
+      "synchronousDismissal": "passed",
+      "focusRestoration": "passed",
+      "accessibilityTree": "passed"
+    }
+  ],
+  "errors": []
+}

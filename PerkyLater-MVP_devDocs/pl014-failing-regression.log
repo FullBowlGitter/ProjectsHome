@@ -1,0 +1,42 @@
+TAP version 13
+# Subtest: static install colors use the approved default light background (PL-014)
+not ok 1 - static install colors use the approved default light background (PL-014)
+  ---
+  duration_ms: 1.932217
+  type: 'test'
+  location: '/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/manifest.test.mjs:7:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + '#0e0d1a'
+    - '#f3f2fb'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: '#f3f2fb'
+  actual: '#0e0d1a'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/manifest.test.mjs:9:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.start (node:internal/test_runner/test:944:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:296:17)
+  ...
+# Subtest: media-specific browser theme colors retain distinct light and dark surfaces (PL-014)
+ok 2 - media-specific browser theme colors retain distinct light and dark surfaces (PL-014)
+  ---
+  duration_ms: 0.583101
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 1
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 132.260367

@@ -1,0 +1,269 @@
+diff --git a/PerkyLater-MVP/CHANGELOG.md b/PerkyLater-MVP/CHANGELOG.md
+index 70415eb..02f333f 100644
+--- a/PerkyLater-MVP/CHANGELOG.md
++++ b/PerkyLater-MVP/CHANGELOG.md
+@@ -3,6 +3,7 @@
+ ## Unreleased
+ - Made cross-tab saves revisioned and conflict-safe, with three-way merges, durable conflict copies, explicit resolution, and deferred dirty-sheet synchronisation
+ - Validated stored envelopes and nested data before hydration, preserved corrupt records for recovery, paused unsafe writes, and normalized malformed capture defaults before persistence
++- Refused newer or unknown schema versions before migration, preserved their raw records with an update-required recovery path, and kept supported older migrations idempotent
+ 
+ ## 0.1.0
+ - Switched to semantic versioning (MAJOR.MINOR.PATCH, currently 0.x while in MVP); the old `v54` integer counter is retired
+diff --git a/PerkyLater-MVP/js/app.js b/PerkyLater-MVP/js/app.js
+index e62bda9..c029495 100644
+--- a/PerkyLater-MVP/js/app.js
++++ b/PerkyLater-MVP/js/app.js
+@@ -1,5 +1,5 @@
+-import { D, resetAreas, deleteEntity, taskFilt, setTaskFilt, pushUndo, snapshotDelete, $, toast } from "./core.js";
+-import { loadLocalFallback, initialiseStorage, setAfterInit, setSyncHandlers, setConflictHandler, resumeSync, BAD, badPreserved, save } from "./state.js";
++import { D, resetAreas, deleteEntity, taskFilt, setTaskFilt, pushUndo, snapshotDelete, $, toast, SCHEMA_VERSION } from "./core.js";
++import { loadLocalFallback, initialiseStorage, setAfterInit, setSyncHandlers, setConflictHandler, resumeSync, BAD, badPreserved, badSchema, save } from "./state.js";
+ import { recovery, markSheetDirty, msRow, addIng, contactRow, setLogo, clearLogo, fxResize, initTheme, applyTheme, updateFab, WAKE, wakeOn, ask } from "./ui.js";
+ import { render, globalSearch, capture, A, SW, swMake, swReset, lvState, goTab, fabGo, currentSub, openEntity } from "./views.js";
+ import { syncGroupOpen } from "./view-utils.js";
+@@ -184,6 +184,10 @@ function init() {
+   initialiseStorage().then(() => {
+     if (BAD === null) return;
+     applyTheme(); updateFab(); render();
++    if (badSchema !== null) {
++      recovery(`This data uses schema ${badSchema}, but this app supports schema ${SCHEMA_VERSION} and earlier. Update PerkyLater before opening or syncing it. ${badPreserved ? "A copy of it has been kept." : "A durable recovery copy could not be written; use Save a backup file first."}`, BAD, false);
++      return;
++    }
+     recovery(badPreserved
+       ? "Your saved data could not be read. A copy of it has been kept."
+       : "Your saved data could not be read and a durable recovery copy could not be written. Use Save a backup file before restoring or wiping.", BAD);
+diff --git a/PerkyLater-MVP/js/state.js b/PerkyLater-MVP/js/state.js
+index 9ce1701..53e316c 100644
+--- a/PerkyLater-MVP/js/state.js
++++ b/PerkyLater-MVP/js/state.js
+@@ -19,10 +19,10 @@ function loadLocalFallback(){
+   }
+ }
+ let perkDB=null,idbReady=false,idbFailed=false,storageInitialised=false;
+-let BAD=null,badPreserved=false;
++let BAD=null,badPreserved=false,badSchema=null;
+ let afterInit=null;
+ const setAfterInit=fn=>{afterInit=fn};
+-const setBAD=v=>{BAD=v;if(v===null)badPreserved=false};
++const setBAD=v=>{BAD=v;if(v===null){badPreserved=false;badSchema=null}};
+ const openPerkDB=()=>new Promise((resolve,reject)=>{
+   if(!("indexedDB" in window)){reject(new Error("IndexedDB unavailable"));return}
+   const req=indexedDB.open("perkylater-storage",1);
+@@ -38,6 +38,9 @@ const savedAtOf=entry=>Number.isFinite(entry?.savedAt)?entry.savedAt:0;
+ class StoredDataError extends Error {
+   constructor(backend,raw,cause){super("Invalid stored application data",{cause});this.name="StoredDataError";this.backend=backend;this.raw=raw}
+ }
++class SchemaVersionError extends StoredDataError {
++  constructor(backend,raw,version){super(backend,raw,new Error("Newer schema versions require an app update"));this.name="SchemaVersionError";this.schemaVersion=version}
++}
+ 
+ const rawText=value=>typeof value==="string"?value:JSON.stringify(value)??String(value);
+ const parseStoreEntry=(value,backend,raw=value)=>{
+@@ -50,6 +53,8 @@ const parseStoreEntry=(value,backend,raw=value)=>{
+     if(enveloped&&!Number.isFinite(entry.savedAt))throw new Error("The stored envelope has an invalid timestamp");
+     if(enveloped&&entry.revision!==undefined&&(!Number.isSafeInteger(entry.revision)||entry.revision<0))throw new Error("The stored envelope has an invalid revision");
+     if(!isValidBackup(entry.data))throw new Error("The stored application data is malformed");
++    const schemaVersion=Number(entry.data.settings?.schemaVersion??1);
++    if(schemaVersion>SCHEMA_VERSION)throw new SchemaVersionError(backend,raw,schemaVersion);
+     return entry;
+   }catch(e){throw e instanceof StoredDataError?e:new StoredDataError(backend,raw,e)}
+ };
+@@ -61,13 +66,16 @@ const parseLocalEntry=raw=>{
+ };
+ const preserveCorrupt=async error=>{
+   const first=BAD===null;
+-  if(first){BAD=rawText(error.raw);badPreserved=false}
++  if(first){BAD=rawText(error.raw);badPreserved=false;badSchema=error instanceof SchemaVersionError?error.schemaVersion:null}
+   let preserved=false;
+   if(error.backend==="idb"&&perkDB)try{await idbPut("app-corrupt",error.raw);preserved=true}catch(e){console.warn("Could not preserve corrupt IndexedDB data.",e)}
+   else if(error.backend==="local")try{localStorage.setItem(K+"-corrupt",error.raw);preserved=true}catch(e){console.warn("Could not preserve corrupt local data.",e)}
+   badPreserved=first?preserved:badPreserved&&preserved;
+   return preserved;
+ };
++const savePauseMessage=()=>badSchema!==null
++  ?`Saving is paused. Update PerkyLater to open data using schema ${badSchema}.`
++  :"Saving is paused until you restore or wipe the corrupt data.";
+ 
+ let saveChain=Promise.resolve(),syncChain=Promise.resolve(),syncChannel=null,saveVersion=0,savePending=0;
+ let baseData=null,baseRevision=0,baseSavedAt=0,currentRevision=0;
+@@ -210,7 +218,7 @@ const commitWithStorage=async(storage,localSnapshot,baseSnapshot,options)=>{
+         try{await acceptOutcome(outcome,localSnapshot,options)}catch(e){e.committed=true;throw e}
+       });
+     }catch(e){
+-      if(e instanceof StoredDataError){await preserveCorrupt(e);toast("Saving is paused until you restore or wipe the corrupt data.");return false}
++      if(e instanceof StoredDataError){await preserveCorrupt(e);toast(savePauseMessage());return false}
+       if(e.committed)throw e;
+       if(!(e instanceof SyncConflict))throw e;
+       try{resolution=await resolveConflict(e.details,options)}catch(resolutionError){
+@@ -287,7 +295,7 @@ const startSync=()=>{
+ const save=(options={})=>{
+   invalidateTags();
+   saveVersion++;
+-  if(BAD!==null){toast("Saving is paused until you restore or wipe the corrupt data.");return Promise.resolve(false)}
++  if(BAD!==null){toast(savePauseMessage());return Promise.resolve(false)}
+   const localSnapshot=copy(D),baseSnapshot={data:copy(baseData||D),revision:baseRevision,savedAt:baseSavedAt};
+   savePending++;
+   const finish=promise=>{
+@@ -304,7 +312,7 @@ const save=(options={})=>{
+       return saveChain;
+     }catch(e){
+       if(e instanceof StoredDataError){
+-        preserveCorrupt(e);toast("Saving is paused until you restore or wipe the corrupt data.");
++        preserveCorrupt(e);toast(savePauseMessage());
+         return finish(Promise.resolve(false));
+       }
+       if(!(e instanceof SyncConflict)){
+@@ -372,6 +380,8 @@ async function initialiseStorage(){
+ }
+ 
+ function seed(){
++  const schemaVersion=Number(D.settings?.schemaVersion??1);
++  if(!Number.isInteger(schemaVersion)||schemaVersion<1||schemaVersion>SCHEMA_VERSION)throw new RangeError("Unsupported PerkyLater schema version: "+schemaVersion);
+   const before=JSON.stringify(D);
+   ["areas","events","habits","tasks","projects","workouts","routines","people","groups","places","recipes","notes","rels","relTypes","relRules"].forEach(k=>{if(!Array.isArray(D[k]))D[k]=[]});
+   if(!D.days||typeof D.days!=="object")D.days={};
+@@ -443,4 +453,4 @@ const getBeforeImport=async()=>{
+ };
+ const clearBeforeImport=()=>{beforeImport=null;if(idbReady)try{const tx=perkDB.transaction("state","readwrite");tx.objectStore("state").delete("before-import");tx.onerror=()=>console.warn("Could not clear the IndexedDB pre-import snapshot.",tx.error);tx.onabort=()=>console.warn("Clearing the IndexedDB pre-import snapshot was aborted.",tx.error)}catch(e){console.warn("Could not clear the IndexedDB pre-import snapshot.",e)}try{localStorage.removeItem(K+"-before-import")}catch(e){console.warn("Could not clear the local pre-import snapshot.",e)}};
+ 
+-export { loadLocalFallback, perkDB, BAD, badPreserved, setAfterInit, setBAD, setSyncHandlers, setConflictHandler, startSync, resumeSync, save, initialiseStorage, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport };
++export { loadLocalFallback, perkDB, BAD, badPreserved, badSchema, setAfterInit, setBAD, setSyncHandlers, setConflictHandler, startSync, resumeSync, save, initialiseStorage, seed, setRel, delRel, hasPrev, saveBeforeImport, getBeforeImport, clearBeforeImport };
+diff --git a/PerkyLater-MVP/js/ui.js b/PerkyLater-MVP/js/ui.js
+index e61641a..88678e6 100644
+--- a/PerkyLater-MVP/js/ui.js
++++ b/PerkyLater-MVP/js/ui.js
+@@ -47,9 +47,9 @@ function ask(msg,o={}){
+     if(q){q.setAttribute("aria-label",msg);q.focus();q.onkeydown=e=>{if(e.key==="Enter")d.querySelector("#ay").click()}}else d.querySelector("#ay").focus();
+   });
+ }
+-function recovery(msg,raw){
++function recovery(msg,raw,allowWipe=BAD!==null){
+   if(document.getElementById("rec"))return;
+-  const corrupt=BAD!==null;
++  const corrupt=allowWipe;
+   const b=document.createElement("div"),previous=logicalFocus(document.activeElement);
+   b.id="rec";b.className="dialog-layer";b.tabIndex=-1;
+   b.setAttribute("role","alertdialog");b.setAttribute("aria-modal","true");b.setAttribute("aria-labelledby","rec-title");b.setAttribute("aria-describedby","rec-message");
+diff --git a/PerkyLater-MVP/tests/state.test.mjs b/PerkyLater-MVP/tests/state.test.mjs
+index fdf1ac2..a6c5377 100644
+--- a/PerkyLater-MVP/tests/state.test.mjs
++++ b/PerkyLater-MVP/tests/state.test.mjs
+@@ -219,3 +219,12 @@ test("Merge cannot mutate the pre-import snapshot and restores are isolated (AUD
+   assert.equal(again.tasks[0].title, "Before");
+   assert.equal(again.tasks.length, 1);
+ });
++
++test("seed refuses newer and unknown schema versions before mutation", () => {
++  for (const schemaVersion of [5, 999, 0, -1, 1.5, "invalid"]) {
++    setD(fresh({ settings: { schemaVersion }, tasks: [{ id: "safe", title: "Safe" }] }));
++    const before = JSON.stringify(D);
++    assert.throws(() => seed(), /schema/i);
++    assert.equal(JSON.stringify(D), before);
++  }
++});
+diff --git a/PerkyLater-MVP/tests/storage-corruption-idb.test.mjs b/PerkyLater-MVP/tests/storage-corruption-idb.test.mjs
+index 6a0a3b0..09202bf 100644
+--- a/PerkyLater-MVP/tests/storage-corruption-idb.test.mjs
++++ b/PerkyLater-MVP/tests/storage-corruption-idb.test.mjs
+@@ -1,7 +1,7 @@
+ import { test } from "node:test";
+ import assert from "node:assert/strict";
+ import { D, K, fresh, setD } from "../js/core.js";
+-import { BAD, badPreserved, initialiseStorage, loadLocalFallback, save, setBAD } from "../js/state.js";
++import { BAD, badPreserved, badSchema, initialiseStorage, loadLocalFallback, save, setBAD } from "../js/state.js";
+ import { storageMock } from "./storage-mock.mjs";
+ 
+ const sentinel = () => fresh({ tasks: [{ id: "sentinel", title: "Sentinel" }] });
+@@ -99,9 +99,25 @@ test("IndexedDB startup preserves and refuses malformed stored data without savi
+     assert.equal(writes.some(write => write.key === "app"), false);
+     assert.equal(messages.length, 0);
+ 
++    setBAD(null);
++    setD(sentinel());
++    records.clear(); writes.length = 0; messages.length = 0; storage.values.clear();
++    const newer = { savedAt: 1, revision: 7, data: fresh({ settings: { schemaVersion: 999 } }) };
++    records.set("app", structuredClone(newer));
++    loadLocalFallback();
++    await initialiseStorage();
++    assert.notEqual(BAD, null);
++    assert.equal(badSchema, 999);
++    assert.deepEqual(records.get("app"), newer);
++    assert.deepEqual(records.get("app-corrupt"), newer);
++    assert.equal(writes.some(write => write.key === "app"), false);
++    assert.equal(messages.length, 0);
++    assert.equal(await save(), false);
++
+     const valid = [
+       fresh({ tasks: [{ id: "legacy", title: "Legacy", tags: "one, two" }] }),
+       { savedAt: 10, revision: 3, data: fresh({ tasks: [{ id: "current", title: "Current" }] }) },
++      { savedAt: 5, revision: 1, data: fresh({ settings: { schemaVersion: 3 }, tasks: [{ id: "older", title: "Older", tags: "one, two" }] }) },
+     ];
+     for (const raw of valid) {
+       setBAD(null);
+@@ -111,6 +127,8 @@ test("IndexedDB startup preserves and refuses malformed stored data without savi
+       loadLocalFallback();
+       await initialiseStorage();
+       assert.equal(BAD, null);
++      assert.equal(badSchema, null);
++      assert.equal(D.settings.schemaVersion, 4);
+       assert.equal(D.tasks[0].title, raw.data?.tasks?.[0]?.title || raw.tasks[0].title);
+       assert.equal(records.get("app").data.tasks[0].id, raw.data?.tasks?.[0]?.id || raw.tasks[0].id);
+       const writeCount = writes.length;
+diff --git a/PerkyLater-MVP/tests/storage-corruption-local.test.mjs b/PerkyLater-MVP/tests/storage-corruption-local.test.mjs
+index 526d070..9f7b748 100644
+--- a/PerkyLater-MVP/tests/storage-corruption-local.test.mjs
++++ b/PerkyLater-MVP/tests/storage-corruption-local.test.mjs
+@@ -1,7 +1,7 @@
+ import { test } from "node:test";
+ import assert from "node:assert/strict";
+ import { D, K, fresh, setD } from "../js/core.js";
+-import { BAD, badPreserved, initialiseStorage, loadLocalFallback, save, setBAD } from "../js/state.js";
++import { BAD, badPreserved, badSchema, initialiseStorage, loadLocalFallback, save, setBAD } from "../js/state.js";
+ import { storageMock } from "./storage-mock.mjs";
+ 
+ const sentinel = () => fresh({ tasks: [{ id: "sentinel", title: "Sentinel" }] });
+@@ -65,7 +65,27 @@ test("local startup preserves and refuses malformed stored data without saving o
+     assert.equal(await save(), false);
+     storage.setItem = setItem;
+ 
+-    for (const data of [fresh({ tasks: [{ id: "current", title: "Current" }] }), fresh({ tasks: [{ id: "legacy", title: "Legacy", tags: "one, two" }] })]) {
++    setBAD(null);
++    setD(sentinel());
++    storage.values.clear();
++    messages.length = 0;
++    const newerRaw = JSON.stringify({ savedAt: 1, revision: 7, data: fresh({ settings: { schemaVersion: 999 } }) });
++    storage.values.set(K, newerRaw);
++    loadLocalFallback();
++    await initialiseStorage();
++    assert.notEqual(BAD, null);
++    assert.equal(badSchema, 999);
++    assert.equal(storage.values.get(K), newerRaw);
++    assert.equal(storage.values.get(K + "-corrupt"), newerRaw);
++    assert.equal(messages.length, 0);
++    assert.equal(await save(), false);
++    assert.equal(storage.values.get(K), newerRaw);
++
++    for (const data of [
++      fresh({ tasks: [{ id: "current", title: "Current" }] }),
++      fresh({ tasks: [{ id: "legacy", title: "Legacy", tags: "one, two" }] }),
++      fresh({ settings: { schemaVersion: 2 }, tasks: [{ id: "older", title: "Older", tags: "one, two" }] }),
++    ]) {
+       setBAD(null);
+       setD(sentinel());
+       storage.values.clear();
+@@ -73,8 +93,14 @@ test("local startup preserves and refuses malformed stored data without saving o
+       loadLocalFallback();
+       await initialiseStorage();
+       assert.equal(BAD, null);
++      assert.equal(badSchema, null);
++      assert.equal(D.settings.schemaVersion, 4);
+       assert.equal(D.tasks[0].title, data.tasks[0].title);
+       assert.equal(JSON.parse(storage.values.get(K)).data.tasks[0].id, data.tasks[0].id);
++      const writeCount = storage.writes;
++      loadLocalFallback();
++      await initialiseStorage();
++      assert.equal(storage.writes, writeCount, "a supported migration is idempotent on restart");
+     }
+   } finally {
+     setBAD(null);

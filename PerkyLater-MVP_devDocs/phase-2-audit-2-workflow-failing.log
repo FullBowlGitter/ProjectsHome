@@ -1,0 +1,155 @@
+TAP version 13
+# Local storage save failed. Error: Quota exceeded
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/persistence.test.mjs:183:37)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:142:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:308:21)
+#     at persist (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:87:43)
+#     at run (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:113:12)
+# Local storage save failed. Error: Quota exceeded
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/persistence.test.mjs:231:32)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:142:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:308:21)
+#     at persist (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:87:43)
+#     at run (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:113:12)
+# Local storage save failed. Error: Quota exceeded
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/persistence.test.mjs:258:37)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:142:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:308:21)
+#     at persist (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:87:43)
+#     at run (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:113:12)
+# Subtest: confirmed save waits for the commit before running success work (PL-005)
+ok 1 - confirmed save waits for the commit before running success work (PL-005)
+  ---
+  duration_ms: 1.658683
+  type: 'test'
+  ...
+# Subtest: unsaved panel retries and exports the attempted in-memory data (PL-005)
+ok 2 - unsaved panel retries and exports the attempted in-memory data (PL-005)
+  ---
+  duration_ms: 4.522458
+  type: 'test'
+  ...
+# Subtest: unsaved resolution traps focus, blocks outside interactions, and offers a confirmed Reload (P2-AUD-001)
+ok 3 - unsaved resolution traps focus, blocks outside interactions, and offers a confirmed Reload (P2-AUD-001)
+  ---
+  duration_ms: 1.500263
+  type: 'test'
+  ...
+# Subtest: default Retry persists current data before clearing the panel and running success work (PL-005)
+ok 4 - default Retry persists current data before clearing the panel and running success work (PL-005)
+  ---
+  duration_ms: 1.513439
+  type: 'test'
+  ...
+# Subtest: an unresolved unsaved delete blocks later deletes until its Retry completes (P2-AUD-001)
+ok 5 - an unresolved unsaved delete blocks later deletes until its Retry completes (P2-AUD-001)
+  ---
+  duration_ms: 1.752617
+  type: 'test'
+  ...
+# Subtest: pending confirmation contains trusted interactions without blocking scrolling or Tab (P2-AUD-004)
+not ok 6 - pending confirmation contains trusted interactions without blocking scrolling or Tab (P2-AUD-004)
+  ---
+  duration_ms: 0.915836
+  type: 'test'
+  location: '/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/persistence.test.mjs:200:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    false !== true
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: 'strictEqual'
+  stack: |-
+    file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/persistence.test.mjs:211:14
+    withDom (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/persistence.test.mjs:74:18)
+    TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/persistence.test.mjs:201:9)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: overlapping deletes cannot commit or clear an earlier failed attempt (P2-AUD-004)
+ok 7 - overlapping deletes cannot commit or clear an earlier failed attempt (P2-AUD-004)
+  ---
+  duration_ms: 0.964274
+  type: 'test'
+  ...
+# Subtest: confirmed delete retries one attempt and records Undo only after persistence (PL-005)
+ok 8 - confirmed delete retries one attempt and records Undo only after persistence (PL-005)
+  ---
+  duration_ms: 0.766706
+  type: 'test'
+  ...
+# Local storage save failed. Error: Quota exceeded
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/quick-persistence.test.mjs:81:37)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:142:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:308:21)
+#     at persist (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:87:43)
+#     at persistRender (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1157:21)
+#     at snooze (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1475:301)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/app-helpers.js:17:79
+#     at runUndoableAction (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/core.js:30:22)
+#     at runAction (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/app-helpers.js:17:37)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/quick-persistence.test.mjs:82:24
+# Local storage save failed. Error: Quota exceeded
+#     at storage.setItem (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/quick-persistence.test.mjs:108:32)
+#     at localSave (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:142:16)
+#     at save (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/state.js:308:21)
+#     at persist (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/persistence.js:87:43)
+#     at persistRender (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1157:21)
+#     at snooze (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/views.js:1475:301)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/app-helpers.js:17:79
+#     at runUndoableAction (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/core.js:30:22)
+#     at runAction (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/js/app-helpers.js:17:37)
+#     at file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/quick-persistence.test.mjs:111:19
+# Subtest: quick-action failure has no success effects and Retry completes Undo once (PL-005)
+ok 9 - quick-action failure has no success effects and Retry completes Undo once (PL-005)
+  ---
+  duration_ms: 6.379644
+  type: 'test'
+  ...
+# Subtest: overlapping quick actions cannot commit or clear an earlier failed attempt (P2-AUD-004)
+not ok 10 - overlapping quick actions cannot commit or clear an earlier failed attempt (P2-AUD-004)
+  ---
+  duration_ms: 9.802339
+  type: 'test'
+  location: '/workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/quick-persistence.test.mjs:99:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + 'Snoozed 1 week'
+    - false
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  actual: 'Snoozed 1 week'
+  operator: 'strictEqual'
+  stack: |-
+    file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/quick-persistence.test.mjs:113:45
+    async withHarness (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/quick-persistence.test.mjs:60:12)
+    async TestContext.<anonymous> (file:///workspace/github__FullBowlGitter__ProjectsHome/PerkyLater-MVP/tests/quick-persistence.test.mjs:104:3)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: repeating Done persists the completion and spawned occurrence in one write (PL-005)
+ok 11 - repeating Done persists the completion and spawned occurrence in one write (PL-005)
+  ---
+  duration_ms: 2.026823
+  type: 'test'
+  ...
+1..11
+# tests 11
+# suites 0
+# pass 9
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 239.663397

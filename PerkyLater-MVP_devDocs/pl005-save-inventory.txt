@@ -1,0 +1,45 @@
+js/app.js:46:        if (deleteEntity(card.dataset.type, card.dataset.id)) { pushUndo(before); save(); render(); toast("Deleted", 1); }
+js/app.js:108:    if (resetAreas()) { save(); render(); }
+js/app.js:131:    if (t.dataset.lv && currentSub()) { const st = lvState(); if (t.dataset.lv === "g") st.g = t.value; else { st.f = st.f || {}; st.f[t.dataset.lv.slice(2)] = t.value } save(); render(); return; }
+js/app.js:132:    const k = t.dataset.set; if (k) { D.settings[k] = t.value; save(); if (["theme", "palette"].includes(k)) applyTheme(); render(); }
+js/app.js:138:    if (lv) { e.stopPropagation();toggleListFilterTarget(lvState(),lv);save();render();return; }
+js/state.js:441:function setRel(a,b,type){clr(a,b);const now=new Date().toISOString();D.rels.push({id:crypto.randomUUID(),a,b,type:type==="-"?"":type,created_at:now,updated_at:now});save()}
+js/state.js:442:function delRel(a,b){clr(a,b);save()}
+js/capture.js:10:  save();
+js/ui.js:400:    D[targetType].push(rec);save();
+js/views.js:26:  save();render();
+js/views.js:65:    pushUndo(before);save();render();toast("Deleted",1);
+js/views.js:275:    save();closeSheet();render();
+js/views.js:278:    if(await ask("Delete this "+sc.l.toLowerCase()+"?")){const before=snapshotDelete(type,id);if(deleteEntity(type,id)){pushUndo(before);save();closeSheet();render();toast(sc.l+" deleted",1)}
+js/views.js:282:  if($("#ap"))$("#ap").onclick=()=>{const a=D.areas.find(x=>x.id===id),full=D.projects.filter(x=>x.status==="Active").length>=WIP,n=new Date().toISOString();D.projects.push({id:crypto.randomUUID(),...S.projects.init(),title:a.title,logo:a.logo||"",area:id,status:full?"Parking lot":"Active",created_at:n,updated_at:n});save();closeSheet();render();toast(full?"Created in the parking lot: "+WIP+" projects are already active":"Project created")};
+js/views.js:379:    save();render();habHistSheet(id,ym,true);
+js/views.js:521:  if($("#rd"))$("#rd").onclick=async()=>{if(await ask("Delete this fitness routine? Logged workouts stay in your fitness log.")){const before=snapshotDelete("routines",id);if(deleteEntity("routines",id)){pushUndo(before);save();closeSheet();render();toast("Routine deleted",1)}}};
+js/views.js:528:    invalidateSets();save();closeSheet();render();toast("Fitness routine saved");
+js/views.js:577:  $("#wkw").onchange=e=>{D.settings.wakeMin=+e.target.value;save();wakeSet(e.target.value)};
+js/views.js:586:    invalidateSets();save();closeSheet();render();toast(existing?"Workout updated":"Workout saved to your fitness log");
+js/views.js:588:  if(existing)$("#wdel").onclick=async()=>{if(await ask("Delete this workout entry?")){const before=snapshotDelete("workouts",existing.id);if(deleteEntity("workouts",existing.id)){pushUndo(before);save();closeSheet();render();toast("Workout deleted",1)}}};
+js/views.js:896:      save();closeSheet();render();
+js/views.js:926:    save();delete sh.dataset.dirty;
+js/views.js:983:    seed();applyTheme();save();closeSheet();render();toast("Merged: "+r.added+" added, "+r.updated+" updated");
+js/views.js:1038:    D.settings.lastTriage=today();save();render();
+js/views.js:1066:        save();render();return "Repeats: next due "+fmt(n);
+js/views.js:1069:    save();render();return true;
+js/views.js:1071:  hrest:d=>{const h=D.habits.find(x=>x.id===d.id),t=today();if(!h)return false;h.rest=h.rest||[];const i=h.rest.indexOf(t);i<0?h.rest.push(t):h.rest.splice(i,1);h.updated_at=new Date().toISOString();save();render();return true},
+js/views.js:1072:  pact:async(d,el,confirm=ask,snapshot=()=>{})=>{let x=D.projects.find(q=>q.id===d.id);if(!x)return false;const status=await checkProjectWip("Active",x.id,confirm,x.status);if(status===null)return false;x=D.projects.find(q=>q.id===d.id);if(!x||x.status===status)return false;snapshot();x.status=status;x.updated_at=new Date().toISOString();save();render();return status==="Active"?true:"Project moved to Parking lot"},
+js/views.js:1085:    save();render();return message;
+js/views.js:1094:  achk:d=>{const area=D.areas.find(q=>q.id===d.id),x=area?.checklist?.[+d.i];if(!x)return false;x.done=!x.done;area.updated_at=new Date().toISOString();save();render();return true},
+js/views.js:1111:    save();render();return true;
+js/views.js:1118:    x.done=!x.done;parent.updated_at=new Date().toISOString();save();render();return true;
+js/views.js:1130:    save();render();return true;
+js/views.js:1145:    save();render();return true;
+js/views.js:1147:  ten:d=>{D.settings.energy=d.v;save();render()},
+js/views.js:1148:  trtoday:d=>{const k=D.tasks.find(x=>x.id===d.id&&live(x));if(!k||k.due===today())return false;k.due=today();k.updated_at=new Date().toISOString();save();render();return "Task moved to today"},
+js/views.js:1152:    k.next=!k.next;k.updated_at=new Date().toISOString();save();render();return k.next?"Added to Do next":"Removed from Do next";
+js/views.js:1154:  snooze:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;const base=k.due||today();if(typeof base!=="string"||add(base,0)!==base){toast("Set a valid due date before snoozing");return false}k.due=add(base,7);k.updated_at=new Date().toISOString();save();render();return "Snoozed 1 week"},
+js/views.js:1155:  tstale:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k)return false;if(d.v==="do"){if(!k.next&&D.tasks.filter(x=>live(x)&&x.next).length>=3){toast("Choose up to 3 Do next priorities");return false}k.next=true}else if(d.v==="park")k.parked=true;else k.dropped=true;k.updated_at=new Date().toISOString();save();render();return true},
+js/views.js:1156:  tunpark:d=>{const k=D.tasks.find(x=>x.id===d.id);if(!k||(!k.parked&&!k.dropped))return false;k.parked=false;k.dropped=false;k.updated_at=new Date().toISOString();save();render();return true},
+js/views.js:1162:    const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="perkylater-backup-"+fileStamp()+".json";a.click();D.settings.lastBackup=today();save();
+js/views.js:1176:    if(result.status==="saved"){D.settings.lastBackup=today();await save();toast("Backup saved to "+result.name)}
+js/views.js:1213:      seed();applyTheme();save();render();toast("Backup restored. Your previous data was kept as a safety copy.");
+js/views.js:1221:    setD(fresh(o));clearUndo();seed();applyTheme();save();render();toast("Previous data restored");
+js/views.js:1226:      seed();applyTheme();save();render();toast("All data deleted");

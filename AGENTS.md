@@ -2,6 +2,19 @@
 
 Start with the [repository map and project index](README.md#repository-map), then read the docs for the project named in the task. Work in that project unless the request is about the launcher or shared starter.
 
+## Repository skills
+
+Read the relevant `SKILL.md` before starting:
+
+| When | Skill |
+| --- | --- |
+| Whole-project audit or major release readiness | [Full project audit](skills/full-project-audit/SKILL.md) |
+| During development and before preparing or substantially updating a PR | [Lightweight audit](skills/lightweight-audit/SKILL.md) |
+| Planning features or audit fixes, splitting PRs, or using worktrees | [Development strategy](skills/development-strategy/SKILL.md) |
+| Writing or reviewing user-facing text, documentation, or physical measurements | [Australian English and metric units](skills/australian-english-and-metric/SKILL.md) |
+
+## Project entry points
+
 | Task | Read first | Start verification |
 | --- | --- | --- |
 | PerkyLater | [Project README and module map](PerkyLater-MVP/README.md#project-layout), [design](PerkyLater-MVP/DESIGN.md), and [release checklist](PerkyLater-MVP/README.md#release-checklist) | `node --test PerkyLater-MVP/tests/*.test.mjs` |

@@ -1,0 +1,80 @@
+:root {
+  color-scheme: light dark;
+  --canvas: light-dark(#F7F3EA, #171E22);
+  --surface: light-dark(#FFFCF6, #212B30);
+  --surface-raised: light-dark(#EFE7D9, #2C393F);
+  --text: light-dark(#232A2D, #F5F0E6);
+  --text-muted: light-dark(#4D595B, #B8C3C1);
+  --border: light-dark(#788080, #81918F);
+  --accent: light-dark(#00665B, #80D6C5);
+  --on-accent: light-dark(#FFFFFF, #102927);
+  --focus: light-dark(#694397, #D6B5FF);
+  --success: light-dark(#255F3F, #A3DDB2);
+  --warning: light-dark(#744600, #FFD18A);
+  --danger: light-dark(#A33338, #FFACAE);
+  background: var(--canvas);
+  color: var(--text);
+  font: 1rem / 1.5 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+}
+
+:root[data-appearance="light"] { color-scheme: light; }
+:root[data-appearance="dark"] { color-scheme: dark; }
+
+body { margin: 0; }
+main {
+  box-sizing: content-box;
+  max-inline-size: 40rem;
+  margin-inline: auto;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+
+.card {
+  padding: 16px;
+  margin-block-end: 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+h1, h2, p { margin: 0 0 12px; }
+h1 { font-size: 1.75rem; }
+h2 { font-size: 1.25rem; }
+p:last-child { margin-block-end: 0; }
+[role="status"]:empty { margin: 0; }
+
+button, select {
+  box-sizing: border-box;
+  display: block;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  padding: 8px 12px;
+  margin-block-end: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+button {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.motif { display: block; color: var(--accent); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .motif.playing path { animation: sparkle 0.75s steps(1, end); }
+}
+
+@keyframes sparkle {
+  0%, 66%, 100% { transform: translateY(0); }
+  16%, 50% { transform: translateY(-1px); }
+  33% { transform: translateY(-2px); }
+}

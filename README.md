@@ -1,41 +1,44 @@
 # ProjectsHome
 
-A home for my small, self-contained web projects. The repo is published as a GitHub Pages site at
-<https://fullbowlgitter.github.io/ProjectsHome/>.
+A home for small, self-contained web projects. Open the [live launcher](https://fullbowlgitter.github.io/ProjectsHome/) to browse the collection.
 
-The root `index.html` is a launcher hub (Solarized-themed) that links to each project in the repo.
-Each subfolder is an independent project that can be opened directly in a browser.
+## Projects
 
-## Sub-projects
+| Project | Entry point | Description |
+| --- | --- | --- |
+| Turso Notes | [`notepad/notepad-index.html`](notepad/notepad-index.html) | A Markdown workspace with daily journals, backlinks, graph view, and an outliner. |
+| [PerkyLater (MVP)](PerkyLater-MVP/README.md) | [`PerkyLater-MVP/index.html`](PerkyLater-MVP/index.html) | An offline-first personal workspace for tasks, habits, projects, recipes, and fitness. |
 
-### PerkyLater-MVP — PerkyLater (MVP)
+## Creating a project
 
-PerkyLater is an offline-first personal workspace app. This folder holds the current MVP: a
-prototype implementation used to understand the feature set and data structure before building a
-proper version 1.
+The reusable [`PWA-Boilerplate/`](PWA-Boilerplate/) folder includes a no-build starter, design guidance, and tests. It was imported from [PWA-Boilerplate at `a08b424`](https://github.com/FullBowlGitter/PWA-Boilerplate/tree/a08b42419e4a7303c9be5f8ce258e75e70687f28) and adapted for this repository. The source folder is a template, not a place to build an individual project.
 
-**Feature set:** tasks (priorities, checklists, grouping, filtering), habits (streaks and history),
-projects, people and groups, events (including recurring and yearly repeats), recipes, fitness
-routines and workout sessions, places, notes, a calendar, global search, and JSON backup/restore.
-The app is a self-contained pixel-art PWA with multiple color palettes and light/dark mode.
+1. From the repository root, pick a new lowercase, hyphenated folder name. Copy the starter, then fill in the new project's `APP.md`. Record its published URL and the shared spec revision.
 
-**Data structure:** all data stays on the device in IndexedDB (with a `localStorage` fallback),
-as one JSON document with collections for `tasks`, `habits`, `projects`,
-`people`, `groups`, `events`, `recipes`, `workouts`, `routines`, `places`, `notes`, `areas`,
-`rels`/`relTypes`/`relRules`, `days`, and `settings`. Entities have UUIDs plus `created_at` and
-`updated_at` timestamps.
+   ```sh
+   mkdir my-project && cp -R PWA-Boilerplate/. my-project/
+   ```
 
-- `index.html` — the app shell. Open this file to use the app; it loads `styles.css`, `manifest.webmanifest` and the ES modules in `js/`. The current semantic version is maintained as `APP_VERSION` in `js/model.js`
-- `manifest.webmanifest` + `icons/` — static PWA manifest and icons
-- `js/core.js` — domain logic and shared state (dates, recurrence, streaks, holidays, relationships, schemas)
-- `js/state.js` — storage and persistence (IndexedDB with localStorage fallback)
-- `js/ui.js` — sheets, forms and shared UI helpers
-- `js/views.js` — views, rendering and actions
-- `js/app.js` — entry point and event wiring
-- `styles.css` — app styles
-- `sw.js` — the service worker that caches the app shell so PerkyLater loads offline (network-first,
-  falling back to the cache). It uses the stable `perkylater-runtime` cache name; app changes do not require cache busting.
-- `CHANGELOG.md` — version history for the app.
-- `tests/core.test.mjs` — regression tests for the domain logic. Run with `node --test tests/core.test.mjs`
+2. Follow the [starter instructions](PWA-Boilerplate/README.md) to rename the app, choose a unique and stable ID, replace the icons and sample screen, and update the offline asset inventory. Keep app assets and persistence inside the new app's scope. Replace the copied README with project-specific usage and release instructions.
+3. Preview from the repository root:
 
-See the [Release checklist](PerkyLater-MVP/README.md#release-checklist) in the project README for the authoritative versioning, cache-policy, verification, and release instructions.
+   ```sh
+   python3 -m http.server 8000 --bind 127.0.0.1
+   ```
+
+   Open <http://127.0.0.1:8000/my-project/app/>. Run `node --test my-project/tests/*.test.mjs` with Node.js 22 or newer, and follow the [release checklist](PWA-Boilerplate/docs/release-checklist.md) on the real HTTPS path before listing the project as ready. Use a physical iPhone for Safari and Home Screen checks.
+4. Add the project to the launcher and this README using the steps below. The Pages entry point will be `https://fullbowlgitter.github.io/ProjectsHome/my-project/app/`. Keep that path and manifest ID stable after release.
+
+## Maintaining the project index
+
+1. Add a list item to `#projects` in [`index.html`](index.html), or update the existing item when its name, description, or launch URL changes. Remove the entry when a project is retired. Use a relative link such as `./my-project/app/` for a local project so it works under `/ProjectsHome/`; use a full HTTPS URL for an intentionally external project.
+
+   ```html
+   <li class="card">
+     <h3><a class="action" href="./my-project/app/">My Project</a></h3>
+     <p>Describe what the project does in one sentence.</p>
+   </li>
+   ```
+
+2. Make the same change in the **Projects** table above. Keep the starter preview separate from released projects. Search and result counts use the HTML list automatically; no JavaScript edits are needed.
+3. Open the launcher locally and on Pages after publishing. Check the changed link, search, keyboard focus, and appearance at narrow and wide widths. Follow the [design system](PWA-Boilerplate/docs/design-system.md) when editing the launcher: it uses the starter's Linen & Ink tokens and base styles, with launcher-specific styles in [`home.css`](home.css). The launcher does not install a service worker; each PWA controls only its own path.

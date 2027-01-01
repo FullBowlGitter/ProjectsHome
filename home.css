@@ -1,0 +1,58 @@
+.page-header {
+  margin-block-end: 24px;
+  overflow-wrap: anywhere;
+}
+
+.project-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+h3 {
+  font-size: 1.25rem;
+  margin: 0 0 4px;
+}
+
+.result-count {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.primary {
+  padding: 8px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+input[type="search"] {
+  box-sizing: border-box;
+  display: block;
+  inline-size: 100%;
+  min-block-size: 44px;
+  margin-block: 4px 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+@media (forced-colors: active) {
+  .primary { border-color: LinkText; }
+}

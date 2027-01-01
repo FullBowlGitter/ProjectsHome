@@ -1391,7 +1391,7 @@ test("Fitness CSV neutralizes spreadsheet formulas without changing numeric cell
 test("toast timing has no legacy undo===2 branch (AUD-018)", () => {
   const source = readFileSync(new URL("../js/toast.js", import.meta.url), "utf8");
   assert.doesNotMatch(source, /undo\s*===\s*2/);
-  assert.match(source, /undo\s*\?\s*5000\s*:\s*2700/);
+  assert.match(source, /\(undo \|\| custom \|\| warn\)\s*\?\s*5000\s*:\s*2700/);
 });
 
 test("contact cleaning preserves display-independent dial, email, and map action rules", () => {

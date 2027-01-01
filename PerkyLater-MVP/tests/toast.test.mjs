@@ -174,3 +174,48 @@ test("ordinary status messages dismiss without creating an action (PL-009)", asy
   assert.equal(region.hidden, true);
   assert.equal(status.textContent, "");
 }));
+
+test("warning toasts show no Undo action and dismiss after five seconds (PL-009)", async () => withHarness(async ({ elements, advance }) => {
+  const { toast: status, "toast-region": region, "toast-action": action } = elements;
+  toast("Saving changes…", "warn");
+  assert.equal(status.textContent, "Saving changes…");
+  assert.equal(action.children.length, 0, "warning toasts must not offer an Undo action");
+  assert.equal(action.hidden, true);
+  assert.notEqual(region.style.pointerEvents, "auto");
+  advance(2700);
+  assert.equal(region.hidden, false, "warnings stay visible longer than plain status messages");
+  advance(2300);
+  assert.equal(region.hidden, true);
+  assert.equal(status.textContent, "");
+}));
+
+test("custom action toasts run their handler and dismiss (PL-007)", async () => withHarness(async ({ elements }) => {
+  const { toast: status, "toast-region": region, "toast-action": action, fab } = elements;
+  let clicks = 0;
+  toast("PerkyLater was updated in the background.", null, { label: "Reload", onClick: () => { clicks++; return true; } });
+  const button = action.children[0];
+  assert.equal(status.textContent, "PerkyLater was updated in the background.");
+  assert.equal(button.textContent, "Reload");
+  assert.equal(action.hidden, false);
+  assert.equal(region.style.pointerEvents, "auto");
+  button.focus();
+  const result = button.onclick();
+  assert.equal(result, true);
+  assert.equal(clicks, 1);
+  assert.equal(button.disabled, true);
+  assert.equal(region.hidden, true);
+  assert.equal(action.children.length, 0);
+  assert.equal(document.activeElement, fab);
+  assert.equal(button.onclick(), false, "a dismissed action cannot run twice");
+  assert.equal(clicks, 1);
+}));
+
+test("custom action toasts expire like undo toasts (PL-007)", async () => withHarness(async ({ elements, advance }) => {
+  const { "toast-region": region, "toast-action": action } = elements;
+  toast("Updated", null, { label: "Reload", onClick: () => true });
+  advance(4999);
+  assert.equal(region.hidden, false);
+  advance(1);
+  assert.equal(region.hidden, true);
+  assert.equal(action.children.length, 0);
+}));

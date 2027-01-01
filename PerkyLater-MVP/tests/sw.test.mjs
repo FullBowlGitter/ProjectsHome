@@ -104,7 +104,7 @@ test("cache write stays in waitUntil without delaying the fresh response (PL-012
       releasePut = () => { putFinished = true; resolve(); };
     });
   });
-  const result = harness.start({ method: "GET", url: "https://example.test/api/data", mode: "same-origin" });
+  const result = harness.start({ method: "GET", url: "https://example.test/js/core.js", mode: "same-origin" });
   assert.equal(result.waits.length, 1);
   let responseSettled = false, waitSettled = false;
   result.response.then(() => { responseSettled = true; });
@@ -127,11 +127,44 @@ test("cache write failure is logged without replacing the fresh response (PL-012
   const harness = createHarness();
   harness.setFetch(async () => new Response("fresh despite cache failure"));
   harness.setPut(async () => { throw new Error("quota"); });
-  const result = harness.start({ method: "GET", url: "https://example.test/api/data", mode: "same-origin" });
+  const result = harness.start({ method: "GET", url: "https://example.test/js/core.js", mode: "same-origin" });
   const response = await result.response;
   await Promise.all(result.waits);
   assert.equal(await response.text(), "fresh despite cache failure");
   assert.equal(harness.warnings.length, 1);
   assert.equal(harness.warnings[0][0], "Cache write failed.");
   assert.match(String(harness.warnings[0][1]), /quota/);
+});
+
+test("runtime cache writes are limited to precached app files (PL-008)", async () => {
+  const harness = createHarness();
+  let puts = 0;
+  harness.setFetch(async () => new Response("network data"));
+  harness.setPut(async () => { puts++; });
+  const unknown = harness.start({ method: "GET", url: "https://example.test/api/data", mode: "same-origin" });
+  assert.equal(await (await unknown.response).text(), "network data", "unknown files are still served from the network");
+  await Promise.all(unknown.waits);
+  assert.equal(puts, 0, "unknown same-origin files are never written to the runtime cache");
+  const known = harness.start({ method: "GET", url: "https://example.test/styles.css", mode: "same-origin" });
+  assert.equal(await (await known.response).text(), "network data");
+  await Promise.all(known.waits);
+  assert.equal(puts, 1, "precached app files still refresh their cache entries");
+});
+
+test("offline asset lookups match exact URLs only, without ignoreSearch (PL-008)", async () => {
+  const harness = createHarness();
+  harness.entries.set("https://example.test/js/core.js", new Response("cached module"));
+  harness.setFetch(async () => { throw new TypeError("offline"); });
+  const exact = harness.start({ method: "GET", url: "https://example.test/js/core.js", mode: "same-origin" });
+  assert.equal(await (await exact.response).text(), "cached module");
+  const query = harness.start({ method: "GET", url: "https://example.test/js/core.js?v=2", mode: "same-origin" });
+  assert.equal((await query.response).status, 503, "a query-string variant must not match a different cached URL");
+});
+
+test("offline navigation with a query string still falls back to the app shell (PL-008)", async () => {
+  const harness = createHarness();
+  harness.entries.set("https://example.test/index.html", new Response("cached shell"));
+  harness.setFetch(async () => { throw new TypeError("offline"); });
+  const result = harness.start({ method: "GET", url: `${BASE}?utm_source=shortcut`, mode: "navigate" });
+  assert.equal(await (await result.response).text(), "cached shell");
 });

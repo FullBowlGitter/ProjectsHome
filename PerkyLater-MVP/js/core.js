@@ -1,6 +1,6 @@
 import { SCHEMA_VERSION, K, DEF, D, fresh, APP_VERSION, WIP } from "./model.js";
 import { DT, DS, PRIO_LIST, PRIO_INFO, normPrio, PROJ_COLS, GRP_KINDS, EK, eventKind, ICONS, LEADS, GR } from "./constants.js";
-import { p2, ymd, pd, today, fileStamp, fmt, add, diffDays, dname, j, ws } from "./dates.js";
+import { p2, ymd, pd, today, fileStamp, fmt, add, isYmd, diffDays, dname, j, ws } from "./dates.js";
 import { cleanAddressForMaps } from "./contact-utils.js";
 import { scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown } from "./exporters.js";
 import { starts, nextDue, taskProjectsOn } from "./recurrence.js";
@@ -122,9 +122,9 @@ const S={
     ],
     ti:r=>r.title,
     su:r=>{
-      const t=today(),ov=!r.done&&r.due&&r.due<t;
-      const dt=r.due?(ov?"Due "+fmt(r.due)+" ("+diffDays(r.due,t)+"d late)":"Due "+fmt(r.due)):"";
-      const st=r.start?"Start "+fmt(r.start)+(r.showFromStart?" (Home)":""):"";
+      const t=today(),due=isYmd(r.due)?r.due:"",start=isYmd(r.start)?r.start:"",ov=!r.done&&due!==""&&due<t;
+      const dt=due?(ov?"Due "+fmt(due)+" ("+diffDays(due,t)+"d late)":"Due "+fmt(due)):"";
+      const st=start?"Start "+fmt(start)+(r.showFromStart?" (Home)":""):"";
       const cl=r.checklist||[];
       return j(dt,st,refName("events",r.event,"for"),r.energy&&r.energy!=="Not set"?r.energy:"",cl.length?cl.filter(x=>x.done).length+"/"+cl.length+" steps":"",refName("areas",r.area,"in"),r.repeat&&r.repeat!=="None"?"↻ "+r.repeat:"",(r.places||[]).map(id=>refName("places",id,"at")).filter(Boolean).join(", "));
     }
@@ -369,4 +369,4 @@ function mergeData(L,I){
 }
 
 
-export { $, esc, K, DEF, D, normStore, pickStoreEntry, toast, p2, pd, today, fileStamp, fmt, add, diffDays, dname, ws, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, eventKind, GR, byText, parseTags, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanAddressForMaps, RT, RR, pn, rname, graph, clr, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, resetAreas, sortTasks, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, prLine, invalidateGraph, taskFilt, setTaskFilt, setD, snapshotCollection, snapshotDelete, buildICSLines, buildSingleEventICS, pushUndo, popUndo, runUndoableAction, clearUndo, setUndoRestore };
+export { $, esc, K, DEF, D, normStore, pickStoreEntry, toast, p2, pd, today, fileStamp, fmt, add, isYmd, diffDays, dname, ws, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, eventKind, GR, byText, parseTags, parseQuickInput, scaleQuantity, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, allTags, S, SCHEMA_VERSION, cleanAddressForMaps, RT, RR, pn, rname, graph, clr, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, deleteEntity, fresh, mergeData, diffMerge, resetAreas, sortTasks, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, prLine, invalidateGraph, taskFilt, setTaskFilt, setD, snapshotCollection, snapshotDelete, buildICSLines, buildSingleEventICS, pushUndo, popUndo, runUndoableAction, clearUndo, setUndoRestore };

@@ -1,7 +1,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { handleGlobalUndo, modalSurfaceOpen, runAction, addQuickTask, addQuote, syncSchemaAllowed, syncSheetAllowed, handleCardNavigation, handleChecklistAddKey, serviceWorkerAllowed } from "../js/app-helpers.js";
+import { handleGlobalUndo, modalSurfaceOpen, runAction, addQuickTask, addQuote, syncSchemaAllowed, syncSheetAllowed, handleCardNavigation, handleChecklistAddKey, serviceWorkerAllowed, watchForAppUpdates } from "../js/app-helpers.js";
 import { D, setD, fresh, today, add, pushUndo, popUndo, runUndoableAction, clearUndo, setUndoRestore, SCHEMA_VERSION } from "../js/core.js";
 import { undoDepth } from "../js/undo.js";
 import { A } from "../js/views.js";
@@ -245,6 +245,25 @@ test("service-worker registration allows HTTPS and loopback but not ordinary HTT
     ["http://127.0.0.1.example.test/", false],
   ];
   for (const [url, expected] of cases) assert.equal(serviceWorkerAllowed(new URL(url)), expected, url);
+});
+
+test("app update watcher notifies only when a new worker replaces an existing controller (PL-007)", () => {
+  const makeContainer = controller => {
+    const listeners = {};
+    return { controller, listeners, addEventListener: (type, handler) => { listeners[type] = handler; } };
+  };
+  const firstInstall = makeContainer(null);
+  let updates = 0;
+  watchForAppUpdates(firstInstall, () => updates++);
+  firstInstall.listeners.controllerchange();
+  assert.equal(updates, 0, "the first service worker install must not prompt an update");
+  firstInstall.listeners.controllerchange();
+  assert.equal(updates, 1, "a later controller change notifies once");
+  const returningVisit = makeContainer({ active: true });
+  let returningUpdates = 0;
+  watchForAppUpdates(returningVisit, () => returningUpdates++);
+  returningVisit.listeners.controllerchange();
+  assert.equal(returningUpdates, 1, "an update on a controlled page notifies immediately");
 });
 
 test("cross-tab sync accepts only the current schema and explains mismatches", () => {

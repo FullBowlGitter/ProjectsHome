@@ -2,11 +2,12 @@
    The cache name is stable and decoupled from APP_VERSION — code updates are picked
    up from the network automatically, so shipping a fix never requires a version bump
    just to bust the cache. APP_VERSION follows semantic versioning (MAJOR.MINOR.PATCH)
-   and only changes for user-facing releases. */
+   and only changes for user-facing releases. Runtime cache writes are limited to the
+   precached app files, so the cache cannot grow beyond the app shell. */
 const V = "perkylater-runtime";
 const FILES = [
   "./", "./index.html", "./styles.css", "./manifest.webmanifest",
-  "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png",
+  "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png",
   "./js/model.js", "./js/constants.js", "./js/dates.js", "./js/contact-utils.js",
   "./js/exporters.js", "./js/recurrence.js", "./js/tags.js", "./js/quick-input.js",
   "./js/events.js", "./js/calendar.js", "./js/habits.js", "./js/fitness.js",
@@ -20,6 +21,7 @@ const FILES = [
   "./js/views.js", "./js/app-helpers.js", "./js/app.js",
 ];
 const APP_SHELL = new URL("./index.html", self.location.href).href;
+const PRECACHE = new Set(FILES.map(f => new URL(f, self.location.href).href));
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting()));
@@ -38,7 +40,7 @@ self.addEventListener("fetch", e => {
   if (r.method !== "GET" || url.origin !== location.origin) return;
   let cacheWrite = Promise.resolve();
   const net = fetch(r).then(res => {
-    if (res.ok) {
+    if (res.ok && PRECACHE.has(r.url)) {
       try {
         const copy = res.clone();
         cacheWrite = Promise.resolve().then(() => caches.open(V)).then(c => c.put(r, copy)).catch(err => console.warn("Cache write failed.", err));
@@ -55,7 +57,7 @@ self.addEventListener("fetch", e => {
       if (r.mode === "navigate") {
         return (await c.match(APP_SHELL, { ignoreSearch: true })) || (await c.match("./", { ignoreSearch: true })) || new Response("Offline", { status: 503 });
       }
-      return (await c.match(r, { ignoreSearch: true })) || new Response("Offline", { status: 503 });
+      return (await c.match(r)) || new Response("Offline", { status: 503 });
     } catch {
       return new Response("Offline", { status: 503 });
     }

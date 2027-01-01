@@ -1,6 +1,7 @@
 {
   "name": "PerkyLater",
   "short_name": "PerkyLater",
+  "id": "./",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#f3f2fb",
@@ -15,6 +16,12 @@
       "src": "icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

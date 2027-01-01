@@ -489,6 +489,7 @@ function wireFormHelpers(container,prompt=ask,confirm=ask){
 
 
 const WAKE={min:0,lock:null,until:0,t:null,pending:false};
+const wakeSupported = () => typeof navigator !== "undefined" && "wakeLock" in navigator;
 function wakeSchedule(){
   clearTimeout(WAKE.t);
   if(!WAKE.lock)return;
@@ -497,6 +498,7 @@ function wakeSchedule(){
 }
 async function wakeOn(){
   if(!WAKE.min||document.hidden)return;
+  if(!wakeSupported()){WAKE.min=0;return}
   if(WAKE.lock){wakeSchedule();return}
   if(WAKE.pending)return;
   WAKE.pending=true;
@@ -510,9 +512,10 @@ async function wakeOn(){
   finally{WAKE.pending=false}
 }
 function wakeSet(min){
-  WAKE.min=+min;
-  if(!WAKE.min){wakeStop();return}
-  if(!("wakeLock" in navigator))return toast("This device can't keep the screen on from the app");
+  const mins=+min;
+  if(!mins){wakeStop();return}
+  if(!wakeSupported()){wakeStop();return toast("This device can't keep the screen on from the app")}
+  WAKE.min=mins;
   WAKE.until=Date.now()+WAKE.min*60000;wakeOn();
 }
 function wakeStop(){clearTimeout(WAKE.t);WAKE.min=0;if(WAKE.lock)WAKE.lock.release();WAKE.lock=null}
@@ -533,4 +536,4 @@ const setBeforeSheetClose=fn=>{beforeSheetClose=fn};
 const initTheme=()=>{if(!mq)mq=matchMedia("(prefers-color-scheme: dark)");mq.addEventListener("change",applyTheme);applyTheme()};
 
 
-export { ask, recovery, attachDialogTrap, stackDialog, PX, fxResize, burstEl, field, markSheetDirty, checkProjectWip, markSheetEdited, isSheetDirty, confirmSheetDiscard, sheetHistoryDepth, tryClose, sheet, closeSheet, updateFab, ingRow, addIng, contactRow, quoteRow, COND, msRow, setLogo, clearLogo, wireFormHelpers, WAKE, wakeOn, wakeSet, wakeStop, applyTheme, setOnSheetClose, setBeforeSheetClose, initTheme };
+export { ask, recovery, attachDialogTrap, stackDialog, PX, fxResize, burstEl, field, markSheetDirty, checkProjectWip, markSheetEdited, isSheetDirty, confirmSheetDiscard, sheetHistoryDepth, tryClose, sheet, closeSheet, updateFab, ingRow, addIng, contactRow, quoteRow, COND, msRow, setLogo, clearLogo, wireFormHelpers, WAKE, wakeOn, wakeSet, wakeStop, wakeSupported, applyTheme, setOnSheetClose, setBeforeSheetClose, initTheme };

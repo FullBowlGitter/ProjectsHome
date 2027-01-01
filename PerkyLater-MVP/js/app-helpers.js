@@ -9,6 +9,14 @@ let actionQueue=Promise.resolve();
 export const isEditableTarget = element => !!element && (/^(INPUT|TEXTAREA|SELECT)$/.test(element.tagName) || element.isContentEditable);
 export const serviceWorkerAllowed = ({ protocol, hostname }) => protocol === "https:" || ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
 
+export function watchForAppUpdates(workerContainer, onUpdate) {
+  let hadController = Boolean(workerContainer.controller);
+  workerContainer.addEventListener("controllerchange", () => {
+    if (!hadController) { hadController = true; return; }
+    onUpdate();
+  });
+}
+
 export function modalSurfaceOpen(sheetElement) {
   return !!(sheetElement || $("#askov") || $("#rec"));
 }

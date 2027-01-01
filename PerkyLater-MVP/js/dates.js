@@ -18,6 +18,7 @@ export const add = (value, amount) => {
   date.setDate(date.getDate() + amount);
   return ymd(date);
 };
+export const isYmd = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && add(value, 0) === value;
 export const diffDays = (from, to) => Math.round((pd(to) - pd(from)) / 864e5);
 export const dname = value => pd(value).toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long" });
 export const j = (...values) => values.filter(Boolean).join(" · ");

@@ -4,7 +4,7 @@ import { recovery, markSheetDirty, msRow, addIng, contactRow, setLogo, clearLogo
 import { render, globalSearch, capture, A, SW, swMake, swReset, lvState, goTab, fabGo, currentSub, openEntity, refreshEditorSheets } from "./views.js";
 import { syncGroupOpen } from "./view-utils.js";
 import { toggleListFilterTarget } from "./filters.js";
-import { isEditableTarget, modalSurfaceOpen, runAction, handleGlobalUndo, addQuickTask, handleCardNavigation, handleChecklistAddKey, addQuote, syncSchemaAllowed, syncSheetAllowed, serviceWorkerAllowed } from "./app-helpers.js";
+import { isEditableTarget, modalSurfaceOpen, runAction, handleGlobalUndo, addQuickTask, handleCardNavigation, handleChecklistAddKey, addQuote, syncSchemaAllowed, syncSheetAllowed, serviceWorkerAllowed, watchForAppUpdates } from "./app-helpers.js";
 import { confirmSave, persist, persistDelete, containUnsavedInteraction, unsavedResolutionActive, setUnsavedResolutionHandler } from "./persistence.js";
 import { requestPersistentStorage } from "./data-view.js";
 
@@ -209,8 +209,10 @@ function init() {
   /* ---------------- PWA ---------------- */
   // Static manifest.webmanifest and icons are linked in index.html; sw.js precaches them.
   requestPersistentStorage();
-  if ("serviceWorker" in navigator && serviceWorkerAllowed(location))
+  if ("serviceWorker" in navigator && serviceWorkerAllowed(location)) {
+    watchForAppUpdates(navigator.serviceWorker, () => toast("PerkyLater was updated in the background. Reload to use the latest version.", null, { label: "Reload", onClick: () => location.reload() }));
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(e => console.warn("Service worker registration failed.", e)));
+  }
 
   /* ---------------- Bootstrap ---------------- */
   setConflictHandler(async details => {

@@ -1,6 +1,6 @@
 import { $, esc, K, D, toast, p2, pd, today, fileStamp, fmt, add, diffDays, dname, ws, starts, eventsOn, eventsForDates, DT, DS, dayType, PRIO_LIST, PRIO_INFO, normPrio, EK, eventKind, GR, byText, parseTags, recipeChecklist, fitnessCSV, recipesMarkdown, tasksMarkdown, S, SCHEMA_VERSION, cleanAddressForMaps, pn, rname, graph, habStat, habStreak, px7Bar, APP_VERSION, WIP, cnt, nextDue, taskProjectsOn, fresh, mergeData, diffMerge, sortTasks, isDaily, habDue, habitScheduledOn, onHome, PLANS, allSets, invalidateSets, sessionVolume, prsOf, exNames, prLine, invalidateGraph, taskFilt, setD, runUndoableAction, snapshotCollection, buildICSLines, buildSingleEventICS, pushUndo, clearUndo, setUndoRestore } from "./core.js";
 import { setBAD, seed, setRel, delRel, saveBeforeImport, getBeforeImport, clearRecoveryData, perkDB } from "./state.js";
-import { ask, PX, burstEl, field, markSheetDirty, checkProjectWip, isSheetDirty, confirmSheetDiscard, tryClose, sheet, closeSheet, updateFab, COND, wireFormHelpers, wakeSet, applyTheme, setOnSheetClose, setBeforeSheetClose } from "./ui.js";
+import { ask, PX, burstEl, field, markSheetDirty, checkProjectWip, isSheetDirty, confirmSheetDiscard, tryClose, sheet, closeSheet, updateFab, COND, wireFormHelpers, wakeSet, wakeSupported, applyTheme, setOnSheetClose, setBeforeSheetClose } from "./ui.js";
 import { readBackupFile, backupLinkStatus, linkBackupFile, saveLinkedBackup, unlinkBackupFile, isValidBackup } from "./backup.js";
 import { quickPreview, addCapturedRecord } from "./capture.js";
 import { confirmSave, persist, persistDelete, persistWithCleanup, clearUnsaved } from "./persistence.js";
@@ -712,7 +712,7 @@ function workoutSheet(rid,sessionId=null){
   const draw=()=>{box.innerHTML=model.map((e,i)=>{
     const bests=prLine(e.n,4);
     return `<div class="grp" data-i="${i}"><label>Exercise<input data-f="n" list="exl" value="${esc(e.n)}"></label>
-    ${e.plan?`<p class="mute">Routine note: ${esc(e.plan)}</p>`:""}${bests?`<p class="mute">Bests: ${bests}</p>`:""}
+    ${e.plan?`<p class="mute">Routine note: ${esc(e.plan)}</p>`:""}${bests?`<p class="mute">Bests: ${esc(bests)}</p>`:""}
     ${e.sets.map((s,j)=>`<div class="bar-row"><span class="set-label">Set ${j+1}</span><label class="set-field"><input data-f="r" data-j="${j}" aria-label="Set ${j+1} reps" type="number" inputmode="decimal" placeholder="reps" value="${esc(s.r??"")}"></label><label class="set-field"><input data-f="w" data-j="${j}" aria-label="Set ${j+1} weight in kg" type="number" inputmode="decimal" step="any" placeholder="kg" value="${esc(s.w??"")}"></label><button type="button" class="sm" data-rs="${i}:${j}" aria-label="Remove set ${j+1}">✕</button></div>`).join("")}
     <label>Note for today<input data-f="note" value="${esc(e.note)}"></label>
     <div class="row"><button type="button" class="sm" data-as="${i}">Add set</button><button type="button" class="sm" data-rx="${i}">Remove exercise</button></div></div>`;
@@ -734,6 +734,7 @@ function workoutSheet(rid,sessionId=null){
     if(sh.dataset.saving==="1")return false;
     if(sh.dataset.stale==="1"){toast(staleEditorMessage,"warn");return false}
     const select=$("#wkw"),controls=[select,$("#sv"),$("#cx"),$("#wdel")].filter(Boolean);
+    if(!wakeSupported()&&+select.value){toast("This device can't keep the screen on from the app");return false}
     D.settings.wakeMin=+select.value;sh.dataset.saving="1";controls.forEach(x=>x.disabled=true);
     const options={onSaved:()=>{
       delete sh.dataset.saving;controls.forEach(x=>x.disabled=false);wakeSet(D.settings.wakeMin);

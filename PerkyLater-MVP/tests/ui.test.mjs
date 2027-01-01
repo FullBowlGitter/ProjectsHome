@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ask, markSheetDirty, checkProjectWip, markSheetEdited, isSheetDirty, tryClose, setBeforeSheetClose, addIng, WAKE, wakeOn, wakeStop, field, ingRow, contactRow, quoteRow, wireFormHelpers, msRow, setLogo, clearLogo, attachDialogTrap, stackDialog, sheet, updateFab, burstEl } from "../js/ui.js";
+import { ask, markSheetDirty, checkProjectWip, markSheetEdited, isSheetDirty, tryClose, setBeforeSheetClose, addIng, WAKE, wakeOn, wakeSet, wakeStop, wakeSupported, field, ingRow, contactRow, quoteRow, wireFormHelpers, msRow, setLogo, clearLogo, attachDialogTrap, stackDialog, sheet, updateFab, burstEl } from "../js/ui.js";
 import { D, setD, fresh, WIP, S } from "../js/core.js";
 import { storageMock } from "./storage-mock.mjs";
 
@@ -805,5 +805,54 @@ test("wakeOn releases a sentinel that resolves while the document is hidden (AUD
     assert.equal(lock.released, 1);
     assert.equal(WAKE.lock, null);
     assert.equal(WAKE.pending, false);
+  });
+});
+
+async function withWakeSupport(supported, run) {
+  const originalDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+  const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  wakeStop();
+  WAKE.pending = false;
+  const lock = makeWakeLock();
+  const navigatorMock = supported ? { wakeLock: { request: async () => lock } } : {};
+  Object.defineProperty(globalThis, "document", { configurable: true, writable: true, value: { hidden: false, querySelector: () => null } });
+  Object.defineProperty(globalThis, "navigator", { configurable: true, writable: true, value: navigatorMock });
+  try {
+    await run({ lock });
+  } finally {
+    wakeStop();
+    WAKE.pending = false;
+    WAKE.until = 0;
+    if (originalDocument) Object.defineProperty(globalThis, "document", originalDocument);
+    else delete globalThis.document;
+    if (originalNavigator) Object.defineProperty(globalThis, "navigator", originalNavigator);
+    else delete globalThis.navigator;
+  }
+}
+
+test("wakeSet refuses to arm the wake lock on unsupported browsers (PL-003)", async () => {
+  await withWakeSupport(false, async () => {
+    assert.equal(wakeSupported(), false);
+    wakeSet(3);
+    assert.equal(WAKE.min, 0, "unsupported browsers must not retain a nonzero wake minimum");
+    assert.equal(WAKE.lock, null);
+    await wakeOn();
+    assert.equal(WAKE.min, 0, "direct wakeOn calls must not throw or re-arm on unsupported browsers");
+  });
+});
+
+test("wakeSet arms and disarms the wake lock when supported (PL-003)", async () => {
+  await withWakeSupport(true, async ({ lock }) => {
+    assert.equal(wakeSupported(), true);
+    wakeSet(3);
+    assert.equal(WAKE.min, 3);
+    assert.ok(WAKE.until > Date.now());
+    await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(WAKE.lock, lock);
+    wakeSet(0);
+    assert.equal(WAKE.min, 0);
+    assert.equal(WAKE.lock, null);
+    assert.equal(lock.released, 1);
   });
 });

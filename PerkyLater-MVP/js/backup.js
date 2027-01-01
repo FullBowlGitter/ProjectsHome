@@ -1,4 +1,4 @@
-import { toast, fileStamp, S, add, DT } from "./core.js";
+import { toast, fileStamp, S, isYmd, DT } from "./core.js";
 
 const HANDLE_KEY = "backup-handle";
 
@@ -96,7 +96,6 @@ const isRecord = value => !!value && typeof value === "object" && !Array.isArray
 const isText = (value, allowEmpty = true) => typeof value === "string" && (allowEmpty || !!value.trim());
 const isNumberValue = value => typeof value === "number" ? Number.isFinite(value) : typeof value === "string";
 const isFiniteNumberValue = value => isNumberValue(value) && (value === "" || Number.isFinite(Number(value)));
-const isDate = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && add(value, 0) === value;
 const isArray = (value, predicate) => Array.isArray(value) && value.every(predicate);
 const isExercise = exercise => isRecord(exercise) && typeof exercise.n === "string" &&
   ["note", "plan"].every(key => exercise[key] == null || typeof exercise[key] === "string") &&
@@ -105,7 +104,7 @@ const isExercise = exercise => isRecord(exercise) && typeof exercise.n === "stri
 
 const validField = (collection, field, value) => {
   if (value === undefined || value === null || value === "") return true;
-  if (field.t === "date") return isDate(value);
+  if (field.t === "date") return isYmd(value);
   if (field.t === "time") return typeof value === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
   if (field.t === "checks") return isArray(value, item => isRecord(item) && typeof item.t === "string");
   if (field.t === "contacts") return isArray(value, item => isRecord(item) && typeof item.kind === "string" && typeof item.value === "string" && (item.label == null || typeof item.label === "string"));
@@ -135,7 +134,7 @@ const validSchemaRecord = (collection, record) => {
 
 const validSettings = settings => {
   for (const key of ["lastBackup", "lastTriage"]) {
-    if (settings[key] !== undefined && settings[key] !== null && settings[key] !== "" && !isDate(settings[key])) return false;
+    if (settings[key] !== undefined && settings[key] !== null && settings[key] !== "" && !isYmd(settings[key])) return false;
   }
   const textKeys = ["theme", "palette", "fx", "weekStart", "holidayRegion", "homeFlow", "defKind", "defGroup", "defPrio", "energy", "qa1", "qa2", "qa3", "taskGroup", "taskSort"];
   if (textKeys.some(key => settings[key] != null && typeof settings[key] !== "string")) return false;
@@ -146,7 +145,7 @@ const validSettings = settings => {
   const icsExport = settings.icsExport;
   if (icsExport != null) {
     if (!isRecord(icsExport)) return false;
-    if (["dateFrom", "dateTo"].some(key => icsExport[key] != null && icsExport[key] !== "" && !isDate(icsExport[key]))) return false;
+    if (["dateFrom", "dateTo"].some(key => icsExport[key] != null && icsExport[key] !== "" && !isYmd(icsExport[key]))) return false;
     if (icsExport.kinds != null && !isArray(icsExport.kinds, item => typeof item === "string")) return false;
     if (icsExport.includeBirthdays != null && typeof icsExport.includeBirthdays !== "boolean") return false;
   }
@@ -162,7 +161,7 @@ const validSettings = settings => {
 
 export const isValidBackup = data => {
   if (!isRecord(data) || !Object.hasOwn(data, "events") || (data.events != null && !Array.isArray(data.events))) return false;
-  if (data.days != null && (!isRecord(data.days) || !Object.entries(data.days).every(([date, value]) => isDate(date) && DT.includes(value)))) return false;
+  if (data.days != null && (!isRecord(data.days) || !Object.entries(data.days).every(([date, value]) => isYmd(date) && DT.includes(value)))) return false;
   if (data.settings != null && (!isRecord(data.settings) || !validSettings(data.settings))) return false;
   for (const collection of Object.keys(data)) {
     if (collection === "days" || collection === "settings") continue;
@@ -178,7 +177,7 @@ export const isValidBackup = data => {
       if (collection === "habits" && (record.log != null && !isArray(record.log, item => typeof item === "string") || record.rest != null && !isArray(record.rest, item => typeof item === "string"))) return false;
       if (collection === "routines") {
         if (!isText(record.title, false) || !isArray(record.ex, isExercise)) return false;
-        if (record.log != null && !isArray(record.log, log => isRecord(log) && (!log.d || isDate(log.d)) && isArray(log.ex, isExercise))) return false;
+        if (record.log != null && !isArray(record.log, log => isRecord(log) && (!log.d || isYmd(log.d)) && isArray(log.ex, isExercise))) return false;
         if (record.rest != null && !isArray(record.rest, item => typeof item === "string")) return false;
       } else if (collection === "rels") {
         if (typeof record.a !== "string" || record.grp && typeof record.grp !== "string" || !record.grp && typeof record.b !== "string" || record.type != null && typeof record.type !== "string") return false;

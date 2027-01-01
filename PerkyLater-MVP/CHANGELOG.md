@@ -1,6 +1,13 @@
 # PerkyLater changelog
 
 ## Unreleased
+- Fixed warning toasts offering an Undo action that could revert unrelated changes; warnings now show no action button and stay visible longer than plain status messages
+- Kept the screen-on setting from arming on browsers without the Wake Lock API, stopping repeated failed lock requests and console warnings on every tap
+- Rendered malformed task due and start dates as absent instead of "NaN" day counts or raw text in task cards and list subtitles, and shared one strict date validator between backup validation and rendering
+- Added a stable manifest `id` and a dedicated maskable icon so Android adaptive installs keep the artwork inside the safe zone
+- Announced background app updates with a Reload action when a new service worker takes control of an already-open tab
+- Limited service-worker runtime cache writes to precached app files and matched offline asset lookups by exact URL, so the cache cannot grow beyond the app shell or serve wrong query variants
+- Removed a stale changelog instruction that contradicted the stable cache name, and fixed a date-dependent test that failed once the calendar passed its hardcoded year
 - Made cross-tab saves revisioned and conflict-safe, with three-way merges, durable conflict copies, explicit resolution, and deferred dirty-sheet synchronisation
 - Validated stored envelopes and nested data before hydration, preserved corrupt records for recovery, paused unsafe writes, and normalized malformed capture defaults before persistence
 - Refused newer or unknown schema versions before migration, preserved their raw records with an update-required recovery path, and kept supported older migrations idempotent
@@ -249,7 +256,6 @@
 - Home sections, habit scheduling with missed flags, areas, parking lot and WIP limit, task checklists, fitness routines and workout sessions,
   quick-add menu, filters and grouping on every list, swipe to delete with undo, recipe ingredient rows, Solarized palette,
   responsive layout for iPad and desktop, merge or replace import, crash recovery, recurring tasks.
-- Keep APP_VERSION below in step with the cache name in sw.js.
 
 ## v7
 - UI/UX & pixel art refresh:

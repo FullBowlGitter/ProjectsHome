@@ -7,7 +7,10 @@ const clearToastFocusOut = () => {
   toastFocusOut = null;
 };
 
-export function toast(message, undo) {
+export function toast(message, kind, actionSpec) {
+  const warn = kind === "warn";
+  const undo = warn ? null : kind;
+  const custom = actionSpec && typeof actionSpec === "object" && typeof actionSpec.onClick === "function" ? actionSpec : null;
   const element = document.querySelector("#toast");
   if (!element) return;
   const region = document.querySelector("#toast-region") || element;
@@ -43,16 +46,16 @@ export function toast(message, undo) {
   };
   const schedule = () => {
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => dismiss(false), undo ? 5000 : 2700);
+    toastTimer = setTimeout(() => dismiss(false), (undo || custom || warn) ? 5000 : 2700);
   };
   element.textContent = message;
   region.hidden = false;
   region.classList.add("on");
-  region.style.pointerEvents = undo && action ? "auto" : "";
+  region.style.pointerEvents = (undo || custom) && action ? "auto" : "";
   if (action) {
     for (const child of action.children || []) child.disabled = true;
     action.replaceChildren();
-    action.hidden = !undo;
+    action.hidden = !(undo || custom);
     const onFocusOut = event => {
       if (generation !== toastGeneration || action.contains(event.relatedTarget)) return;
       if (event.relatedTarget) { schedule(); return; }
@@ -63,26 +66,37 @@ export function toast(message, undo) {
     toastFocusOut = { action, handler: onFocusOut };
     action.addEventListener("focusout", onFocusOut);
   }
-  if (undo && action) {
+  if ((undo || custom) && action) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "sm";
-    button.textContent = "Undo";
     button.style.marginLeft = "10px";
     button.setAttribute("aria-describedby", "toast");
-    button.onclick = async () => {
-      if (button.disabled || generation !== toastGeneration) return false;
-      const focusWasInside = region.contains(document.activeElement);
-      button.disabled = true;
-      const restoration = popUndo();
-      dismiss(true, focusWasInside);
-      try { return await restoration; }
-      catch (error) {
-        console.error("Undo restoration failed.", error);
-        if (generation === toastGeneration) toast("Could not restore the last change.");
-        return false;
-      }
-    };
+    if (custom) {
+      button.textContent = custom.label || "OK";
+      button.onclick = () => {
+        if (button.disabled || generation !== toastGeneration) return false;
+        const focusWasInside = region.contains(document.activeElement);
+        button.disabled = true;
+        dismiss(true, focusWasInside);
+        return custom.onClick();
+      };
+    } else {
+      button.textContent = "Undo";
+      button.onclick = async () => {
+        if (button.disabled || generation !== toastGeneration) return false;
+        const focusWasInside = region.contains(document.activeElement);
+        button.disabled = true;
+        const restoration = popUndo();
+        dismiss(true, focusWasInside);
+        try { return await restoration; }
+        catch (error) {
+          console.error("Undo restoration failed.", error);
+          if (generation === toastGeneration) toast("Could not restore the last change.");
+          return false;
+        }
+      };
+    }
     action.append(button);
   }
   schedule();

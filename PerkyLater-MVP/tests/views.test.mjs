@@ -302,7 +302,24 @@ test("legacy habit, upcoming, recipe, and task markup escapes imported values (f
 
   const task = taskCard({ id: "task", title: "Task", done: false, due: `2026-${attack}-01`, priority: "Important", people: [], tags: [], checklist: [] });
   assert.equal(task.includes("<img"), false);
-  assert.ok(task.includes("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;"));
+  assert.equal(task.includes("NaN"), false);
+  assert.equal(task.includes("Due"), false, "malformed due dates are not rendered");
+});
+
+test("malformed task dates render neither NaN nor raw markup (PL-002)", () => {
+  const attack = '<img src=x onerror="alert(1)">';
+  for (const due of [`2020-${attack}-01`, `2999-${attack}-01`, "2026-13-45", "not-a-date", "2026-02-30"]) {
+    const card = taskCard({ id: "task", title: "Task", done: false, due, start: due, priority: "Important", people: [], tags: [], checklist: [] });
+    assert.equal(card.includes("NaN"), false, `taskCard due: ${due}`);
+    assert.equal(card.includes("<img"), false, `taskCard due: ${due}`);
+    assert.equal(card.includes("Due"), false, `taskCard due: ${due}`);
+    const subtitle = S.tasks.su({ id: "task", title: "Task", done: false, due, start: due, checklist: [] });
+    assert.equal(subtitle.includes("NaN"), false, `subtitle due: ${due}`);
+    assert.equal(subtitle.includes("<img"), false, `subtitle due: ${due}`);
+  }
+  const valid = taskCard({ id: "task", title: "Task", done: false, due: add(today(), 7), start: today(), priority: "Important", people: [], tags: [], checklist: [] });
+  assert.ok(valid.includes("Due"), "valid due dates still render");
+  assert.ok(valid.includes("Start"), "valid start dates still render");
 });
 
 test("collection rows and linked pills reject imported markup and unsafe colors (final audit)", () => {

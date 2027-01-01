@@ -4,7 +4,7 @@ Design contracts and a standalone, no-build starter for small, installable web a
 
 ## Start here
 
-In ProjectsHome, follow [Creating a project](../README.md#creating-a-project) to copy this folder and publish a new app alongside the other projects. Do not customize the shared starter for an individual app. To preview just the starter, run this from `PWA-Boilerplate/`:
+In ProjectsHome, follow [Creating a project](https://github.com/FullBowlGitter/ProjectsHome#creating-a-project) to copy this folder into `projects/<slug>/` and publish a new app alongside the other projects. Do not customize the shared starter for an individual app. To preview just the starter, run this from `PWA-Boilerplate/`:
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1

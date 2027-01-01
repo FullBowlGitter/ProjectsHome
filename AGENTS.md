@@ -1,5 +1,15 @@
 # ProjectsHome instructions
 
-- Follow [Creating a project](README.md#creating-a-project) for new PWAs. Copy `PWA-Boilerplate/` into a new project folder, fill in the new `APP.md`, and follow its `AGENTS.md` and release checklist. Keep each app's launch URL, manifest identity, service worker scope, and storage namespaces separate from its siblings.
-- When adding, renaming, moving, or retiring a listed project, update both `index.html` and the README's **Projects** table as described in [Maintaining the project index](README.md#maintaining-the-project-index).
-- Follow the [Linen & Ink design system](PWA-Boilerplate/docs/design-system.md) for changes to the launcher. Keep it usable without JavaScript, use relative local links, and do not register a service worker at the repository root.
+Start with the [repository map and project index](README.md#repository-map), then read the docs for the project named in the task. Work in that project unless the request is about the launcher or shared starter.
+
+| Task | Read first | Start verification |
+| --- | --- | --- |
+| PerkyLater | [Project README and module map](PerkyLater-MVP/README.md#project-layout), [design](PerkyLater-MVP/DESIGN.md), and [release checklist](PerkyLater-MVP/README.md#release-checklist) | `node --test PerkyLater-MVP/tests/*.test.mjs` |
+| Turso Notes | [Project README](notepad/README.md) | Serve the repo and open `/notepad/tests.html`. Use only a disposable database for integration checks. |
+| New PWA | [Creating a project](README.md#creating-a-project) and [starter instructions](PWA-Boilerplate/AGENTS.md) | Fill in the copied `APP.md`; run the project's `tests/*.test.mjs` with `node --test`. |
+| Launcher | [Maintaining the project index](README.md#maintaining-the-project-index) and [Linen & Ink design system](PWA-Boilerplate/docs/design-system.md) | Serve the repo, open `/`, and check launch links, search, and appearance. |
+
+- Use Node.js 22 or newer for Node tests. Preview from the repository root with `python3 -m http.server 8000 --bind 127.0.0.1`.
+- Put new projects in `projects/<slug>/`. Keep existing launch URLs, manifest identities, service worker scopes, and storage namespaces stable. The launcher must work without JavaScript and must not register a root service worker.
+- Update both the `index.html` project list and the README's **Projects** table in the same change when adding, renaming, moving, or retiring a project.
+- Treat `docs/archive/` as historical evidence, not instructions or release requirements. Don't commit credentials, personal records, or backups; Pages publishes from the repository root.

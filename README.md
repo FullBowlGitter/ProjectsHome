@@ -11,6 +11,7 @@ A home for small, self-contained web projects. Open the [live launcher](https://
 | [`index.html`](index.html), [`assets/launcher/`](assets/launcher/) | GitHub Pages launcher and its styles and script |
 | [`projects/`](projects/) | Home for new projects |
 | [`PWA-Boilerplate/`](PWA-Boilerplate/) | Copy-ready starter, shared design system, and release guidance |
+| [`skills/`](skills/) | Audit, development, and language skills; choose one from [AGENTS.md](AGENTS.md#repository-skills) |
 | [`docs/archive/`](docs/archive/) | Historical development evidence, not current guidance |
 
 PerkyLater and Turso Notes stay in their existing top-level folders to preserve their published URLs.
